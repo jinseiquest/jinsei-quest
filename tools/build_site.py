@@ -75,7 +75,7 @@ head = '''<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="じんせいクエスト">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>html,body{touch-action:manipulation}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
 '''
@@ -103,8 +103,11 @@ self.addEventListener('activate',e=>{{e.waitUntil(caches.keys().then(ks=>Promise
 self.addEventListener('fetch',e=>{{
   const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;
   if(r.mode==='navigate'||r.url.endsWith('/index.html')){{
-    /* ページ本体は新しい版を優先、つながらないときは保存した版 */
-    e.respondWith(fetch(r).then(res=>{{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));return res}}).catch(()=>caches.match(r).then(x=>x||caches.match('index.html'))));return}}
+    /* ページ本体は新しい版を優先。ただし1.2秒で取れなければ保存した版ですぐ表示し、裏で最新版を保存する */
+    const net=fetch(r).then(res=>{{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));return res}});
+    e.respondWith(caches.match(r).then(x=>x||caches.match('index.html')).then(cached=>{{
+      if(!cached)return net;
+      return Promise.race([net.catch(()=>cached),new Promise(ok=>setTimeout(()=>ok(cached),1200))])}}));return}}
   /* 画像・音は一度読んだら保存して使う */
   e.respondWith(caches.match(r).then(x=>x||fetch(r).then(res=>{{if(res.ok){{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}}return res}})));
 }});
