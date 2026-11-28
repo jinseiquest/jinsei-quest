@@ -1716,7 +1716,7 @@ function act(o){
     else if(s.genki<30&&rnd()<(30-s.genki)*.02){s.health-=5;c.h-=1;yaruki(-1);L.push(['me','s','（なんだか、ずっと体がだるい……）'],['sys','','疲れがたまって体調を崩した　健康 -5・やる気ダウン'])}
   }
   L.push({flush:1});
-  if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10));const ce=charEventLines(chId);if(ce)L.push(...ce)}
+  if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10)*(PEOPLE[chId].love||chId==='hinata'?(s.age<19?3:2):1));const ce=charEventLines(chId);if(ce)L.push(...ce)}
   else if(chId)s.bond+=4;
   const e=rollEvent();if(e)L.push(...eventLines(e));
   if(span()>1&&rnd()<.5){const e2=rollEvent();if(e2&&e2!==e)L.push(...eventLines(e2))}
@@ -1850,6 +1850,7 @@ function transitions(pending,mk,pa){
   if(s.pendingIll){const P=s.pendingIll;s.pendingIll=null;stress(12);L.push({bg:'hospital_room'},['nar','',P.dock?`人間ドックで、${P.name}が見つかった。`:`体調不良で受診したところ、${P.name}が見つかった。`],['me','worried','……そんな'],
     ['nar','',P.dock?'医師「早く見つかって本当によかった。きちんと治療すれば、治る可能性は高いですよ」':'医師「少し進行しています。今日から、しっかり治療していきましょう」'],['sys','','【病気】「病院」で通院を続けると治りやすい。放っておくと命にかかわる。'],{fn:()=>hl(`${P.name}が見つかった`)})}
   if(s.partner&&s.partner.since==null)s.partner.since=s.age;
+  if(!s.flags.ev_hinata_love&&hinataLoveOK()&&rnd()<.6){s.flags.ev_hinata_love=1;L.push(...eventLines(EVENTS.find(e=>e.id==='hinata_love')))}
   if(scn){}
   else if(s.partner&&s.partner.st===1&&a>=22&&a<=60&&a-s.partner.since>=2&&a-(s.partner.asked??-9)>=2){s.partner.asked=a;L.push(...eventLines(EVENTS.find(e=>e.id==='proposal')))}
   else if(s.partner&&s.partner.st===2&&a>=24&&a<=44&&s.kids.length<3&&a-(s.partner.marriedAt??a-2)>=1&&a-(s.flags.babyAsk??-9)>=3){s.flags.babyAsk=a;L.push(...eventLines(EVENTS.find(e=>e.id==='baby')))}
