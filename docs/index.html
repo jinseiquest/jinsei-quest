@@ -59,6 +59,7 @@ button{font:inherit;color:inherit}
 #coach .cbtn{display:flex;gap:6px;justify-content:flex-end}
 #coach .cbtn .fbtn{flex:0 0 auto;padding:8px 14px;font-size:14px}
 #coach #cskip{margin-right:auto}
+.cartf{flex-wrap:wrap}.cartsum{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--ink);background:#fff;border:2px solid var(--cream2);border-radius:10px;padding:6px 10px}
 .capn{color:var(--muted);font-size:11px;white-space:nowrap}
 .newt{font-style:normal;font-size:9px;background:#E8336F;color:#fff;border-radius:6px;padding:0 4px;margin-left:4px;vertical-align:middle}
 .dtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
@@ -1028,18 +1029,30 @@ function gainOf(o,withChar){
 function active(id){const P=PEOPLE[id],c=s.cs[id];return c.met&&!c.gone&&s.age>=P.ages[0]&&(s.age<=P.ages[1]||!!(s.partner&&s.partner.id===id))&&(!P.cond||P.cond())}
 function newTurn(){
   dexTick();
-  s.bought={};s.freeLeft=Math.round(freeYear()*span()*10)/10;
+  /* 同じ年のうちに呼ばれたとき（習い事の変更など）は、買った物・自由時間・仲間の居場所をそのまま残す */
+  const same=s.turnKey===s.age&&!!s.chMap;
+  if(!same){s.bought={};s.freeLeft=Math.round(freeYear()*span()*10)/10}
   const opts=baseOptions();
   if(s.partner&&s.partner.id){const f=opts.find(o=>o.id==='family');if(f)f.ch=s.partner.id}
-  for(const id of NAKAMA){
-    if(!active(id))continue;
-    if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
-    if(s.partner&&s.partner.id===id)continue;
-    if(rnd()>.55)continue;
-    const cand=opts.filter(o=>PEOPLE[id].tags.includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest);
-    if(cand.length)pick(cand).ch=id;
+  if(same){
+    for(const[id,oid]of Object.entries(s.chMap)){
+      if(!active(id))continue;
+      let o=opts.find(x=>x.id===oid&&!x.ch);
+      if(!o)o=opts.find(x=>PEOPLE[id].tags.includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest);   // その行動がなくなったときだけ、近い行動へ
+      if(o)o.ch=id;
+    }
+  }else{
+    for(const id of NAKAMA){
+      if(!active(id))continue;
+      if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
+      if(s.partner&&s.partner.id===id)continue;
+      if(rnd()>.55)continue;
+      const cand=opts.filter(o=>PEOPLE[id].tags.includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest);
+      if(cand.length)pick(cand).ch=id;
+    }
   }
-  s.offer=opts;
+  s.chMap={};for(const o of opts)if(o.ch&&NAKAMA.includes(o.ch)&&!(s.partner&&s.partner.id===o.ch&&o.id==='family'))s.chMap[o.ch]=o.id;
+  s.turnKey=s.age;s.offer=opts;
 }
 
 /* =================================================================
@@ -2534,7 +2547,7 @@ const TUT=[
  ['仲間とイベント','がんばるメニューに<b>顔マーク</b>がついた行動を選ぶと、その仲間と一緒に過ごせて評価が上がります。評価が上がると特別なイベントが起きます。'],
  ['お金と人生の流れ','18歳からは<b>買い物・資産運用</b>ができます。上の自分の顔をタップすると、能力・健康・人間関係・お金をまとめて確認できます。<br>23歳からは1ターン2年、60歳からは1ターン3年で進みます。'],
  ['さあ、冒険へ！','このチュートリアルは、左上の「あそびかた」ボタンからいつでも見返せます。<br>あなただけの人生を楽しんでください！']];
-function openSheet(k){if(k==='tut')UI.tutP=0;if(k==='up'){UI.draft=newDraft();UI.warned=0}if(k==='inv'){UI.idraft={stock:0,fund:0,bond:0};UI.akDraft=null;UI.iwarned=0;if(s)s.flags.invSeen=1}if(k==='shop'&&s)s.flags.shopNew=0;UI.sheet=k;renderSheet()}
+function openSheet(k){if(k==='tut')UI.tutP=0;if(k==='up'){UI.draft=newDraft();UI.warned=0}if(k==='inv'){UI.idraft={stock:0,fund:0,bond:0};UI.akDraft=null;UI.iwarned=0;if(s)s.flags.invSeen=1}if(k==='shop'&&s){s.flags.shopNew=0;UI.cart={};UI.cwarned=0}UI.sheet=k;renderSheet()}
 function closeSheet(){const k=UI.sheet;UI.sheet=null;renderSheet();if(s&&!s.dead&&UI.mode!=='talk')save();renderAll();if(UI.planOpen&&s&&!s.dead&&UI.mode!=='talk'&&['shop','inv','les'].includes(k)){planMenu();return}if(s&&!s.dead&&UI.mode!=='talk'&&k!=='tut')coachCheck();
   if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false}}
 function renderSheet(){
@@ -2602,14 +2615,17 @@ function renderSheet(){
     const items=ITEMS.filter(it=>!it.sub&&s.age>=(it.minAge||0)&&!(it.once&&s.flags['own_'+it.id])&&(!it.cond||it.cond()));
     const subs=ITEMS.filter(it=>it.sub&&s.age>=(it.minAge||0)&&(!it.cond||it.cond()));
     const cats=[...new Set(items.map(it=>it.cat))];
-    body=`<div class="sec"><h4>${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}　<span class="freet">自由時間 のこり${Math.round(freeLeft()*10)/10}日</span></h4><p class="note" style="margin:0">自由時間は1年に約${freePerYear()}日${freeReserved()?`（毎年の予定で${freeReserved()}日使用）`:''}。${s.job&&!s.retired&&s.age>=18?'仕事が忙しく、役職が高いほど少ない。':''}旅行や習い事には、お金だけでなく時間も必要。</p>${s.age<18?`<p class="note" style="margin:0">お小遣い（お年玉込み）は今の年齢で年 ${fmtMoney(allowance())}（${s.fam.name}）</p>`:''}<p class="note" style="margin:0">楽しみのための買い物は、何度も買うと慣れてしまい、効果が下がっていく。お金が足りないときは「借りて買う」こともできる（年末にカードローンになり、金利15%）。「毎年」をONにすると、毎年の終わりに自動で買う（年間支出に入る）。</p></div>`+cats.map(cat=>`<div class="sec"><h4>${cat}</h4>${items.filter(it=>it.cat===cat).map(it=>{const pr=priceOf(it),ft=FREE[it.id]||0,tok=freeLeft()>=ft,auto=!!(s.autoBuy&&s.autoBuy[it.id]),cred=s.money<pr,ok=s.money-pr>=-creditLeft()&&!s.bought[it.id]&&tok&&!auto,jv=it.joy?joyNow(it.id,it.joy):0;return`<div class="skrow"><div><b>${it.name}</b> <span class="note">${fmtMoney(pr)}${ft?`・${ft}日`:''}</span>${!tok?'<span class="note" style="color:#D9553A">　時間が足りない</span>':''}<small>${it.joy?`しあわせ +${jv}pt${jv<it.joy?'（慣れて効果ダウン）':''}${it.desc.replace('しあわせ','')}`:it.desc}${/経験点/.test(it.desc)&&ptNow(it.id)<.99?`（効き目 ${Math.round(ptNow(it.id)*100)}%・続けると慣れる）`:''}${it.once?(VAL[it.id]?'（売却できる・相場で値段が変わる）':'（一度きり）'):''}</small></div><span class="btns">${!it.once?`<button class="mini ${s.autoBuy&&s.autoBuy[it.id]?'on':'sub'}" data-auto="${it.id}" title="毎年自動で買う" ${!(s.autoBuy&&s.autoBuy[it.id])&&freeYear()<ft?'disabled':''}>${s.autoBuy&&s.autoBuy[it.id]?'毎年 ON':'毎年'}</button>`:''}<button class="mini" data-buy="${it.id}" ${ok?'':'disabled'}>${auto?'購入済（毎年）':s.bought[it.id]?'買った':cred&&ok?'借りて買う':'買う'}</button>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years),can=s.money>=down&&canBorrow(pay);return`<button class="mini" data-lbuy="${it.id}" ${can?'':'disabled'} title="頭金${fmtMoney(down)}・返済 年${fmtMoney(Math.round(pay))}">ローン</button>`})():''}</span></div>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years);return`<p class="note lnote">ローン：頭金${fmtMoney(down)}、${L.years}年・金利${(L.rate*100).toFixed(1)}%、返済 年${fmtMoney(Math.round(pay))}${canBorrow(pay)?'':'（年収が足りず審査に通らない）'}</p>`})():''}`}).join('')}</div>`).join('');
+    const CART=UI.cart||(UI.cart={}),cIds=Object.keys(CART).filter(id=>CART[id]),cTot=cIds.reduce((a,id)=>a+priceOf(ITEMS.find(x=>x.id===id)),0),cFree=cIds.reduce((a,id)=>a+(FREE[id]||0),0);
+    const mLeft=s.money-cTot,fLeft=freeLeft()-cFree;
+    body=`<div class="sec"><h4>${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}　<span class="freet">自由時間 のこり${Math.round(freeLeft()*10)/10}日</span></h4><p class="note" style="margin:0">自由時間は1年に約${freePerYear()}日${freeReserved()?`（毎年の予定で${freeReserved()}日使用）`:''}。${s.job&&!s.retired&&s.age>=18?'仕事が忙しく、役職が高いほど少ない。':''}旅行や習い事には、お金だけでなく時間も必要。</p>${s.age<18?`<p class="note" style="margin:0">お小遣い（お年玉込み）は今の年齢で年 ${fmtMoney(allowance())}（${s.fam.name}）</p>`:''}<p class="note" style="margin:0">買いたい物を「選ぶ」で選んでから、下の「購入する」でまとめて買う。楽しみのための買い物は、何度も買うと慣れてしまい、効果が下がっていく。「毎年」をONにすると、毎年の終わりにも自動で買う。お金が足りないときは「借りて買う」こともできる（年末にカードローンになり、金利15%）。「毎年」をONにすると、毎年の終わりに自動で買う（年間支出に入る）。</p></div>`+cats.map(cat=>`<div class="sec"><h4>${cat}</h4>${items.filter(it=>it.cat===cat).map(it=>{const pr=priceOf(it),ft=FREE[it.id]||0,inC=!!CART[it.id],tok=inC||fLeft>=ft,cred=!inC&&mLeft<pr,ok=!s.bought[it.id]&&(inC||(mLeft-pr>=-creditLeft()&&tok)),jv=it.joy?joyNow(it.id,it.joy):0;return`<div class="skrow"><div><b>${it.name}</b> <span class="note">${fmtMoney(pr)}${ft?`・${ft}日`:''}</span>${!tok?'<span class="note" style="color:#D9553A">　時間が足りない</span>':''}<small>${it.joy?`しあわせ +${jv}pt${jv<it.joy?'（慣れて効果ダウン）':''}${it.desc.replace('しあわせ','')}`:it.desc}${/経験点/.test(it.desc)&&ptNow(it.id)<.99?`（効き目 ${Math.round(ptNow(it.id)*100)}%・続けると慣れる）`:''}${it.once?(VAL[it.id]?'（売却できる・相場で値段が変わる）':'（一度きり）'):''}</small></div><span class="btns">${!it.once?`<button class="mini ${s.autoBuy&&s.autoBuy[it.id]?'on':'sub'}" data-auto="${it.id}" title="毎年自動で買う" ${!(s.autoBuy&&s.autoBuy[it.id])&&freeYear()<ft?'disabled':''}>${s.autoBuy&&s.autoBuy[it.id]?'毎年 ON':'毎年'}</button>`:''}<button class="mini ${inC?'on':''}" data-buy="${it.id}" ${ok?'':'disabled'}>${s.bought[it.id]?'買った':inC?'✓ 選択中':cred&&ok?'借りて選ぶ':'選ぶ'}</button>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years),can=s.money>=down&&canBorrow(pay);return`<button class="mini" data-lbuy="${it.id}" ${can?'':'disabled'} title="頭金${fmtMoney(down)}・返済 年${fmtMoney(Math.round(pay))}">ローン</button>`})():''}</span></div>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years);return`<p class="note lnote">ローン：頭金${fmtMoney(down)}、${L.years}年・金利${(L.rate*100).toFixed(1)}%、返済 年${fmtMoney(Math.round(pay))}${canBorrow(pay)?'':'（年収が足りず審査に通らない）'}</p>`})():''}`}).join('')}</div>`).join('');
     body+=`<div class="sec" id="subsec"><h4>継続購入（サブスク）</h4><p class="note" style="margin:0">申し込むと、毎年の終わりに自動で料金を払い、効果が続く。料金は年間支出に入る。いつでも解約できる。</p>${subs.map(it=>{const on=s.subs&&s.subs[it.id];return`<div class="skrow ${on?'chg':''}"><div><b>${it.name}</b> <span class="note">年${fmtMoney(it.price)}${FREE[it.id]?`・年${FREE[it.id]}日`:''}</span><small>${it.desc}</small></div><button class="mini ${on?'on':''}" data-sub="${it.id}" ${!on&&freeYear()<(FREE[it.id]||0)?'disabled':''}>${on?'継続中（解約する）':'申し込む'}</button></div>`}).join('')}</div>`;
     const own=ITEMS.filter(it=>it.once&&s.flags['own_'+it.id]&&!VAL[it.id]),D2=s.durables||[];
     if(D2.length||own.length)body+=`<div class="sec"><h4>持っているもの</h4>${D2.length?`<p class="note" style="margin:0">家・車・時計・絵画・ワインなどは売却できる。値段は毎年の相場で変わり、売るときは手数料がかかる。ローンが残っていれば売却代金から一括返済する。</p>`:''}${D2.map((d,i)=>{const sp=sellPrice(d),L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),pl=sp-d.cost;return`<div class="skrow"><div><b>${d.name}</b> <span class="note">${(VAL[d.id]||{}).k||''}</span><small>買値 ${fmtMoney(Math.round(d.cost))} → いまの評価 ${fmtMoney(Math.round(d.value))}<br>売値 ${fmtMoney(sp)}（<b style="color:${pl>=0?'#24997A':'#D9553A'}">${pl>=0?'+':''}${fmtMoney(Math.round(pl))}</b>）${L?`・ローン残 ${fmtMoney(Math.round(L.bal))}`:''}</small></div><button class="mini sell" data-dsell="${i}">売る</button></div>`}).join('')}
       ${UI.dsell!=null&&D2[UI.dsell]?(()=>{const d=D2[UI.dsell],L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),net=sellPrice(d)-(L?L.bal:0);return`<div class="reconf"><b>${d.name}を${fmtMoney(sellPrice(d))}で売る？${L?`（ローン返済後の手取り ${fmtMoney(Math.round(net))}）`:''}${/house|tower/.test(d.id)?'<br>住まいを手放すことになる。':''}</b><span class="btns"><button class="mini" id="dsok">売る</button><button class="mini sub" id="dsno">やめる</button></span></div>`})():''}
       ${own.length?`<div class="sks">${own.map(it=>`<span class="sk">${it.name}</span>`).join('')}</div>`:''}</div>`;
     body+=`<div class="sec"><label class="plantg"><input type="checkbox" id="plantg" ${planOn()?'checked':''}> 毎年はじめに「今年はどうしようかな？」とたずねる</label></div>`;
-    sh.innerHTML=head('買い物')+`<div class="sbody">${body}</div>`;
+    const dirtyC=cIds.length>0;
+    sh.innerHTML=head('買い物')+`<div class="sbody">${body}</div><div class="sfoot cartf"><div class="cartsum">${dirtyC?`<b>${cIds.length}点・合計 ${fmtMoney(Math.round(cTot*10)/10)}</b>　${s.age<18?'お小遣い':'所持金'} ${fmtMoney(Math.round(s.money))} → <b style="color:${mLeft<0?'#D9553A':'inherit'}">${fmtMoney(Math.round(mLeft))}</b>${cFree?`　自由時間 ${Math.round(freeLeft()*10)/10} → <b>${Math.round(fLeft*10)/10}日</b>`:''}${mLeft<0?'<br><span style="color:#D9553A">足りない分は年末にカードローンになる（金利15%）</span>':''}`:'買いたい物の「選ぶ」を押すと、ここに合計が出る'}</div><button class="fbtn back2" id="shclose">${BACKI}戻る</button><button class="fbtn reset" id="creset" ${dirtyC?'':'disabled'}>リセット</button><button class="fbtn ok" id="cbuy" ${dirtyC?'':'disabled'}>購入する</button></div>`;
     $('plantg').onchange=e=>{try{localStorage.setItem('jq-plan',e.target.checked?'on':'off')}catch(_){}};
     if(UI.shopFocus==='sub'){UI.shopFocus=null;setTimeout(()=>{const x=$('subsec');if(x)x.scrollIntoView({block:'start'})},30)}
     sh.querySelectorAll('[data-dsell]').forEach(b=>b.onclick=()=>{UI.dsell=+b.dataset.dsell;renderSheet()});
@@ -2618,12 +2634,19 @@ function renderSheet(){
     sh.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{s.autoBuy=s.autoBuy||{};const id=b.dataset.auto,fd=(FREE[id]||0)*span();if(s.autoBuy[id]){delete s.autoBuy[id];s.freeLeft=freeLeft()+fd}else{if(freeYear()<(FREE[id]||0))return;s.autoBuy[id]=1;s.freeLeft=Math.max(0,freeLeft()-fd)}save();renderSheet();renderAll()});
     sh.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{s.subs=s.subs||{};const id=b.dataset.sub;const fd=(FREE[id]||0)*span();if(s.subs[id]){delete s.subs[id];s.freeLeft=freeLeft()+fd}else{if(freeYear()<(FREE[id]||0))return;s.subs[id]=1;s.freeLeft=Math.max(0,freeLeft()-fd);se('coin')}save();renderSheet();renderAll()});
     sh.querySelectorAll('[data-lbuy]').forEach(b=>b.onclick=()=>{const it=ITEMS.find(x=>x.id===b.dataset.lbuy),pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;if(s.money<down)return;s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])cutin(...CUT[it.id]);addDurable(it,pr,lid);if(it.joy)joy(it.id,it.joy);se('coin');spawnFx({t:`${it.name}を手に入れた！`});save();renderSheet();renderAll()});
-    sh.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{se('coin');const it=ITEMS.find(x=>x.id===b.dataset.buy),pr=priceOf(it);if(s.money-pr<-creditLeft()||s.bought[it.id]||(s.autoBuy&&s.autoBuy[it.id])||freeLeft()<(FREE[it.id]||0))return;s.money-=pr;s.freeLeft-=FREE[it.id]||0;s.bought[it.id]=1;if(it.once){s.flags['own_'+it.id]=1;hl(`${it.name}を手に入れた`)}usePts(it);if(CUT[it.id])cutin(...CUT[it.id]);addDurable(it,pr);const jv=it.joy?joy(it.id,it.joy):0;spawnFx({t:jv?`しあわせ +${jv}`:it.desc.split('・')[0]});save();renderSheet();renderAll()});
+    sh.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const id=b.dataset.buy;UI.cwarned=0;if(CART[id])delete CART[id];else CART[id]=1;renderSheet()});
+    $('creset').onclick=()=>{UI.cart={};renderSheet()};
+    $('cbuy').onclick=()=>{const ids=Object.keys(CART).filter(id=>CART[id]);let joyT=0;const got=[];
+      for(const id of ids){const it=ITEMS.find(x=>x.id===id),pr=priceOf(it);if(s.bought[id]||s.money-pr<-creditLeft()||freeLeft()<(FREE[id]||0))continue;
+        s.money-=pr;s.freeLeft-=FREE[id]||0;s.bought[id]=1;if(it.once){s.flags['own_'+id]=1;hl(`${it.name}を手に入れた`)}usePts(it);if(CUT[id])cutin(...CUT[id]);addDurable(it,pr);joyT+=it.joy?joy(id,it.joy):0;got.push(it.name)}
+      UI.cart={};se('coin');if(got.length)spawnFx({t:joyT?`しあわせ +${joyT}`:`${got.length}点 購入！`});save();renderSheet();renderAll()};
+    $('shclose').onclick=()=>{if(Object.keys(UI.cart||{}).length&&!UI.cwarned){UI.cwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ購入していません。もう一度「戻る」を押すと、選んだ物を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.cart={};closeSheet()};
+    return;
   }else if(k==='les'){
     body=`<div class="sec"><h4>習い事（あと${s.fam.slots-s.lessons.length}枠・費用は親もち）</h4><div class="lessons">${LESSONS.map(L=>`<button class="lchip ${s.lessons.includes(L.id)?'on':''}" data-l="${L.id}">${L.name}</button>`).join('')}</div>
      <p class="note" style="margin:0">選んだ習い事が「がんばる」メニューに加わる。合わない習い事はつらいので、やめてもいい。15歳まで通える。</p></div>`;
     sh.innerHTML=head('習い事')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn ok" id="shclose">${s.lessons.length?'これで決定':'習い事はしない'}</button></div>`;
-    sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(i>=0)s.lessons.splice(i,1);else if(s.lessons.length<s.fam.slots)s.lessons.push(id);const fl=s.freeLeft;newTurn();s.freeLeft=fl;renderSheet()});
+    sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(i>=0)s.lessons.splice(i,1);else if(s.lessons.length<s.fam.slots)s.lessons.push(id);newTurn();renderSheet()});
   }else if(k==='inv'){
     const D=UI.idraft||(UI.idraft={stock:0,fund:0,bond:0}),dsum=D.stock+D.fund+D.bond,cashAfter=s.money-dsum;if(UI.akDraft==null)UI.akDraft=s.autoKeep;const akD=UI.akDraft,dirty=Object.values(D).some(v=>v)||akD!==s.autoKeep;
     const now={cash:Math.max(0,s.money),stock:s.inv.stock,fund:s.inv.fund,bond:s.inv.bond,prop:propTotal()},aft={cash:Math.max(0,cashAfter),stock:s.inv.stock+D.stock,fund:s.inv.fund+D.fund,bond:s.inv.bond+D.bond,prop:propTotal()};
