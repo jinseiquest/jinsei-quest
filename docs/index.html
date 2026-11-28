@@ -679,7 +679,7 @@ const PEOPLE={
  hinata:{name:'ひなた',role:'幼なじみ',col:'#F08A3C',ages:[6,32],tags:['people','sports','play','hobby']},
  oomori:{name:'大森先生',role:'担任の先生',col:'#4E9A5A',ages:[6,18],tags:['study','art','lesson']},
  ren:{name:'蓮',role:'ライバル',col:'#2F6FD0',ages:[10,24],tags:['study','club','sports','gym']},
- chihiro:{name:'千尋',role:'気になる人',col:'#E2577F',ages:[13,28],tags:['people','club','play','hobby'],love:1},
+ chihiro:{name:'千尋',role:'気になる人',col:'#E2577F',ages:[13,42],tags:['people','club','play','hobby'],love:1},
  kiryu:{name:'桐生さん',role:'職場の先輩',col:'#6E6A60',ages:[22,52],tags:['work','study'],cond:()=>s.job&&!s.job.dream&&s.job.id!=='freeter'&&!s.retired},
  aoi:{name:'葵',role:'趣味仲間',col:'#7B5BC2',ages:[24,46],tags:['hobby','gym','people','play'],love:1},
  gen:{name:'源さん',role:'近所の名人',col:'#4C6E8A',ages:[55,99],tags:['walk','hobby','community']},
@@ -1061,7 +1061,7 @@ function newTurn(){
       if(!active(id))continue;
       if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
       if(s.partner&&s.partner.id===id)continue;
-      if(rnd()>.55)continue;
+      if(rnd()>(PEOPLE[id].love&&!s.partner?.72:.55))continue;
       const cand=opts.filter(o=>PEOPLE[id].tags.includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest);
       if(cand.length)pick(cand).ch=id;
     }
@@ -1514,7 +1514,7 @@ function eventLines(e){
   return L;
 }
 function charEventLines(id){
-  const st=s.cs[id];if(st.step>=3||st.ev<[30,60,90][st.step])return null;
+  const st=s.cs[id];if(st.step>=3||st.ev<[30,60,90][st.step]||(st.loveWait&&s.age<st.loveWait))return null;
   const E=CEV[id][st.step];st.step++;dexAdd('events','c_'+id+'_'+st.step,`${PEOPLE[id].name}イベント${st.step}`);
   const L=[{banner:`${PEOPLE[id].name}イベント`,who:id}];
   if(E.love)return L.concat(loveLines(id));
@@ -1527,11 +1527,13 @@ function charEventLines(id){
 }
 function loveLines(id){
   const D=LOVE[id],st=s.cs[id];
-  if(s.partner)return D.friend.concat([{fn:()=>{cur().h+=1}},{flush:1}]);
+  if(s.partner&&s.partner.st===2){st.step--;st.loveWait=s.age+4;return D.friend.concat([{fn:()=>{cur().h+=1}},{flush:1}])}   // 結婚中は告白イベントを使わずに取っておく
+  const tryLove=(c,sw)=>{if(rnd()<.55+s.stats.social/200+st.ev/400+((has('charm')?.15:0)+(has('g_charisma')?.15:0))){if(sw){const P=s.partner;if(P.id&&s.cs[P.id])s.cs[P.id].gone=true;else if(P.id)(s.exPartners=s.exPartners||[]).push(P.id);hl(`${P.name}と別れた`)}s.partner={id,name:PEOPLE[id].name,st:1,since:s.age};c.h+=3;yaruki(2);hl(`${PEOPLE[id].name}と付き合い始めた`);return D.yes}c.h-=2;yaruki(-2);st.fail=(st.fail||0)+1;if(st.fail>=2){st.gone=true;return D.no}st.step--;st.loveWait=s.age+3;return[[id,'worried','……ごめんね。今は、まだ答えられない'],['me','s','……そっか'],['sys','','まだ脈はありそうだ。時間をおいて、また気持ちを伝えるチャンスがあるかもしれない']]};
+  if(s.partner)return D.pre.concat([{choice:[
+    {label:'好きだ、と伝える',sub:`${s.partner.name}とは別れることになる`,run(c){return tryLove(c,true)}},
+    {label:'今の恋人を大切にする',run(c){c.h+=.5;return D.friend}}]},{flush:1}]);
   return D.pre.concat([{choice:[
-    {label:'好きだ、と伝える',sub:'社交と評価が高いほど成功しやすい',run(c){
-      if(rnd()<.45+s.stats.social/200+st.ev/400+((has('charm')?.15:0)+(has('g_charisma')?.15:0))){s.partner={id,name:PEOPLE[id].name,st:1};c.h+=3;yaruki(2);hl(`${PEOPLE[id].name}と付き合い始めた`);return D.yes}
-      c.h-=2;yaruki(-2);st.gone=true;return D.no}},
+    {label:'好きだ、と伝える',sub:'社交と評価が高いほど成功しやすい',run(c){return tryLove(c,false)}},
     {label:'今の関係を大切にする',run(c){c.h+=.5;return D.keep}}]},{flush:1}]);
 }
 
@@ -1860,7 +1862,7 @@ function transitions(pending,mk,pa){
   L.push(...marketLines(mk));
   if(first&&a===13)L.push(['sys','','― 中高生編 ―'],{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
-  if(first&&a===15)L.push({bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',val:()=>s.stats.mind,need:55,
+  if(hit(x=>x===16))L.push({bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',val:()=>s.stats.mind,need:55,
     ok(c){s.flags.topSchool=1;c.h+=2;yaruki(2);hl('進学校に合格')},ng(c){c.h-=1;yaruki(-1)},
     okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね']],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ']]}});
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
