@@ -2386,7 +2386,9 @@ async function cloudInit(){
   }catch(e){CLOUD.db=null}
 }
 function updCloudNote(){const n=$('cloudnote');if(n)n.textContent=cloudNoteText()}
-const cloudNoteText=()=>CLOUD.db?'記録はクラウドに保存されています（ほかの端末でも続きから遊べます）':CLOUD.state==='readonly'?'この端末にだけ保存されます（閲覧のみのため、クラウドには保存できません）':'この端末にだけ保存されます（Claudeにログインすると、クラウドにも保存されます）';
+/* 自分のサイト（Claude の外）ではクラウド保存がないので、注意書きは出さない */
+const onClaude=/claude\.(ai|site)|claudeusercontent/.test(location.hostname);
+const cloudNoteText=()=>!onClaude&&!CLOUD.db?'':CLOUD.db?'記録はクラウドに保存されています（ほかの端末でも続きから遊べます）':CLOUD.state==='readonly'?'この端末にだけ保存されます（閲覧のみのため、クラウドには保存できません）':'この端末にだけ保存されます（Claudeにログインすると、クラウドにも保存されます）';
 function save(){const d={v:1,s,carry,ts:Date.now()};try{localStorage.setItem('shiawase-save',JSON.stringify(d))}catch(e){}cloudPut('save',d)}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem('shiawase-save')||'null');return d&&d.v===1&&d.s&&!d.s.dead?d:null}catch(e){return null}}
 function clearSave(){try{localStorage.removeItem('shiawase-save')}catch(e){}cloudPut('save',{cleared:true,ts:Date.now()})}
