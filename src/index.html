@@ -633,7 +633,17 @@ function breakupLines(i){
       {label:'払わない',sub:`${wife}にバラされるかも`,run(c){if(rnd()<.55){s.pendingScandal=1;stress(8);return[[id,'angry',`……そう。だったら${wife}に全部話すから`],['sys','','関係はこじれたまま……。近いうちに、パートナーに知られてしまいそうだ']]}rm();return[[id,'sad','……わかった。もう、いい'],['sys','','なんとか関係を終わらせた']]}},
       {label:'やっぱり別れない',run(){return[[id,'embarrassed','……うん。それでいいの']]}}]}];
 }
-function affairRisk(){const n=(s.lovers||[]).length;if(!n||!s.partner)return 0;return clamp(.16+.1*(n-1)+(s.partner.st===2?.08:0)+(s.flags.riskUp?.1:0)-(s.stats.mind>=70?.05:0),0,.8)}
+/* 配偶者の性格（結婚して1年ほどで分かる）。社交と感性が高いほど「人を見る目」があり、いい相手に当たりやすい */
+const SP_TRAITS={saver:{n:'倹約家',good:1,d:'家計を守ってくれる（配偶者の生活費が少ない・浪費しない）'},supporter:{n:'支え上手',good:1,d:'ストレスがたまりにくい・絆が下がりにくい'},cheerful:{n:'ムードメーカー',good:1,d:'毎年しあわせ↑'},
+  spender:{n:'浪費家',d:'配偶者の生活費が多い・絆が下がると使い込みやすい'},jealous:{n:'嫉妬深い',d:'浮気がバレやすい'},moody:{n:'気分屋',d:'絆が下がりやすい・絆が下がると浮気しやすい'}};
+const spT=()=>s.partner&&s.partner.st===2&&s.partner.trait||null;
+function rollTrait(){const pg=clamp(.5+(s.stats.social+s.stats.sense-100)/400+(has('charm')?.05:0),.3,.85);const good=Object.keys(SP_TRAITS).filter(k=>SP_TRAITS[k].good),bad=Object.keys(SP_TRAITS).filter(k=>!SP_TRAITS[k].good);return pick(rnd()<pg?good:bad)}
+/* 配偶者が出ていく（相手の有責）。財産分与で現金の一部を渡すが、慰謝料を受け取る。親権は話し合いしだい */
+function spouseLeft(c,share,isha,keepKids){const P=s.partner;if(P.id&&s.cs[P.id])s.cs[P.id].gone=true;else if(P.id)(s.exPartners=s.exPartners||[]).push(P.id);
+  const bun=Math.max(0,Math.round(s.money*share));s.money+=isha-bun;const k=s.kids.filter(b=>s.age-b<22).length;if(k&&!keepKids){s.flags.custodyLost=1;s.childSupport=k*60}
+  s.partner=null;s.bond=0;c.h-=4;yaruki(-2);stress(20);hl(`${P.name}が出ていき、離婚した`);
+  return`財産分与 -${fmtMoney(bun)}・慰謝料 +${fmtMoney(isha)}${k?(keepKids?'。子どもは自分が引き取った':`。子どもの親権は相手に（養育費 年${fmtMoney(k*60)}）`):''}`}
+function affairRisk(){const n=(s.lovers||[]).length;if(!n||!s.partner)return 0;return clamp(.16+.1*(n-1)+(s.partner.st===2?.08:0)+(s.flags.riskUp?.1:0)-(s.stats.mind>=70?.05:0)+(spT()==='jealous'?.1:0),0,.8)}
 function affairYear(c){
   if(!(s.lovers||[]).length)return;
   if(!s.partner){c.logs.push('本命がいなくなり、こっそりの関係は普通の交際になった');const L0=s.lovers.shift();s.partner={id:L0.id,name:L0.name,st:1,since:s.age};return}
@@ -1488,6 +1498,23 @@ const EVENTS=[
    {label:'行こう！',sub:'-50万・絆+20',run(c){s.money-=50;s.bond=clamp(s.bond+(20),0,100);c.h+=3;return[['nar','','久しぶりのふたり旅。若いころの話で盛り上がった。'],...(s.partner&&s.partner.id?[[s.partner.id,'happy','ふふ、来てよかったね']]:[])]}},
    {label:'また今度',run(c){s.bond=clamp(s.bond-(5),0,100);return[]}}]},
  /* 大人になってからの仲間イベント（仲良くなった相手と、30代以降に起きる） */
+ /* 配偶者リスク：絆が下がると起きる。気づけるか・うまく対処できるかは能力しだい */
+ {id:'sp_spend',w:()=>{const T=spT();if(!s.partner||s.partner.st!==2||s.bond>=45||T==='saver'||(s.flags.sepWallet&&s.age-s.flags.sepWallet<6))return 0;return (45-s.bond)/30*(T==='spender'?2:1)},cond:()=>s.age>=25&&s.age-(s.flags.spAt||-9)>=4,
+   lines:()=>{const P=s.partner,sp=(e,x)=>P.id?[P.id,e,x]:['nar','',`${P.name}「${x}」`];s.flags.spAt=s.age;const no=rnd()<.3+s.stats.mind/250;s.flags.spNo=no?1:0;
+     const v=no?Math.round(clamp(assets()*.02,30,300)/10)*10:Math.round(clamp(assets()*.12,100,3000)/10)*10;s.flags.spLoss=v;payOut(v);
+     return[{bg:'home'},['nar','','カードの明細に、見覚えのない高額な買い物が並んでいた。'],...(no?[['me','worried','（家計簿をつけていたおかげで、早めに気づけた……）'],['sys','',`使い込みは${fmtMoney(v)}ですんだ（知力が高いほど早く気づける）`]]:[['me','surprised','な、なんだこれ……！？'],['sys','',`気づいたときには、${fmtMoney(v)}も使い込まれていた……`]]),sp('worried','ご、ごめん……さみしくて、つい買い物で気をまぎらわせてたの')]},
+   choices:()=>[{label:'じっくり話し合う',sub:'社交が高いほどうまくいく',run(c){if(rnd()<.35+s.stats.social/200){s.bond=clamp(s.bond+12,0,100);c.h+=1;return[['nar','','夜おそくまで話し合った。さみしい思いをさせていたことに、やっと気づけた。'],['sys','','家族の絆 +12']]}s.bond=clamp(s.bond-5,0,100);c.h-=1;return[['nar','','話し合いは、言い合いになってしまった……'],['sys','','家族の絆 -5']]}},
+     {label:'家計を別々にする',sub:'しばらく使い込まれない・絆↓',run(c){s.flags.sepWallet=s.age;s.bond=clamp(s.bond-8,0,100);return[['sys','','財布を分けることにした。お金は守れるが、心の距離は少し離れた（絆 -8）']]}},
+     {label:'強く責める',run(c){s.bond=clamp(s.bond-15,0,100);stress(-3);return[['sys','','言いたいことは言ったが、家の空気は冷えきった（絆 -15）']]}}]},
+ {id:'sp_cheat',w:()=>{const T=spT();if(!s.partner||s.partner.st!==2||s.bond>=30)return 0;return (30-s.bond)/20*(T==='moody'?1.6:T==='supporter'?.4:1)},cond:()=>s.age>=28&&s.age<=70&&s.age-(s.flags.scAt||-9)>=5,
+   lines:()=>{const P=s.partner;s.flags.scAt=s.age;const no=rnd()<.25+s.stats.sense/200;s.flags.scNo=no?1:0;
+     return no?[{bg:'home'},['nar','',`最近、${P.name}の帰りが遅い。スマホを伏せて置くようになった。`],['me','worried','（……まさか）'],['sys','','早めに異変に気づけた（感性が高いほど気づきやすい）'],...(P.id?[[P.id,'worried','……なに？ じっと見て']]:[])]
+       :[{bg:'home'},['nar','',`ある日帰宅すると、${P.name}の荷物がなくなっていた。テーブルの上に、置き手紙が一枚。`],['nar','','「好きな人ができました。ごめんなさい」'],['me','surprised','うそ……だろ……']]},
+   choices:()=>s.flags.scNo?[
+     {label:'正面から向き合う',sub:'社交と、いまの絆しだい',run(c){if(rnd()<.3+s.stats.social/200+s.bond/150){s.bond=clamp(s.bond+15,0,100);c.h-=1;hl('夫婦の危機を乗り越えた');return[...(s.partner.id?[[s.partner.id,'sad','……ごめんなさい。もう一度、ちゃんとやり直したい']]:[]),['sys','','傷は残ったが、もう一度やり直すことにした（絆 +15）']]}const m=spouseLeft(c,.3,200,rnd()<.5);return[...(s.partner?[]:[]),['nar','','話し合いは平行線のまま、別れることになった。'],['sys','',m]]}},
+     {label:'離婚を切り出す',sub:'慰謝料は受け取れる',run(c){const m=spouseLeft(c,.3,300,rnd()<.6+s.stats.social/400);return[['nar','','もう、元には戻れないと思った。'],['sys','',m]]}},
+     {label:'見なかったことにする',sub:'ストレス↑',run(c){stress(15);s.bond=clamp(s.bond-5,0,100);return[['me','sad','（……今は、まだ）'],['sys','','何も言えなかった。心にもやもやが残る（ストレス +15）']]}}]
+     :[{label:'受け入れるしかない',run(c){const m=spouseLeft(c,.5,200,rnd()<.4+s.stats.social/400);return[['sys','',m],['me','sad','……どこで間違えたんだろう']]}}]},
  {id:'late_hinata1',once:1,w:()=>lateOK('hinata',34)?.9:0,cond:()=>lateOK('hinata',34),lines:()=>[{bg:'town'},['nar','','ひなたから「見せたいものがある」と呼び出された。'],['hinata','happy','じゃーん！ ついに自分のお店、持っちゃった！'],['me','surprised','えっ、ほんとに！？ すごいじゃないか！'],['hinata','embarrassed','へへ……子どものころからの夢だったんだ']],
    choices:[{label:'開店祝いを贈る',sub:'-10万・しあわせ↑',run(c){s.money-=10;c.h+=2;s.cs.hinata.ev=Math.min(100,s.cs.hinata.ev+10);return[['hinata','happy','わあ、ありがとう！ 一生の宝物にする！']]}},
      {label:'常連になるって約束する',run(c){c.h+=1.5;stress(-5);return[['hinata','happy','約束だよ！ {n}の席、いつでも空けとくから']]}}]},
@@ -1740,6 +1767,7 @@ function turnH(c){
   h+=rel;
   if(s.age>=18&&!s.retired&&s.edu!=='univ_in'&&s.edu!=='ronin'&&s.job){h+=jobFit()*.7;if(c.hit)h+=1.5;if(s.job.id==='freeter')h-=.4}
   if(s.retired)h+=.3;
+  if(spT()==='cheerful')h+=.4;
   if(s.age>=18&&s.edu!=='univ_in')h+=areaFun();
   if(s.flags.house)h+=({city:1.2,sub:1.1,local:1,rural:.9})[s.homeType]||1;if(s.flags.car)h+=.3;if(s.flags.luxcar)h+=.5;if(s.flags.villa)h+=1.2;if(s.flags.tower)h+=1.5;
   h+=c.h;
@@ -1876,6 +1904,7 @@ function stressYear(c){
   if(s.retired)d-=4;
   if(s.edu==='ronin')d+=6;
   if(s.partner&&s.partner.st===2&&s.bond>=50)d-=2;
+  if(spT()==='supporter')d-=2;
   if(s.flags.pet)d-=2;
   if(s.money<0)d+=4;if(loanTotal()>estIncome()*5&&s.age>=25)d+=2;
   if(s.ill)d+=3;if(s.chronic)d+=2;
@@ -1920,7 +1949,8 @@ function yearlyTick(c){
       else if(I.treated>0){s.health-=2;I.untreated=0;c.logs.push(`${I.name}の治療中。通院を続けていて、少しずつ良くなっている`)}
       else{s.health-=7;I.untreated=1;c.logs.push(`通院していないせいか、${I.name}が悪化している……（健康 -7）。「病院」で治療しよう`);yaruki(-1)}
       if(s.ill&&!c.firstYear)s.ill.treated=0}
-    if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+freePerYear()/30;if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;s.bond=clamp(s.bond+bd,0,100);if(s.bond<25&&rnd()<.3)c.logs.push('家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
+    if(s.partner&&s.partner.st===2&&!s.partner.trait&&s.age-(s.partner.marriedAt??s.age-1)>=1){const k=rollTrait(),T0=SP_TRAITS[k];s.partner.trait=k;c.logs.push(`結婚して分かった：${s.partner.name}は「${T0.n}」だった。${T0.d}`);if(T0.good)c.h+=1;else c.h-=.5}
+    if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+freePerYear()/30+(spT()==='supporter'?1:spT()==='moody'?-1.5:0);if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;s.bond=clamp(s.bond+bd,0,100);if(s.bond<25&&rnd()<.3)c.logs.push('家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
     borrowDeficit(c);
     if(s.money<-3000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
     {const can=ITEMS.filter(it=>it.once&&!s.flags['own_'+it.id]&&!s.flags['rem_'+it.id]&&priceOf(it)>=300&&s.age>=(it.minAge||0)&&s.money>=priceOf(it));
@@ -2093,7 +2123,7 @@ function costRows(){
   if(s.age<18)return[];const P=[];
   P.push(['生活費（食費・光熱費など）',s.edu==='univ_in'?100:s.edu==='ronin'?0:130]);
   const rt=rentTier();if(rt)P.push([`家賃（${RENT[rt].n}・月${AREAS[areaOf()].rent[rt-1]}万円）`,rentYear(rt),1]);
-  if(s.partner&&s.partner.st===2)P.push(['配偶者の分',70]);
+  if(s.partner&&s.partner.st===2)P.push([`配偶者の分${spT()==='saver'?'（倹約家）':spT()==='spender'?'（浪費家）':''}`,spT()==='saver'?50:spT()==='spender'?120:70]);
   if(kidsCost())P.push(['子育て',kidsCost()]);
   if((s.lovers||[]).length)P.push(['浮気相手との交際費',(s.lovers||[]).length*60]);
   if(regionOf().car&&s.edu!=='univ_in'&&!s.flags.car&&!s.flags.luxcar)P.push(['車の維持費（田舎は車が必須）',regionOf().car,1]);
@@ -2861,7 +2891,7 @@ function renderSheet(){
     const Y=s.lastYear,ills=s.ill?`<div class="illbox"><b>${s.ill.name}で治療中</b>（${s.age-s.ill.since}年目）<br>${s.ill.untreated?'最近通院していないため、悪化している。「病院」で通院しよう。':'通院を続けると治りやすい。治るまで毎年健康が少し下がる。'}</div>`:'';
     const hc=s.health>=80?'元気いっぱい':s.health>=60?'まずまず健康':s.health>=40?'少し不調。無理は禁物':s.health>=20?'かなり弱っている。休養と通院を':'危険な状態。すぐに休もう';
     const rel=[];for(const[i,l]of(s.lovers||[]).entries())rel.push(`<div class="rl aff"><span class="hd">${portrait(l.id,'embarrassed',1)}</span><b>${esc(l.name)}</b><small>こっそり交際中（${s.age-l.since}年）<button class="mini sub" data-endaff="${i}">関係を終わらせる</button></small></div>`);
-    if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${s.partner.st===2?'配偶者':'恋人'}・絆 ${Math.round(s.bond)}</small></div>`);
+    if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${s.partner.st===2?'配偶者':'恋人'}${spT()?`（${SP_TRAITS[spT()].n}）`:''}・絆 ${Math.round(s.bond)}</small></div>`);
     if(s.kids.length)rel.push(`<div class="rl"><span class="hd"><i class="ph">子</i></span><b>子ども ${s.kids.length}人</b><small>${s.kids.map(b=>{const k=s.age-b,st=kidStage(k);return`${k}歳${st?`（${st[1]}・年${st[2]}万）`:'（独立）'}`}).join('<br>')}</small></div>`);
     if(!s.flags.momGone)rel.push(`<div class="rl"><span class="hd">${portrait('mom','happy',1)}</span><b>母さん</b><small>${s.warm.name}</small></div>`);
     for(const id of NAKAMA.filter(x=>s.cs[x].met&&!(s.partner&&s.partner.id===x))){const c=s.cs[id],h=Math.round(c.ev/20);rel.push(`<div class="rl"><span class="hd">${portrait(id,'happy',1)}</span><b>${PEOPLE[id].name}</b><small class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></small></div>`)}
