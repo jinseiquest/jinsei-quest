@@ -411,11 +411,12 @@ button{font:inherit;color:inherit}
    新しいサイトでは、URLの #migrate= に入ったデータを取り込む（ブラウザのデータはサイトごとに別なので）。
 ================================================================= */
 const MIGRATE_TO='';   // 新しいサイトのURL（例 https://jinsei-quest.pages.dev/）。空なら引っ越し画面は出さない
-const MIG_KEYS=['shiawase-save','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound'];
+const MIG_KEYS=['shiawase-save','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound','jq-friends'];
 const MIG={
   b64(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
   unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u},
-  async pack(){const d={};for(const k of MIG_KEYS){try{const v=localStorage.getItem(k);if(v!=null)d[k]=v}catch(e){}}
+  async pack(){const d={};for(const k of MIG_KEYS){try{const v=localStorage.getItem(k);if(v!=null)d[k]=v}catch(e){}}return MIG.enc(d)},
+  async enc(d){
     const u=new TextEncoder().encode(JSON.stringify(d));
     if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return'z'+MIG.b64(z)}catch(e){}}
     return'p'+MIG.b64(u)},
@@ -424,6 +425,14 @@ const MIG={
 };
 (function(){
   const run=()=>{
+    /* 友だちから届いた人生の記録（#rec=） */
+    if(location.hash.startsWith('#rec=')){const s=location.hash.slice(5);history.replaceState(null,'',location.pathname+location.search);
+      MIG.unpack(s).then(r=>{if(!r||!r.name||r.score==null)throw 0;let L=[];try{L=JSON.parse(localStorage.getItem('jq-friends')||'[]')}catch(e){}
+        const key=x=>x.date+'|'+x.name+'|'+x.score;L=L.filter(x=>key(x)!==key(r));r.recvAt=Date.now();L.unshift(r);try{localStorage.setItem('jq-friends',JSON.stringify(L.slice(0,60)))}catch(e){}
+        const e0=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+        const b=MIG.box(`<b style="font-size:18px">友だちの人生の記録が届きました</b><span><b>${e0(r.name)}</b>（享年${e0(r.age)}・${e0(r.job||'—')}）<br>しあわせ ${Number(r.score).toLocaleString()}pt</span><button style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">アルバムで見る</button><a href="#" style="color:#7A6E66;font-size:13px">あとで見る</a>`);
+        b.querySelector('button').onclick=()=>{b.remove();if(window.openFriendAlbum)window.openFriendAlbum()};b.querySelector('a').onclick=ev=>{ev.preventDefault();b.remove()}}).catch(()=>{alert('記録を読み込めませんでした。リンクが途中で切れていないか確認してください。')});
+      return}
     /* 新しいサイト：引っ越しデータを受け取る */
     if(location.hash.startsWith('#migrate=')){const s=location.hash.slice(9);history.replaceState(null,'',location.pathname+location.search);
       MIG.unpack(s).then(d=>{let has=false;try{has=!!(localStorage.getItem('shiawase-save')||localStorage.getItem('shiawase-album'))}catch(e){}
@@ -1129,6 +1138,14 @@ function gainOf(o,withChar){
 /* 七瀬さんがアドバイスできるか（亡くなった・疎遠になったあとは出てこない） */
 /* 長いあいだ会っていない昔の仲間（結婚相手・恋人・亡くなった人・縁が切れた人は除く） */
 /* 大人になってからの仲間イベントの条件 */
+/* 独身に戻ったあと（離婚・死別・別れ）、まだ付き合ったことのない女性キャラと恋人になれる */
+const SL_LINES={
+ hinata:()=>[{bg:'city_night'},['nar','','ひなたと、久しぶりにふたりで飲みに行った。'],['hinata','worried','ねえ{n}。……ひとりになって、さみしくない？'],['hinata','embarrassed','あたしさ、ずっと言えなかったことがあるんだ。……{n}のこと、ずっと好きだったよ']],
+ chihiro:()=>[{bg:'city_night'},['nar','','同窓会の帰り道、千尋と並んで歩いた。'],['chihiro','normal','{n}くん、いまはひとりなんだってね'],['chihiro','embarrassed','……わたしもなの。だから、ってわけじゃないけど……もう少し、一緒にいたいな']],
+ aoi:()=>[{bg:'cafe'},['aoi','thinking','{n}、最近ちゃんとごはん食べてる？'],['aoi','embarrassed','……よかったら、これからはわたしが一緒に食べてあげてもいいよ。毎日でも']],
+ nanase:()=>[{bg:'cafe'},['nanase','normal','{n}くん、ひとりの暮らしには慣れた？'],['nanase','embarrassed','わたしね……人生の後半の計画を、あなたと一緒に立ててみたいの']]};
+const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!c||!c.met||c.gone||c.dead||c.ev<60)return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
+  if(s.age-(s.flags['sl_'+id]??-99)<6)return false;if(id==='hinata')return!!s.flags.ev_hinata_love||s.age>34;if(LOVE[id])return c.step>=3;return true});
 const lateOK=(id,a,st=3)=>{const c=s.cs[id];return!!(c&&c.met&&!c.gone&&!c.dead&&c.step>=st&&s.age>=a&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id))};
 const oldFriends=()=>NAKAMA.filter(id=>{const c=s.cs[id];return c&&c.met&&!c.gone&&!c.dead&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id)&&s.age-(c.seen||0)>=15});
 const nanaseOK=()=>{const c=s.cs.nanase;return!!(c&&c.met&&!c.gone&&!c.dead)};
@@ -1311,8 +1328,8 @@ const EVENTS=[
  {id:'omiai',w:.7,cond:()=>!s.partner&&s.age>=28&&s.age<=55,lines:()=>[...(!s.flags.momGone?[['mom','worried','ねえ{n}、知り合いからお見合いの話があるんだけど……会ってみない？']]:[['nar','','知人から、お見合いの話が持ち込まれた。']])],choices:[
    {label:'会ってみる',sub:'うまくいけば交際へ',run(c){const mb=pickMob(),nm=MOBS[mb].name;if(rnd()<.5+s.stats.social/300){s.partner=mobPartner(mb);c.h+=2;hl(`お見合いで${nm}さんと出会った`);return[['nar','',`${nm}さんは、穏やかで笑顔のすてきな人だった。`],['sys','',`${nm}さんと付き合うことになった！`]]}return[['nar','','とても良い人だったけれど、ご縁はなかった。'],['me','normal','……まあ、こういうこともあるさ']]}},
    {label:'今はいいかな',run(c){return!s.flags.momGone?[['mom','sad','そう……あなたの人生だものね']]:[]}}]},
- {id:'proposal',w:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=50,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
-   {label:'プロポーズする',run(c){s.partner.st=2;s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);cutin('結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=pick([0,150,250,350,500]);c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した`);
+ {id:'proposal',w:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
+   {label:'プロポーズする',run(c){s.partner.st=2;s.flags.wasMarried=1;s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);cutin('結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=pick([0,150,250,350,500]);c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した`);
      return s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします'],{bg:'wedding'},['nar','','そして、春の日。二人は家族や友人に囲まれて式を挙げた。']]:[{bg:'wedding'},['nar','','二人は結婚した。']]}},
    {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
  {id:'baby',w:1.6,cond:()=>s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4,lines:()=>s.partner.id?[[s.partner.id,'n','ねえ{n}。……子どものこと、どう思う？']]:[['nar','','パートナーと子どもについて話し合った。']],choices:[
@@ -1515,6 +1532,10 @@ const EVENTS=[
      {label:'離婚を切り出す',sub:'慰謝料は受け取れる',run(c){const m=spouseLeft(c,.3,300,rnd()<.6+s.stats.social/400);return[['nar','','もう、元には戻れないと思った。'],['sys','',m]]}},
      {label:'見なかったことにする',sub:'ストレス↑',run(c){stress(15);s.bond=clamp(s.bond-5,0,100);return[['me','sad','（……今は、まだ）'],['sys','','何も言えなかった。心にもやもやが残る（ストレス +15）']]}}]
      :[{label:'受け入れるしかない',run(c){const m=spouseLeft(c,.5,200,rnd()<.4+s.stats.social/400);return[['sys','',m],['me','sad','……どこで間違えたんだろう']]}}]},
+ {id:'second_love',w:()=>secondLove().length?1:0,cond:()=>secondLove().length>0,lines:()=>{const id=pick(secondLove());s.flags.slId=id;s.flags['sl_'+id]=s.age;return SL_LINES[id]()},
+   choices:()=>{const id=s.flags.slId,st=s.cs[id];return[{label:'気持ちを伝える',sub:'社交と、これまでの仲のよさしだい',run(c){if(rnd()<.45+s.stats.social/200+st.ev/400+(has('charm')?.12:0)+(has('g_charisma')?.15:0)){s.partner={id,name:PEOPLE[id].name,st:1,since:s.age};c.h+=3;yaruki(2);hl(`${PEOPLE[id].name}と付き合い始めた（第二の人生）`);return[[id,'happy',pick(['……うん。これからは、となりにいさせて','やっと言ってくれた。……ずっと待ってたのかも'])],...coupleLines(id)]}
+       c.h-=1;return[[id,'sad','……ごめんね。いまの関係のままが、いちばん心地いいの'],['me','s','……そっか。ありがとう'],['sys','','また何年かたてば、気持ちが変わることもあるかもしれない']]}},
+     {label:'今は友だちのままでいい',run(c){c.h+=.5;return[[id,'happy','うん。……いつでも話、聞くからね']]}}]}},
  {id:'late_hinata1',once:1,w:()=>lateOK('hinata',34)?.9:0,cond:()=>lateOK('hinata',34),lines:()=>[{bg:'town'},['nar','','ひなたから「見せたいものがある」と呼び出された。'],['hinata','happy','じゃーん！ ついに自分のお店、持っちゃった！'],['me','surprised','えっ、ほんとに！？ すごいじゃないか！'],['hinata','embarrassed','へへ……子どものころからの夢だったんだ']],
    choices:[{label:'開店祝いを贈る',sub:'-10万・しあわせ↑',run(c){s.money-=10;c.h+=2;s.cs.hinata.ev=Math.min(100,s.cs.hinata.ev+10);return[['hinata','happy','わあ、ありがとう！ 一生の宝物にする！']]}},
      {label:'常連になるって約束する',run(c){c.h+=1.5;stress(-5);return[['hinata','happy','約束だよ！ {n}の席、いつでも空けとくから']]}}]},
@@ -2277,7 +2298,7 @@ function yearSummary(mk){
   else L=['happy',`資産運用で ${fmtMoney(Math.round(g))} 増えた！ お金がお金を生んでいる`];
   return[['me',L[0],L[1]]];
 }
-function migrate(){if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
+function migrate(){if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
 function toHome(){newTurn();save();renderAll();
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -2361,16 +2382,23 @@ function saveAlbum(){
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),hl:s.highlights.slice(-14),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name)};
   const A=loadAlbum();A.push(r);A.sort((a,b)=>b.score-a.score);try{localStorage.setItem('shiawase-album',JSON.stringify(A.slice(0,60)))}catch(e){}cloudPut('album',{list:A.slice(0,60)})
 }
+function loadFriends(){try{return JSON.parse(localStorage.getItem('jq-friends')||'[]')}catch(e){return[]}}
+window.openFriendAlbum=()=>{UI.albTab='friends';openSheet('album')};
 function albumHTML(){
-  const A=loadAlbum();
-  if(!A.length)return'<p class="note" style="margin:0">まだ記録がありません。人生を最後まで生きると、その人がここに残ります。</p>';
-  return A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><span class="ainfo"><b>${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${RTITLE[r.rank]}</span></span><span class="ar"><span class="ltr l${r.rank}">${r.rank}</span><em>${r.score.toLocaleString()}pt</em></span></summary>
+  const fr=UI.albTab==='friends',A=fr?loadFriends():loadAlbum();
+  const tabs=`<div class="lessons albtabs"><button class="lchip ${fr?'':'on'}" data-albtab="mine">自分の人生</button><button class="lchip ${fr?'on':''}" data-albtab="friends">友だちの人生${loadFriends().length?`（${loadFriends().length}）`:''}</button></div>`;
+  if(!A.length)return tabs+(fr?'<p class="note" style="margin:0">まだ友だちの記録はありません。友だちのアルバムで「友だちに送る」を押してもらい、届いたリンクを開くと、ここに追加されます。</p>':'<p class="note" style="margin:0">まだ記録がありません。人生を最後まで生きると、その人がここに残ります。</p>');
+  return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）</p>':'<p class="note" style="margin:0">記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><span class="ainfo"><b>${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${RTITLE[r.rank]}</span></span><span class="ar"><span class="ltr l${r.rank}">${r.rank}</span><em>${r.score.toLocaleString()}pt</em></span></summary>
     <div class="adet"><div class="astat">${Object.keys(STAT).map(k=>`<span>${STAT[k]} <b class="ltr l${letter(r.stats[k])}">${letter(r.stats[k])}</b></span>`).join('')}</div>
     <div class="sks">${r.skills.map(x=>`<span class="sk">${x}</span>`).join('')||'<span class="note">特殊能力なし</span>'}</div>
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
-    <div class="tl">${r.hl.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div></div></details>`).join('');
+    <div class="tl">${r.hl.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
+    <div class="btns" style="justify-content:flex-end">${fr?`<button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
 }
+async function shareRecord(r){const url=location.origin+location.pathname+'#rec='+await MIG.enc(r),text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・しあわせ${r.score.toLocaleString()}pt（${RTITLE[r.rank]}）`;
+  if(navigator.share){try{await navigator.share({title:'じんせいクエスト',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text+'\n'+url);spawnFx({t:'リンクをコピーしました'});se('ok')}catch(e){prompt('このリンクを友だちに送ってください',url)}}
 function fireNeed(){return Math.round(Math.max(150,estCost()-(s.partner&&s.partner.st===2?s.pIncome:0)-propTotal()*.05)*25)}
 function jobMenu(){
   if(s.fire&&sideJob()&&!s.sideJobAsk)return[['me','n','（これからのこと、どうしようか……）'],{choice:[{label:'副業をやめる',sub:`事業収入 年${fmtMoney(sideJob())}がなくなる・自由時間 +12日/年`,run(c){s.sideInc=Math.max(0,(s.sideInc||0)-s.sideJob);s.sideJob=0;c.logs.push('副業をやめた');return[['sys','','副業をやめた。自由時間が年12日増えた']]}},{label:'もう一度働く',run(){s.sideJobAsk=1;const L=jobMenu();s.sideJobAsk=0;return L}},{label:'やっぱりこのまま',run(){return[]}}]},{flush:1}];
@@ -2775,7 +2803,11 @@ function renderSheet(){
     sh.innerHTML=`<div class="shd"><span>図鑑</span></div><div class="sbody"><div class="dtabs">${Object.entries(TABS).map(([k2,[n,tot,got]])=>`<button class="dtab ${k2===tab?'on':''}" data-dt="${k2}">${n}<small>${got}/${tot}</small></button>`).join('')}</div>
       <p class="note" style="margin:0">何度も人生を送るほど、図鑑が埋まっていく。？？？はまだ出会っていないもの。</p><div class="dxl">${list}</div></div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
     sh.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{UI.dexTab=b.dataset.dt;renderSheet()});$('shclose').onclick=closeSheet;return}
-  if(k==='album'){sh.innerHTML=`<div class="shd"><span>人生アルバム</span></div><div class="sbody">${albumHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;$('shclose').onclick=closeSheet;return}
+  if(k==='album'){sh.innerHTML=`<div class="shd"><span>人生アルバム</span></div><div class="sbody">${albumHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;$('shclose').onclick=()=>{UI.albTab=null;closeSheet()};
+    sh.querySelectorAll('[data-albtab]').forEach(b=>b.onclick=()=>{UI.albTab=b.dataset.albtab;renderSheet()});
+    sh.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRecord(loadAlbum()[+b.dataset.share]));
+    sh.querySelectorAll('[data-frdel]').forEach(b=>b.onclick=()=>{if(!confirm('この友だちの記録を消しますか？'))return;const L=loadFriends();L.splice(+b.dataset.frdel,1);try{localStorage.setItem('jq-friends',JSON.stringify(L))}catch(e){}renderSheet()});
+    return}
   const head=t=>`<div class="shd"><span>${t}</span></div>`;
   const foot=k==='result'?'':`<div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
   let body='';
