@@ -420,7 +420,14 @@ const MIG={
     const u=new TextEncoder().encode(JSON.stringify(d));
     if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return'z'+MIG.b64(z)}catch(e){}}
     return'p'+MIG.b64(u)},
-  async unpack(s){const u=MIG.unb64(s.slice(1));const raw=s[0]==='z'?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):u;return JSON.parse(new TextDecoder().decode(raw))},
+  /* 人生の記録をリンク用に小さくする（キー名を省いて配列に） */
+  REC:['name','age','score','rank','cause','job','fam','date','partner','kids','inv','net','cash','invest','debt','stats','skills','talents','chal','birth','titles','found','hl','friends','look'],
+  TALK:['sports','study','music','art','biz','people'],STK:['body','mind','sense','social'],
+  recPack(r){return MIG.REC.map(k=>k==='stats'?MIG.STK.map(x=>(r.stats||{})[x]||0):k==='talents'?MIG.TALK.map(x=>(r.talents||{})[x]||0).join(''):k==='hl'?(r.hl||[]).flatMap(h=>[h.age,h.t]):k==='date'?Math.round((r.date||0)/1000):k==='look'?((r.look||{}).variant||''):k==='found'?MIG.TALK.map(x=>(r.found||[]).includes(x)?1:0).join(''):r[k])},
+  recUnpack(a){const r={};MIG.REC.forEach((k,i)=>{const v=a[i];r[k]=k==='stats'?Object.fromEntries(MIG.STK.map((x,j)=>[x,(v||[])[j]||0])):k==='talents'?Object.fromEntries(MIG.TALK.map((x,j)=>[x,+String(v||'').charAt(j)||0])):k==='hl'?(v||[]).reduce((o,x,j)=>(j%2?o[o.length-1].t=x:o.push({age:x}),o),[]):k==='date'?(v||0)*1000:k==='look'?{variant:v||'me_adult'}:k==='found'?MIG.TALK.filter((x,j)=>String(v||'').charAt(j)==='1'):v});return r},
+  async encRec(r){const u=new TextEncoder().encode(JSON.stringify(MIG.recPack(r)));if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());return'd'+MIG.b64(z)}catch(e){}}return'q'+MIG.b64(u)},
+  async unpack(s){if(s[0]==='d'||s[0]==='q'){const u=MIG.unb64(s.slice(1));const raw=s[0]==='d'?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()):u;return MIG.recUnpack(JSON.parse(new TextDecoder().decode(raw)))}return MIG.unpack0(s)},
+  async unpack0(s){const u=MIG.unb64(s.slice(1));const raw=s[0]==='z'?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):u;return JSON.parse(new TextDecoder().decode(raw))},
   box(html){const d=document.createElement('div');d.id='migbox';d.style.cssText='position:fixed;inset:0;z-index:9999;background:#0F2A2A;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif';d.innerHTML=`<div style="max-width:380px;width:100%;background:#fff;color:#2B2622;border-radius:18px;padding:22px 18px;display:grid;gap:12px;text-align:center;line-height:1.6">${html}</div>`;(document.body||document.documentElement).appendChild(d);return d}
 };
 (function(){
@@ -933,9 +940,9 @@ function variantOf(id){
   return v||(L.find(x=>CHARA_ASSETS[x[1]])||[0,id])[1];
 }
 /* 主人公の年齢に合わせて、まわりの人も年をとる（画像がまだない年代は、いちばん近い年代の絵を使う） */
-const AGE_V={hinata:[[0,'hinata_child'],[13,'hinata_teen'],[23,'hinata_adult'],[45,'hinata_middle'],[65,'hinata_elder']],
-  chihiro:[[0,'chihiro_teen'],[19,'chihiro_adult'],[45,'chihiro_middle'],[65,'chihiro_elder']],
-  ren:[[0,'ren_child'],[13,'ren_teen'],[22,'ren_adult']],
+const AGE_V={hinata:[[0,'hinata_child'],[13,'hinata_teen'],[18,'hinata_adult'],[45,'hinata_middle'],[65,'hinata_elder']],
+  chihiro:[[0,'chihiro_teen'],[18,'chihiro_adult'],[45,'chihiro_middle'],[65,'chihiro_elder']],
+  ren:[[0,'ren_child'],[13,'ren_teen'],[18,'ren_adult']],
   /* TODO(2026-11-30 差し替え予定): 見切れ修正待ちの9枚は、いまは現行ファイルのまま参照している
        chihiro_adult の angry / sad / normal(default)、mob1(美咲) worried、mob3(彩花) embarrassed、
        mob2(由衣) determined / worried、mob4(真央) determined / excited
@@ -1247,8 +1254,8 @@ const CEV={
   {lines:[['oomori','n','{n}くん。君はずいぶん大きくなったね'],['oomori','h','先生から一つだけ。好きなことを大事にしなさい。それが一番の才能だよ'],['me','s','先生……'],['oomori','determined','君の人生は、君のものだ。胸を張って行きなさい']],
    run(c){const u=unexplored().sort((a,b)=>T(b)-T(a))[0];if(u){s.exp[u]=2.5;c.logs.push(`才能判明！「${TAL[u]}」は ${stars(T(u))}`)}c.h+=2;hl('恩師の言葉を胸に刻んだ')}}],
  ren:[
-  {lines:[['ren','determined','{n}！ 次のテスト、点数で勝負だ！'],['me','determined','望むところだ！'],['nar','','結果は、わずか1点差だった。']],
-   choice:[{label:'勝った！ ……1点差で',run(){return[['ren','angry','くそっ……{e:determined}次は負けない！'],['me','h','へへっ、いつでも来い！']]}},{label:'負けた……1点差で',run(){return[['ren','smug','ふん。次も勝つのは俺だ'],['me','determined','次は絶対勝つ！']]}}],
+  {lines:()=>{const sch=s.age<18||s.edu==='univ_in'||s.edu==='ronin';return[['ren','determined',sch?'{n}！ 次のテスト、点数で勝負だ！':working()?'{n}！ 今年の仕事の成果、どっちが上か勝負だ！':'{n}！ 今度の資格試験、どっちが上か勝負だ！'],['me','determined','望むところだ！'],['nar','',sch?'結果は、わずか1点差だった。':'結果は、ほんのわずかな差だった。']]},
+   choice:[{label:'勝った！ ……わずかな差で',run(){return[['ren','angry','くそっ……{e:determined}次は負けない！'],['me','h','へへっ、いつでも来い！']]}},{label:'負けた……わずかな差で',run(){return[['ren','smug','ふん。次も勝つのは俺だ'],['me','determined','次は絶対勝つ！']]}}],
    run(c){s.pts.m+=12;s.pts.b+=12;yaruki(1)}},
   {lines:[['nar','','気がつけば、蓮のことばかり考えていた。あいつに勝ちたい。'],['me','a','（負けず嫌いなのかもな、俺……）'],['ren','n','おい、何ぼーっとしてる。行くぞ'],['me','h','おう！']],run(c){kotsu('clutch',2)}},
   {lines:[['ren','n','{n}。……一度しか言わないからな'],['ren','worried','お前がいたから、{e:normal}ここまで来れた'],['me','o','蓮……'],['ren','a','な、なんだよその顔は！ ほら、行くぞ！']],run(c){kotsu('clutch',1);yaruki(2);c.h+=2;hl('ライバルの蓮と認め合った')}}],
@@ -2398,10 +2405,16 @@ function albumHTML(){
     <div class="tl">${r.hl.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
     <div class="btns" style="justify-content:flex-end">${fr?`<button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
 }
-async function shareRecord(r){const url=location.origin+location.pathname+'#rec='+await MIG.enc(r),text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・しあわせ${r.score.toLocaleString()}pt（${RTITLE[r.rank]}）`;
+/* 記録のリンク。サーバー（Cloudflare）が使えれば /r/xxxx の短いリンク、だめなら記録そのものを入れたリンク */
+async function recLink(r){const code=await MIG.encRec(r),base=location.origin+location.pathname.replace(/[^/]*$/,'');
+  try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);const res=await fetch(base+'api/rec',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code}),signal:ctl.signal});clearTimeout(tm);if(res.ok){const j=await res.json();if(j&&j.id)return base+'r/'+j.id}}catch(e){}
+  return base+'#rec='+code}
+async function shareRecord(r){const url=await recLink(r),text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・しあわせ${r.score.toLocaleString()}pt（${RTITLE[r.rank]}）`;
   if(navigator.share){try{await navigator.share({title:'じんせいクエスト',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+'\n'+url);spawnFx({t:'リンクをコピーしました'});se('ok')}catch(e){prompt('このリンクを友だちに送ってください',url)}}
-function fireNeed(){return Math.round(Math.max(150,estCost()-(s.partner&&s.partner.st===2?s.pIncome:0)-propTotal()*.05)*25)}
+/* FIREの目安：（年間の支出 − 配偶者の収入（支出の半分まで） − 家賃収入）×25年分 */
+function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=s.partner&&s.partner.st===2?Math.min(s.pIncome||0,spend*.5):0,rent=propTotal()*.05;return{spend:Math.round(spend),sp:Math.round(sp),rent:Math.round(rent),own:Math.round(Math.max(150,spend-sp-rent))}}
+function fireNeed(){return fireParts().own*25}
 function jobMenu(){
   if(s.fire&&sideJob()&&!s.sideJobAsk)return[['me','n','（これからのこと、どうしようか……）'],{choice:[{label:'副業をやめる',sub:`事業収入 年${fmtMoney(sideJob())}がなくなる・自由時間 +12日/年`,run(c){s.sideInc=Math.max(0,(s.sideInc||0)-s.sideJob);s.sideJob=0;c.logs.push('副業をやめた');return[['sys','','副業をやめた。自由時間が年12日増えた']]}},{label:'もう一度働く',run(){s.sideJobAsk=1;const L=jobMenu();s.sideJobAsk=0;return L}},{label:'やっぱりこのまま',run(){return[]}}]},{flush:1}];
   if(s.fire)return[['me','n','（もう一度、働いてみようか……）'],...jobLines('再就職先を選ぼう（役職は下がる）',j=>!j.dream||j.id==='founder',true).map(x=>x.choice?{choice:x.choice.map(ch=>ch.run&&ch.label!=='やっぱり今の仕事を続ける'?{...ch,run(c){s.retired=false;s.fire=false;s.himo=0;stress(5);return ch.run(c)}}:ch.label==='やっぱり今の仕事を続ける'?{label:'やっぱりやめておく',run(){return[]}}:ch)}:x),{flush:1}];
@@ -2409,7 +2422,7 @@ function jobMenu(){
   return[['me','n','（仕事のこと、どうしようか……）'],{choice:[
     {label:'転職する',sub:'別の仕事を探す',run(){return jobLines('転職先を選ぼう',j=>!j.dream||j.id==='founder',true)}},
     {label:'仕事を辞める（FIRE）',sub:`ストレスから解放。収入は止まり、貯金と運用で暮らす　目安資産 ${fmtMoney(need)}／いま ${fmtMoney(have)}`,run(){
-      return[['nar','',`FIREの目安は「年間の支出×25年分」。いまの暮らしだと約${fmtMoney(need)}。手元の現金・運用資産・不動産はあわせて${fmtMoney(have)}。`],
+      const F=fireParts();return[['nar','',`いまの年間の支出は約${fmtMoney(F.spend)}（子育て・ローン返済・習い事こみ）。${F.sp||F.rent?`そのうち${[F.sp?`${fmtMoney(F.sp)}は配偶者の収入`:'',F.rent?`${fmtMoney(F.rent)}は家賃収入`:''].filter(Boolean).join('、')}でまかなえるので、`:''}自分の資産から出すのは年${fmtMoney(F.own)}。`],['nar','',`FIREの目安は、その25年分の約${fmtMoney(need)}。手元の現金・運用資産・不動産はあわせて${fmtMoney(have)}。`],
         ['sys','',ok?'資産は十分。運用益で暮らしていけそうだ。':'資産が目安に届いていない。辞めると、いずれお金が尽きるかもしれない。'],
         ['sys','','年金は65歳から（働いた年数が短いぶん少なめ）。仕事のストレスはなくなり、自由な時間が増える。'],
         {choice:[{label:'辞める！',sub:ok?'自由な人生へ':'資産不足・覚悟して',run(c){fireNow();c.h+=ok?3:1;stress(-35);return[{bg:'seaside'},['me','excited',ok?'今日から、自分の時間を生きるんだ……！':'……やってしまった。でも、もう決めたんだ'],['sys','','仕事を辞めた（FIRE）。収入はなくなり、生活費は現金と運用資産から払う。']]}},
