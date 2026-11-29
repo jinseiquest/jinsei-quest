@@ -424,6 +424,42 @@ button{font:inherit;color:inherit}
 
 <script>
 /* =================================================================
+   サイトの引っ越し（github.io → 新しいURL）
+   古いサイトでは、セーブデータを持って新しいサイトへ移動する画面を出す。
+   新しいサイトでは、URLの #migrate= に入ったデータを取り込む（ブラウザのデータはサイトごとに別なので）。
+================================================================= */
+const MIGRATE_TO='';   // 新しいサイトのURL（例 https://jinsei-quest.pages.dev/）。空なら引っ越し画面は出さない
+const MIG_KEYS=['shiawase-save','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound'];
+const MIG={
+  b64(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u},
+  async pack(){const d={};for(const k of MIG_KEYS){try{const v=localStorage.getItem(k);if(v!=null)d[k]=v}catch(e){}}
+    const u=new TextEncoder().encode(JSON.stringify(d));
+    if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return'z'+MIG.b64(z)}catch(e){}}
+    return'p'+MIG.b64(u)},
+  async unpack(s){const u=MIG.unb64(s.slice(1));const raw=s[0]==='z'?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):u;return JSON.parse(new TextDecoder().decode(raw))},
+  box(html){const d=document.createElement('div');d.id='migbox';d.style.cssText='position:fixed;inset:0;z-index:9999;background:#0F2A2A;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif';d.innerHTML=`<div style="max-width:380px;width:100%;background:#fff;color:#2B2622;border-radius:18px;padding:22px 18px;display:grid;gap:12px;text-align:center;line-height:1.6">${html}</div>`;(document.body||document.documentElement).appendChild(d);return d}
+};
+(function(){
+  const run=()=>{
+    /* 新しいサイト：引っ越しデータを受け取る */
+    if(location.hash.startsWith('#migrate=')){const s=location.hash.slice(9);history.replaceState(null,'',location.pathname+location.search);
+      MIG.unpack(s).then(d=>{let has=false;try{has=!!(localStorage.getItem('shiawase-save')||localStorage.getItem('shiawase-album'))}catch(e){}
+        if(has&&!confirm('このサイトにもセーブデータがあります。引っ越し元のデータで上書きしますか？\n（キャンセルすると、今のデータのままになります）'))return;
+        for(const k in d)if(MIG_KEYS.includes(k)){try{localStorage.setItem(k,d[k])}catch(e){}}
+        const b=MIG.box('<b style="font-size:18px">データの引っ越しが完了しました</b><span>これまでのセーブ・アルバム・図鑑を引き継ぎました。<br>ホーム画面に追加している人は、こちらのページで追加し直してください。</span><button style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">はじめる</button>');
+        b.querySelector('button').onclick=()=>location.reload()}).catch(()=>{alert('データの引っ越しに失敗しました。もう一度、古いページから試してください。')});
+      return}
+    /* 古いサイト：新しいサイトへの案内 */
+    if(MIGRATE_TO&&/github\.io$/.test(location.hostname)){
+      const b=MIG.box(`<b style="font-size:18px">じんせいクエストは<br>新しいアドレスに引っ越しました</b><span>下のボタンを押すと、このブラウザのセーブデータ（続きから・アルバム・図鑑）を持ったまま新しいページへ移動します。</span><button id="mig-go" style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">データを持って引っ越す</button><a href="${MIGRATE_TO}" style="color:#7A6E66;font-size:13px">データを持たずに新しいページを開く</a><small style="color:#7A6E66">新しいアドレス：${MIGRATE_TO}</small>`);
+      b.querySelector('#mig-go').onclick=async e=>{e.target.disabled=true;e.target.textContent='準備中……';location.href=MIGRATE_TO+'#migrate='+await MIG.pack()}}
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run();
+})();
+</script>
+<script>
+/* =================================================================
    utilities
 ================================================================= */
 const rnd=Math.random, ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), pick=a=>a[Math.floor(rnd()*a.length)];
