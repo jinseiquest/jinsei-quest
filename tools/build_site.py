@@ -93,7 +93,17 @@ html = head + body + tail
 open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8').write(html)
 
 # ---------- service worker (cache version changes with every build) ----------
-ver = hashlib.sha1(html.encode('utf-8')).hexdigest()[:10]
+# キャッシュの版：ページ本体だけでなく、画像・音などの中身も含めて計算する（画像だけ差し替えたときも、遊ぶ人の端末で新しい画像に切り替わるように）
+_h = hashlib.sha1(html.encode('utf-8'))
+for _root, _dirs, _files in sorted(os.walk(OUT)):
+    _dirs.sort()
+    for _f in sorted(_files):
+        if _f in ('index.html', 'sw.js'):
+            continue
+        _p = os.path.join(_root, _f)
+        _h.update(os.path.relpath(_p, OUT).encode('utf-8'))
+        _h.update(open(_p, 'rb').read())
+ver = _h.hexdigest()[:10]
 core = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/title/title_tall.webp', 'assets/title/title_logo.webp']
 open(os.path.join(OUT, 'sw.js'), 'w', encoding='utf-8').write(f'''/* じんせいクエスト service worker {ver} */
 const CACHE='jq-{ver}';
