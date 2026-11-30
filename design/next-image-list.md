@@ -10,6 +10,8 @@ ChatGPT にそのまま渡せる指示です。
 - 顔は正面〜やや斜め、画像の中央。頭の上に少し余白
 - 感情マーク（汗・怒りマークなど）は控えめに
 - ファイル名：`<キャラ>_<年代>_<表情>.png`（例：`ren_middle_happy.png`）
+  - 年代は必ず入れる（`child` / `teen` / `adult` / `middle` / `elder`）。ふつうの顔は `default` ではなく `normal`
+  - ドライブの既存ファイルの名前と、ゲームの取り込み先の対応は `design/drive-rename-map.md`
 - 保存先：Google ドライブ「じんせいクエスト＿キャラ素材」
 
 表情名：`normal`（ふつう）`happy`（笑顔）`sad`（悲しい）`angry`（怒り）`surprised`（驚き）`worried`（困り・不安）`embarrassed`（照れ）`determined`（決意・負けず嫌い）`excited`（大喜び・わくわく）`smug`（得意げ・ニヤリ）
@@ -36,9 +38,9 @@ ChatGPT にそのまま渡せる指示です。
 | `ren_adult_determined.png` | 蓮（大人） | 社会人になっても勝負 |
 | `ren_adult_smug.png` | 蓮（大人） | 勝ち誇る |
 | `ren_adult_worried.png` | 蓮（大人） | 健康を気にする |
-| `oomori_determined.png` | 大森先生 | 特別授業 |
-| `oomori_excited.png` | 大森先生 | 教え子の成長を喜ぶ |
-| `oomori_worried.png` | 大森先生 | 生徒を心配する |
+| `oomori_middle_determined.png` | 大森先生 | 特別授業 |
+| `oomori_middle_excited.png` | 大森先生 | 教え子の成長を喜ぶ |
+| `oomori_middle_worried.png` | 大森先生 | 生徒を心配する |
 
 ## B. 年をとった姿（22枚）
 
