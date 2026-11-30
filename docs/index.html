@@ -688,33 +688,36 @@ function affairYear(c){
 }
 function scandalLines(){
   const P=s.partner,pid=P&&P.id,married=P&&P.st===2,names=s.lovers.map(l=>l.name+'さん').join('・');
-  const L=[{banner:'EVENT'},{bg:'home'}];
-  L.push(pid?[pid,'angry',married?'あなたのスマホ、見ちゃった。……説明して':'……ねえ、このメッセージ、なに？']:['nar','',`${P.name}さんに、${names}とのことを知られてしまった。`]);
+  const L=[{banner:married?'不倫発覚':'二股発覚'},{bg:'home'}];
+  L.push(pid?[pid,'angry',married?'あなたのスマホ、見ちゃった。……説明して':'……ねえ、このメッセージ、なに？']:['nar','',`${P.name}に、${names}とのことを知られてしまった。`]);
   L.push(['me','surprised','そ、それは……']);
   if(pid)L.push([pid,'sad',married?'ずっと信じてたのに。……もう、一緒にはいられない':'信じてたのに。もう、終わりにしよう']);
-  L.push({fn:()=>applyScandal()},['me','sad','……全部、自分のせいだ'],{flush:1});
+  /* 結果はその場で決めて、会話の中で見せる（ログだけに出すと、何が起きたか分からないため） */
+  const Rz=applyScandal();
+  L.push({fn:()=>cutin(...Rz.cut,'bad')},...Rz.msgs.map(m=>['sys','',m]),['me','sad','……全部、自分のせいだ'],{flush:1});
   return L;
 }
 function applyScandal(){
-  const c=cur(),P=s.partner,married=P.st===2,lov=s.lovers.length;s.flags.scandalN=(s.flags.scandalN||0)+1;
+  const c=cur(),P=s.partner,married=P.st===2,lov=s.lovers.length,names=s.lovers.map(l=>l.name+'さん').join('・'),msgs=[];s.flags.scandalN=(s.flags.scandalN||0)+1;
   if(P.id&&s.cs[P.id])s.cs[P.id].gone=true;else if(P.id)(s.exPartners=s.exPartners||[]).push(P.id);
   for(const l of s.lovers)exLover(l.id);
-  let msg;
   if(married){
     const isha=300+lov*100,bunyo=Math.max(0,Math.round(s.money*.5));s.money-=isha+bunyo;
     const kids=s.kids.filter(b=>s.age-b<22).length;if(s.kids.length){s.flags.custodyLost=1;s.childSupport=kids*60}
-    if(s.job&&!s.job.dream&&s.career>0){s.career--;c.logs.push('社内でも噂が広まり、役職を外された')}
-    msg=`不倫がバレて離婚。慰謝料${fmtMoney(isha)}と財産分与${fmtMoney(bunyo)}を支払った。${s.kids.length?`子どもの親権は相手に。養育費は年${fmtMoney(kids*60)}。`:''}`;
+    msgs.push(`${P.name}と離婚することになった。慰謝料${fmtMoney(isha)}と財産分与${fmtMoney(bunyo)}を支払った。${s.kids.length?`子どもの親権は相手に。養育費は年${fmtMoney(kids*60)}。`:''}`);
+    if(s.job&&!s.job.dream&&s.career>0){s.career--;msgs.push('社内でもうわさが広まり、役職を外された。')}
     c.h-=10;hl('不倫がバレて離婚した');
-  }else{msg='二股がバレて、恋人を失った。';c.h-=6;hl('二股がバレて破局');
-    if(s.age<23||[P.id,...s.lovers.map(l=>l.id)].some(id=>s.cs[id])){for(const id of NAKAMA)if(s.cs[id].met&&!s.cs[id].gone)s.cs[id].ev=Math.max(0,s.cs[id].ev-20);s.flags.rumor=s.age;msg+=(s.age<23?'学校中に':'仲間うちに')+'うわさが広まり、みんなとの関係もぎくしゃくしてしまった（仲間の評価 -20）。';yaruki(-2);stress(15)}}
+  }else{msgs.push(`二股がバレて、${P.name}と別れることになった。`);c.h-=6;hl('二股がバレて破局');
+    if(s.age<23||[P.id,...s.lovers.map(l=>l.id)].some(id=>s.cs[id])){for(const id of NAKAMA)if(s.cs[id].met&&!s.cs[id].gone)s.cs[id].ev=Math.max(0,s.cs[id].ev-20);s.flags.rumor=s.age;msgs.push((s.age<23?'学校中に':'仲間うちに')+'うわさが広まり、みんなとの関係もぎくしゃくしてしまった。');yaruki(-2);stress(15)}}
+  if(names)msgs.push(`${names}とも、もう会えなくなった。`);
   const loss=married?250+lov*80:100;s.happy=Math.max(0,s.happy-loss);s.flags.scandalUntil=s.age+(married?6:3);
-  cutin(married?'不倫発覚……':'二股発覚……',`しあわせ -${loss}pt`,'bad');c.logs.push(`しあわせ -${loss}pt。しばらくの間、毎年のしあわせも下がる`);
   s.partner=null;s.lovers=[];s.bond=0;yaruki(-2);
-  s.stats.social=Math.max(0,s.stats.social-(married?15:8));s.pts.c=Math.max(0,s.pts.c-(married?40:20));
+  /* 信用を失って社交が下がる。社交家は人付き合いの立て直しが早く、下がり方が半分 */
+  const pen=Math.ceil((married?15:8)*(has('socialite')?.5:1));s.stats.social=Math.max(0,s.stats.social-pen);s.pts.c=Math.max(0,s.pts.c-(married?40:20));
   for(const id of NAKAMA)if(s.cs[id].met)s.cs[id].ev=Math.max(0,s.cs[id].ev-(married?30:15));
-  if(!s.flags.momGone&&married)c.logs.push('母さんにも、ひどく悲しまれた');
-  c.logs.push(msg+'まわりの人からの信頼も大きく下がった（社交・仲間の評価ダウン）');
+  msgs.push(`しあわせ -${loss}pt・社交 -${pen}${has('socialite')?'（社交家なので半分ですんだ）':''}・仲間の評価ダウン。しばらくの間、毎年のしあわせも下がる。`);
+  if(!s.flags.momGone&&married)msgs.push('母さんにも、ひどく悲しまれた。');
+  return{msgs,cut:[married?'不倫発覚……':'二股発覚……',`しあわせ -${loss}pt`]};
 }
 function mobPartner(id){return{id,name:MOBS[id].name,st:1,since:s.age}}
 /* 出身地：人口に応じた確率で47都道府県から決まる。都会ほど年収も生活費も高い */
