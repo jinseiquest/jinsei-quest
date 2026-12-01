@@ -43,7 +43,7 @@ button{font:inherit;color:inherit}
 #coach .cbtn{display:flex;gap:6px;justify-content:flex-end}
 #coach .cbtn .fbtn{flex:0 0 auto;padding:8px 14px;font-size:14px}
 #coach #cskip{margin-right:auto}
-.cartf{flex-wrap:wrap}.cartsum{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--ink);background:#fff;border:2px solid var(--cream2);border-radius:10px;padding:6px 10px}
+.cartf{flex-wrap:wrap}.credd{margin:8px 0}.credd>summary{cursor:pointer;font-weight:bold;color:var(--ink);padding:6px 4px}.cbar{height:10px;background:var(--cream2);border-radius:6px;overflow:hidden;margin:6px 0 0}.cbar i{display:block;height:100%}.credt{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}.credt th,.credt td{border-bottom:1px solid var(--cream2);padding:4px;text-align:left;vertical-align:top}.credt small{display:block;color:#8A7F78;font-size:10px}.draftsum{color:#B5651D;font-weight:bold}.cartsum{flex-basis:100%;font-size:12px;line-height:1.5;color:var(--ink);background:#fff;border:2px solid var(--cream2);border-radius:10px;padding:6px 10px}
 .sk.tap{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .freebox{display:grid;gap:6px;background:#F3FBF6;border:2px solid #BFE5CF;border-radius:12px;padding:8px 10px;margin:4px 0}.freebox div{display:grid}.freebox b{font-size:13px}.freebox small{color:var(--muted);font-size:11px;line-height:1.45}
 .sktip{position:absolute;left:12px;right:12px;bottom:84px;z-index:70;background:#fff;color:var(--ink);border:3px solid var(--coral);border-radius:14px;padding:10px 14px;box-shadow:0 6px 0 #0003;display:grid;gap:2px;font-size:13px;line-height:1.5;animation:pop .2s both}
@@ -592,12 +592,22 @@ function fitFreeTime(c){
   if(gone.length)c.logs.push(`忙しくて時間が取れず、${gone.join('・')}をやめた（自由時間は年${fy}日）`);
 }
 const freeYear=()=>Math.max(0,freePerYear()-freeReserved());
+/* 買い物の「毎年」・サブスクは下書き（UI.autoD / UI.subD）に入れ、「確定」で反映する */
+const autoOn=id=>UI.autoD&&id in UI.autoD?UI.autoD[id]:!!(s.autoBuy&&s.autoBuy[id]);
+const subOn=id=>UI.subD&&id in UI.subD?UI.subD[id]:!!(s.subs&&s.subs[id]);
+const freeYearD=()=>Math.max(0,freePerYear()-ITEMS.filter(it=>subOn(it.id)||autoOn(it.id)).reduce((a,it)=>a+(FREE[it.id]||0),0));
+function draftDiff(){const r=[];for(const[id,v]of Object.entries(UI.autoD||{})){const it=ITEMS.find(x=>x.id===id);if(it)r.push({t:`${it.name} 毎年${v?'ON':'OFF'}`,y:(v?1:-1)*priceOf(it)})}
+  for(const[id,v]of Object.entries(UI.subD||{})){const it=ITEMS.find(x=>x.id===id);if(it)r.push({t:`${it.name}を${v?'申し込む':'解約'}`,y:(v?1:-1)*it.price})}return r}
+function applyDrafts(){let n=0;s.autoBuy=s.autoBuy||{};s.subs=s.subs||{};
+  for(const[id,v]of Object.entries(UI.autoD||{})){if(v)s.autoBuy[id]=1;else delete s.autoBuy[id];n++}
+  for(const[id,v]of Object.entries(UI.subD||{})){if(v)s.subs[id]=1;else delete s.subs[id];n++}
+  UI.autoD=null;UI.subD=null;return n}
 /* このターンの残り自由時間。ターンの途中で忙しさが変わったら（転職・副業・FIREなど）差分を反映する */
 function freeLeft(){const fy=freeYear();if(s.freeLeft==null){s.freeLeft=fy*span();s.freeBase=fy}else if(s.freeBase!=null&&s.freeBase!==fy){s.freeLeft=Math.max(0,s.freeLeft+(fy-s.freeBase)*span());s.freeBase=fy}return Math.max(0,Math.round(s.freeLeft*10)/10)}
 const freeTxt=()=>`自由時間 のこり${freeLeft()}日${span()>1?`（${span()}年分）`:''}`;
 const autoCost=()=>s&&s.autoBuy?ITEMS.filter(it=>s.autoBuy[it.id]).reduce((a,it)=>a+priceOf(it),0):0;
 function autoRep(c,it,jv,miss){c.autoRep=c.autoRep||{};const r=c.autoRep[it.id]||(c.autoRep[it.id]={name:it.name,n:0,joy:0,miss:0,desc:it.desc,sub:!!it.sub});if(miss)r.miss++;else{r.n++;r.joy+=jv||0}}
-function autoBuyTick(c){const L=ITEMS.filter(it=>s.autoBuy&&s.autoBuy[it.id]);if(!L.length)return;const got=[];for(const it of L){/* 大人：代金は年間支出（baseCost）に含めて引き落とし済み／子ども：お小遣いから払う */if(s.age<18){const pr=priceOf(it);if(s.money<pr){autoRep(c,it,0,1);continue}s.money-=pr}(s.autoDone=s.autoDone||{})[it.id]=1;usePts(it);const jv=it.joy?joy(it.id,it.joy):0;autoRep(c,it,jv);got.push(it.name)}if(got.length)(c.quiet=c.quiet||[]).push('自動購入：'+got.join('・'))}
+function autoBuyTick(c){const L=ITEMS.filter(it=>s.autoBuy&&s.autoBuy[it.id]);if(!L.length)return;const got=[];for(const it of L){/* 大人：代金は年間支出（baseCost）に含めて引き落とし済み／子ども：お小遣いから払う */if(s.age<18){const pr=priceOf(it);if(s.money<pr){autoRep(c,it,0,1);continue}s.money-=pr;c.autoPaid=(c.autoPaid||0)+pr}(s.autoDone=s.autoDone||{})[it.id]=1;usePts(it);const jv=it.joy?joy(it.id,it.joy):0;autoRep(c,it,jv);got.push(it.name)}if(got.length)(c.quiet=c.quiet||[]).push('自動購入：'+got.join('・')+(c.autoPaid?`（${fmtMoney(c.autoPaid)}）`:''))}
 const subsCost=()=>s&&s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0;
 const priceOf=it=>typeof it.price==='function'?it.price():it.price;
 const PARTNER_NAMES=['美咲','由衣','真央','彩花'];
@@ -1354,7 +1364,7 @@ const EVENTS=[
  {id:'baby',w:1.6,cond:()=>s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4,lines:()=>s.partner.id?[[s.partner.id,'n','ねえ{n}。……子どものこと、どう思う？']]:[['nar','','パートナーと子どもについて話し合った。']],choices:[
    {label:'子どもを迎えたい',sub:'子育て費用 年90〜200万（年齢で増える）×22年',run(c){if(!s.partner||s.partner.st!==2)return[];s.kids.push(s.age);c.h+=4;cutin('赤ちゃん誕生！','新しい家族がやってきた','love');yaruki(1);hl(s.kids.length===1?'第一子が誕生':`第${s.kids.length}子が誕生`);return[['nar','','新しい家族が生まれた。小さな手が、指をぎゅっと握った。'],['me','h','……ようこそ。生まれてきてくれて、ありがとう']]}},
    {label:'今は考えない',run(){return[]}}]},
- {id:'sick',w:()=>Math.max(.1,(100-s.health)/80)*(has('iron')?.5:1)*(has('g_immortal')?.5:1),cond:()=>s.age>=25&&!s.ill&&s.age-(s.flags.sickAt??-99)>=7,lines:()=>{s.flags.illName=pick(['胃の病気','心臓の病気','肺の病気','腎臓の病気','肝臓の病気']);return[['nar','',`検査で、${s.flags.illName}が見つかった。`],['me','worried','……まさか、自分が'],['doctor','worried','治療を続ければ、良くなる見込みは十分ありますよ。定期的に通院してくださいね'],['sys','','【病気】治るまで毎年健康が下がる。ホームの「病院」で通院すると治りやすくなる。放っておくと悪化することも。']]},run(c){s.flags.sickAt=s.age;s.ill={name:s.flags.illName,since:s.age,treated:0,visits:0};s.health-=22;s.money-=60;c.h-=has('positive')?1.5:3;yaruki(-2);hl(`${s.flags.illName}が見つかった`)}},
+ {id:'sick',w:()=>Math.max(.1,(100-s.health)/80)*(has('iron')?.5:1)*(has('g_immortal')?.5:1),cond:()=>s.age>=25&&!s.ill&&s.age-(s.flags.sickAt??-99)>=7,lines:()=>{s.flags.illName=pick(['胃の病気','心臓の病気','肺の病気','腎臓の病気','肝臓の病気']);return[['nar','',`検査で、${s.flags.illName}が見つかった。`],['me','worried','……まさか、自分が'],['doctor','worried','治療を続ければ、良くなる見込みは十分ありますよ。定期的に通院してくださいね'],['sys','','【病気】検査・治療費 60万円。治るまで毎年健康が下がる。ホームの「病院」で通院すると治りやすくなる。放っておくと悪化することも。']]},run(c){s.flags.sickAt=s.age;s.ill={name:s.flags.illName,since:s.age,treated:0,visits:0};s.health-=22;s.money-=60;c.h-=has('positive')?1.5:3;yaruki(-2);hl(`${s.flags.illName}が見つかった`)}},
  {id:'lottery',once:1,w:.08,cond:()=>s.age>=20,text:'宝くじで1000万円が当たった！',run(c){s.money+=1000;c.h+=3;yaruki(2);hl('宝くじに当選');cutin('宝くじ当選！！','1000万円！')},re:()=>['o','う、うそだろ……！？']},
  {id:'kamo',once:1,w:.5,cond:()=>s.age>=25&&s.money>=300,lines:()=>[['kamo','smug','ちょっとちょっと、そこのあなた！ いい話があるんですよぉ'],['kamo','thinking','300万が、1年で4倍。……ここだけの話ですよ？']],choices:[
    {label:'300万円乗る',sub:'危ない橋かもしれない',run(c){s.money-=300;if(rnd()<.3+(T('biz')-3)*.1){s.money+=1200;c.h+=2;hl('怪しい儲け話が大当たり');return[['kamo','excited','ほらね！ 言ったでしょう！'],['nar','','なんと本当に1200万円になった。']]}c.h-=has('positive')?1.5:3;yaruki(-2);return[['nar','','翌月、鴨川は姿を消した。'],['me','s','……やられた']]}},
@@ -1378,13 +1388,13 @@ const EVENTS=[
      {label:'ふたりとも大事なんだ！',sub:'社交や魅力が高いと丸くおさまる……かも',run(c){if(rnd()<.2+s.stats.social/250+(has('charm')?.15:0)+(has('g_charisma')?.2:0)){s.flags.haremOK=(s.flags.haremOK||0)+1;stress(6);c.h+=1;hl('修羅場をくぐり抜けた');return[[a.id,'worried','……はあ。ほんと、しょうがない人'],[b.id,'embarrassed','……わたしも、離れられないし'],['sys','','なぜか丸くおさまった……（ハーレム継続）']]}
        dropLover(a.id);dropLover(b.id);c.h-=3;yaruki(-2);stress(12);if(s.partner&&rnd()<.5)s.pendingScandal=1;return[[a.id,'angry','ふざけないで！'],[b.id,'angry','……サイテー'],['sys','',`ふたりから平手打ちをくらい、両方とも去っていった……${s.partner?'。うわさが本命の耳に届くかもしれない':''}`]]}}]}},
  {id:'reunion',w:.5,cond:()=>s.age>=30,text:'同窓会で懐かしい仲間と再会した。',run(c){c.h+=1.5;yaruki(1)},re:()=>['h','みんな、変わってないなあ']},
- {id:'disaster',w:.2,cond:()=>s.age>=20,text:'災害で家が被害を受けた。',run(c){s.money-=Math.max(100,s.money*.15)*(has('insured')?.5:1);c.h-=2;yaruki(-1)}},
+ {id:'disaster',w:.2,cond:()=>s.age>=20,text:'災害で家が被害を受けた。',run(c){const v=Math.round(Math.max(100,s.money*.15)*(has('insured')?.5:1));s.money-=v;c.h-=2;yaruki(-1);c.logs.push(`修理などの費用 ${fmtMoney(v)}${has('insured')?'（保険で半額）':''}`)}},
  {id:'poorgame',once:1,cond:()=>s.fam.id==='poor'&&s.age>=7&&s.age<=12,lines:()=>[['nar','','クラスのみんなが、流行りのゲーム機の話で盛り上がっている。'],['me','s','（うちには、ないんだよな……）'],['mom','s','ごめんね、{n}。うちはちょっと……']],choices:[
    {label:'いいよ、外で遊ぶから！',run(c){expose('sports',.5);c.h-=.3;return[['mom','h','……ありがとう。あなたは優しい子ね']]}},
    {label:'ずるい！ みんな持ってるのに！',run(c){c.h-=1.5;yaruki(-1);return[['mom','s','……ごめんね']]}}]},
  {id:'richtrip',once:1,cond:()=>(s.fam.id==='rich'||s.fam.id==='elite')&&s.age>=7&&s.age<=14,lines:()=>[['mom','h','今度の休み、家族で海外旅行に行くわよ！'],['me','o','海外！？'],['nar','','見たことのない景色に、胸が高鳴った。']],run(c){c.h+=2;yaruki(1);expose(pick(['art','music','people']),.8)}},
  {id:'helpout',once:1,cond:()=>s.fam.id==='poor'&&s.age>=14&&s.age<=17&&s.money>=3,lines:()=>[['mom','s','ごめんね、{n}……今月、ちょっと家計が苦しくて'],['me','n','（貯めてたお小遣い、どうしよう……）']],choices:[
-   {label:'家に入れる',sub:'お小遣いの半分を渡す',run(c){const v=Math.floor(s.money/2*10)/10;s.money-=v;c.h+=1;kotsu('thrift',2);return[['mom','h','……ありがとう。大事に使うね']]}},
+   {label:'家に入れる',sub:'お小遣いの半分を渡す',run(c){const v=Math.floor(s.money/2*10)/10;s.money-=v;c.h+=1;kotsu('thrift',2);return[['mom','h','……ありがとう。大事に使うね'],['sys','',`お小遣いから${fmtMoney(v)}を家に入れた`]]}},
    {label:'自分のために使いたい',run(c){c.h-=.5;return[['mom','n','そうよね。いいのよ、気にしないで']]}}]},
  {id:'appliance',w:.6,cond:()=>s.age>=20,text:'冷蔵庫が壊れた。買い替えで15万円の出費。',run(c){s.money-=15;c.h-=.3},re:()=>['s','痛い出費だ……']},
  {id:'wedding',w:.6,cond:()=>s.age>=24&&s.age<=45,text:'友人の結婚式に招待された。ご祝儀は3万円。',run(c){s.money-=3;c.h+=1},re:()=>['h','おめでとう！ 幸せになれよ']},
@@ -1880,7 +1890,7 @@ function act(o){
   const L=[{bg},['me',fl[0],fl[1]]];
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
-  else if(o.play){s.genki=clamp(s.genki+15,0,100);yaruki(1);c.h+=1.6;stress(-16);if(s.age>=18)s.money-=10;L.push({fx:{t:'やる気 UP!'}},['sys','','やる気が上がった！　元気 +15・ストレス -16'])}
+  else if(o.play){s.genki=clamp(s.genki+15,0,100);yaruki(1);c.h+=1.6;stress(-16);if(s.age>=18)s.money-=10;L.push({fx:{t:'やる気 UP!'}},['sys','',`やる気が上がった！　元気 +15・ストレス -16${s.age>=18?'　（遊んだ費用 -10万円）':''}`])}
   else if(o.clinic){s.health=clamp(s.health+12,0,100);s.genki=clamp(s.genki+20,0,100);stress(-8);if(s.ill&&s.ill.mental)stress(-10);if(s.age>=18)s.money-=20;c.h-=.3;
     if(s.ill){s.ill.treated++;s.ill.visits++;L.push(['nar','',`${s.ill.name}の通院日。`],['doctor','happy',pick(['数値は少しずつ良くなっています。この調子で続けましょう','薬が効いていますね。無理はしないでください','焦らず、ゆっくり治していきましょう'])],['me','relieved','（ちゃんと通っていれば、きっと治る……）'])}
     else L.push(['doctor','normal','少し疲れがたまっていますね。お大事に']);
@@ -1910,7 +1920,7 @@ function act(o){
     L.push({fx:{g}},['sys','','経験点 '+Object.entries(g).map(([k,v])=>`${PL[k]}+${v}`).join('　')]);
   }
   if(!o.rest&&!o.clinic&&!o.play){
-    if(s.genki<10&&rnd()<.35){s.health-=12;s.money-=s.age>=18?10:0;c.h-=2;yaruki(-2);L.push({banner:'EVENT'},['nar','','目の前が、ぐらりと揺れた。'],['me','s','あ、れ……'],['sys','','無理がたたって倒れてしまった……　健康 -12・やる気大幅ダウン'])}
+    if(s.genki<10&&rnd()<.35){s.health-=12;s.money-=s.age>=18?10:0;c.h-=2;yaruki(-2);L.push({banner:'EVENT'},['nar','','目の前が、ぐらりと揺れた。'],['me','s','あ、れ……'],['sys','',`無理がたたって倒れてしまった……　健康 -12・やる気大幅ダウン${s.age>=18?'・治療費 -10万円':''}`])}
     else if(s.genki<30&&rnd()<(30-s.genki)*.02){s.health-=5;c.h-=1;yaruki(-1);L.push(['me','s','（なんだか、ずっと体がだるい……）'],['sys','','疲れがたまって体調を崩した　健康 -5・やる気ダウン'])}
   }
   L.push({flush:1});
@@ -2001,12 +2011,12 @@ function yearlyTick(c){
     if(s.job&&!s.retired&&s.edu!=='univ_in'&&s.job.stress>=4&&rnd()<.3){s.genki=Math.max(0,s.genki-15);c.logs.push('仕事の疲れがたまっている……')}
     {const rt=rentTier();if(rt&&s.flags.rentTier&&rt!==s.flags.rentTier)c.logs.push(`${rt>s.flags.rentTier?'家族が増えて':'暮らしが変わって'}引っ越した：${RENT[rt].n}（家賃 月${AREAS[areaOf()].rent[rt-1]}万円）`);if(rt)s.flags.rentTier=rt}
     if(working()){const jid=s.job.id;
-      if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金と名誉を手にした')}
+      if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金1億円と名誉を手にした（+1億円）')}
       if(jid==='astronaut'&&!s.flags.spaceflight&&rnd()<.35){s.flags.spaceflight=1;c.h+=15;hl('宇宙飛行士として宇宙へ');c.logs.push('ついに宇宙へ飛び立った。窓の外には、青く光る地球が浮かんでいた')}
       if(jid==='politician'&&rnd()<.12){if(rnd()<.6){c.h+=3;c.logs.push('選挙に当選した！ 地元のために走り回る日々だ')}else{c.h-=3;stress(10);c.logs.push('選挙に落選してしまった……。次こそは')}}}
     stressYear(c);for(const k in STAT)s.stats[k]=Math.max(1,s.stats[k]);
-    if(s.chronic){s.health-=1;s.money-=s.age>=18?15:0}
-    if(s.bedridden){s.health-=1.5;s.genki=Math.min(s.genki,70);if(s.age>=18)s.money-=40}
+    if(s.chronic){s.health-=1}
+    if(s.bedridden){s.health-=1.5;s.genki=Math.min(s.genki,70)}
     if(s.fire&&s.age===65&&!s.flags.firePen){s.flags.firePen=1;c.logs.push(`65歳になり、年金（年${fmtMoney(s.pension)}）の受け取りが始まった`)}
     s.health=clamp(s.health,0,100);
     if(s.age<18)s.money+=allowance();
@@ -2073,7 +2083,7 @@ function transitions(pending,mk,pa){
     {judge:{title:`${s.club.name}の大会`,val:()=>s.stats[PK[k]],need:70,ok(c){c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
     okL:()=>[['me','excited','やった……！ 上位入賞だ！']],ngL:()=>[['me','s','……終わった'],['nar','','悔しさと一緒に、仲間と過ごした日々が胸に残った。']]}})}
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
-  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...jobLines('就職先を選ぼう'))}
+  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...startGift('grad'),...jobLines('就職先を選ぼう'))}
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)L.push(['nar','','体が、思うように動かなくなってきた。'],['me','s','……そろそろ、潮時か'],{fn:()=>hl('アスリートを引退')},...jobLines('セカンドキャリアを選ぼう',j=>!j.dream));
   if(s.job&&!s.job.dream&&!isFreeter()&&!s.retired&&hit(x=>x>=30&&x<=55&&x%5===0)&&s.career<5)L.push({clear:1},{bg:'office'},['nar','','昇進試験の日がやってきた。'],
     {judge:{title:'昇進試験',val:()=>s.stats[mainStat()]+s.career*4,need:60+s.career*8,ok(c){s.career++;c.h+=2;yaruki(1)},ng(){yaruki(-1)},
@@ -2167,6 +2177,7 @@ function costRows(){
   const rt=rentTier();if(rt)P.push([`家賃（${RENT[rt].n}・月${AREAS[areaOf()].rent[rt-1]}万円）`,rentYear(rt),1]);
   if(s.partner&&s.partner.st===2)P.push([`配偶者の分${spT()==='saver'?'（倹約家）':spT()==='spender'?'（浪費家）':''}`,spT()==='saver'?50:spT()==='spender'?120:70]);
   if(kidsCost())P.push(['子育て',kidsCost()]);
+  if(s.chronic)P.push(['持病の通院・薬代',15,1]);if(s.bedridden)P.push(['療養・介護の費用',40,1]);
   if((s.lovers||[]).length)P.push(['浮気相手との交際費',(s.lovers||[]).length*60]);
   if(regionOf().car&&s.edu!=='univ_in'&&!s.flags.car&&!s.flags.luxcar)P.push(['車の維持費（田舎は車が必須）',regionOf().car,1]);
   let up=0;if(s.flags.house)up+=({city:60,sub:45,local:35,rural:25})[s.homeType]||40;if(s.flags.car)up+=25;if(s.flags.luxcar)up+=80;if(s.flags.villa)up+=200;if(s.flags.tower)up+=300;
@@ -2226,6 +2237,22 @@ function borrowDeficit(c){
 }
 /* カードローンで借りられる残り枠。年収があり、返済の合計が年収の35%におさまる範囲だけ（金利15%・5年返済で年に元本の約3割を返す） */
 const creditLeft=()=>{if(s.age<18||noCredit())return 0;const inc=estIncome();if(inc<=0)return 0;const card=((s.loans||[]).find(l=>l.name==='カードローン')||{bal:0}).bal;const room=Math.max(0,inc*.35-loanPays());return Math.max(0,Math.min(Math.max(30,inc*.3),room/.3)-card)};
+/* 与信枠：すべてのローンの返済額が年収の35%以内なら借りられる。種類ごとの「借りられる額」と「買える価格の目安」を出す */
+const loanRoom=()=>{if(!s||s.age<18||noCredit())return 0;const inc=estIncome();return inc>0?Math.max(0,inc*.35-loanPays()):0};
+function loanCap(kind){const L=LOANSPEC[kind],room=loanRoom(),P=room/annuity(1,L.rate,L.years),byInc=P/(1-L.down),byCash=Math.max(0,s.money)/L.down;return{L,P,price:Math.min(byInc,byCash),by:byInc<=byCash?'年収':'頭金'}}
+function loanWhy(pay,down){const r=[];if(noCredit())return'（債務整理から10年間はローンを組めない）';if(s.money<down)r.push(`頭金があと${fmtMoney(Math.ceil(down-s.money))}足りない`);
+  if(!canBorrow(pay)){const room=loanRoom();r.push(room>0?`返済の空き枠が年${fmtMoney(Math.ceil(pay-room))}足りない（空き枠 年${fmtMoney(Math.round(room))}）`:'返済の空き枠がない（年収の35%を使い切っている）')}
+  return r.length?`<br><span style="color:#D9553A">借りられない：${r.join('、')}</span>`:''}
+function creditHTML(){
+  if(s.age<18)return'';const inc=Math.round(estIncome()),lim=Math.round(inc*.35),used=Math.round(loanPays()),room=Math.round(loanRoom()),bal=Math.round((s.loans||[]).reduce((a,l)=>a+l.bal,0));
+  if(noCredit())return`<div class="sec"><h4>借入可能額（与信枠）</h4><p class="note" style="margin:0;color:#D9553A">債務整理をしたため、${s.flags.saimuAt+10}歳まで（あと${s.flags.saimuAt+10-s.age}年）新しく借りられない。</p></div>`;
+  const pct=lim>0?Math.min(100,Math.round(used/lim*100)):100;
+  const rows=[['house','家（住宅ローン）'],['car','車（自動車ローン）'],['villa','別荘（別荘ローン）'],['prop','投資用不動産']].map(([k,n])=>{const c=loanCap(k);return`<tr><td>${n}<small>${c.L.years}年・金利${(c.L.rate*100).toFixed(1)}%・頭金${c.L.down*100}%</small></td><td>${fmtMoney(Math.floor(c.P/10)*10)}</td><td><b>${fmtMoney(Math.floor(c.price/10)*10)}</b><small>${c.price<1?'':c.by==='頭金'?'頭金（所持金）で決まる':'年収で決まる'}</small></td></tr>`}).join('');
+  return`<div class="sec credit"><h4>借入可能額（与信枠）</h4><p class="note" style="margin:0">ローンの審査は「すべてのローンの返済額の合計が、年収の35%以内」。返済の空き枠から、借りられる額が決まる。</p>
+   <dl class="kv"><dt>年収の見込み</dt><dd>${fmtMoney(inc)}</dd><dt>返済できる上限（35%）</dt><dd>年${fmtMoney(lim)}</dd><dt>今の返済額</dt><dd>年${fmtMoney(used)}（借入残高 合計 ${fmtMoney(bal)}）</dd><dt>空き枠</dt><dd><b>年${fmtMoney(room)}</b></dd></dl>
+   <div class="cbar"><i style="width:${pct}%;background:${pct>=90?'#D9553A':pct>=60?'#E2A33A':'#24997A'}"></i></div><small class="note">返済枠の使用率 ${pct}%</small>
+   <table class="credt"><tr><th>ローンの種類</th><th>借りられる額</th><th>買える価格の目安</th></tr>${rows}</table>
+   <p class="note" style="margin:0">買える価格の目安＝「借りられる額＋頭金」と「所持金で払える頭金」の小さいほう。お金が足りないときのカードローン（金利15%）は、あと ${fmtMoney(Math.floor(creditLeft()))} まで自動で借りられる。</p></div>`}
 function coverCash(c){
   if(s.money>=0||invTotal()<=0)return;
   let need=-s.money;for(const k of['bond','fund','stock']){const v=Math.min(need,s.inv[k]);s.inv[k]-=v;s.money+=v;need-=v;if(need<=0)break}
@@ -2478,17 +2505,24 @@ function jobLines(title,filter,change){
     return{label:`${j.hidden?'【隠し職業】':''}${j.name}（${j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`}）`,sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`必要: ${req||'なし'}`,disabled:!ok,
       run(c){s.flags.globalCo=0;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;c.logs.push(`${j.name}として働き始めた。`);if(j.dream)hl(`${j.name}の道へ`);return[['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area)]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
 }
+/* 親からの支度金（家庭によって 0〜1000万円）。就職・夢なら高校卒業時に全額。
+   大学に進むなら、学費と仕送りを親が出してくれるので入学時は1割（入学祝い）、残りは大学卒業時に渡す */
+function startGift(kind){const tot=s.fam.start||0;if(!tot)return[];let v,msg;
+  if(kind==='univ'){v=Math.round(tot*.1);s.flags.startRest=tot-v;msg=`入学祝い ${fmtMoney(v)}をもらった（残りの${fmtMoney(tot-v)}は、大学を卒業して社会に出るときに渡してくれる）`}
+  else if(kind==='grad'){v=s.flags.startRest||0;s.flags.startRest=0;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
+  else{v=tot;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
+  if(!v)return[];return[{fn:()=>{s.money+=v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
     ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay)addLoan('奨学金',400,.005,20,s.age+4);c.h+=2;yaruki(2);hl('大学に合格')},ng(c){c.h-=2;yaruki(-2)},
-    okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
-    ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')}}])}]}}};
+    okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
+    ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
   if(s.edu==='ronin')return[{clear:1},{bg:'exam'},['nar','','2度目の受験の日がやってきた。'],exam];
-  return[{bg:'home'},{fn:()=>{s.money+=s.fam.start}},['mom','n','卒業おめでとう。……この先、どうするか決めた？'],{choice:[
+  return[{bg:'home'},['mom','n','卒業おめでとう。……この先、どうするか決めた？'],{choice:[
     {label:'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
-    {label:'就職する',sub:'すぐに働き始める',run(){return[['me','n','働いて、自分の力で生きていくよ'],['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
-    {label:'夢を追う',sub:dreams.length?'プロの世界へ（収入は才能しだい）':'体力か感性がまだ足りない',disabled:!dreams.length,run(){return[['me','determined','……俺、夢を追いたいんだ'],['mom','o','夢を……！？'],['mom','surprised','……{e:determined}わかった。あなたの人生だもの、応援するよ'],['sys','','― 社会人編 ―'],...jobLines('夢を選ぼう',j=>j.dream&&j.id!=='founder')]}}]}];
+    {label:'就職する',sub:'すぐに働き始める',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
+    {label:'夢を追う',sub:dreams.length?'プロの世界へ（収入は才能しだい）':'体力か感性がまだ足りない',disabled:!dreams.length,run(){return[['me','determined','……俺、夢を追いたいんだ'],['mom','o','夢を……！？'],['mom','surprised','……{e:determined}わかった。あなたの人生だもの、応援するよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('夢を選ぼう',j=>j.dream&&j.id!=='founder')]}}]}];
 }
 
 /* =================================================================
@@ -2885,30 +2919,32 @@ function renderSheet(){
     const cats=[...new Set(items.map(it=>it.cat))];
     const CART=UI.cart||(UI.cart={}),cIds=Object.keys(CART).filter(id=>CART[id]),cTot=cIds.reduce((a,id)=>a+priceOf(ITEMS.find(x=>x.id===id)),0),cFree=cIds.reduce((a,id)=>a+(FREE[id]||0),0);
     const mLeft=s.money-cTot,fLeft=freeLeft()-cFree;
-    body=`<div class="sec"><h4>${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}　<span class="freet">${freeTxt()}</span></h4><div class="freebox"><div><b>このターン（${span()}年分）に使える自由時間：のこり ${freeLeft()}日</b><small>旅行・遊びなど「1回だけ」の買い物はここから使う</small></div><div><b>1年あたり：自由時間 ${freePerYear()}日${freeReserved()?` − 毎年の予定 ${freeReserved()}日`:''} ＝ 空き ${Math.max(0,freePerYear()-freeReserved())}日</b><small>「毎年」とサブスク（習い事など）は、1年あたりの空きから使う${freePerYear()<freeReserved()?`。<span style="color:#D9553A">予定が${freeReserved()-freePerYear()}日オーバー。年末に時間のかかるものから自動でやめる</span>`:''}</small></div>${s.job&&!s.retired&&s.age>=18?'<small>仕事が忙しく、役職が高いほど自由時間は少ない。</small>':''}</div>${s.age<18?`<p class="note" style="margin:0">お小遣い（お年玉込み）は今の年齢で年 ${fmtMoney(allowance())}（${s.fam.name}）</p>`:''}<p class="note" style="margin:0">買いたい物を「選ぶ」で選んでから、下の「購入する」でまとめて買う。楽しみのための買い物は、何度も買うと慣れてしまい、効果が下がっていく。「毎年」をONにすると、その年の終わりから毎年、自動で買う（次の年からは「自動で購入済」と表示）。お金が足りないときは「借りて買う」こともできる（年末にカードローンになり、金利15%）。</p></div>`+cats.map(cat=>`<div class="sec"><h4>${cat}</h4>${items.filter(it=>it.cat===cat).map(it=>{const pr=priceOf(it),ft=FREE[it.id]||0,inC=!!CART[it.id],tok=inC||fLeft>=ft,cred=!inC&&mLeft<pr,ok=!s.bought[it.id]&&(inC||(mLeft-pr>=-creditLeft()&&tok&&!(it.loan&&cred))),jv=it.joy?joyNow(it.id,it.joy):0;return`<div class="skrow"><div><b>${it.name}</b> <span class="note">${fmtMoney(pr)}${ft?`・1回${ft}日`:''}</span>${!s.bought[it.id]&&!tok?`<span class="note" style="color:#D9553A">　時間が足りない（のこり${Math.round(fLeft*10)/10}日）</span>`:''}${!s.bought[it.id]&&tok&&cred&&(it.loan||mLeft-pr<-creditLeft())?`<span class="note" style="color:#D9553A">　お金が足りない${it.loan?'（ローンは審査に通ったときだけ組める）':''}</span>`:''}${!it.once&&ft&&!(s.autoBuy&&s.autoBuy[it.id])&&freeYear()<ft?`<span class="note" style="color:#8A7F78">　「毎年」は1年あたりの空き${freeYear()}日では足りない</span>`:''}<small>${it.joy?`しあわせ +${jv}pt${jv<it.joy?'（慣れて効果ダウン）':''}${it.desc.replace('しあわせ','')}`:it.desc}${/経験点/.test(it.desc)&&ptNow(it.id)<.99?`（効き目 ${Math.round(ptNow(it.id)*100)}%・続けると慣れる）`:''}${it.once?(VAL[it.id]?'（売却できる・相場で値段が変わる）':'（一度きり）'):''}</small></div><span class="btns">${!it.once?`<button class="mini ${s.autoBuy&&s.autoBuy[it.id]?'on':'sub'}" data-auto="${it.id}" title="毎年自動で買う" ${!(s.autoBuy&&s.autoBuy[it.id])&&freeYear()<ft?'disabled':''}>${s.autoBuy&&s.autoBuy[it.id]?'毎年 ON':'毎年'}</button>`:''}<button class="mini ${inC?'on':''}" data-buy="${it.id}" ${ok?'':'disabled'}>${s.bought[it.id]==='auto'?'自動で購入済':s.bought[it.id]?'買った':inC?'✓ 選択中':cred&&ok?'借りて選ぶ':'選ぶ'}</button>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years),can=s.money>=down&&canBorrow(pay);return`<button class="mini" data-lbuy="${it.id}" ${can?'':'disabled'} title="頭金${fmtMoney(down)}・返済 年${fmtMoney(Math.round(pay))}">ローン</button>`})():''}</span></div>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years);return`<p class="note lnote">ローン：頭金${fmtMoney(down)}、${L.years}年・金利${(L.rate*100).toFixed(1)}%、返済 年${fmtMoney(Math.round(pay))}${canBorrow(pay)?'':'（年収が足りず審査に通らない）'}</p>`})():''}`}).join('')}</div>`).join('');
-    body+=`<div class="sec" id="subsec"><h4>継続購入（サブスク）</h4><p class="note" style="margin:0">申し込むと、毎年の終わりに自動で料金を払い、効果が続く。料金は年間支出に入る。いつでも解約できる。</p>${subs.map(it=>{const on=s.subs&&s.subs[it.id];return`<div class="skrow ${on?'chg':''}"><div><b>${it.name}</b> <span class="note">年${fmtMoney(it.price)}${FREE[it.id]?`・毎年${FREE[it.id]}日`:''}</span>${!on&&freeYear()<(FREE[it.id]||0)?`<span class="note" style="color:#D9553A">　1年あたりの空き${freeYear()}日では足りない</span>`:''}<small>${it.desc}</small></div><button class="mini ${on?'on':''}" data-sub="${it.id}" ${!on&&freeYear()<(FREE[it.id]||0)?'disabled':''}>${on?'継続中（解約する）':'申し込む'}</button></div>`}).join('')}</div>`;
+    body=`<div class="sec"><h4>${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}　<span class="freet">${freeTxt()}</span></h4><div class="freebox"><div><b>このターン（${span()}年分）に使える自由時間：のこり ${freeLeft()}日</b><small>旅行・遊びなど「1回だけ」の買い物はここから使う</small></div><div><b>1年あたり：自由時間 ${freePerYear()}日${freeReserved()?` − 毎年の予定 ${freeReserved()}日`:''} ＝ 空き ${Math.max(0,freePerYear()-freeReserved())}日</b><small>「毎年」とサブスク（習い事など）は、1年あたりの空きから使う${freePerYear()<freeReserved()?`。<span style="color:#D9553A">予定が${freeReserved()-freePerYear()}日オーバー。年末に時間のかかるものから自動でやめる</span>`:''}</small></div>${s.job&&!s.retired&&s.age>=18?'<small>仕事が忙しく、役職が高いほど自由時間は少ない。</small>':''}</div>${s.age<18?`<p class="note" style="margin:0">お小遣い（お年玉込み）は今の年齢で年 ${fmtMoney(allowance())}（${s.fam.name}）</p>`:''}<p class="note" style="margin:0">買いたい物を「選ぶ」で選んでから、下の「購入する」でまとめて買う。楽しみのための買い物は、何度も買うと慣れてしまい、効果が下がっていく。「毎年」をONにすると、その年の終わりから毎年、自動で買う（次の年からは「自動で購入済」と表示）。お金が足りないときは「借りて買う」こともできる（年末にカードローンになり、金利15%）。</p></div>`+cats.map(cat=>`<div class="sec"><h4>${cat}</h4>${items.filter(it=>it.cat===cat).map(it=>{const pr=priceOf(it),ft=FREE[it.id]||0,inC=!!CART[it.id],tok=inC||fLeft>=ft,cred=!inC&&mLeft<pr,ok=!s.bought[it.id]&&(inC||(mLeft-pr>=-creditLeft()&&tok&&!(it.loan&&cred))),jv=it.joy?joyNow(it.id,it.joy):0;return`<div class="skrow"><div><b>${it.name}</b> <span class="note">${fmtMoney(pr)}${ft?`・1回${ft}日`:''}</span>${!s.bought[it.id]&&!tok?`<span class="note" style="color:#D9553A">　時間が足りない（のこり${Math.round(fLeft*10)/10}日）</span>`:''}${!s.bought[it.id]&&tok&&cred&&(it.loan||mLeft-pr<-creditLeft())?`<span class="note" style="color:#D9553A">　お金が足りない${it.loan?'（ローンは審査に通ったときだけ組める）':''}</span>`:''}${!it.once&&ft&&!(autoOn(it.id))&&freeYearD()<ft?`<span class="note" style="color:#8A7F78">　「毎年」は1年あたりの空き${freeYearD()}日では足りない</span>`:''}<small>${it.joy?`しあわせ +${jv}pt${jv<it.joy?'（慣れて効果ダウン）':''}${it.desc.replace('しあわせ','')}`:it.desc}${/経験点/.test(it.desc)&&ptNow(it.id)<.99?`（効き目 ${Math.round(ptNow(it.id)*100)}%・続けると慣れる）`:''}${it.once?(VAL[it.id]?'（売却できる・相場で値段が変わる）':'（一度きり）'):''}</small></div><span class="btns">${!it.once?`<button class="mini ${autoOn(it.id)?'on':'sub'}" data-auto="${it.id}" title="毎年自動で買う" ${!(autoOn(it.id))&&freeYearD()<ft?'disabled':''}>${autoOn(it.id)?'毎年 ON':'毎年'}</button>`:''}<button class="mini ${inC?'on':''}" data-buy="${it.id}" ${ok?'':'disabled'}>${s.bought[it.id]==='auto'?'自動で購入済':s.bought[it.id]?'買った':inC?'✓ 選択中':cred&&ok?'借りて選ぶ':'選ぶ'}</button>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years),can=s.money>=down&&canBorrow(pay);return`<button class="mini" data-lbuy="${it.id}" ${can?'':'disabled'} title="頭金${fmtMoney(down)}・返済 年${fmtMoney(Math.round(pay))}">ローン</button>`})():''}</span></div>${it.loan?(()=>{const L=LOANSPEC[it.loan],down=pr*L.down,pay=annuity(pr-down,L.rate,L.years);return`<p class="note lnote">ローン：頭金${fmtMoney(down)}、${L.years}年・金利${(L.rate*100).toFixed(1)}%、返済 年${fmtMoney(Math.round(pay))}${canBorrow(pay)&&s.money>=down?'':loanWhy(pay,down)}</p>`})():''}`}).join('')}</div>`).join('');
+    if(s.age>=18)body+=`<details class="credd" ${UI.credOpen?'open':''}><summary>借入可能額（与信枠）を見る：家・車・投資用不動産をいくらまで買えるか</summary>${creditHTML()}</details>`;
+    body+=`<div class="sec" id="subsec"><h4>継続購入（サブスク）</h4><p class="note" style="margin:0">申し込むと、毎年の終わりに自動で料金を払い、効果が続く。料金は年間支出に入る。いつでも解約できる。</p>${subs.map(it=>{const on=subOn(it.id),chg=on!==!!(s.subs&&s.subs[it.id]);return`<div class="skrow ${chg?'chg':''}"><div><b>${it.name}</b> <span class="note">年${fmtMoney(it.price)}${FREE[it.id]?`・毎年${FREE[it.id]}日`:''}</span>${!on&&freeYearD()<(FREE[it.id]||0)?`<span class="note" style="color:#D9553A">　1年あたりの空き${freeYearD()}日では足りない</span>`:''}<small>${it.desc}</small></div><button class="mini ${on?'on':''}" data-sub="${it.id}" ${!on&&freeYearD()<(FREE[it.id]||0)?'disabled':''}>${chg?(on?'申し込む（未確定）':'解約する（未確定）'):on?'継続中（解約する）':'申し込む'}</button></div>`}).join('')}</div>`;
     const own=ITEMS.filter(it=>it.once&&s.flags['own_'+it.id]&&!VAL[it.id]),D2=s.durables||[];
     if(D2.length||own.length)body+=`<div class="sec"><h4>持っているもの</h4>${D2.length?`<p class="note" style="margin:0">家・車・時計・絵画・ワインなどは売却できる。値段は毎年の相場で変わり、売るときは手数料がかかる。ローンが残っていれば売却代金から一括返済する。</p>`:''}${D2.map((d,i)=>{const sp=sellPrice(d),L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),pl=sp-d.cost;return`<div class="skrow"><div><b>${d.name}</b> <span class="note">${(VAL[d.id]||{}).k||''}</span><small>買値 ${fmtMoney(Math.round(d.cost))} → いまの評価 ${fmtMoney(Math.round(d.value))}<br>売値 ${fmtMoney(sp)}（<b style="color:${pl>=0?'#24997A':'#D9553A'}">${pl>=0?'+':''}${fmtMoney(Math.round(pl))}</b>）${L?`・ローン残 ${fmtMoney(Math.round(L.bal))}`:''}</small></div><button class="mini sell" data-dsell="${i}">売る</button></div>`}).join('')}
       ${UI.dsell!=null&&D2[UI.dsell]?(()=>{const d=D2[UI.dsell],L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),net=sellPrice(d)-(L?L.bal:0);return`<div class="reconf"><b>${d.name}を${fmtMoney(sellPrice(d))}で売る？${L?`（ローン返済後の手取り ${fmtMoney(Math.round(net))}）`:''}${/house|tower/.test(d.id)?'<br>住まいを手放すことになる。':''}</b><span class="btns"><button class="mini" id="dsok">売る</button><button class="mini sub" id="dsno">やめる</button></span></div>`})():''}
       ${own.length?`<div class="sks">${own.map(it=>`<span class="sk">${it.name}</span>`).join('')}</div>`:''}</div>`;
     body+=`<div class="sec"><label class="plantg"><input type="checkbox" id="plantg" ${planOn()?'checked':''}> 毎年はじめに「今年はどうしようかな？」とたずねる</label></div>`;
-    const dirtyC=cIds.length>0;
-    sh.innerHTML=head('買い物')+`<div class="sbody">${body}</div><div class="sfoot cartf"><div class="cartsum">${dirtyC?`<b>${cIds.length}点・合計 ${fmtMoney(cTot)}</b>　${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)} → <b style="color:${mLeft<0?'#D9553A':'inherit'}">${fmtMoney(mLeft)}</b>${cFree?`　自由時間 ${Math.round(freeLeft()*10)/10} → <b>${Math.round(fLeft*10)/10}日</b>`:''}${mLeft<0?'<br><span style="color:#D9553A">足りない分は年末にカードローンになる（金利15%）</span>':''}`:'買いたい物の「選ぶ」を押すと、ここに合計が出る'}</div><button class="fbtn back2" id="shclose">${BACKI}戻る</button><button class="fbtn reset" id="creset" ${dirtyC?'':'disabled'}>リセット</button><button class="fbtn ok" id="cbuy" ${dirtyC?'':'disabled'}>購入する</button></div>`;
+    const dirtyC=cIds.length>0,dD=draftDiff(),dirtyD=dD.length>0,dirtyAll=dirtyC||dirtyD;
+    sh.innerHTML=head('買い物')+`<div class="sbody">${body}</div><div class="sfoot cartf"><div class="cartsum">${dirtyD?`<div class="draftsum">設定の変更（未確定）：${dD.map(x=>x.t).join('・')}${dD.some(x=>x.y)?`　年間支出 ${(()=>{const v=dD.reduce((a,x)=>a+x.y,0);return(v>=0?'+':'−')+fmtMoney(Math.abs(v))})()}`:''}</div>`:''}${dirtyC?`<b>${cIds.length}点・合計 ${fmtMoney(cTot)}</b>　${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)} → <b style="color:${mLeft<0?'#D9553A':'inherit'}">${fmtMoney(mLeft)}</b>${cFree?`　自由時間 ${Math.round(freeLeft()*10)/10} → <b>${Math.round(fLeft*10)/10}日</b>`:''}${mLeft<0?'<br><span style="color:#D9553A">足りない分は年末にカードローンになる（金利15%）</span>':''}`:dirtyD?'':'買いたい物の「選ぶ」や「毎年」・サブスクを押して、「確定」で決定する'}</div><button class="fbtn back2" id="shclose">${BACKI}戻る</button><button class="fbtn reset" id="creset" ${dirtyAll?'':'disabled'}>リセット</button><button class="fbtn ok" id="cbuy" ${dirtyAll?'':'disabled'}>${dirtyC&&dirtyD?'購入して確定':dirtyC?'購入する':'確定'}</button></div>`;
+    {const cd=sh.querySelector('.credd');if(cd)cd.ontoggle=()=>{UI.credOpen=cd.open}}
     $('plantg').onchange=e=>{try{localStorage.setItem('jq-plan',e.target.checked?'on':'off')}catch(_){}};
     if(UI.shopFocus==='sub'){UI.shopFocus=null;setTimeout(()=>{const x=$('subsec');if(x)x.scrollIntoView({block:'start'})},30)}
     sh.querySelectorAll('[data-dsell]').forEach(b=>b.onclick=()=>{UI.dsell=+b.dataset.dsell;renderSheet()});
     if($('dsno'))$('dsno').onclick=()=>{UI.dsell=null;renderSheet()};
     if($('dsok'))$('dsok').onclick=()=>{const r=sellDurable(UI.dsell);UI.dsell=null;se('coin');if(r)spawnFx({t:`売却 ${r.pl>=0?'+':''}${fmtMoney(r.pl)}`});save();renderSheet();renderAll()};
-    sh.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{s.autoBuy=s.autoBuy||{};const id=b.dataset.auto,fd=(FREE[id]||0)*span();freeLeft();if(s.autoBuy[id])delete s.autoBuy[id];else{if(freeYear()<(FREE[id]||0))return;s.autoBuy[id]=1}freeLeft();save();renderSheet();renderAll()});
-    sh.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{s.subs=s.subs||{};const id=b.dataset.sub;const fd=(FREE[id]||0)*span();freeLeft();if(s.subs[id])delete s.subs[id];else{if(freeYear()<(FREE[id]||0))return;s.subs[id]=1;se('coin')}freeLeft();save();renderSheet();renderAll()});
+    sh.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{const id=b.dataset.auto,on=autoOn(id);if(!on&&freeYearD()<(FREE[id]||0))return;UI.autoD=UI.autoD||{};UI.autoD[id]=!on;if(UI.autoD[id]===!!(s.autoBuy&&s.autoBuy[id]))delete UI.autoD[id];UI.cwarned=0;renderSheet()});
+    sh.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{const id=b.dataset.sub,on=subOn(id);if(!on&&freeYearD()<(FREE[id]||0))return;UI.subD=UI.subD||{};UI.subD[id]=!on;if(UI.subD[id]===!!(s.subs&&s.subs[id]))delete UI.subD[id];UI.cwarned=0;renderSheet()});
     sh.querySelectorAll('[data-lbuy]').forEach(b=>b.onclick=()=>{const it=ITEMS.find(x=>x.id===b.dataset.lbuy),pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;if(s.money<down||!canBorrow(annuity(pr-down,L.rate,L.years)))return;s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])cutin(...CUT[it.id]);addDurable(it,pr,lid);if(it.joy)joy(it.id,it.joy);se('coin');spawnFx({t:`${it.name}を手に入れた！`});save();renderSheet();renderAll()});
     sh.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const id=b.dataset.buy;UI.cwarned=0;if(CART[id])delete CART[id];else CART[id]=1;renderSheet()});
-    $('creset').onclick=()=>{UI.cart={};renderSheet()};
+    $('creset').onclick=()=>{UI.cart={};UI.autoD=null;UI.subD=null;renderSheet()};
     $('cbuy').onclick=()=>{const ids=Object.keys(CART).filter(id=>CART[id]);let joyT=0;const got=[];
       for(const id of ids){const it=ITEMS.find(x=>x.id===id),pr=priceOf(it);if(s.bought[id]||s.money-pr<-creditLeft()||(it.loan&&s.money<pr)||freeLeft()<(FREE[id]||0))continue;
         s.money-=pr;s.freeLeft-=FREE[id]||0;s.bought[id]=1;if(it.once){s.flags['own_'+id]=1;hl(`${it.name}を手に入れた`)}usePts(it);if(CUT[id])cutin(...CUT[id]);addDurable(it,pr);joyT+=it.joy?joy(id,it.joy):0;got.push(it.name)}
-      UI.cart={};se('coin');if(got.length)spawnFx({t:joyT?`しあわせ +${joyT}`:`${got.length}点 購入！`});save();renderSheet();renderAll()};
-    $('shclose').onclick=()=>{if(Object.keys(UI.cart||{}).length&&!UI.cwarned){UI.cwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ購入していません。もう一度「戻る」を押すと、選んだ物を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.cart={};closeSheet()};
+      const nD=applyDrafts();UI.cart={};se('coin');if(nD&&!got.length)spawnFx({t:'設定を確定した'});if(got.length)spawnFx({t:joyT?`しあわせ +${joyT}`:`${got.length}点 購入！`});save();renderSheet();renderAll()};
+    $('shclose').onclick=()=>{if((Object.keys(UI.cart||{}).length||draftDiff().length)&&!UI.cwarned){UI.cwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、選んだ物や「毎年」・サブスクの変更を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.cart={};UI.autoD=null;UI.subD=null;closeSheet()};
     return;
   }else if(k==='les'){
     body=`<div class="sec"><h4>習い事（あと${s.fam.slots-s.lessons.length}枠・費用は親もち）</h4><div class="lessons">${LESSONS.map(L=>`<button class="lchip ${s.lessons.includes(L.id)?'on':''}" data-l="${L.id}">${L.name}</button>`).join('')}</div>
@@ -2929,8 +2965,9 @@ function renderSheet(){
        <div class="btns">${[-1000,-100,-10].map(v=>`<button class="mini sub" data-id="${k2}" data-v="${v}" ${cur+d+v<-1e-6?'disabled':''}>${v}万</button>`).join('')}${[10,100,1000].map(v=>`<button class="mini" data-id="${k2}" data-v="${v}" ${cashAfter<v?'disabled':''}>+${v}万</button>`).join('')}<button class="mini sell" data-iall="${k2}" ${cur+d>0?'':'disabled'}>全部売る</button></div></div>`}).join('')}
      <div class="sec"><h4>不動産投資</h4><p class="note" style="margin:0">家賃収入が毎年入り、物件の価格は景気に合わせて上下する。空室が出る年もある。ローンを使えば頭金20%で買える（年収の35%まで返済可能）。</p>
       ${(s.props||[]).map((pr,i)=>`<div class="skrow"><div><b>${pr.name}</b> <span class="note">評価額 ${fmtMoney(Math.round(pr.value))}</span><small>家賃収入 年${fmtMoney(Math.round(pr.value*pr.yld))}${pr.loan&&(s.loans||[]).find(l=>l.id===pr.loan)?`・ローン残 ${fmtMoney(Math.round(s.loans.find(l=>l.id===pr.loan).bal))}`:''}</small></div><button class="mini sell" data-psell="${i}">売却</button></div>`).join('')}
-      ${Object.entries(PROPS).map(([k2,P])=>{const down=P.price*LOANSPEC.prop.down,pay=annuity(P.price-down,LOANSPEC.prop.rate,LOANSPEC.prop.years);return`<div class="skrow"><div><b>${P.name}</b> <span class="note">${fmtMoney(P.price)}</span><small>家賃収入 年${fmtMoney(Math.round(P.price*P.yld))}（利回り${(P.yld*100).toFixed(1)}%）・ローンなら頭金${fmtMoney(down)}、返済 年${fmtMoney(Math.round(pay))}</small></div><span class="btns"><button class="mini" data-pbuy="${k2}" data-m="cash" ${cashAfter>=P.price?'':'disabled'}>現金</button><button class="mini" data-pbuy="${k2}" data-m="loan" ${cashAfter>=down&&canBorrow(pay)?'':'disabled'}>ローン</button></span></div>`}).join('')}
+      ${Object.entries(PROPS).map(([k2,P])=>{const down=P.price*LOANSPEC.prop.down,pay=annuity(P.price-down,LOANSPEC.prop.rate,LOANSPEC.prop.years);return`<div class="skrow"><div><b>${P.name}</b> <span class="note">${fmtMoney(P.price)}</span><small>家賃収入 年${fmtMoney(Math.round(P.price*P.yld))}（利回り${(P.yld*100).toFixed(1)}%）・ローンなら頭金${fmtMoney(down)}、返済 年${fmtMoney(Math.round(pay))}${cashAfter>=down&&canBorrow(pay)?'':loanWhy(pay,down)}</small></div><span class="btns"><button class="mini" data-pbuy="${k2}" data-m="cash" ${cashAfter>=P.price?'':'disabled'}>現金</button><button class="mini" data-pbuy="${k2}" data-m="loan" ${cashAfter>=down&&canBorrow(pay)?'':'disabled'}>ローン</button></span></div>`}).join('')}
       ${UI.reConf?`<div class="reconf"><b>${UI.reConf.text}</b><span class="btns"><button class="mini" id="rcok">確定</button><button class="mini sub" id="rcno">やめる</button></span></div>`:''}</div>
+     ${creditHTML()}
      ${(s.loans||[]).length?`<div class="sec"><h4>借入</h4>${s.loans.map(l=>`<div class="skrow"><div><b>${l.name}</b> <span class="note">残り ${fmtMoney(Math.round(l.bal))}</span><small>金利${(l.rate*100).toFixed(1)}%・返済 年${fmtMoney(l.pay)}${s.age<l.start?`（${l.start}歳から返済）`:''}</small></div></div>`).join('')}</div>`:''}
      <div class="sec"><h4>自動で運用する</h4>
       <p class="note" style="margin:0"><b>自動投資</b>：毎年の終わりに、現金を決めた額だけ残して、余りを今の配分で運用に回す</p>
