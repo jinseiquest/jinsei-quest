@@ -1716,7 +1716,7 @@ const TRAPS=[
   run(c){payOut(s.flags.trapAmt);c.h-=3;stress(6);hl(`ロマンス詐欺で${fmtMoney(s.flags.trapAmt)}を失った`)}},
  {id:'trap_gamble',cond:()=>s.age>=20&&s.money>=50,lines:()=>{const amt=Math.round(clamp(s.money*(.15+rnd()*.25),30,1500)/10)*10;s.flags.trapAmt=amt;return[{bg:'city_night'},['nar','','むしゃくしゃして、仕事帰りにギャンブルに立ち寄った。'],['me','excited','（当たった……！ この感じ、たまらない！）'],['nar','','次の日も、その次の日も。「次こそ取り返せる」と通い続けた。'],['sys','',`【ストレスの罠】ギャンブルにのめり込み、${fmtMoney(amt)}を失った……`]]},
   run(c){payOut(s.flags.trapAmt);c.h-=2;hl(`ギャンブルで${fmtMoney(s.flags.trapAmt)}を失った`)}}];
-function payOut(v){if(s.money>=v){s.money-=v;return}let need=v-Math.max(0,s.money);s.money=Math.min(s.money,0);for(const k of['bond','fund','stock']){const x=Math.min(need,s.inv[k]);s.inv[k]-=x;need-=x}if(need>0)s.money-=need}
+function payOut(v){if(s.money>=v){s.money-=v;return}let need=v-Math.max(0,s.money);s.money=Math.min(s.money,0);for(const k of['bond','fund','hdiv','stock']){const x=Math.min(need,s.inv[k]||0);s.inv[k]-=x;need-=x}if(need>0)s.money-=need}
 function stressTrap(){
   const v=s.stress||0;if(v<65||s.age<20||s.bedridden)return null;
   if(s.flags.trapAge!=null&&s.age-s.flags.trapAge<8)return null;
@@ -1856,7 +1856,7 @@ function newLife(name,opt={}){
   s={name,age:0,half:0,fam,warm,ped,talents,exp,stats:{body:ri(5,15),mind:ri(5,15),sense:ri(5,15),social:ri(5,15)},
      pts:{b:0,m:0,s:0,c:0},genki:100,yaruki:0,health:frail?ri(40,55):ri(72,92),frail,genes:.6+rnd(),money:0,happy:0,
      yearly:[],lessons:[],club:null,edu:null,job:null,career:0,cprog:0,partner:null,bond:0,pIncome:0,kids:[],
-     skills:{},kotsu:{},bad,cs,inv:{stock:0,fund:0,bond:0},tsumi:0,autoKeep:0,buyN:{},loans:[],props:[],subs:{},lovers:[],pref:(()=>{const x=wpick(PREFS.map(p=>({n:p[0],w:p[1],t:p[2]})));return{n:x.n,t:x.t}})(),invHist:[],invProfit:0,flags:{},log:[],retired:false,pension:0,highlights:[],cause:'',dead:false,offer:[]};
+     skills:{},kotsu:{},bad,cs,inv:{stock:0,fund:0,bond:0,hdiv:0},wd:{m:'none'},tsumi:0,autoKeep:0,buyN:{},loans:[],props:[],subs:{},lovers:[],pref:(()=>{const x=wpick(PREFS.map(p=>({n:p[0],w:p[1],t:p[2]})));return{n:x.n,t:x.t}})(),invHist:[],invProfit:0,flags:{},log:[],retired:false,pension:0,highlights:[],cause:'',dead:false,offer:[]};
   const keys=Object.keys(TAL),top=keys.reduce((a,b)=>T(a)>=T(b)?a:b),clue=rnd()<.6?top:pick(keys);
   const CLUE={sports:'じっとしていられなくて、いつも走り回ってた',study:'絵本の文字を、あっという間に覚えちゃった',music:'音楽が流れると、体を揺らして踊ってた',art:'壁いっぱいに落書きして、大変だった',biz:'おもちゃの交換が、やけに上手だった',people:'公園で、いつもみんなの輪の真ん中にいた'};
   s.exp[clue]=1;hl(`${fam.name}に生まれる`);setDeathAges();
@@ -2218,16 +2218,17 @@ function transitions(pending,mk,pa){
 }
 const INV={
  stock:{name:'個別株',risk:3,desc:'1つの会社の株を買う。大化けもあれば倒産もある、ハイリスク・ハイリターン。',exp:'平均 年+8%・ぶれ大（±30%）'},
- fund:{name:'投資信託',risk:2,desc:'たくさんの会社にまとめて分散投資。ミドルリスク・ミドルリターン。',exp:'平均 年+5%・ぶれ中（±13%）'},
+ fund:{name:'投資信託',risk:2,desc:'たくさんの会社にまとめて分散投資。ミドルリスク・ミドルリターン。「取り崩し」を設定すると、毎年決まったぶんを売って現金にできる。',exp:'平均 年+5%・ぶれ中（±13%）'},
+ hdiv:{name:'高配当株',risk:2,desc:'配当をたくさん出す、安定した会社の株。値上がりは控えめだが、毎年の配当金が現金で入る（収入になる）。配当金で暮らす「配当金FIRE」の主役。',exp:'平均 年+2%＋配当 約4%（税引後 約3.2%）・ぶれ中（±10%）'},
  bond:{name:'債券',risk:1,desc:'国や会社にお金を貸して利息をもらう。ローリスク・ローリターン。',exp:'平均 年+1.5%・ぶれ小（±2%）'}};
-const PIE=[{k:'prop',n:'不動産',c:'#9C7BD0'},{k:'cash',n:'現金',c:'#E3B341'},{k:'bond',n:'債券',c:'#5FB3D9'},{k:'fund',n:'投資信託',c:'#3FB58A'},{k:'stock',n:'個別株',c:'#E8664F'}];
+const PIE=[{k:'prop',n:'不動産',c:'#9C7BD0'},{k:'cash',n:'現金',c:'#E3B341'},{k:'bond',n:'債券',c:'#5FB3D9'},{k:'fund',n:'投資信託',c:'#3FB58A'},{k:'hdiv',n:'高配当株',c:'#F2A541'},{k:'stock',n:'個別株',c:'#E8664F'}];
 const pctOf=(o,k)=>{const T0=PIE.reduce((a,x)=>a+Math.max(0,o[x.k]),0);return T0?Math.round(Math.max(0,o[k])/T0*100):0};
 function pieSVG(o,SP=PIE,ctr){const PIE=SP;const T0=PIE.reduce((a,x)=>a+Math.max(0,o[x.k]),0)||1,R0=40,C=2*Math.PI*R0;let off=0;
   return`<svg class="pie" viewBox="0 0 100 100" role="img" aria-label="資産配分"><circle cx="50" cy="50" r="${R0}" fill="none" stroke="#EFE4CF" stroke-width="18"/>${PIE.map(x=>{const f=Math.max(0,o[x.k])/T0;if(f<=0)return'';const seg=`<circle cx="50" cy="50" r="${R0}" fill="none" stroke="${x.c}" stroke-width="18" stroke-dasharray="${(f*C).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off*C).toFixed(2)}" transform="rotate(-90 50 50)"/>`;off+=f;return seg}).join('')}<text x="50" y="47" text-anchor="middle" font-size="9" fill="#7A6A5C">${ctr?ctr[0]:'運用'}</text><text x="50" y="60" text-anchor="middle" font-size="${ctr?10:12}" font-weight="700" fill="#2B2320">${ctr?ctr[1]:Math.round((T0-Math.max(0,o.cash))/T0*100)+'%'}</text></svg>`}
-const INC_PIE=[{k:'job',n:'本業',c:'#4F8FD9'},{k:'biz',n:'事業（不動産・副業）',c:'#9C7BD0'},{k:'inv',n:'投資（運用益）',c:'#3FB58A'},{k:'sp',n:'配偶者',c:'#FF8FB0'},{k:'himo',n:'貢いでもらう',c:'#F2A541'}];
+const INC_PIE=[{k:'job',n:'本業',c:'#4F8FD9'},{k:'biz',n:'事業（不動産・副業）',c:'#9C7BD0'},{k:'inv',n:'投資（運用益）',c:'#3FB58A'},{k:'div',n:'配当金（高配当株）',c:'#F2A541'},{k:'wd',n:'取り崩し（投資信託）',c:'#8FBF3F'},{k:'sp',n:'配偶者',c:'#FF8FB0'},{k:'himo',n:'貢いでもらう',c:'#F2A541'}];
 function incomeNow(){
   const sp=s.partner&&s.partner.st===2?s.pIncome:0,biz=(s.props||[]).reduce((a,p)=>a+p.value*p.yld,0)+(s.sideInc||0);
-  return{himo:s.himo?(s.flags.himoLast||0):0,job:Math.max(0,estIncome()-sp-biz),biz,inv:s.inv?s.inv.stock*.07+s.inv.fund*.05+s.inv.bond*.015:0,sp};
+  return{himo:s.himo?(s.flags.himoLast||0):0,job:Math.max(0,estIncome()-sp-biz),biz,inv:s.inv?s.inv.stock*.07+s.inv.fund*.05+s.inv.bond*.015+(s.inv.hdiv||0)*.02:0,sp,div:divNow(),wd:s.inv?Math.round(wdAmt(s.wd,s.inv.fund)*10)/10:0};
 }
 function costParts(){
   if(s.age<18)return[];const mul=costMul();
@@ -2249,7 +2250,13 @@ function incomeHTML(){
     <table class="inct"><tr><th></th><th>見込み</th>${Y&&Y.job!=null?'<th>去年</th>':''}</tr>${INC_PIE.map(x=>`<tr><td><i style="background:${x.c}"></i>${x.k==='job'?`本業（${jl}）`:x.n}</td><td>${fmtMoney(Math.round(o[x.k]))}</td>${Y&&Y.job!=null?`<td>${x.k==='inv'?`<span style="color:${Y.gain>=0?'#24997A':'#D9553A'}">${Y.gain>=0?'+':''}${fmtMoney(Y.gain)}</span>`:fmtMoney(Y[x.k]||0)}</td>`:''}</tr>`).join('')}</table>
     <p class="note" style="margin:0">投資収益は値上がり分の見込み（運用資産の中で増え、現金には入らない）。事業収益は家賃収入と副業。本業に頼らない収入が増えるほど、FIREに近づく。</p></div>`;
 }
-const invTotal=()=>s&&s.inv?s.inv.stock+s.inv.fund+s.inv.bond:0;
+const invTotal=()=>s&&s.inv?(s.inv.stock||0)+(s.inv.fund||0)+(s.inv.bond||0)+(s.inv.hdiv||0):0;
+/* 高配当株の配当（税引後）と、投資信託の取り崩し（定期売却）。どちらも毎年の終わりに現金で入り、収入として数える */
+const DIV_Y=.04,DIV_TAX=.20315;
+const divNow=()=>s&&s.inv?Math.round((s.inv.hdiv||0)*DIV_Y*(1-DIV_TAX)*10)/10:0;
+const WD_M={none:'しない',fixed:'定額',rate:'定率',period:'期間指定'};
+function wdAmt(w,fund){w=w||{m:'none'};if(!fund||fund<=0)return 0;if(w.m==='fixed')return Math.min(fund,w.v||0);if(w.m==='rate')return fund*(w.v||0)/100;if(w.m==='period')return fund/Math.max(1,w.left??w.v??1);return 0}
+const wdTxt=w=>!w||w.m==='none'?'しない':w.m==='fixed'?`定額：毎年${fmtMoney(w.v)}`:w.m==='rate'?`定率：毎年 残高の${w.v}%`:`期間指定：${w.v}年で取り崩す${w.left!=null&&w.left!==w.v?`（あと${w.left}年）`:''}`;
 const propTotal=()=>s&&s.props?s.props.reduce((a,p)=>a+p.value,0):0;
 const loanTotal=()=>s&&s.loans?s.loans.reduce((a,l)=>a+l.bal,0):0;
 const DEP={house_city:.01,house_sub:.012,house_local:.015,house_rural:.02,house:.015,tower:.015,villa:.02,car:.15,luxcar:.12};
@@ -2329,18 +2336,24 @@ function marketYear(c){
   if(regime==='crash')r.fund=-.2-rnd()*.12;else if(regime==='boom')r.fund=.18+rnd()*.12;else r.fund=.05+gauss()*.12;
   r.stock=.07+1.2*(r.fund-.05)+gauss()*.15;
   r.bond=.015+gauss()*.01-(r.fund-.05)*.05;
+  r.hdiv=.02+.8*(r.fund-.05)+gauss()*.06;
   if(has('investor')){r.stock+=.01;r.fund+=.01}
   if(s.job&&s.job.id==='pro_investor'&&!s.retired){r.stock+=.01;r.fund+=.01}
   if(has('g_market')){r.stock+=.01;r.fund+=.01;if(regime==='crash'){r.stock*=.5;r.fund*=.5}}
   if(has('g_midas')){r.stock+=.02;r.fund+=.02}
   let special=null;
   if(s.inv.stock>0){const z=rnd();if(z<.02){r.stock=1.5+rnd()*2.5;special='bagger'}else if(z<.04){r.stock=-.85;special='bankrupt'}}
-  r.stock=Math.max(-.9,r.stock);r.fund=Math.max(-.5,r.fund);r.bond=Math.max(-.05,r.bond);
+  r.stock=Math.max(-.9,r.stock);r.fund=Math.max(-.5,r.fund);r.bond=Math.max(-.05,r.bond);r.hdiv=Math.max(-.45,r.hdiv);
+  s.inv.hdiv=s.inv.hdiv||0;const div=Math.round(s.inv.hdiv*(regime==='crash'?DIV_Y*.7:DIV_Y)*(1-DIV_TAX)*10)/10;
   let gain=0;for(const k in r){const g=s.inv[k]*r[k];s.inv[k]+=g;gain+=g}
   for(const pr of(s.props||[])){const g=pr.value*((r.fund-.05)*.3+.005+gauss()*.03);pr.value+=g;gain+=g}
   for(const d of(s.durables||[])){const V=VAL[d.id]||{drift:-(d.dep||.05),mk:0,vol:0};d.value=Math.max(0,d.value*(1+Math.max(-.5,V.drift+V.mk*(r.fund-.05)+V.vol*gauss())))}
   s.invProfit+=gain;s.lastRet=r;s.afterCrash=regime==='crash';
-  if(s.autoKeep>0&&s.money>s.autoKeep+10){const amt=Math.round(s.money-s.autoKeep),T0=invTotal();const w=T0>0?{stock:s.inv.stock/T0,fund:s.inv.fund/T0,bond:s.inv.bond/T0}:{stock:0,fund:1,bond:0};
+  const addInc=(v,k)=>{if(v<=0)return;s.money+=v;c.inc=(c.inc||0)+v;c.bal=(c.bal||0)+v;c.tInc=(c.tInc||0)+v;c.tBal=(c.tBal||0)+v;c[k]=(c[k]||0)+v};
+  if(div>0){addInc(div,'div');c.logs.push(`高配当株の配当金 ${fmtMoney(div)}を受け取った（税引後${regime==='crash'?'・不況で減配':''}）`)}
+  if(s.wd&&s.wd.m!=='none'&&s.inv.fund>0){const w=Math.round(Math.min(s.inv.fund,wdAmt(s.wd,s.inv.fund))*10)/10;if(w>0){s.inv.fund-=w;addInc(w,'wd');c.logs.push(`投資信託を取り崩した：${fmtMoney(w)}（${wdTxt(s.wd)}）`)}
+    if(s.wd.m==='period'){s.wd.left=(s.wd.left??s.wd.v)-1;if(s.wd.left<=0||s.inv.fund<1){c.logs.push('投資信託の取り崩しが終わった');s.wd={m:'none'}}}}
+  if(s.autoKeep>0&&s.money>s.autoKeep+10){const amt=Math.round(s.money-s.autoKeep),T0=invTotal();const w=T0>0?{stock:s.inv.stock/T0,fund:s.inv.fund/T0,bond:s.inv.bond/T0,hdiv:(s.inv.hdiv||0)/T0}:{stock:0,fund:1,bond:0,hdiv:0};
     for(const k in w)s.inv[k]+=amt*w[k];s.money-=amt;c.autoInv=(c.autoInv||0)+amt}
   s.invHist.push({age:s.age,cash:Math.round(s.money),inv:Math.round(invTotal())});
   if(tot>0)(c.mkYears=c.mkYears||[]).push({r:{...r},gain});
@@ -2376,7 +2389,7 @@ function creditHTML(){
    <p class="note" style="margin:0">買える価格の目安＝「借りられる額＋頭金」と「所持金で払える頭金」の小さいほう。お金が足りないときのカードローン（金利15%）は、あと ${fmtMoney(Math.floor(creditLeft()))} まで自動で借りられる。</p></div>`}
 function coverCash(c){
   if(s.money>=0||invTotal()<=0)return;
-  let need=-s.money;for(const k of['bond','fund','stock']){const v=Math.min(need,s.inv[k]);s.inv[k]-=v;s.money+=v;need-=v;if(need<=0)break}
+  let need=-s.money;for(const k of['bond','fund','hdiv','stock']){const v=Math.min(need,s.inv[k]||0);s.inv[k]-=v;s.money+=v;need-=v;if(need<=0)break}
   c.logs.push('現金が足りなくなり、運用資産を取り崩した');
 }
 function marketLines(mk){
@@ -2467,7 +2480,7 @@ function yearSummary(mk){
   else L=['happy',`資産運用で ${fmtMoney(Math.round(g))} 増えた！ お金がお金を生んでいる`];
   return[['me',L[0],L[1]]];
 }
-function migrate(){if(!s.ped)s.ped='normal';if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
+function migrate(){if(!s.ped)s.ped='normal';if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
 function toHome(){newTurn();save();renderAll();
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -2745,8 +2758,8 @@ async function shareImage(r){
 async function shareRecord(r){const url=await recLink(r),text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・しあわせ${r.score.toLocaleString()}pt（${RTITLE[r.rank]}）`;
   if(navigator.share){try{await navigator.share({title:'じんせいクエスト',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+'\n'+url);spawnFx({t:'リンクをコピーしました'});se('ok')}catch(e){prompt('このリンクを友だちに送ってください',url)}}
-/* FIREの目安：（年間の支出 − 配偶者の収入（支出の半分まで） − 家賃収入）×25年分 */
-function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=s.partner&&s.partner.st===2?Math.min(s.pIncome||0,spend*.5):0,rent=propTotal()*.05;return{spend:Math.round(spend),sp:Math.round(sp),rent:Math.round(rent),own:Math.round(Math.max(150,spend-sp-rent))}}
+/* FIREの目安：（年間の支出 − 配偶者の収入（支出の半分まで） − 家賃収入 − 配当金）×25年分 */
+function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=s.partner&&s.partner.st===2?Math.min(s.pIncome||0,spend*.5):0,rent=propTotal()*.05,dv=divNow();return{spend:Math.round(spend),sp:Math.round(sp),rent:Math.round(rent),div:Math.round(dv),own:Math.round(Math.max(150,spend-sp-rent-dv))}}
 /* FIRE には配偶者の同意が必要。家庭を顧みずに働いてきたなら、そう簡単には認めてもらえない */
 function fireGate(c,doFire){const P=s.partner;if(!P||P.st!==2)return doFire(c);
   const sp=(e,x)=>P.id?[P.id,e,x]:['nar','',`${P.name}「${x}」`],b=s.bond;
@@ -2770,7 +2783,7 @@ function fireHTML(){if(!s||s.age<18||s.retired||!s.job||s.edu==='univ_in')return
   const msg=P.pct>=100?'<b style="color:#24997A">目安に届いています。「仕事」からFIREを選べます。</b>':P.age?`このペースだと <b>${P.age}歳</b>ごろに届く見込み（あと約${P.age-s.age}年）`:P.bal<=0?'<span style="color:#D9553A">いまは貯金が増えていないため、このままでは届きません。</span>':'このペースでは、80歳をすぎても届かない見込みです。';
   return`<div class="sec fire"><h4>FIREまでの進みぐあい</h4><div class="cbar"><i style="width:${P.pct}%;background:${P.pct>=100?'#24997A':'#E2A33A'}"></i></div>
    <p class="note" style="margin:4px 0 0">達成率 <b>${P.pct}%</b>（いま ${fmtMoney(P.have)}／目安 ${fmtMoney(P.need)}）<br>${msg}</p>
-   <small class="note">見込みは、最近の1年あたりの貯金額（約${fmtMoney(Math.round(P.bal))}）と運用益がこのまま続いた場合の計算。目安資産は「自分の資産から出す年間の支出×25年分」。</small></div>`}
+   <small class="note">見込みは、最近の1年あたりの貯金額（約${fmtMoney(Math.round(P.bal))}）と運用益がこのまま続いた場合の計算。目安資産は「自分の資産から出す年間の支出×25年分」。高配当株の配当金がある人は、そのぶん目安が下がる（配当金FIRE）。</small></div>`}
 /* 引退・FIRE後の「仕事」メニュー：再就職（74歳まで）・引っ越し・副業 */
 const REHIRE_MAX=74;
 function rehireLines(){return[['me','n','（もう一度、働いてみようか……）'],...jobLines('再就職先を選ぼう'+(s.fire?'（役職は下がる）':'（役職は下がる・年金は引退したときに受け取る）'),j=>!j.dream||j.id==='founder',true).map(x=>x.choice?{choice:x.choice.map(ch=>ch.run&&ch.label!=='やっぱり今の仕事を続ける'?{...ch,run(c){s.retired=false;s.fire=false;s.himo=0;stress(5);hl(`${s.age}歳で再就職`);return ch.run(c)}}:ch.label==='やっぱり今の仕事を続ける'?{label:'やっぱりやめておく',run(){return[]}}:ch)}:x)]}
@@ -2787,7 +2800,7 @@ function jobMenu(){
   return[['me','n','（仕事のこと、どうしようか……）'],{choice:[
     {label:'転職する',sub:'別の仕事を探す',run(){return jobLines('転職先を選ぼう',j=>!j.dream||j.id==='founder',true)}},
     {label:'仕事を辞める（FIRE）',sub:`ストレスから解放。収入は止まり、貯金と運用で暮らす　目安資産 ${fmtMoney(need)}／いま ${fmtMoney(have)}`,run(){
-      const F=fireParts();return[['nar','',`いまの年間の支出は約${fmtMoney(F.spend)}（子育て・ローン返済・習い事こみ）。${F.sp||F.rent?`そのうち${[F.sp?`${fmtMoney(F.sp)}は配偶者の収入`:'',F.rent?`${fmtMoney(F.rent)}は家賃収入`:''].filter(Boolean).join('、')}でまかなえるので、`:''}自分の資産から出すのは年${fmtMoney(F.own)}。`],['nar','',`FIREの目安は、その25年分の約${fmtMoney(need)}。手元の現金・運用資産・不動産はあわせて${fmtMoney(have)}。`],
+      const F=fireParts();return[['nar','',`いまの年間の支出は約${fmtMoney(F.spend)}（子育て・ローン返済・習い事こみ）。${F.sp||F.rent||F.div?`そのうち${[F.sp?`${fmtMoney(F.sp)}は配偶者の収入`:'',F.rent?`${fmtMoney(F.rent)}は家賃収入`:'',F.div?`${fmtMoney(F.div)}は配当金`:''].filter(Boolean).join('、')}でまかなえるので、`:''}自分の資産から出すのは年${fmtMoney(F.own)}。`],['nar','',`FIREの目安は、その25年分の約${fmtMoney(need)}。手元の現金・運用資産・不動産はあわせて${fmtMoney(have)}。`],
         ['sys','',ok?'資産は十分。運用益で暮らしていけそうだ。':'資産が目安に届いていない。辞めると、いずれお金が尽きるかもしれない。'],
         ['sys','','年金は65歳から（働いた年数が短いぶん少なめ）。仕事のストレスはなくなり、自由な時間が増える。'],
         {choice:[{label:'辞める！',sub:(ok?'自由な人生へ':'資産不足・覚悟して')+(s.partner&&s.partner.st===2?`・${s.partner.name}の同意が必要（家族の絆 ${Math.round(s.bond)}）`:''),run(c){return fireGate(c,c2=>{fireNow();c2.h+=ok?3:1;stress(-35);return[{bg:'seaside'},['me','excited',ok?'今日から、自分の時間を生きるんだ……！':'……やってしまった。でも、もう決めたんだ'],['sys','','仕事を辞めた（FIRE）。収入はなくなり、生活費は現金と運用資産から払う。']]})}},
@@ -3178,7 +3191,7 @@ const TUT=[
 function showTip(title,body,kind){const g=$('game');if(!g)return;let el=$('sktip');if(!el){el=document.createElement('div');el.id='sktip';el.setAttribute('role','status');g.appendChild(el);el.onclick=()=>el.remove()}
   el.className='sktip '+(kind||'');el.innerHTML=`<b>${esc(title)}</b><span>${esc(body)}</span><small>タップで閉じる</small>`;clearTimeout(el._t);el._t=setTimeout(()=>{if(el.parentNode)el.remove()},4500)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-skinfo],[data-badinfo]');if(!t)return;const k=t.dataset.skinfo,b=t.dataset.badinfo,S=k?SKILLS[k]:BAD[b];if(!S)return;se('sel');showTip(S.name+(k&&S.gold?'（超特殊能力）':b?'（よくない性格）':''),S.desc+(S.req?`／${S.req.map(r=>SKILLS[r].name).join('＋')}から進化`:''),k?(S.gold?'gold':''):'bad')});
-function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='tut')UI.tutP=0;if(k==='up'){UI.draft=newDraft();UI.warned=0}if(k==='inv'){UI.reConf=null;UI.idraft={stock:0,fund:0,bond:0};UI.akDraft=null;UI.iwarned=0;if(s)s.flags.invSeen=1}if(k==='shop'&&s){s.flags.shopNew=0;UI.cart={};UI.cwarned=0}UI.sheet=k;renderSheet()}
+function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='tut')UI.tutP=0;if(k==='up'){UI.draft=newDraft();UI.warned=0}if(k==='inv'){UI.reConf=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;if(s)s.flags.invSeen=1}if(k==='shop'&&s){s.flags.shopNew=0;UI.cart={};UI.cwarned=0}UI.sheet=k;renderSheet()}
 function closeSheet(){const k=UI.sheet;UI.sheet=null;renderSheet();if(s&&!s.dead&&UI.mode!=='talk')save();renderAll();if(UI.planOpen&&s&&!s.dead&&UI.mode!=='talk'&&['shop','inv','les'].includes(k)){planMenu();return}if(s&&!s.dead&&UI.mode!=='talk'&&k!=='tut')coachCheck();
   if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false}}
 function renderSheet(){
@@ -3289,8 +3302,8 @@ function renderSheet(){
     sh.innerHTML=head('習い事')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn ok" id="shclose">${s.lessons.length?'これで決定':'習い事はしない'}</button></div>`;
     sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(i>=0)s.lessons.splice(i,1);else if(s.lessons.length<s.fam.slots)s.lessons.push(id);newTurn();renderSheet()});
   }else if(k==='inv'){
-    const D=UI.idraft||(UI.idraft={stock:0,fund:0,bond:0}),dsum=D.stock+D.fund+D.bond,cashAfter=s.money-dsum;if(UI.akDraft==null)UI.akDraft=s.autoKeep;const akD=UI.akDraft,dirty=Object.values(D).some(v=>v)||akD!==s.autoKeep;
-    const now={cash:Math.max(0,s.money),stock:s.inv.stock,fund:s.inv.fund,bond:s.inv.bond,prop:propTotal()},aft={cash:Math.max(0,cashAfter),stock:s.inv.stock+D.stock,fund:s.inv.fund+D.fund,bond:s.inv.bond+D.bond,prop:propTotal()};
+    const D=UI.idraft||(UI.idraft={stock:0,fund:0,bond:0,hdiv:0}),dsum=Object.values(D).reduce((a,v)=>a+v,0),cashAfter=s.money-dsum;if(UI.akDraft==null)UI.akDraft=s.autoKeep;if(!UI.wdDraft)UI.wdDraft={...(s.wd||{m:'none'})};const akD=UI.akDraft,wdD=UI.wdDraft,wdDirty=wdD.m!==(s.wd||{}).m||(wdD.m!=='none'&&wdD.v!==(s.wd||{}).v),dirty=Object.values(D).some(v=>v)||akD!==s.autoKeep||wdDirty;
+    s.inv.hdiv=s.inv.hdiv||0;const now={cash:Math.max(0,s.money),stock:s.inv.stock,fund:s.inv.fund,bond:s.inv.bond,hdiv:s.inv.hdiv,prop:propTotal()},aft={cash:Math.max(0,cashAfter),stock:s.inv.stock+D.stock,fund:s.inv.fund+D.fund,bond:s.inv.bond+D.bond,hdiv:s.inv.hdiv+D.hdiv,prop:propTotal()};
     const H=s.invHist.slice(-40);let chart='';
     if(H.length>=2){const W=300,Hh=90,mx=Math.max(1,...H.map(h=>h.cash+h.inv)),mn=Math.min(0,...H.map(h=>h.cash)),X=i=>i/(H.length-1)*W,Y=v=>Hh-(v-mn)/(mx-mn)*Hh;
       chart=`<div class="sec"><h4>資産の推移</h4><svg class="spark" viewBox="-4 -4 ${W+8} ${Hh+22}" role="img" aria-label="資産の推移"><polygon points="0,${Y(0)} ${H.map((h,i)=>`${X(i)},${Y(h.cash+h.inv)}`).join(' ')} ${W},${Y(0)}" fill="#D6F2E9"/><polyline points="${H.map((h,i)=>`${X(i)},${Y(h.cash+h.inv)}`).join(' ')}" fill="none" stroke="#24997A" stroke-width="2.5"/><polyline points="${H.map((h,i)=>`${X(i)},${Y(h.cash)}`).join(' ')}" fill="none" stroke="#D99A12" stroke-width="2" stroke-dasharray="4 3"/><text x="0" y="${Hh+16}" font-size="11" fill="#7A6A5C">${H[0].age}歳</text><text x="${W}" y="${Hh+16}" font-size="11" fill="#7A6A5C" text-anchor="end">${H[H.length-1].age}歳</text></svg><p class="note" style="margin:0"><span style="color:#24997A">━</span> 総資産　<span style="color:#D99A12">┅</span> 現金</p></div>`}
@@ -3310,23 +3323,34 @@ function renderSheet(){
       <p class="note" style="margin:0"><b>自動投資</b>：毎年の終わりに、現金を決めた額だけ残して、余りを今の配分で運用に回す</p>
       <div class="lessons">${[0,100,300,500,1000,3000].map(v=>`<button class="lchip ${akD===v?'on':''}" data-ak="${v}">${v?`現金${v}万を残す`:'しない'}</button>`).join('')}</div>
       <p class="note" style="margin:0">いまの設定：<b>${s.autoKeep?`現金${fmtMoney(s.autoKeep)}を残して自動投資`:'自動投資しない'}</b>${akD!==s.autoKeep?'　<span style="color:var(--coral2)">→ 変更は「確定」で反映</span>':''}</p></div>
+     <div class="sec"><h4>投資信託の取り崩し（定期売却）</h4>
+      <p class="note" style="margin:0">毎年の終わりに、投資信託の一部を売って現金にする。売ったお金は<b>収入</b>として数える。FIRE後や老後の生活費に。</p>
+      <div class="lessons">${Object.entries(WD_M).map(([m,n])=>`<button class="lchip ${wdD.m===m?'on':''}" data-wdm="${m}">${n}</button>`).join('')}</div>
+      ${wdD.m==='fixed'?`<div class="lessons">${[12,24,60,120,180,240,360].map(v=>`<button class="lchip ${wdD.v===v?'on':''}" data-wdv="${v}">毎年${v}万</button>`).join('')}</div><small class="note">毎年決まった金額を売る。残高が減っても同じ額なので、相場が悪い年が続くと早く減る。</small>`
+       :wdD.m==='rate'?`<div class="lessons">${[2,3,4,5,6,8].map(v=>`<button class="lchip ${wdD.v===v?'on':''}" data-wdv="${v}">残高の${v}%</button>`).join('')}</div><small class="note">毎年、その時の残高の決まった割合を売る。資産が尽きにくいが、受け取る額は相場で増減する（4%が有名な目安）。</small>`
+       :wdD.m==='period'?`<div class="lessons">${[5,10,15,20,25,30].map(v=>`<button class="lchip ${wdD.v===v?'on':''}" data-wdv="${v}">${v}年で</button>`).join('')}</div><small class="note">決めた年数で、ちょうど使い切るように売る（残高÷残りの年数）。</small>`:''}
+      <p class="note" style="margin:0">いまの設定：<b>${wdTxt(s.wd)}</b>${wdDirty?'　<span style="color:var(--coral2)">→ 変更は「確定」で反映</span>':''}${wdD.m!=='none'&&wdD.v?`<br>今年の取り崩し見込み：約${fmtMoney(Math.round(wdAmt(wdD.m==='period'?{m:'period',v:wdD.v,left:wdDirty?wdD.v:(s.wd.left??wdD.v)}:wdD,aft.fund)))}（投資信託 ${fmtMoney(Math.round(aft.fund))}から）`:''}</p>
+      ${wdD.m!=='none'&&akD>0?'<p class="note" style="margin:0;color:var(--coral2)">自動投資もオンになっています。取り崩した現金が、残す額より多いと、また運用に回ります。</p>':''}
+      ${(s.inv.hdiv||D.hdiv)?`<p class="note" style="margin:0">高配当株の配当金：毎年 約${fmtMoney(Math.round(aft.hdiv*DIV_Y*(1-DIV_TAX)))}（税引後）が現金で入る。</p>`:''}</div>
      ${chart}
-     <div class="sec"><h4>しくみとコツ</h4><ul class="tips"><li><b>投資信託</b>は市場全体の動き。<b>個別株</b>は市場の動きを大きめに受けつつ、その会社だけの事情でも上下する（投資信託がプラスの年でも、個別株はマイナスのことがある）</li><li><b>債券</b>は株と逆に動きやすく、暴落の年のクッションになる</li><li><b>長期・分散</b>：1年ではぶれても、長く持つほど平均に近づく</li><li><b>暴落で慌てて売らない</b>：売ると損が確定する</li><li><b>生活費は現金で</b>：現金が足りないと、安いときに取り崩すことになる</li></ul></div>`;
+     <div class="sec"><h4>しくみとコツ</h4><ul class="tips"><li><b>投資信託</b>は市場全体の動き。<b>個別株</b>は市場の動きを大きめに受けつつ、その会社だけの事情でも上下する（投資信託がプラスの年でも、個別株はマイナスのことがある）</li><li><b>債券</b>は株と逆に動きやすく、暴落の年のクッションになる</li><li><b>高配当株</b>は値上がりは控えめだが、配当金（税引後 約3.2%）が毎年現金で入る。配当金はFIREの目安を下げる</li><li><b>取り崩し</b>：運用資産は売らないと現金にならない。生活費が足りないなら、投資信託の取り崩しを設定しよう</li><li><b>長期・分散</b>：1年ではぶれても、長く持つほど平均に近づく</li><li><b>暴落で慌てて売らない</b>：売ると損が確定する</li><li><b>生活費は現金で</b>：現金が足りないと、安いときに取り崩すことになる</li></ul></div>`;
     sh.innerHTML=head(`資産運用　純資産 ${fmtMoney(Math.round(assets()))}`)+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button><button class="fbtn reset" id="ireset" ${dirty?'':'disabled'}>リセット</button><button class="fbtn ok" id="iok" ${dirty&&cashAfter>=0?'':'disabled'}>確定</button></div>`;
-    sh.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const k2=b.dataset.id,v=+b.dataset.v;UI.iwarned=0;if(v>0&&s.money-(D.stock+D.fund+D.bond)<v)return;D[k2]=Math.max(-s.inv[k2],D[k2]+v);renderSheet()});
+    sh.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{const k2=b.dataset.id,v=+b.dataset.v;UI.iwarned=0;if(v>0&&s.money-Object.values(D).reduce((a,x)=>a+x,0)<v)return;D[k2]=Math.max(-s.inv[k2],D[k2]+v);renderSheet()});
     sh.querySelectorAll('[data-iall]').forEach(b=>b.onclick=()=>{const k2=b.dataset.iall;UI.iwarned=0;D[k2]=-s.inv[k2];renderSheet()});
     sh.querySelectorAll('[data-ak]').forEach(b=>b.onclick=()=>{UI.akDraft=+b.dataset.ak;UI.iwarned=0;renderSheet()});
     sh.querySelectorAll('[data-pbuy]').forEach(b=>b.onclick=()=>{const P=PROPS[b.dataset.pbuy],loan=b.dataset.m==='loan';UI.reConf={act:'buy',k:b.dataset.pbuy,loan,text:`${P.name}を${loan?`ローン（頭金${fmtMoney(P.price*LOANSPEC.prop.down)}）`:`現金${fmtMoney(P.price)}`}で買う？`};renderSheet()});
     sh.querySelectorAll('[data-psell]').forEach(b=>b.onclick=()=>{const pr=s.props[+b.dataset.psell];UI.reConf={act:'sell',i:+b.dataset.psell,text:`${pr.name}を売却する？（手取り 約${fmtMoney(Math.round(pr.value*.95))}・ローンは一括返済）`};renderSheet()});
     if($('rcno'))$('rcno').onclick=()=>{UI.reConf=null;renderSheet()};
     if($('rcok'))$('rcok').onclick=()=>{const C=UI.reConf;UI.reConf=null;s.props=s.props||[];
-      if(C.act==='buy'){const P=PROPS[C.k];const need=C.loan?P.price*LOANSPEC.prop.down:P.price;if(s.money-(D.stock+D.fund+D.bond)<need||(C.loan&&!canBorrow(annuity(P.price-need,LOANSPEC.prop.rate,LOANSPEC.prop.years)))){spawnFx({t:'お金が足りません'});se('down');renderSheet();return}let loan=null;if(C.loan){const down=P.price*LOANSPEC.prop.down;s.money-=down;loan=addLoan(`${P.name}のローン`,P.price-down,LOANSPEC.prop.rate,LOANSPEC.prop.years)}else s.money-=P.price;
+      if(C.act==='buy'){const P=PROPS[C.k];const need=C.loan?P.price*LOANSPEC.prop.down:P.price;if(s.money-Object.values(D).reduce((a,x)=>a+x,0)<need||(C.loan&&!canBorrow(annuity(P.price-need,LOANSPEC.prop.rate,LOANSPEC.prop.years)))){spawnFx({t:'お金が足りません'});se('down');renderSheet();return}let loan=null;if(C.loan){const down=P.price*LOANSPEC.prop.down;s.money-=down;loan=addLoan(`${P.name}のローン`,P.price-down,LOANSPEC.prop.rate,LOANSPEC.prop.years)}else s.money-=P.price;
         s.props.push({name:P.name,value:P.price,yld:P.yld,loan});hl(`${P.name}を購入（不動産投資）`);se('coin')}
       else{const pr=s.props[C.i];let cash=pr.value*.95;const L=(s.loans||[]).find(l=>l.id===pr.loan);if(L){cash-=L.bal;s.loans=s.loans.filter(l=>l!==L)}s.money+=cash;s.props.splice(C.i,1);se('ok')}
       save();renderSheet();renderAll()};
-    $('ireset').onclick=()=>{UI.idraft={stock:0,fund:0,bond:0};UI.akDraft=null;renderSheet()};
-    $('iok').onclick=()=>{const sum=D.stock+D.fund+D.bond;if(s.money-sum<0)return;s.money-=sum;for(const k2 in D)s.inv[k2]=Math.max(0,s.inv[k2]+D[k2]);if(!s.flags.invStart&&sum>0){s.flags.invStart=1;hl('資産運用を始めた')}const akc=UI.akDraft!=null&&UI.akDraft!==s.autoKeep;s.autoKeep=UI.akDraft??s.autoKeep;spawnFx({t:Object.values(D).some(v=>v)?'売買を確定！':akc?'自動投資の設定を変更！':'確定！'});UI.idraft={stock:0,fund:0,bond:0};UI.akDraft=null;save();renderSheet();renderAll()};
-    $('shclose').onclick=()=>{if(dirty&&!UI.iwarned){UI.iwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、変更を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.idraft=null;UI.akDraft=null;closeSheet()};
+    sh.querySelectorAll('[data-wdm]').forEach(b=>b.onclick=()=>{const m=b.dataset.wdm;UI.wdDraft={m,v:m==='fixed'?120:m==='rate'?4:m==='period'?20:undefined};if(s.wd&&s.wd.m===m)UI.wdDraft={...s.wd};renderSheet()});
+    sh.querySelectorAll('[data-wdv]').forEach(b=>b.onclick=()=>{UI.wdDraft={...UI.wdDraft,v:+b.dataset.wdv};renderSheet()});
+    $('ireset').onclick=()=>{UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;renderSheet()};
+    $('iok').onclick=()=>{const sum=Object.values(D).reduce((a,x)=>a+x,0);if(s.money-sum<0)return;s.money-=sum;for(const k2 in D)s.inv[k2]=Math.max(0,s.inv[k2]+D[k2]);if(!s.flags.invStart&&sum>0){s.flags.invStart=1;hl('資産運用を始めた')}const akc=UI.akDraft!=null&&UI.akDraft!==s.autoKeep;s.autoKeep=UI.akDraft??s.autoKeep;const wdc=wdDirty;if(wdc){s.wd=wdD.m==='none'?{m:'none'}:{m:wdD.m,v:wdD.v,left:wdD.m==='period'?wdD.v:undefined};if(s.wd.m!=='none')hl('投資信託の取り崩しを始めた')}UI.wdDraft=null;spawnFx({t:Object.values(D).some(v=>v)?'売買を確定！':akc?'自動投資の設定を変更！':wdc?'取り崩しの設定を変更！':'確定！'});UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;save();renderSheet();renderAll()};
+    $('shclose').onclick=()=>{if(dirty&&!UI.iwarned){UI.iwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、変更を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.idraft=null;UI.akDraft=null;UI.wdDraft=null;closeSheet()};
     return;
   }else if(k==='slots'){
     const A=loadSlots(),canSave=s&&!s.dead&&UI.mode!=='talk',C=UI.slotC;
@@ -3443,7 +3467,7 @@ function renderTitle(){
     ${sv?`<div class="two"><button class="big wide" id="cont" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">つづきから<small>${esc(sv.s.name)}・${sv.s.age}歳</small></button><button class="big wide" id="born">新しく生まれる<small>ふつうの人生</small></button></div>`:`<button class="big wide" id="born">生まれる<small>ふつうの人生をはじめる（はじめての人はこちら）</small></button>`}
     <div class="trow sub3"><button class="sml" id="album">人生アルバム<small>${loadAlbum().length}人</small></button><button class="sml" id="dexb">図鑑<small>集めた記録</small></button><button class="sml ${loadAlbum().length?'':'off'}" id="chalb" ${loadAlbum().length?'':'aria-disabled="true" title="人生を1回最後まで終える（亡くなって結果画面まで進む）と遊べるようになります"'}>チャレンジ<small>${loadAlbum().length?'上級者向け':'🔒 人生を1回終えると解放'}</small></button></div>
     ${loadSlots().some(Boolean)?'<button class="sml" id="slotb" style="width:100%">セーブ枠からロード<small>手動でセーブしたデータ</small></button>':''}
-    <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}ターンごとにオートセーブ・💾で手動セーブ</span><span class="note" id="cloudnote" style="color:#fffa;font-size:11px;margin-top:-6px">${cloudNoteText()}</span></div>`;
+    <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}ターンごとにオートセーブ・💾で手動セーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:11px;margin-top:-6px">${cloudNoteText()}</span></div>`;
   $('panel').style.padding='0';
   if($('cont'))$('cont').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';s=sv.s;migrate();carry=sv.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';renderAll()};
   $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>openSheet('slots');$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};

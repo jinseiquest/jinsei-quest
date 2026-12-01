@@ -38,6 +38,10 @@ for f in sorted(files):
     os.makedirs(os.path.dirname(os.path.join(OUT, f)), exist_ok=True)
     shutil.copy2(s, os.path.join(OUT, f))
 
+# ---------- 攻略ガイド（node tools/build_guide.js で src/guide/ を作ってから） ----------
+if os.path.isdir(os.path.join(ROOT, 'guide')):
+    shutil.copytree(os.path.join(ROOT, 'guide'), os.path.join(OUT, 'guide'))
+
 # ---------- app icons (from the title art) ----------
 art = Image.open(os.path.join(ROOT, 'assets/title/title_tall.webp')).convert('RGB')
 W, H = art.size
@@ -98,9 +102,9 @@ _h = hashlib.sha1(html.encode('utf-8'))
 for _root, _dirs, _files in sorted(os.walk(OUT)):
     _dirs.sort()
     for _f in sorted(_files):
-        if _f in ('index.html', 'sw.js'):
-            continue
         _p = os.path.join(_root, _f)
+        if os.path.relpath(_p, OUT) in ('index.html', 'sw.js'):
+            continue
         _h.update(os.path.relpath(_p, OUT).encode('utf-8'))
         _h.update(open(_p, 'rb').read())
 ver = _h.hexdigest()[:10]
@@ -117,7 +121,7 @@ self.addEventListener('fetch',e=>{{
   if(r.mode==='navigate'||r.url.endsWith('/index.html')){{
     /* ページ本体は新しい版を優先。ただし1.2秒で取れなければ保存した版ですぐ表示し、裏で最新版を保存する */
     const net=fetch(r).then(res=>{{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp));return res}});
-    e.respondWith(caches.match(r).then(x=>x||caches.match('index.html')).then(cached=>{{
+    e.respondWith(caches.match(r).then(x=>x||(/\/guide\//.test(u.pathname)?null:caches.match('index.html'))).then(cached=>{{
       if(!cached)return net;
       return Promise.race([net.catch(()=>cached),new Promise(ok=>setTimeout(()=>ok(cached),1200))])}}));return}}
   /* 画像・音は一度読んだら保存して使う */
