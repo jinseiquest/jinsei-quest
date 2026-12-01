@@ -968,7 +968,7 @@ const FALLBACK_MARK={angry:'a',sad:'s',surprised:'o',confused:'q',worried:'o',ex
 function variantOf(id){
   const a=s?s.age:6,st=s?stage():'child';
   if(id==='kid'){const k=s&&s.kids&&s.kids.length?s.age-s.kids[0]:8;return k<13?'kid_child':k<18?'kid_teen':'kid_adult'}
-  if(id==='me')return'me_'+({child:'child',teen:'teen',ronin:'teen',univ:'univ',adult:a>=45?'middle':'adult',elder:'elder'}[st]);
+  if(id==='me')return'me_'+({child:'child',teen:'teen',ronin:'teen',univ:'univ',adult:a>=65?'elder':a>=45?'middle':'adult',elder:a<45?'adult':a<60?'middle':'elder'}[st]);
   const L=AGE_V[id]||(/^mob\d$/.test(id)?[[0,id],[45,id+'_middle'],[65,id+'_elder']]:null);
   if(!L)return id;
   let v=null;for(const[a0,vv]of L)if(a>=a0&&CHARA_ASSETS[vv])v=vv;
@@ -2382,7 +2382,7 @@ function planMenu(){
   const P=UI.planOpen;if(!P||!s||s.dead)return;const adult=s.age>=18;
   const all=[{k:'shop',ask:adult?'買い物や旅行':'お小遣いの使いみち',label:adult?'買い物・旅行をする':'お小遣いで買い物する',sub:`${adult?'所持金':'お小遣い'} ${fmtMoney(Math.round(s.money))}${adult?`・${freeTxt()}`:''}`}];
   if(adult&&!s.flags.noInvest)all.push({k:'inv',ask:'資産運用',label:'資産運用を見直す',sub:`運用資産 ${fmtMoney(Math.round(invTotal()))}${s.autoKeep?`・自動投資（現金${fmtMoney(s.autoKeep)}を残す）`:''}`});
-  if(adult&&(working()||s.fire)&&s.edu!=='univ_in'&&s.edu!=='ronin')all.push({k:'job',ask:'仕事',label:'仕事のことを考える',sub:s.fire?(s.himo?'ヒモ生活中・再就職もできる':'FIRE中・再就職もできる'):`${s.job.name}${s.job.dream?'':`・役職Lv${s.career}`}・ストレス ${Math.round(s.stress||0)}・転職／引っ越し／FIRE`});
+  if(adult&&(working()||(s.retired&&s.job))&&s.edu!=='univ_in'&&s.edu!=='ronin')all.push({k:'job',ask:'仕事',label:s.retired?'これからの暮らしを考える':'仕事のことを考える',sub:s.retired?`${s.himo?'ヒモ生活中':s.fire?'FIRE中':'引退後'}・${s.age<=REHIRE_MAX&&!s.bedridden?'再就職／':''}引っ越し`:`${s.job.name}${s.job.dream?'':`・役職Lv${s.career}`}・ストレス ${Math.round(s.stress||0)}・転職／引っ越し／FIRE`});
   if(adult)all.push({k:'sub',ask:'習い事やサブスク',label:'習い事・サブスクを見直す',sub:'大人の習い事・ジム・英会話など'});
   else if(s.age<=15&&s.fam.slots)all.push({k:'les',ask:'習い事',label:'習い事を見直す',sub:s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・'):'まだ選んでいない'});
   const left=all.filter(x=>!P.done[x.k]);
@@ -2394,7 +2394,7 @@ function planMenu(){
   UI.planNext=null;
   talk({bg:homeBg(),lines:[['me','thinking',msg],{choice:ch}]},()=>{renderAll();const a=UI.planNext;UI.planNext=null;
     if(!a){UI.planOpen=null;coachCheck();return}
-    P.done[a]=1;if(a==='job'){carry._fl=carry.logs.length;talk({bg:s.fire?homeBg():'office',lines:jobMenu()},()=>{toHome();if(UI.planOpen&&s&&!s.dead)planMenu()});return}
+    P.done[a]=1;if(a==='job'){carry._fl=carry.logs.length;talk({bg:s.retired?homeBg():'office',lines:jobMenu()},()=>{toHome();if(UI.planOpen&&s&&!s.dead)planMenu()});return}
     if(a==='sub'){UI.shopFocus='sub';openSheet('shop')}else openSheet(a)});
 }
 /* ===== クラウド保存：ログイン中は Claude 側（この人だけが読める領域）にも保存。端末の保存が消えても復元できる ===== */
@@ -2485,9 +2485,18 @@ function fireGate(c,doFire){const P=s.partner;if(!P||P.st!==2)return doFire(c);
   s.bond=clamp(s.bond-3,0,100);stress(5);
   return[sp('angry','は？ 家のことも子どものことも、全部わたしに任せきりだったよね'),sp('sad','それで今度は「仕事を辞めたい」？ ……そんな話、聞けないよ'),['sys','',`FIREは認めてもらえなかった（家族の絆 ${Math.round(b)}・35未満では話にならない）。「家族サービス」で絆を深めよう`]]}
 function fireNeed(){return fireParts().own*25}
+/* 引退・FIRE後の「仕事」メニュー：再就職（74歳まで）・引っ越し・副業 */
+const REHIRE_MAX=74;
+function rehireLines(){return[['me','n','（もう一度、働いてみようか……）'],...jobLines('再就職先を選ぼう'+(s.fire?'（役職は下がる）':'（役職は下がる・年金は引退したときに受け取る）'),j=>!j.dream||j.id==='founder',true).map(x=>x.choice?{choice:x.choice.map(ch=>ch.run&&ch.label!=='やっぱり今の仕事を続ける'?{...ch,run(c){s.retired=false;s.fire=false;s.himo=0;stress(5);hl(`${s.age}歳で再就職`);return ch.run(c)}}:ch.label==='やっぱり今の仕事を続ける'?{label:'やっぱりやめておく',run(){return[]}}:ch)}:x)]}
+function retiredMenu(){
+  const canWork=s.age<=REHIRE_MAX&&!s.bedridden;
+  return[['me','n','（これからのこと、どうしようか……）'],{choice:[
+    {label:'再就職する',sub:canWork?`もう一度働く（${REHIRE_MAX}歳まで）。収入が入るが、ストレスと忙しさも戻る`:s.bedridden?'療養中は働けない':`${REHIRE_MAX+1}歳を過ぎると、再就職先が見つからない`,disabled:!canWork,run(){return rehireLines()}},
+    {label:'引っ越す',sub:`いまは${regionOf().n}。家賃・生活費・暮らしやすさが変わる`,run(){return areaLines(true)}},
+    ...(sideJob()?[{label:'副業をやめる',sub:`事業収入 年${fmtMoney(sideJob())}がなくなる・自由時間 +12日/年`,run(c){s.sideInc=Math.max(0,(s.sideInc||0)-s.sideJob);s.sideJob=0;c.logs.push('副業をやめた');return[['sys','','副業をやめた。自由時間が年12日増えた']]}}]:[]),
+    {label:'やっぱりこのまま',run(){return[]}}]},{flush:1}]}
 function jobMenu(){
-  if(s.fire&&sideJob()&&!s.sideJobAsk)return[['me','n','（これからのこと、どうしようか……）'],{choice:[{label:'副業をやめる',sub:`事業収入 年${fmtMoney(sideJob())}がなくなる・自由時間 +12日/年`,run(c){s.sideInc=Math.max(0,(s.sideInc||0)-s.sideJob);s.sideJob=0;c.logs.push('副業をやめた');return[['sys','','副業をやめた。自由時間が年12日増えた']]}},{label:'もう一度働く',run(){s.sideJobAsk=1;const L=jobMenu();s.sideJobAsk=0;return L}},{label:'やっぱりこのまま',run(){return[]}}]},{flush:1}];
-  if(s.fire)return[['me','n','（もう一度、働いてみようか……）'],...jobLines('再就職先を選ぼう（役職は下がる）',j=>!j.dream||j.id==='founder',true).map(x=>x.choice?{choice:x.choice.map(ch=>ch.run&&ch.label!=='やっぱり今の仕事を続ける'?{...ch,run(c){s.retired=false;s.fire=false;s.himo=0;stress(5);return ch.run(c)}}:ch.label==='やっぱり今の仕事を続ける'?{label:'やっぱりやめておく',run(){return[]}}:ch)}:x),{flush:1}];
+  if(s.retired)return retiredMenu();
   const need=fireNeed(),have=Math.round(invTotal()+Math.max(0,s.money)+propTotal()),ok=have>=need;
   return[['me','n','（仕事のこと、どうしようか……）'],{choice:[
     {label:'転職する',sub:'別の仕事を探す',run(){return jobLines('転職先を選ぼう',j=>!j.dream||j.id==='founder',true)}},
@@ -2788,7 +2797,7 @@ function renderPanel(){
     <div class="cmdw"><button class="cmd c-play" id="b-play">${ICON.play}${s.age>=18?'遊ぶ':'遊ぶ'}</button>${pc?`<span class="chip">${portrait(pc,'h',1)}</span>`:''}</div>
     <div class="cmdw"><button class="cmd c-nk" id="b-nk">${ICON.nk}仲間</button></div></div>
    ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・'):'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
-   <div class="sbar" style="--n:${Math.ceil((4+(s.age>=18&&!s.flags.noInvest?1:0)+(stage()==='adult'&&s.job?1:0))/2)}"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="s-shop">買い物${s.flags.shopNew?'<i class="newb">NEW</i>':''}</button>${s.age>=18&&!s.flags.noInvest?`<button class="sbtn" id="s-inv">資産運用${!s.flags.invSeen?'<i class="newb">NEW</i>':''}</button>`:''}${stage()==='adult'&&s.job&&!s.bedridden?`<button class="sbtn" id="s-job">${s.fire?'再就職':'仕事'}</button>`:''}</div>`;
+   <div class="sbar" style="--n:${Math.ceil((4+(s.age>=18&&!s.flags.noInvest?1:0)+(s.age>=18&&s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&(s.retired||!s.bedridden)?1:0))/2)}"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="s-shop">買い物${s.flags.shopNew?'<i class="newb">NEW</i>':''}</button>${s.age>=18&&!s.flags.noInvest?`<button class="sbtn" id="s-inv">資産運用${!s.flags.invSeen?'<i class="newb">NEW</i>':''}</button>`:''}${s.age>=18&&s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&(s.retired||!s.bedridden)?`<button class="sbtn" id="s-job">${s.retired?'暮らし・仕事':'仕事'}</button>`:''}</div>`;
   $('b-rest').onclick=()=>act(rest);$('b-play').onclick=()=>act(play);$('b-clinic').onclick=()=>act(clin);
   $('b-train').onclick=()=>{UI.mode='train';renderAll()};
   $('b-up').onclick=()=>openSheet('up');$('b-nk').onclick=()=>openSheet('nk');
@@ -2796,7 +2805,7 @@ function renderPanel(){
   if($('s-les'))$('s-les').onclick=()=>openSheet('les');
   $('s-shop').onclick=()=>openSheet('shop');
   if($('s-inv'))$('s-inv').onclick=()=>openSheet('inv');
-  if($('s-job'))$('s-job').onclick=()=>{carry._fl=carry.logs.length;talk({bg:s.fire?homeBg():'office',lines:jobMenu()},toHome)};
+  if($('s-job'))$('s-job').onclick=()=>{carry._fl=carry.logs.length;talk({bg:s.retired?homeBg():'office',lines:jobMenu()},toHome)};
 }
 function skipTalk(){
   // 選択肢・判定の手前まで一気に進める
