@@ -19,8 +19,11 @@ src = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
 # ---------- assets the game actually uses ----------
 files = set()
 m = re.search(r'const CHARA_ASSETS=(\{.*?\});\n', src)
-for v in json.loads(m.group(1)).values():
+for vid, v in json.loads(m.group(1)).items():
     for kind in ('bust', 'full', 'icon'):
+        # 全身(full)はホーム画面の主人公だけが使う。ほかのキャラの全身画像は書き出さない
+        if kind == 'full' and not vid.startswith('me_'):
+            continue
         for p in (v.get(kind) or {}).values():
             files.add('assets/chara/' + p)
 for d in ('bg', 'audio', 'title'):
