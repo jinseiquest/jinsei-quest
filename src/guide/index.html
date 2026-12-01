@@ -282,7 +282,12 @@ footer{text-align:center;color:var(--muted);font-size:12.5px;padding:10px 16px 4
 /* URLから開いたときは、前回の読みかけ位置を復元せず最上部から（#付きのリンクはその見出しへ） */
 if('scrollRestoration' in history)history.scrollRestoration='manual';
 const toTop=()=>{if(!location.hash){const h=document.documentElement,b=h.style.scrollBehavior;h.style.scrollBehavior='auto';scrollTo(0,0);h.style.scrollBehavior=b}};
-toTop();addEventListener('load',toTop);addEventListener('pageshow',e=>{if(e.persisted)toTop()});
+/* iPhone のブラウザは読み込みのあとに位置を戻すことがあるので、最初の1.5秒は上に戻し直す（自分で触ったらやめる） */
+let held=!location.hash;const stop=()=>{held=false};['touchstart','wheel','keydown','mousedown'].forEach(k=>addEventListener(k,stop,{passive:true,once:true}));
+const hold=()=>{if(held)toTop()};toTop();
+addEventListener('load',()=>{hold();requestAnimationFrame(hold);[50,150,300,600,1000,1500].forEach(ms=>setTimeout(hold,ms));setTimeout(stop,1600)});
+addEventListener('pageshow',e=>{if(e.persisted){held=!location.hash;hold();setTimeout(hold,100);setTimeout(hold,400);setTimeout(stop,500)}});
+document.addEventListener('click',e=>{if(e.target.closest('a[href^="#"]'))stop()});
 </script>
 <script>
 const $=s=>document.querySelector(s),esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
