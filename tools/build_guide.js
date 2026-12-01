@@ -28,7 +28,8 @@ const REPO = path.dirname(__dirname);
       chal: CHALLENGES.map(c => ({ name: c.name, desc: c.desc })),
       inv: Object.values(INV).map(v => ({ name: v.name, risk: v.risk, desc: v.desc, exp: v.exp })),
       props: Object.values(PROPS).map(p => ({ name: p.name, price: p.price, yld: p.yld })),
-      loans: Object.values(LOANSPEC).map(l => ({ name: l.name, down: l.down, years: l.years, rate: l.rate })),
+      loans: Object.entries(LOANSPEC).map(([k, l]) => ({ key: k, name: l.name, down: l.down, years: l.years, rate: l.rate, for: k === 'prop' ? Object.values(PROPS).map(p => p.name) : ITEMS.filter(it => it.loan === k).map(it => it.name) })),
+      partners: PART.map(([id]) => ({ name: MOBS[id] ? MOBS[id].name : PEOPLE[id].name, mob: !!MOBS[id] })),
       people: NAKAMA.map(id => ({ name: PEOPLE[id].name, role: PEOPLE[id].role, ages: PEOPLE[id].ages, love: !!PEOPLE[id].love, mar: typeof MAR_IDS !== 'undefined' && MAR_IDS.includes(id) })),
       rtitle: RTITLE, items: ITEMS.length,
     };
