@@ -2096,7 +2096,7 @@ function yearlyTick(c){
     if(s.bedridden){s.health-=1.5;s.genki=Math.min(s.genki,70)}
     if(s.fire&&s.age===65&&!s.flags.firePen){s.flags.firePen=1;c.logs.push(`65歳になり、年金（年${fmtMoney(s.pension)}）の受け取りが始まった`)}
     s.health=clamp(s.health,0,100);
-    if(s.age<18)s.money+=allowance();
+    if(s.age<18){const al=allowance();s.money+=al;const why=[s.juku&&s.age<13?'塾に通っているため3割減':'',s.flags.privCost&&s.age>=13?'私立の学費のため3割減':''].filter(Boolean);if(why.length)c.logs.push(`お小遣い ${fmtMoney(al)}（${why.join('・')}）`)}
     trackTitles();
 }
 function endTurn(){
@@ -2161,37 +2161,40 @@ function transitions(pending,mk,pa){
       {choice:[{label:'受験してみる',sub:'塾に通う（知力が伸びやすい・遊びとお小遣いは減る）',run(c){s.juku='private';yaruki(1);hl('中学受験を決めた');return[['me','determined','ぼく、挑戦してみたい！'],['mom','h','わかった。応援するね']]}},
         {label:'地元の中学に行く',sub:'いつも通り、のびのび過ごす',run(c){c.h+=.5;return[['me','h','みんなと同じ中学に行きたいな'],['mom','h',P==='free'?'うん、それがいいと思う':'そっか。じゃあ、そうしよう']]}}]})}
   if(hit(x=>x===12)&&s.juku&&!s.flags.midExam){s.flags.midExam=1;const pub=s.juku==='public',need=pub?58:52;
-    L.push({clear:1},{bg:'exam'},['nar','',`小学6年の冬。${pub?'公立中高一貫校の適性検査':'中学受験'}の日がやってきた。`],{judge:{title:pub?'中高一貫校の適性検査':'中学受験',val:()=>s.stats.mind,need,
+    L.push({clear:1},{bg:'exam'},['nar','',`小学6年の冬。${pub?'公立中高一貫校の適性検査':'中学受験'}の日がやってきた。`],{judge:{title:pub?'中高一貫校の適性検査':'中学受験',st:'mind',val:()=>s.stats.mind,need,
       ok(c){s.mid=pub?'public':'private';s.juku=null;s.flags.topSchool=1;if(!pub)s.flags.privCost={normal:9999,rich:150,elite:300}[s.fam.id]||0;c.h+=2;yaruki(2);hl(pub?'公立中高一貫校に合格':'私立中高一貫校に合格')},
       ng(c){s.juku=null;c.h-=2;yaruki(-1);if(s.ped==='strict'){stress(15);s.flags.pedSad=1}},
       okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','excited','やったね！ ずっとがんばってたもんね'],['sys','',pub?'中高一貫校に進学する。高校受験はなく、そのまま進学校に進める。':`私立の中高一貫校に進学する。高校受験はなく、そのまま進学校に進める。${s.fam.id==='normal'?'（学費が家計にのしかかり、お小遣いが減る。社会に出るときの支度金もなくなる）':'（学費のぶん、お小遣いが少し減る）'}`]],
       ngL:()=>s.ped==='strict'?[['me','s','……番号、なかった'],['mom','s','……あんなに塾に行かせたのに'],['me','sad','（……ごめんなさい）'],['sys','','地元の公立中学に進む。お母さんとのあいだに、少し気まずい空気が流れた……（ストレス +15）'],['sys','','高校受験で、進学校を目指すこともできる。']]
         :[['me','s','……ダメだった'],['mom','h','よくがんばったよ。地元の中学にも、楽しいことはたくさんあるからね'],['sys','','地元の公立中学に進む。高校受験で、進学校を目指すこともできる。']]}})}
   /* ---- 中学最後の大会（運動部）→ スポーツ推薦の話 ---- */
-  if(hit(x=>x===15)&&s.club&&s.club.t==='sports'&&!s.mid&&!s.flags.midMeet){s.flags.midMeet=1;
-    L.push({bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],{judge:{title:'中学最後の大会',val:()=>s.stats.body,need:50,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
-      okL:()=>[['me','excited','やった……！ 入賞だ！'],['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？']],
+  if(hit(x=>x===15)&&s.club&&s.club.t==='sports'&&!s.flags.midMeet){s.flags.midMeet=1;
+    L.push({bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],{judge:{title:'中学最後の大会',st:'body',val:()=>s.stats.body,need:50,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
+      okL:()=>[['me','excited','やった……！ 入賞だ！'],['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？'],...(s.mid?[['sys','','中高一貫校から、外部のスポーツ強豪校へ進むこともできる。']]:[])],
       ngL:()=>[['me','s','……負けた'],['nar','','それでも、仲間と走り抜けた夏は、ずっと忘れないだろう。']]}})}
   if(first&&a===13)L.push(['sys','','― 中高生編 ―'],{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
   if(hit(x=>x===16)&&!s.hs){
-    const examL=[{clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',val:()=>s.stats.mind,need:55,
+    const examL=[{clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',st:'mind',val:()=>s.stats.mind,need:55,
       ok(c){s.hs='top';s.flags.topSchool=1;c.h+=2;yaruki(2);hl('進学校に合格')},ng(c){s.hs='normal';c.h-=1;yaruki(-1)},
       okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね'],['sys','','― 進学校に進学 ―　勉強がはかどり、大学受験で有利になる']],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ'],['sys','','― 普通の高校に進学 ―　知力がそこそこあれば、大学の指定校推薦をねらえる']]}}];
-    if(s.mid){s.hs='top';s.flags.topSchool=1;L.push(['nar','','中高一貫校なので、高校受験はない。そのまま高等部に進んだ。'],['sys','','― 進学校（中高一貫校の高等部）に進学 ―'])}
+    const sportsC={label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){s.hs='sports';s.flags.topSchool=0;s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);hl('スポーツ推薦で強豪校に進学');return[['me','determined','全国を目指すぞ！'],['sys','','― スポーツ強豪校に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も']]}};
+    if(s.mid&&s.flags.sportsRec)L.push({bg:'home'},['mom','n','強豪校から推薦の話が来てるんだって？ 一貫校の高等部にそのまま上がることもできるけど……{n}はどうしたい？'],{choice:[sportsC,
+      {label:'そのまま高等部へ（進学校）',sub:'受験なしで進学校に。部活も続けられる',run(c){s.hs='top';s.flags.topSchool=1;return[['me','h','このまま高等部に上がるよ'],['sys','','― 進学校（中高一貫校の高等部）に進学 ―　部活の大会で入賞すれば、大学のスポーツ推薦もねらえる']]}}]});
+    else if(s.mid){s.hs='top';s.flags.topSchool=1;L.push(['nar','','中高一貫校なので、高校受験はない。そのまま高等部に進んだ。'],['sys','','― 進学校（中高一貫校の高等部）に進学 ―'])}
     else if(s.flags.sportsRec)L.push({bg:'home'},['mom','n','スポーツ推薦の話、どうするの？ {n}の好きにしていいのよ'],{choice:[
-      {label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){s.hs='sports';s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);hl('スポーツ推薦で強豪校に進学');return[['me','determined','全国を目指すぞ！'],['sys','','― スポーツ強豪校に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も']]}},
+      sportsC,
       {label:'受験で進学校を目指す',sub:`知力${Math.round(s.stats.mind)}で判定（必要55）`,run(){return[['me','determined','勉強でも勝負してみたい'],...examL]}},
       {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';return[['me','h','近所の高校で、のんびりやるよ'],['sys','','― 普通の高校に進学 ―']]}}]});
     else L.push(...examL)}
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
-    {judge:{title:`${s.club.name}の大会`,val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
+    {judge:{title:`${s.club.name}の大会`,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
     okL:()=>[['me','excited','やった……！ 上位入賞だ！']],ngL:()=>[['me','s','……終わった'],['nar','','悔しさと一緒に、仲間と過ごした日々が胸に残った。']]}})}
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
   if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...startGift('grad'),...jobLines('就職先を選ぼう'))}
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)L.push(['nar','','体が、思うように動かなくなってきた。'],['me','s','……そろそろ、潮時か'],{fn:()=>hl('アスリートを引退')},...jobLines('セカンドキャリアを選ぼう',j=>!j.dream));
   if(s.job&&!s.job.dream&&!isFreeter()&&!s.retired&&hit(x=>x>=30&&x<=55&&x%5===0)&&s.career<5)L.push({clear:1},{bg:'office'},['nar','','昇進試験の日がやってきた。'],
-    {judge:{title:'昇進試験',val:()=>s.stats[mainStat()]+s.career*4,need:60+s.career*8,ok(c){s.career++;c.h+=2;yaruki(1)},ng(){yaruki(-1)},
+    {judge:{title:'昇進試験',st:mainStat(),val:()=>s.stats[mainStat()]+s.career*4,need:60+s.career*8,ok(c){s.career++;c.h+=2;yaruki(1)},ng(){yaruki(-1)},
     okL:()=>[['sys','',`昇進試験に合格！（役職Lv${s.career}）`]].concat(active('kiryu')?[['kiryu','excited','やるじゃねえか、{n}']]:[]),ngL:()=>[['me','s','……また来年だな']]}});
   if(hit(x=>x===65)&&s.job&&!s.retired)L.push(['sys','','― 老後編？ ―'],['me','n','定年の年を迎えた。……さて、どうするか'],{choice:[{label:'引退する',sub:'自由な老後へ',run(){retire();return[['me','h','長い間、おつかれさまでした……自分']]}},{label:'生涯現役',sub:'75歳まで働き続ける',run(){return[['me','a','まだまだ現役だ！']]}}]});
   if(a>=75&&!s.retired&&s.job){s.flags.work75=1;retire();L.push(['sys','','75歳で引退した。'])}
@@ -2824,14 +2827,14 @@ function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost
   if(!v)return[];return[{fn:()=>{s.money+=v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
-  const exam={judge:{title:'大学受験',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
+  const exam={judge:{title:'大学受験',st:'mind',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
     ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay)addLoan('奨学金',400,.005,20,s.age+4);c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl(s.flags.univHow||'大学に合格')},ng(c){c.h-=2;yaruki(-2)},
     okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
     ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
   if(s.edu==='ronin')return[{clear:1},{bg:'exam'},['nar','','2度目の受験の日がやってきた。'],exam];
   const rec=[];
-  if(s.hs==='sports'&&s.flags.hsWin)rec.push({label:'スポーツ推薦で大学へ',sub:`体力${Math.round(s.stats.body)}で判定（必要60）・大学でも競技を続ける`,run(){s.flags.univHow='スポーツ推薦で大学に合格';
-    return[['me','determined','大学でも、競技を続けたい！'],{clear:1},{bg:'gym'},{judge:{title:'スポーツ推薦の選考',val:()=>s.stats.body,need:60,ok(c){exam.judge.ok(c)},ng(c){s.flags.univHow=null;c.h-=1},okL:()=>[['nar','','監督「ぜひ、うちで力を貸してくれ」'],...exam.judge.okL()],
+  if(s.flags.hsWin&&s.club&&s.club.t==='sports')rec.push({label:'スポーツ推薦で大学へ',sub:`体力${Math.round(s.stats.body)}で判定（必要60）・大学でも競技を続ける`,run(){s.flags.univHow='スポーツ推薦で大学に合格';
+    return[['me','determined','大学でも、競技を続けたい！'],{clear:1},{bg:'gym'},{judge:{title:'スポーツ推薦の選考',st:'body',val:()=>s.stats.body,need:60,ok(c){exam.judge.ok(c)},ng(c){s.flags.univHow=null;c.h-=1},okL:()=>[['nar','','監督「ぜひ、うちで力を貸してくれ」'],...exam.judge.okL()],
       ngL:()=>[['me','s','……推薦は、見送りか'],{choice:[{label:'一般受験で大学を受ける',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[{clear:1},{bg:'exam'},exam]}},{label:'就職する',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}]}]}}]}});
   if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力の経験点+15）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
   return[{bg:'home'},['mom','n','卒業おめでとう。……この先、どうするか決めた？'],{choice:[
@@ -2859,6 +2862,12 @@ function nextLine(){
   if(L.fx){spawnFx(L.fx);return nextLine()}
   if(L.flush){const c=cur(),nl=c.logs.slice(c._fl||0);c._fl=c.logs.length;const ins=nl.map(t=>['sys','',t]);if(c.afterLines){ins.push(...c.afterLines);c.afterLines=null}TK.lines.splice(TK.i,0,...ins);return nextLine()}
   if(L.choice){TK.mode='choice';TK.line=L;TK.meEx='determined';TK.sp='me';return renderAll()}
+  if(L.judge&&L.judge.st&&!L.prep){L.prep=1;const J=L.judge,st=J.st,nm=STAT[st],v0=Math.round(s.stats[st]);
+    const pre=[['sys','',`【${J.title}】${nm}${v0}で判定（必要 ${J.need}・やる気と運も加わる）`]];
+    const D0=UI.draft;UI.draft=newDraft();draftStat(st,999);const gain=UI.draft.st[st]||0;UI.draft=D0;
+    if(gain>0)pre.push({choice:[{label:`未使用の経験点で${nm}を上げてから挑む`,sub:`${nm} ${v0} → ${v0+gain}（+${gain}）`,run(){const D1=UI.draft;UI.draft=newDraft();draftStat(st,999);commitDraft();UI.draft=D1;return[['sys','',`${nm}が${gain}上がった（${v0}→${Math.round(s.stats[st])}）`]]}},
+      {label:'このまま挑む',sub:'経験点はあとで使う'}]});
+    TK.i--;TK.lines.splice(TK.i,0,...pre);return nextLine()}
   if(L.judge){TK.mode='judge';TK.line=L;TK.jroll=null;return renderAll()}
   TK.mode='line';TK.line=L;
   {const nm=L.w==='me'?s.name:PEOPLE[L.w]?PEOPLE[L.w].name:'';UI.tlog=UI.tlog||[];UI.tlog.push({n:nm,w:L.w,t:fill(L.t).replace(/\{e:[a-z]+\}/g,'')});if(TK&&L.w!=='sys'){(TK.dg=TK.dg||[]).push({n:nm,w:L.w,t:fill(L.t).replace(/\{e:[a-z]+\}/g,'')});if(TK.dg.length>6)TK.dg.shift()}if(UI.tlog.length>120)UI.tlog.shift()}
@@ -3064,7 +3073,7 @@ function renderPanel(){
       const max=Math.max(J.need+40,TK.jscore+10);TK.meEx=TK.jok?'excited':'sad';TK.sp='me';setTimeout(()=>{if(s&&TK)renderScene()},900);
       p.innerHTML=`<div class="dlg" style="cursor:default"><span class="dname" style="background:var(--gold2)">本番</span><div class="judge"><h4>${esc(J.title)}</h4>
         <div class="jb"><u style="width:${TK.jscore/max*100}%"></u><i style="left:${J.need/max*100}%"></i></div>
-        <div class="jn">判定値 ${TK.jscore}（能力${TK.jval}・やる気${s.yaruki*5>=0?'+':''}${s.yaruki*5}${has('clutch')?'・勝負強さ+15':''}・運+${TK.jroll}）／ 必要 ${J.need}</div>
+        <div class="jn">判定値 ${TK.jscore}（${J.st&&STAT[J.st]?STAT[J.st]:'能力'}${TK.jval}・やる気${s.yaruki*5>=0?'+':''}${s.yaruki*5}${has('clutch')?'・勝負強さ+15':''}・運+${TK.jroll}）／ 必要 ${J.need}</div>
         <div class="res ${TK.jok?'ok':'ng'}">${TK.jok?'成功！':'失敗……'}</div></div>
         <div class="dfoot"><button class="mini sub" id="jlog">会話ログ</button><button class="mini" id="jnext">次へ</button></div></div>`;
       $('jnext').onclick=judgeNext;$('jlog').onclick=()=>openSheet('tlog');$('jnext').focus({preventScroll:true});return;
