@@ -75,7 +75,8 @@
 ## 残っているもの
 
 - `mob4`（真央）：determined 以外の19枚は旧い絵柄のまま（後日取り込み予定）
-- `mob1`〜`mob3` の若い年代の happy / sad / angry / surprised：今回の対象外のため旧版のまま（並べて見たところ、新しい6枚と絵柄の差は小さい）
+- ~~`mob1`〜`mob3` の若い年代の happy / sad / angry / surprised：今回の対象外のため旧版のまま~~
+  - **訂正（2026-12-01）：** この記述は誤りでした。`mob1`〜`mob4` の若い年代には、happy / sad / angry / surprised の画像は**もともと存在しませんでした**。`manifest.json`（と `index.html` の `CHARA_ASSETS`）で、happy→excited、sad→worried、surprised→worried、angry→determined の絵を代わりに表示していました。2026-12-01 に4人×4表情＝16枚を新しく作って取り込み、代用をやめました（`import-2026-12-01.md`）。
 
 ## ドライブのファイルID
 
