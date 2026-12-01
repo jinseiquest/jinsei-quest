@@ -3,8 +3,8 @@
 生まれる家も、才能も、寿命もランダム。お金としあわせをめぐる、人生育成シミュレーションRPG。
 死ぬまでに積み上げた「しあわせポイント」で人生が評価されます。
 
-**遊ぶ：** https://martin19900513-ui.github.io/jinsei-quest/
-**攻略ガイド：** https://martin19900513-ui.github.io/jinsei-quest/guide/
+**遊ぶ：** https://jinseiquest.github.io/jinsei-quest/
+**攻略ガイド：** https://jinseiquest.github.io/jinsei-quest/guide/
 
 スマホでは、ブラウザのメニューから「ホーム画面に追加」すると、アプリのように全画面で遊べて、セーブデータも消えにくくなります。
 
