@@ -387,7 +387,7 @@ button{font:inherit;color:inherit}
 .rank{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:#fff;border-radius:16px;padding:12px;border:3px solid var(--cream2)}
 .rank .R{font-family:var(--disp);font-size:64px;line-height:1;width:1.1em;text-align:center}
 .rank .sc{font-family:var(--disp);font-size:30px;color:var(--gold2);font-variant-numeric:tabular-nums;line-height:1.1}
-.spark{width:100%;height:auto;display:block;background:#fff;border-radius:12px}.lchart{position:relative;padding-top:30px}.lcs{touch-action:pan-y;cursor:crosshair}.lctip{position:absolute;top:0;z-index:2;background:rgba(58,42,30,.92);color:#fff;font-size:12px;line-height:1.5;padding:4px 9px;border-radius:8px;pointer-events:none;width:max-content;max-width:100%}.lctip b{color:#FFE066}.lctip span{font-weight:bold;filter:brightness(1.6)}.lctabs{display:flex;gap:6px;margin:0 0 6px;flex-wrap:wrap}.lcleg{margin:2px 0 0}
+.spark{width:100%;height:auto;display:block;background:#fff;border-radius:12px}.lchart{position:relative;padding-top:30px}.lcs{touch-action:pan-y;cursor:crosshair}.lctip{position:absolute;top:0;z-index:2;background:rgba(58,42,30,.92);color:#fff;font-size:12px;line-height:1.5;padding:4px 9px;border-radius:8px;pointer-events:none;width:max-content;max-width:100%}.lctip b{color:#FFE066}.lctip span{font-weight:bold;filter:brightness(1.6)}.lctabs{display:flex;gap:6px;margin:0 0 6px;flex-wrap:wrap}.lcleg{margin:2px 0 0}.achart{display:grid;gap:4px;margin:6px 0}.ach{font-size:13px;color:var(--coral2)}
 .tl{display:grid;gap:2px;font-size:12.5px;font-weight:700}
 .tl div{display:grid;grid-template-columns:3.4em 1fr;gap:6px}
 .tl b{color:var(--muted);font-variant-numeric:tabular-nums}
@@ -1358,7 +1358,7 @@ const EVENTS=[
    {label:'会ってみる',sub:'うまくいけば交際へ',run(c){const mb=pickMob(),nm=MOBS[mb].name;if(rnd()<.5+s.stats.social/300){s.partner=mobPartner(mb);c.h+=2;hl(`お見合いで${nm}さんと出会った`);return[['nar','',`${nm}さんは、穏やかで笑顔のすてきな人だった。`],[mb,'happy',`はじめまして、${nm}です。……また、お会いできたらうれしいです`],...coupleLines(mb)]}return[[mb,'worried','今日はありがとうございました。……ごめんなさい、ご縁がなかったみたいです'],['nar','','とても良い人だったけれど、ご縁はなかった。'],['me','normal','……まあ、こういうこともあるさ']]}},
    {label:'今はいいかな',run(c){return!s.flags.momGone?[['mom','sad','そう……あなたの人生だものね']]:[]}}]},
  {id:'proposal',w:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
-   {label:'プロポーズする',run(c){s.partner.st=2;s.flags.wasMarried=1;s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);cutin('結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=pick([0,150,250,350,500]);c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した`);
+   {label:'プロポーズする',run(c){s.partner.st=2;s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);cutin('結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=pick([0,150,250,350,500]);c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した`);
      return s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします'],{bg:'wedding'},['nar','','そして、春の日。二人は家族や友人に囲まれて式を挙げた。']]:[{bg:'wedding'},['nar','','二人は結婚した。']]}},
    {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
  {id:'baby',w:1.6,cond:()=>s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4,lines:()=>s.partner.id?[[s.partner.id,'n','ねえ{n}。……子どものこと、どう思う？']]:[['nar','','パートナーと子どもについて話し合った。']],choices:[
@@ -1699,7 +1699,16 @@ const TITLES=[
  ['astro','宇宙飛行士','宇宙飛行士として宇宙へ行く',()=>!!s.flags.spaceflight],
  ['seiji','政治の道','政治家になる',()=>!!(s.job&&s.job.id==='politician')||!!s.flags.wasPolitician],
  ['challenge','挑戦者','チャレンジモードのお題を達成する',()=>!!s.chalDone]];
-function earnTitles(){const got=[];for(const[id,name,,cond]of TITLES){let ok=false;try{ok=cond()}catch(e){}if(ok)got.push({id,name,isNew:dexAdd('titles',id)})}return got}
+/* 称号は「人生の途中で一度でも達成したもの」も数える。毎年チェックして s.tg に記録する。
+   最期の状態で決まるもの（〜で人生を終える・最期を迎える・〜まで生きる）だけは、最期にだけ判定する */
+const TITLE_END=new Set(['oku','daifugo','jiyu','oshidori','tenju','challenge']);
+function trackTitles(){if(!s||s.dead)return;s.tg=s.tg||{};for(const[id,,,cond]of TITLES){if(TITLE_END.has(id)||s.tg[id])continue;let ok=false;try{ok=cond()}catch(e){}if(ok)s.tg[id]=s.age}}
+/* 称号の判定ミス（2026-12-01まで：結婚相手と死別・離婚すると結婚の称号が付かなかった）を、アルバムの記録からさかのぼって直す */
+function retroTitles(){try{if(localStorage.getItem('jq-retro-titles1'))return;const A=loadAlbum();let ch=0;
+  for(const r of A){const HL=(r.hl||[]).map(h=>h.t);r.titles=r.titles||[];
+    for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']]){const T=TITLES.find(x=>x[0]===id);if(HL.includes(`${nm}と結婚した`)&&!r.titles.includes(T[1])){r.titles.push(T[1]);dexAdd('titles',id);ch++}}}
+  if(ch)localStorage.setItem('shiawase-album',JSON.stringify(A));localStorage.setItem('jq-retro-titles1','1')}catch(e){}}
+function earnTitles(){trackTitles();const got=[];for(const[id,name,,cond]of TITLES){let ok=!TITLE_END.has(id)&&!!(s.tg&&s.tg[id]!=null);if(!ok)try{ok=cond()}catch(e){}if(ok)got.push({id,name,isNew:dexAdd('titles',id)})}return got}
 const evLabel=L=>{const x=L.find(l=>Array.isArray(l)&&l[2]);return x?fill(x[2]).slice(0,34):''};
 function eventLines(e){
   const L=[{banner:e.rare?'超レアイベント':'EVENT'}];if(e.rare)L.push({fn:()=>se('win')});
@@ -2021,6 +2030,7 @@ function yearlyTick(c){
     if(s.fire&&s.age===65&&!s.flags.firePen){s.flags.firePen=1;c.logs.push(`65歳になり、年金（年${fmtMoney(s.pension)}）の受け取りが始まった`)}
     s.health=clamp(s.health,0,100);
     if(s.age<18)s.money+=allowance();
+    trackTitles();
 }
 function endTurn(){
   const c=ctx,Y=span(),pa=s.age,startAge=s.age;
@@ -2048,7 +2058,7 @@ function finishLog(c,startAge){
   if(s.flags.scandalUntil>s.age)c.h-=1.5*Y;
   if(c.h<-1)stress(Math.min(15,-c.h*2));
   const H=Math.round(turnH(c)*Y);
-  s.happy+=H;
+  s.happy+=H;trackTitles();
   for(let a2=startAge;a2<=s.age;a2++){const lastY=s.yearly[s.yearly.length-1];if(lastY&&lastY.age===a2)lastY.h+=Math.round(H/Y);else s.yearly.push({age:a2,h:Math.round(H/Y)})}
   const lines=[c.act];if(c.quiet)lines.push(...c.quiet);if(c.tInc!=null&&s.age>=18)lines.push(`${Y>1?Y+'年間の':'年間'}収支 ${(c.tBal||0)>=0?'+':''}${fmtMoney(c.tBal||0)}`);
   s.log.unshift({age:Y>1?`${startAge}〜${s.age}歳`:`${s.age}歳`,h:H,lines:lines.concat(c.logs)});
@@ -2347,7 +2357,7 @@ function yearSummary(mk){
   else L=['happy',`資産運用で ${fmtMoney(Math.round(g))} 増えた！ お金がお金を生んでいる`];
   return[['me',L[0],L[1]]];
 }
-function migrate(){if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
+function migrate(){if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
 function toHome(){newTurn();save();renderAll();
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -2423,6 +2433,7 @@ const cloudNoteText=()=>!onClaude&&!CLOUD.db?'':CLOUD.db?'記録はクラウド�
 function save(){const d={v:1,s,carry,ts:Date.now()};try{localStorage.setItem('shiawase-save',JSON.stringify(d))}catch(e){}cloudPut('save',d)}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem('shiawase-save')||'null');return d&&d.v===1&&d.s&&!d.s.dead?d:null}catch(e){return null}}
 function clearSave(){try{localStorage.removeItem('shiawase-save')}catch(e){}cloudPut('save',{cleared:true,ts:Date.now()})}
+setTimeout(()=>{try{retroTitles()}catch(e){}},0);
 function loadAlbum(){try{return JSON.parse(localStorage.getItem('shiawase-album')||'[]')}catch(e){return[]}}
 const rankOf=t=>t>=8500?'S':t>=7000?'A':t>=6000?'B':t>=5000?'C':t>=4000?'D':t>=3000?'E':t>=2000?'F':'G';
 const RTITLE={S:'伝説のしあわせ者',A:'しあわせな人生',B:'満ち足りた人生',C:'悪くない人生',D:'ささやかな人生',E:'ほろ苦い人生',F:'波乱の人生',G:'嵐のような人生'};
@@ -2430,7 +2441,7 @@ function saveAlbum(){
   const r={name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
-    talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),hl:s.highlights.slice(-14),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name)};
+    talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:s.highlights.slice(-14),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name)};
   const A=loadAlbum();A.push(r);A.sort((a,b)=>b.score-a.score);try{localStorage.setItem('shiawase-album',JSON.stringify(A.slice(0,60)))}catch(e){}cloudPut('album',{list:A.slice(0,60)})
 }
 function loadFriends(){try{return JSON.parse(localStorage.getItem('jq-friends')||'[]')}catch(e){return[]}}
@@ -2444,6 +2455,7 @@ function albumHTML(){
     <div class="sks">${r.skills.map(x=>`<span class="sk">${x}</span>`).join('')||'<span class="note">特殊能力なし</span>'}</div>
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
+    ${r.ch&&(r.ch.y||[]).length>1?`<div class="achart"><b class="ach">年ごとのしあわせ</b>${lifeChartSVG('happy',r.ch,(fr?'f':'a')+i+'h')}${(r.ch.f||[]).length>1?`<b class="ach">資産・年収・支出の推移</b>${lifeChartSVG('money',r.ch,(fr?'f':'a')+i+'m')}`:''}</div>`:''}
     <div class="tl">${r.hl.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
     <div class="btns" style="justify-content:flex-end">${fr?`<button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
 }
@@ -2888,7 +2900,7 @@ function renderSheet(){
       <p class="note" style="margin:0">何度も人生を送るほど、図鑑が埋まっていく。？？？はまだ出会っていないもの。</p><div class="dxl">${list}</div></div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
     sh.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{UI.dexTab=b.dataset.dt;renderSheet()});$('shclose').onclick=closeSheet;return}
   if(k==='album'){sh.innerHTML=`<div class="shd"><span>人生アルバム</span></div><div class="sbody">${albumHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;$('shclose').onclick=()=>{UI.albTab=null;closeSheet()};
-    sh.querySelectorAll('[data-albtab]').forEach(b=>b.onclick=()=>{UI.albTab=b.dataset.albtab;renderSheet()});
+    sh.querySelectorAll('[data-albtab]').forEach(b=>b.onclick=()=>{UI.albTab=b.dataset.albtab;renderSheet()});bindLifeCharts(sh);
     sh.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRecord(loadAlbum()[+b.dataset.share]));
     sh.querySelectorAll('[data-frdel]').forEach(b=>b.onclick=()=>{if(!confirm('この友だちの記録を消しますか？'))return;const L=loadFriends();L.splice(+b.dataset.frdel,1);try{localStorage.setItem('jq-friends',JSON.stringify(L))}catch(e){}renderSheet()});
     return}
@@ -3114,39 +3126,46 @@ function endGame(){
    人生のグラフ（しあわせ・資産・年収と支出）。マウスを乗せる／タップすると、その年の値が出る
 ================================================================= */
 const LC={};
-function lifeData(k){
-  if(k==='happy')return{rows:(s.yearly||[]).map(y=>({age:y.age,v:[y.h]})),ser:[{n:'しあわせ',c:'#FF7A59',fill:'#FFE7DE'}],fmt:v=>`${v>=0?'+':''}${v}pt`};
-  const F=(s.finHist||[]).filter(r=>r.age>=18);
-  if(k==='asset')return{rows:F.map(r=>({age:r.age,v:[r.net]})),ser:[{n:'純資産',c:'#24997A',fill:'#D6F2E9'}],fmt:v=>fmtMoney(v),note:'純資産＝現金＋運用資産＋不動産＋家や車の価値－借金'};
-  return{rows:F.filter(r=>r.inc!=null).map(r=>({age:r.age,v:[r.inc,r.cost]})),ser:[{n:'年収',c:'#4F8FD9'},{n:'支出',c:'#D9553A',dash:1}],fmt:v=>fmtMoney(v),
-    extra:r=>{const d=r.v[0]-r.v[1];return`収支 <b style="color:${d>=0?'#24997A':'#D9553A'}">${d>=0?'+':'−'}${fmtMoney(Math.abs(d))}</b>`},note:'年収＝給料・年金・仕送り＋配偶者の収入＋家賃収入など。支出＝生活費・家賃・子育て・ローン返済など（買い物は含まない）'};
+/* src：{y:[[年齢,pt],…], f:[[年齢,年収,支出,純資産],…]}（アルバムにも同じ形で保存する） */
+const lifeSrc=()=>({y:(s.yearly||[]).map(r=>[r.age,r.h]),f:(s.finHist||[]).filter(r=>r.age>=18).map(r=>[r.age,r.inc,r.cost,r.net])});
+const mTick=v=>Math.abs(v)>=10000?`${(v/10000).toFixed(Math.abs(v)>=100000?0:1)}億`:`${Math.round(v)}万`;
+function lifeData(k,src){
+  if(k==='happy')return{rows:(src.y||[]).map(r=>({age:r[0],v:[r[1]]})),ser:[{n:'しあわせ',c:'#FF7A59',fill:'#FFE7DE'}],fmt:v=>`${v>=0?'+':''}${v}pt`,tick:v=>`${v}pt`,floor:60};
+  const F=src.f||[];
+  return{rows:F.map(r=>({age:r[0],v:[r[3],r[1],r[2]]})),ser:[{n:'純資産',c:'#24997A',fill:'#D6F2E9',ax:0},{n:'年収',c:'#4F8FD9',ax:1},{n:'支出',c:'#D9553A',dash:1,ax:1}],fmt:v=>v==null?'—':fmtMoney(v),tick:mTick,floor:1,dual:1,
+    extra:r=>{if(r.v[1]==null)return'';const d=r.v[1]-r.v[2];return`収支 <b style="color:${d>=0?'#7FE0B8':'#FF9C8A'}">${d>=0?'+':'−'}${fmtMoney(Math.abs(d))}</b>`},
+    note:'純資産（左の目盛り）＝現金＋運用資産＋不動産＋家や車の価値－借金。年収・支出（右の目盛り）：年収は給料・年金・仕送り＋配偶者の収入＋家賃収入など、支出は生活費・家賃・子育て・ローン返済など（買い物は含まない）'};
 }
-function lifeChartSVG(k){
-  const D=lifeData(k),rows=D.rows;LC[k]=D;
+/* 目盛りの範囲（ax=0：左、ax=1：右） */
+function lcRange(D,ax){const v=D.rows.flatMap(r=>r.v.filter((x,j)=>x!=null&&(D.ser[j].ax||0)===ax));if(!v.length)return null;const mx=Math.max(D.floor,...v),mn=Math.min(0,...v);return{mx,mn,sp:mx-mn||1}}
+function lifeChartSVG(k,src,key){
+  src=src||lifeSrc();key=key||k;const D=lifeData(k,src),rows=D.rows;LC[key]=D;
   if(rows.length<2)return`<p class="note" style="margin:0">${k==='happy'?'まだ記録がない。':'18歳から、毎年の記録がここに表示される。'}</p>`;
-  const W=600,H=150,all=rows.flatMap(r=>r.v),mx=Math.max(k==='happy'?60:1,...all),mn=Math.min(0,...all),sp=mx-mn||1;
-  const X=i=>i/(rows.length-1)*W,Y=v=>H-(v-mn)/sp*H;
-  const lines=D.ser.map((S,j)=>{const pts=rows.map((r,i)=>`${X(i).toFixed(1)},${Y(r.v[j]).toFixed(1)}`).join(' ');
-    return(S.fill?`<polygon points="0,${Y(Math.max(mn,0))} ${pts} ${W},${Y(Math.max(mn,0))}" fill="${S.fill}"/>`:'')+`<polyline points="${pts}" fill="none" stroke="${S.c}" stroke-width="3" ${S.dash?'stroke-dasharray="7 4"':''} stroke-linejoin="round"/>`}).join('');
-  const tick=v=>k==='happy'?`${v}pt`:Math.abs(v)>=10000?`${(v/10000).toFixed(Math.abs(v)>=100000?0:1)}億`:`${Math.round(v)}万`;
-  return`<div class="lchart" data-lc="${k}"><svg class="spark lcs" viewBox="-44 -10 ${W+52} ${H+34}" role="img" aria-label="${D.ser.map(x=>x.n).join('と')}の推移">
+  const W=600,H=150,G=[lcRange(D,0),D.dual?lcRange(D,1):null];D.G=G;
+  const X=i=>i/(rows.length-1)*W,Y=(v,ax)=>{const g=G[ax||0]||G[0];return H-(v-g.mn)/g.sp*H};
+  const lines=D.ser.map((S,j)=>{const P=rows.map((r,i)=>r.v[j]==null?null:`${X(i).toFixed(1)},${Y(r.v[j],S.ax).toFixed(1)}`).filter(Boolean);if(P.length<2)return'';const pts=P.join(' '),z=Y(Math.max(G[S.ax||0].mn,0),S.ax);
+    return(S.fill?`<polygon points="${P[0].split(',')[0]},${z} ${pts} ${P[P.length-1].split(',')[0]},${z}" fill="${S.fill}"/>`:'')+`<polyline points="${pts}" fill="none" stroke="${S.c}" stroke-width="3" ${S.dash?'stroke-dasharray="7 4"':''} stroke-linejoin="round"/>`}).join('');
+  const g0=G[0],g1=G[1];
+  return`<div class="lchart" data-lc="${key}"><svg class="spark lcs" viewBox="-48 -10 ${W+(g1?96:56)} ${H+34}" role="img" aria-label="${D.ser.map(x=>x.n).join('・')}の推移">
     <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#D8C8AA"/>${lines}
-    <text x="-6" y="${Y(mx)+5}" font-size="14" fill="#7A6A5C" text-anchor="end">${tick(mx)}</text><text x="-6" y="${Y(mn)+5}" font-size="14" fill="#7A6A5C" text-anchor="end">${tick(mn)}</text>
+    <text x="-6" y="${Y(g0.mx)+5}" font-size="14" fill="${g1?D.ser[0].c:'#7A6A5C'}" text-anchor="end">${D.tick(g0.mx)}</text><text x="-6" y="${Y(g0.mn)+5}" font-size="14" fill="${g1?D.ser[0].c:'#7A6A5C'}" text-anchor="end">${D.tick(g0.mn)}</text>
+    ${g1?`<text x="${W+6}" y="${Y(g1.mx,1)+5}" font-size="14" fill="${D.ser[1].c}">${D.tick(g1.mx)}</text><text x="${W+6}" y="${Y(g1.mn,1)+5}" font-size="14" fill="${D.ser[1].c}">${D.tick(g1.mn)}</text>`:''}
     <text x="0" y="${H+26}" font-size="15" fill="#7A6A5C">${rows[0].age}歳</text><text x="${W}" y="${H+26}" font-size="15" fill="#7A6A5C" text-anchor="end">${rows[rows.length-1].age}歳</text>
     <line class="lcx" x1="0" x2="0" y1="0" y2="${H}" stroke="#5A4A3C" stroke-width="1.5" stroke-dasharray="3 3" style="display:none"/>${D.ser.map((S,j)=>`<circle class="lcd" data-j="${j}" r="6" fill="#fff" stroke="${S.c}" stroke-width="3" style="display:none"/>`).join('')}
-    <rect x="0" y="-10" width="${W}" height="${H+20}" fill="transparent" class="lchit"/></svg>
+    <rect x="0" y="-10" width="${W}" height="${H+20}" fill="transparent"/></svg>
     <div class="lctip" hidden></div>${D.ser.length>1?`<p class="note lcleg">${D.ser.map(S=>`<span style="color:${S.c}">${S.dash?'┅':'━'}</span> ${S.n}`).join('　')}</p>`:''}${D.note?`<p class="note" style="margin:0">${D.note}</p>`:''}<p class="note" style="margin:0">グラフにマウスを乗せる（スマホはタップ・なぞる）と、その年の値が見られる。</p></div>`;
 }
-function bindLifeCharts(root){root.querySelectorAll('.lchart').forEach(el=>{const k=el.dataset.lc,D=LC[k];if(!D||D.rows.length<2)return;
+function bindLifeCharts(root){root.querySelectorAll('.lchart').forEach(el=>{const D=LC[el.dataset.lc];if(!D||D.rows.length<2)return;
   const svg=el.querySelector('svg'),tip=el.querySelector('.lctip'),vx=svg.querySelector('.lcx'),dots=[...svg.querySelectorAll('.lcd')];
-  const W=600,H=150,all=D.rows.flatMap(r=>r.v),mx=Math.max(k==='happy'?60:1,...all),mn=Math.min(0,...all),sp=mx-mn||1,n=D.rows.length;
-  const show=e=>{const b=svg.getBoundingClientRect(),vbW=W+52,px=(e.clientX-b.left)/b.width*vbW-44,i=clamp(Math.round(px/W*(n-1)),0,n-1),r=D.rows[i],x=i/(n-1)*W;
-    vx.setAttribute('x1',x);vx.setAttribute('x2',x);vx.style.display='';dots.forEach(d=>{const j=+d.dataset.j;d.setAttribute('cx',x);d.setAttribute('cy',H-(r.v[j]-mn)/sp*H);d.style.display=''});
-    tip.innerHTML=`<b>${r.age}歳</b>　${D.ser.map((S,j)=>`<span style="color:${S.c}">${S.n}</span> ${D.fmt(r.v[j])}`).join('　')}${D.extra?'　'+D.extra(r):''}`;tip.hidden=false;
-    const L=(x+44)/vbW*b.width;tip.style.left=Math.round(clamp(L-tip.offsetWidth/2,0,el.clientWidth-tip.offsetWidth))+'px'};
+  const W=600,H=150,n=D.rows.length,vb=svg.viewBox.baseVal;
+  const show=e=>{const b=svg.getBoundingClientRect();if(!b.width)return;const px=(e.clientX-b.left)/b.width*vb.width+vb.x,i=clamp(Math.round(px/W*(n-1)),0,n-1),r=D.rows[i],x=i/(n-1)*W;
+    vx.setAttribute('x1',x);vx.setAttribute('x2',x);vx.style.display='';
+    dots.forEach(d=>{const j=+d.dataset.j,v=r.v[j];if(v==null){d.style.display='none';return}const g=D.G[D.ser[j].ax||0]||D.G[0];d.setAttribute('cx',x);d.setAttribute('cy',H-(v-g.mn)/g.sp*H);d.style.display=''});
+    tip.innerHTML=`<b>${r.age}歳</b>　${D.ser.map((S,j)=>`<span style="color:${S.c}">${S.n}</span> ${D.fmt(r.v[j])}`).join('　')}${D.extra&&D.extra(r)?'　'+D.extra(r):''}`;tip.hidden=false;
+    const L=(x-vb.x)/vb.width*b.width;tip.style.left=Math.round(clamp(L-tip.offsetWidth/2,0,Math.max(0,el.clientWidth-tip.offsetWidth)))+'px'};
   const hide=()=>{vx.style.display='none';dots.forEach(d=>d.style.display='none');tip.hidden=true};
   svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')hide()})})}
-function lifeChartsHTML(){const tabs=[['happy','しあわせ'],...(s.age>=18||(s.finHist||[]).length?[['asset','資産の推移'],['money','年収と支出']]:[])],cur=tabs.some(x=>x[0]===UI.lcTab)?UI.lcTab:'happy';
+function lifeChartsHTML(){const tabs=[['happy','しあわせ'],...(s.age>=18||(s.finHist||[]).length?[['money','資産・年収・支出']]:[])],cur=tabs.some(x=>x[0]===UI.lcTab)?UI.lcTab:'happy';
   return`<div class="sec"><h4>人生のグラフ</h4><div class="lctabs">${tabs.map(([k,n])=>`<button class="mini ${k===cur?'on':'sub'}" data-lctab="${k}">${n}</button>`).join('')}</div>${lifeChartSVG(cur)}</div>`}
 function resultHTML(){
   const tot=s.happy,R=tot>=8500?'S':tot>=7000?'A':tot>=6000?'B':tot>=5000?'C':tot>=4000?'D':tot>=3000?'E':tot>=2000?'F':'G';
@@ -3164,8 +3183,7 @@ function resultHTML(){
    <div class="sec"><h4>本当の才能</h4><div class="tal">${Object.keys(TAL).map(k=>`<div class="${tlevel(k)==='known'?'known':''}"><b>${TAL[k]}${tlevel(k)==='known'?'':'（未発見）'}</b><span class="stars">${stars(T(k))}</span></div>`).join('')}</div>${missed.length?`<p class="note" style="margin:0">気づかなかった才能：${missed.map(k=>TAL[k]).join('・')}</p>`:''}</div>
    <div class="sec"><h4>仲間</h4>${NAKAMA.filter(id=>s.cs[id].met).map(id=>{const c=s.cs[id],h=Math.round(c.ev/20);return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>${PEOPLE[id].role}</small><div class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></div></div></div>`}).join('')||'<p class="note">なし</p>'}</div>
    <div class="sec"><h4>年ごとのしあわせ</h4>${lifeChartSVG('happy')}</div>
-   <div class="sec"><h4>資産の推移</h4>${lifeChartSVG('asset')}</div>
-   <div class="sec"><h4>年収と支出</h4>${lifeChartSVG('money')}</div>
+   <div class="sec"><h4>資産・年収・支出の推移</h4>${lifeChartSVG('money')}</div>
    <div class="sec"><h4>人生年表</h4><div class="tl">${s.highlights.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div></div>
    <div class="sec"><dl class="kv"><dt>最終資産</dt><dd>${fmtMoney(assets())}</dd><dt>所持金</dt><dd>${fmtMoney(Math.round(s.money))}</dd><dt>借金</dt><dd>${loanTotal()>0?fmtMoney(Math.round(loanTotal())):'なし'}</dd><dt>運用損益</dt><dd>${s.invProfit>=0?'+':''}${fmtMoney(Math.round(s.invProfit))}</dd><dt>最後の職業</dt><dd>${s.job?s.job.name:'—'}</dd><dt>生まれ</dt><dd>${s.fam.name}</dd></dl></div>
    <button class="big" id="again">タイトル画面に戻る</button></div>`;
