@@ -509,6 +509,10 @@ const FAM=[
  {id:'rich',name:'裕福な家庭',w:22,slots:2,start:300,inherit:3000,mood:.4,univPay:true},
  {id:'elite',name:'名家・大富豪',w:8,slots:3,start:1000,inherit:20000,mood:.7,univPay:true}];
 const WARM=[{name:'すれ違いの多い家庭',v:.3,w:25},{name:'ふつうの温かさ',v:1.2,w:50},{name:'愛情たっぷり',v:2.2,w:25}];
+/* 親の教育方針（親ガチャのひとつ）。裕福な家ほど教育熱心になりやすい */
+const PED={strict:{name:'教育熱心'},normal:{name:'ふつう'},free:{name:'のびのび'}};
+const PED_W={poor:[15,60,25],normal:[25,55,20],rich:[40,45,15],elite:[55,35,10]};
+const HS_NAME={top:'進学校',normal:'普通の高校',sports:'スポーツ強豪校'};
 const LESSONS=[
  {id:'soccer',name:'サッカー教室',t:'sports',g:{b:22,c:4}},{id:'swim',name:'スイミング',t:'sports',g:{b:20,m:2},health:2},
  {id:'piano',name:'ピアノ',t:'music',g:{s:22,m:4}},{id:'paint',name:'絵画教室',t:'art',g:{s:22,m:3}},
@@ -1132,7 +1136,7 @@ const fmtMoney=m=>{const a=Math.abs(m),sg=m<0?'-':'';if(a>=10000)return sg+(a/10
   if(!man)return yen?sg+yen.toLocaleString()+'円':'0円';return sg+man+'万'+(yen?yen.toLocaleString()+'円':'円')};
 /* お小遣い（年額・お年玉込み）：全国の平均的な月額（小学校低学年 約500円、高学年 約1000円、中学生 約2500円、高校生 約5000円）＋手元に残るお年玉をもとに、家庭の豊かさで増減 */
 const ALLOW_MUL={poor:.4,normal:1,rich:2,elite:4};
-const allowance=()=>{const a=s.age,b=a<10?.8:a<13?1.5:a<16?3.5:6;return Math.round(b*ALLOW_MUL[s.fam.id]*10)/10};
+const allowance=()=>{const a=s.age,b=a<10?.8:a<13?1.5:a<16?3.5:6;return Math.round(b*ALLOW_MUL[s.fam.id]*(s.juku?.7:1)*(s.flags.privCost&&a<18?.7:1)*10)/10};
 const lifeTag=()=>{if(s.age<18)return`${s.fam.name}育ち`;if(s.edu==='univ_in'||s.edu==='ronin')return(s.loans||[]).some(l=>l.name==='奨学金')?'奨学金で学生生活':'学生生活';const m=assets();return m<0?'借金生活':m<100?'カツカツの暮らし':m<1000?'ふつうの暮らし':m<5000?'ゆとりある暮らし':m<20000?'裕福な暮らし':'大富豪'};
 const letter=v=>v>=90?'S':v>=80?'A':v>=70?'B':v>=60?'C':v>=50?'D':v>=40?'E':v>=20?'F':'G';
 const hl=t=>s.highlights.push({age:s.age,t});
@@ -1167,16 +1171,18 @@ function O(id,name,tag,t,g,cost,extra={}){return{id,name,tag,t,g,cost,...extra}}
 function baseOptions(){
   const st=stage(),L=[];
   if(st==='child')L.push(O('study','勉強','study','study',{m:16,c:2},18),O('outside','外遊び','sports','sports',{b:16,c:3},22,{health:1}),
-     O('craft','お絵かき','art','art',{s:15,m:3},15),O('friends','友達と遊ぶ','people','people',{c:15,b:3},15,{fun:.4}));
+     ...(s.juku?[O('juku','塾','study','study',{m:24,c:1},22,{fun:-.5})]:[O('craft','お絵かき','art','art',{s:15,m:3},15)]),O('friends','友達と遊ぶ','people','people',{c:15,b:3},15,{fun:.4}));
   if((st==='child'||st==='teen')&&s.age<=15)for(const id of s.lessons){const l=LESSONS.find(x=>x.id===id);L.push(O('l_'+id,l.name,'lesson',l.t,l.g,24,{health:l.health||0}))}
-  if(st==='teen'){L.push(O('study','勉強','study','study',{m:18,c:2},20));
+  if(st==='teen'){L.push(s.hs==='top'?O('study','進学校の勉強','study','study',{m:22,c:2},22):O('study','勉強','study','study',{m:18,c:2},20));
+    if(s.hs==='sports')L.push(O('training','強豪校の練習','club','sports',{b:26,c:4},30));
     if(s.club&&s.club.t)L.push(O('club','部活','club',s.club.t,s.club.g,26));
     L.push(O('friends','友達づきあい','people','people',{c:16,s:3},15,{fun:.4}),O('baito','アルバイト','biz','biz',{c:8,m:6},20,{money:20}))}
   if(st==='ronin')L.push(O('study','受験勉強','study','study',{m:22},22,{fun:-.5}),O('friends','気分転換','people','people',{c:10,s:4},10));
   if(st==='univ'){const mt=s.flags.altCreate?'music':'art';
     L.push(O('research','研究','study','study',{m:20,s:2},20),O('circle','サークル','people','people',{c:16,b:4},15,{fun:.6}),
       O('baito','バイト','biz','biz',{c:8,m:6},20,{money:40}),O('create',mt==='music'?'バンド活動':'創作活動','hobby',mt,{s:18,c:2},18),
-      O('venture','学生起業','biz','biz',{m:9,c:9},25,{venture:1,money:0,note:'元手10万・当たれば大きな利益'}))}
+      O('venture','学生起業','biz','biz',{m:9,c:9},25,{venture:1,money:0,note:'元手10万・当たれば大きな利益'}));
+    if(s.flags.univHow==='スポーツ推薦で大学に合格')L.push(O('univsport','体育会の練習','club','sports',{b:22,c:4},26))}
   if(st==='adult'){
     if(s.job&&!s.retired){const k=KP[mainStat()],g={c:4};g[k]=(g[k]||0)+17;L.push(O('work','仕事','work',s.job.t,g,has('plan')?18:26,{work:1}))}
     L.push(O('qualify','資格の勉強','study','study',{m:16},20),O('gym','ジム','gym','sports',{b:15},20,{health:3}),
@@ -1823,13 +1829,13 @@ const CHALLENGES=[
 const chalOf=()=>s&&s.challenge?CHALLENGES.find(c=>c.id===s.challenge):null;
 function newLife(name,opt={}){
   const CH=opt.challenge?CHALLENGES.find(c=>c.id===opt.challenge):null;
-  const fam=CH&&CH.fam?FAM.find(f=>f.id===CH.fam):wpick(FAM),warm=wpick(WARM);
+  const fam=CH&&CH.fam?FAM.find(f=>f.id===CH.fam):wpick(FAM),warm=wpick(WARM),pw=PED_W[fam.id]||PED_W.normal,ped=wpick([{v:'strict',w:pw[0]},{v:'normal',w:pw[1]},{v:'free',w:pw[2]}]).v;
   const talents={};for(const k in TAL)talents[k]=wpick([{v:1,w:20},{v:2,w:30},{v:3,w:30},{v:4,w:15},{v:5,w:5}]).v;
   if(Math.max(...Object.values(talents))<4)talents[pick(Object.keys(TAL))]=rnd()<.25?5:4;
   const exp={};for(const k in TAL)exp[k]=0;
   const frail=rnd()<.12,bad={};if(rnd()<.5)bad[pick(Object.keys(BAD))]=1;
   const cs={};for(const id of NAKAMA)cs[id]={ev:0,step:0,gone:false,met:false};
-  s={name,age:0,half:0,fam,warm,talents,exp,stats:{body:ri(5,15),mind:ri(5,15),sense:ri(5,15),social:ri(5,15)},
+  s={name,age:0,half:0,fam,warm,ped,talents,exp,stats:{body:ri(5,15),mind:ri(5,15),sense:ri(5,15),social:ri(5,15)},
      pts:{b:0,m:0,s:0,c:0},genki:100,yaruki:0,health:frail?ri(40,55):ri(72,92),frail,genes:.6+rnd(),money:0,happy:0,
      yearly:[],lessons:[],club:null,edu:null,job:null,career:0,cprog:0,partner:null,bond:0,pIncome:0,kids:[],
      skills:{},kotsu:{},bad,cs,inv:{stock:0,fund:0,bond:0},tsumi:0,autoKeep:0,buyN:{},loans:[],props:[],subs:{},lovers:[],pref:(()=>{const x=wpick(PREFS.map(p=>({n:p[0],w:p[1],t:p[2]})));return{n:x.n,t:x.t}})(),invHist:[],invProfit:0,flags:{},log:[],retired:false,pension:0,highlights:[],cause:'',dead:false,offer:[]};
@@ -1840,7 +1846,7 @@ function newLife(name,opt={}){
   if(rnd()<.2){const id=pick(Object.keys(BIRTHS));s.birth=id;BIRTHS[id].apply();hl(`「${BIRTHS[id].name}」として生まれる`);dexAdd('births',id)}
   for(let a=0;a<6;a++){ctx={h:1,logs:[]};const H=Math.round(turnH(ctx));s.happy+=H;s.yearly.push({age:a,h:H});s.age++}
   ctx=null;
-  s.log.unshift({age:'0〜5歳',h:s.yearly.reduce((a,b)=>a+b.h,0),lines:[`${fam.name}・${warm.name}に生まれた。`]});
+  s.log.unshift({age:'0〜5歳',h:s.yearly.reduce((a,b)=>a+b.h,0),lines:[`${fam.name}・${warm.name}（教育方針：${PED[ped].name}）に生まれた。`]});
   const L=[{bg:'home'},['nar','',`${s.pref.n}（${s.pref.t}）の${fam.name}に、ひとりの赤ちゃんが生まれた。`],['mom','h','生まれてきてくれて、ありがとう。あなたの名前は……{n}よ'],
     ['nar','','そして、6年の月日が流れた。'],['mom','h',`ふふ、{n}は小さいころ、${CLUE[clue]}のよ`],['me','o','えー、覚えてないよ！'],
     ['sys','',`「${TAL[clue]}」の手応え…… ${hintText(clue)}`]];
@@ -1848,6 +1854,9 @@ function newLife(name,opt={}){
   if(s.birth){const B=BIRTHS[s.birth];L.push({fn:()=>{cutin('特別な生まれ！',B.name,'evt');se('win')}},['nar','',`この子は、どうやら特別な星のもとに生まれたらしい……`],['sys','',`【特別な生まれ：${B.name}】${B.desc}。弱み：${B.weak}`])}
   if(warm.v<1)L.push(['mom','s','……ごめんね、最近忙しくて。ちゃんと見てあげられなくて']);
   if(warm.v>2)L.push(['mom','h','あなたが何を好きになるか、楽しみだなあ']);
+  if(ped==='strict')L.push(['mom','determined','{n}には、いい学校に行ってほしいの。お母さん、がんばるからね'],['sys','','親の教育方針：「教育熱心」……小学校の高学年になると、中学受験の塾に通わされるかもしれない。']);
+  else if(ped==='free')L.push(['mom','h','勉強なんて、やりたくなったらやればいいのよ。好きなことを見つけてね'],['sys','','親の教育方針：「のびのび」……進路は、自分で決めさせてくれる。']);
+  else L.push(['sys','','親の教育方針：「ふつう」……進路は、本人の気持ちを聞いてくれる。']);
   if(frail)L.push(['mom','n','体が弱いんだから、無理はしちゃだめよ']);
   if(fam.slots===0)L.push(['mom','s','うちは習い事は難しいけど……外でいっぱい遊んでおいで'],['me','h','うん！']);
   else L.push(['mom','h',`習い事、何かやってみたいものはある？ ${fam.slots>1?'いくつでもいいのよ':'ひとつ選んでごらん'}`]);
@@ -2048,6 +2057,7 @@ function stressYear(c){
   else if(v>=70)c.logs.push('ストレスがかなりたまっている……。「休む」「遊ぶ」や趣味で発散しよう');
 }
 function yearlyTick(c){
+    if(s.juku&&s.age<13){stress(s.ped==='strict'?6:3)}
     marTick(c);
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
     const m=marketYear(c);if(m){c.tGain=(c.tGain||0)+m.gain;if(!c.mk||m.regime==='crash'||m.special)c.mk=m}coverCash(c);
@@ -2140,13 +2150,40 @@ function transitions(pending,mk,pa){
   L.push(...lifeDeaths(ages));
   L.push(...yearSummary(mk));
   L.push(...marketLines(mk));
+  /* ---- 中学受験（10歳で塾、12歳で受験） ---- */
+  if(hit(x=>x===10)&&!s.flags.jukuAsk){s.flags.jukuAsk=1;const P=s.ped||'normal',poor=s.fam.id==='poor';
+    if(P==='strict')L.push({bg:'home'},['mom','determined',poor?'{n}、来年から公立の中高一貫校を目指して塾に通うわよ。月謝はお母さんがパートで何とかするから':'{n}、来年から塾に通うわよ。中学受験するの。もう申し込んであるから'],['me','surprised','えっ、勝手に決めないでよ！'],['mom','n','あなたのためなの。いい学校に行けば、将来の選択肢が広がるんだから'],
+      {choice:[{label:'……わかった、がんばる',sub:'やる気が上がる',run(c){s.juku=poor?'public':'private';yaruki(1);hl('中学受験の塾に通い始めた');return[['me','determined','やるからには、合格してやる！'],['sys','','塾に通い始めた。「塾」で勉強できる（知力が伸びやすい）。遊ぶ時間とお小遣いは減る。']]}},
+        {label:'やだ！ 遊びたいのに',sub:'ストレスがたまる（受験はなくならない）',run(c){s.juku=poor?'public':'private';stress(10);c.h-=1;hl('中学受験の塾に通わされた');return[['mom','angry','わがまま言わないの！ みんな、がんばってるのよ'],['me','sad','（……ひなたたちと遊びたかったな）'],['sys','','結局、塾に通うことになった。「塾」で勉強できる。遊ぶ時間とお小遣いは減る。']]}}]});
+    else if(!poor)L.push({bg:'home'},['mom','n',P==='free'?'ねえ{n}。クラスの子、中学受験する子もいるんだって。{n}はどうしたい？ どっちでもいいのよ':'ねえ{n}。中学受験、してみる？ 塾に通うことになるけど、{n}が決めていいよ'],
+      {choice:[{label:'受験してみる',sub:'塾に通う（知力が伸びやすい・遊びとお小遣いは減る）',run(c){s.juku='private';yaruki(1);hl('中学受験を決めた');return[['me','determined','ぼく、挑戦してみたい！'],['mom','h','わかった。応援するね']]}},
+        {label:'地元の中学に行く',sub:'いつも通り、のびのび過ごす',run(c){c.h+=.5;return[['me','h','みんなと同じ中学に行きたいな'],['mom','h',P==='free'?'うん、それがいいと思う':'そっか。じゃあ、そうしよう']]}}]})}
+  if(hit(x=>x===12)&&s.juku&&!s.flags.midExam){s.flags.midExam=1;const pub=s.juku==='public',need=pub?58:52;
+    L.push({clear:1},{bg:'exam'},['nar','',`小学6年の冬。${pub?'公立中高一貫校の適性検査':'中学受験'}の日がやってきた。`],{judge:{title:pub?'中高一貫校の適性検査':'中学受験',val:()=>s.stats.mind,need,
+      ok(c){s.mid=pub?'public':'private';s.juku=null;s.flags.topSchool=1;if(!pub)s.flags.privCost={normal:9999,rich:150,elite:300}[s.fam.id]||0;c.h+=2;yaruki(2);hl(pub?'公立中高一貫校に合格':'私立中高一貫校に合格')},
+      ng(c){s.juku=null;c.h-=2;yaruki(-1);if(s.ped==='strict'){stress(15);s.flags.pedSad=1}},
+      okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','excited','やったね！ ずっとがんばってたもんね'],['sys','',pub?'中高一貫校に進学する。高校受験はなく、そのまま進学校に進める。':`私立の中高一貫校に進学する。高校受験はなく、そのまま進学校に進める。${s.fam.id==='normal'?'（学費が家計にのしかかり、お小遣いが減る。社会に出るときの支度金もなくなる）':'（学費のぶん、お小遣いが少し減る）'}`]],
+      ngL:()=>s.ped==='strict'?[['me','s','……番号、なかった'],['mom','s','……あんなに塾に行かせたのに'],['me','sad','（……ごめんなさい）'],['sys','','地元の公立中学に進む。お母さんとのあいだに、少し気まずい空気が流れた……（ストレス +15）'],['sys','','高校受験で、進学校を目指すこともできる。']]
+        :[['me','s','……ダメだった'],['mom','h','よくがんばったよ。地元の中学にも、楽しいことはたくさんあるからね'],['sys','','地元の公立中学に進む。高校受験で、進学校を目指すこともできる。']]}})}
+  /* ---- 中学最後の大会（運動部）→ スポーツ推薦の話 ---- */
+  if(hit(x=>x===15)&&s.club&&s.club.t==='sports'&&!s.mid&&!s.flags.midMeet){s.flags.midMeet=1;
+    L.push({bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],{judge:{title:'中学最後の大会',val:()=>s.stats.body,need:50,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
+      okL:()=>[['me','excited','やった……！ 入賞だ！'],['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？']],
+      ngL:()=>[['me','s','……負けた'],['nar','','それでも、仲間と走り抜けた夏は、ずっと忘れないだろう。']]}})}
   if(first&&a===13)L.push(['sys','','― 中高生編 ―'],{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
-  if(hit(x=>x===16))L.push({clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',val:()=>s.stats.mind,need:55,
-    ok(c){s.flags.topSchool=1;c.h+=2;yaruki(2);hl('進学校に合格')},ng(c){c.h-=1;yaruki(-1)},
-    okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね']],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ']]}});
+  if(hit(x=>x===16)&&!s.hs){
+    const examL=[{clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',val:()=>s.stats.mind,need:55,
+      ok(c){s.hs='top';s.flags.topSchool=1;c.h+=2;yaruki(2);hl('進学校に合格')},ng(c){s.hs='normal';c.h-=1;yaruki(-1)},
+      okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね'],['sys','','― 進学校に進学 ―　勉強がはかどり、大学受験で有利になる']],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ'],['sys','','― 普通の高校に進学 ―　知力がそこそこあれば、大学の指定校推薦をねらえる']]}}];
+    if(s.mid){s.hs='top';s.flags.topSchool=1;L.push(['nar','','中高一貫校なので、高校受験はない。そのまま高等部に進んだ。'],['sys','','― 進学校（中高一貫校の高等部）に進学 ―'])}
+    else if(s.flags.sportsRec)L.push({bg:'home'},['mom','n','スポーツ推薦の話、どうするの？ {n}の好きにしていいのよ'],{choice:[
+      {label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){s.hs='sports';s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);hl('スポーツ推薦で強豪校に進学');return[['me','determined','全国を目指すぞ！'],['sys','','― スポーツ強豪校に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も']]}},
+      {label:'受験で進学校を目指す',sub:`知力${Math.round(s.stats.mind)}で判定（必要55）`,run(){return[['me','determined','勉強でも勝負してみたい'],...examL]}},
+      {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';return[['me','h','近所の高校で、のんびりやるよ'],['sys','','― 普通の高校に進学 ―']]}}]});
+    else L.push(...examL)}
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
-    {judge:{title:`${s.club.name}の大会`,val:()=>s.stats[PK[k]],need:70,ok(c){c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
+    {judge:{title:`${s.club.name}の大会`,val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
     okL:()=>[['me','excited','やった……！ 上位入賞だ！']],ngL:()=>[['me','s','……終わった'],['nar','','悔しさと一緒に、仲間と過ごした日々が胸に残った。']]}})}
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
   if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...startGift('grad'),...jobLines('就職先を選ぼう'))}
@@ -2412,7 +2449,7 @@ function yearSummary(mk){
   else L=['happy',`資産運用で ${fmtMoney(Math.round(g))} 増えた！ お金がお金を生んでいる`];
   return[['me',L[0],L[1]]];
 }
-function migrate(){if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
+function migrate(){if(!s.ped)s.ped='normal';if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
 function toHome(){newTurn();save();renderAll();
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -2765,7 +2802,7 @@ function jobLines(title,filter,change){
 }
 /* 親からの支度金（家庭によって 0〜1000万円）。就職・夢なら高校卒業時に全額。
    大学に進むなら、学費と仕送りを親が出してくれるので入学時は1割（入学祝い）、残りは大学卒業時に渡す */
-function startGift(kind){const tot=s.fam.start||0;if(!tot)return[];let v,msg;
+function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost||0));if(!tot)return[];let v,msg;
   if(kind==='univ'){v=Math.round(tot*.1);s.flags.startRest=tot-v;msg=`入学祝い ${fmtMoney(v)}をもらった（残りの${fmtMoney(tot-v)}は、大学を卒業して社会に出るときに渡してくれる）`}
   else if(kind==='grad'){v=s.flags.startRest||0;s.flags.startRest=0;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
   else{v=tot;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
@@ -2773,12 +2810,18 @@ function startGift(kind){const tot=s.fam.start||0;if(!tot)return[];let v,msg;
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
-    ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay)addLoan('奨学金',400,.005,20,s.age+4);c.h+=2;yaruki(2);hl('大学に合格')},ng(c){c.h-=2;yaruki(-2)},
+    ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay)addLoan('奨学金',400,.005,20,s.age+4);c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl(s.flags.univHow||'大学に合格')},ng(c){c.h-=2;yaruki(-2)},
     okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
     ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
   if(s.edu==='ronin')return[{clear:1},{bg:'exam'},['nar','','2度目の受験の日がやってきた。'],exam];
+  const rec=[];
+  if(s.hs==='sports'&&s.flags.hsWin)rec.push({label:'スポーツ推薦で大学へ',sub:`体力${Math.round(s.stats.body)}で判定（必要60）・大学でも競技を続ける`,run(){s.flags.univHow='スポーツ推薦で大学に合格';
+    return[['me','determined','大学でも、競技を続けたい！'],{clear:1},{bg:'gym'},{judge:{title:'スポーツ推薦の選考',val:()=>s.stats.body,need:60,ok(c){exam.judge.ok(c)},ng(c){s.flags.univHow=null;c.h-=1},okL:()=>[['nar','','監督「ぜひ、うちで力を貸してくれ」'],...exam.judge.okL()],
+      ngL:()=>[['me','s','……推薦は、見送りか'],{choice:[{label:'一般受験で大学を受ける',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[{clear:1},{bg:'exam'},exam]}},{label:'就職する',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}]}]}}]}});
+  if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力の経験点+15）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
   return[{bg:'home'},['mom','n','卒業おめでとう。……この先、どうするか決めた？'],{choice:[
-    {label:'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
+    ...rec,
+    {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・合格すると知力の経験点+15`,run(){return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
     {label:'就職する',sub:'すぐに働き始める',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
     {label:'夢を追う',sub:dreams.length?'プロの世界へ（収入は才能しだい）':'体力か感性がまだ足りない',disabled:!dreams.length,run(){return[['me','determined','……俺、夢を追いたいんだ'],['mom','o','夢を……！？'],['mom','surprised','……{e:determined}わかった。あなたの人生だもの、応援するよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('夢を選ぼう',j=>j.dream&&j.id!=='founder')]}}]}];
 }
@@ -3185,7 +3228,7 @@ function renderSheet(){
     sh.innerHTML=head('仲間')+`<div class="sbody">${body}<p class="note" style="margin:0">顔を出している仲間と一緒にがんばると、評価が上がってイベントが進む。</p></div>`;
   }else if(k==='tal'){
     body=`<div class="sec"><h4>才能（経験するとわかる）</h4><div class="tal">${Object.keys(TAL).map(t=>{const l=tlevel(t);return`<div class="${l}"><b>${TAL[t]}</b>${l==='known'?`<span class="stars">${stars(T(t))}</span>`:l==='hint'?hintText(t):'？？？'}</div>`}).join('')}</div></div>
-     <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>暮らし</dt><dd>${lifeTag()}</dd><dt>立場</dt><dd>${s.edu==='univ_in'?'大学生':s.edu==='ronin'?'浪人生':s.retired?`引退（元${s.job.name}）`:s.job?`${s.job.name}${s.job.dream?'':` Lv${s.career}`}`:s.age<18?'学生':'無職'}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
+     <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>教育方針</dt><dd>${PED[s.ped||'normal'].name}</dd>${s.age>=13?`<dt>中学</dt><dd>${s.mid==='private'?'私立の中高一貫校':s.mid==='public'?'公立の中高一貫校':'地元の公立中学'}</dd>`:s.juku?'<dt>塾</dt><dd>中学受験の塾に通っている</dd>':''}${s.hs?`<dt>高校</dt><dd>${HS_NAME[s.hs]}</dd>`:''}${s.flags.univHow?`<dt>大学</dt><dd>${s.flags.univHow.replace('で大学に合格','')}で入学</dd>`:''}<dt>暮らし</dt><dd>${lifeTag()}</dd><dt>立場</dt><dd>${s.edu==='univ_in'?'大学生':s.edu==='ronin'?'浪人生':s.retired?`引退（元${s.job.name}）`:s.job?`${s.job.name}${s.job.dream?'':` Lv${s.career}`}`:s.age<18?'学生':'無職'}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
     sh.innerHTML=head('才能とプロフィール')+`<div class="sbody">${body}</div>`;
   }else if(k==='les'&&!s.fam.slots){
     sh.innerHTML=head('習い事')+`<div class="sbody"><div class="sec"><h4>習い事に通えない</h4><p class="note" style="margin:0">家計が苦しく、習い事に通うお金がない。裕福な家ほど、いろいろな習い事で自分の才能を試せる。</p><p class="note" style="margin:0">そのぶん、遊びや出来事の中から自分の得意を見つけよう。お小遣いをためて「買い物」で道具を買うこともできる。</p></div></div>`;
