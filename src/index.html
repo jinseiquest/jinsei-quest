@@ -439,7 +439,7 @@ button{font:inherit;color:inherit}
    新しいサイトでは、URLの #migrate= に入ったデータを取り込む（ブラウザのデータはサイトごとに別なので）。
 ================================================================= */
 const MIGRATE_TO='';   // 新しいサイトのURL（例 https://jinsei-quest.pages.dev/）。空なら引っ越し画面は出さない
-const MIG_KEYS=['shiawase-save','jq-slots','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound','jq-friends'];
+const MIG_KEYS=['shiawase-save','jq-slots','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound','jq-friends','jq-zoom'];
 const MIG={
   b64(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
   unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u},
@@ -458,6 +458,61 @@ const MIG={
   async unpack0(s){const u=MIG.unb64(s.slice(1));const raw=s[0]==='z'?new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()):u;return JSON.parse(new TextDecoder().decode(raw))},
   box(html){const d=document.createElement('div');d.id='migbox';d.style.cssText='position:fixed;inset:0;z-index:9999;background:#0F2A2A;color:#fff;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif';d.innerHTML=`<div style="max-width:380px;width:100%;background:#fff;color:#2B2622;border-radius:18px;padding:22px 18px;display:grid;gap:12px;text-align:center;line-height:1.6">${html}</div>`;(document.body||document.documentElement).appendChild(d);return d}
 };
+/* ---- 引き継ぎ：届いたデータ d（キー→文字列）を、この端末のデータと合わせる ----
+   称号・図鑑・アルバム・最高記録・友だちの記録は合算。設定はこの端末にないものだけ。
+   「続きから」とセーブ枠は、両方にあるときだけ選んでもらう。 */
+Object.assign(MIG,{
+  J(v,f){try{const x=v==null?null:JSON.parse(v);return x==null?f:x}catch(e){return f}},
+  cur(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  put(k,v){try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));return true}catch(e){return false}},
+  esc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))},
+  okSave(x){return!!(x&&x.v===1&&x.s&&!x.s.dead&&!x.cleared)},
+  saveLabel(x){const d=new Date(x.ts||0),t=x.ts?`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`:'';
+    return`<b>${MIG.esc(x.s.name||'名前なし')}</b> ${MIG.esc(x.s.age)}歳・しあわせ ${Math.round(x.s.happy||0).toLocaleString()}pt${t?`<br><small style="color:#7A6E66">保存 ${t}</small>`:''}`},
+  /* 合算できるもの（選ぶ必要がない） */
+  mergeKeep(d){const J=MIG.J,c=MIG.cur,rk=r=>`${r.date}|${r.name}|${r.score}`,R={};
+    const uni=(a,b,sort,n)=>{const seen=new Set(),o=[];for(const r of[...a,...b]){if(!r)continue;const k=rk(r);if(!seen.has(k)){seen.add(k);o.push(r)}}o.sort(sort);return o.slice(0,n)};
+    const al0=J(c('shiawase-album'),[]),al1=J(d['shiawase-album'],[]),al=uni(al0,al1,(a,b)=>b.score-a.score,60);R.album=al.length-al0.length;MIG.put('shiawase-album',al);
+    const fr0=J(c('jq-friends'),[]),fr=uni(fr0,J(d['jq-friends'],[]),(a,b)=>(b.recvAt||0)-(a.recvAt||0),60);MIG.put('jq-friends',fr);
+    const b0=+c('shiawase-best')||0,b1=+d['shiawase-best']||0;R.best=b1>b0?b1:0;MIG.put('shiawase-best',String(Math.max(b0,b1)));
+    const x0=J(c('jq-dex'),{}),x1=J(d['jq-dex'],{});R.titles=0;R.dex=0;
+    for(const cat in x1){if(!x1[cat]||typeof x1[cat]!=='object')continue;x0[cat]=x0[cat]||{};for(const id in x1[cat])if(!x0[cat][id]){x0[cat][id]=x1[cat][id];if(cat==='titles')R.titles++;else R.dex++}}
+    MIG.put('jq-dex',x0);
+    for(const k of['jq-tut','jq-plan','jq-fast','jq-sound','jq-zoom'])if(d[k]!=null&&c(k)==null)MIG.put(k,d[k]);
+    return R},
+  importData(d){
+    const sv0=MIG.J(MIG.cur('shiawase-save'),null),sv1=MIG.J(d['shiawase-save'],null),A=MIG.okSave(sv0),B=MIG.okSave(sv1);
+    const sl0=MIG.J(MIG.cur('jq-slots'),[]),sl1=MIG.J(d['jq-slots'],[]),N=3;
+    const mine=Array.from({length:N},(_,i)=>MIG.okSave(sl0[i])?sl0[i]:null),theirs=sl1.filter(MIG.okSave);
+    const cand=[...mine.map((x,i)=>x&&{x,from:'この端末',i}).filter(Boolean),...theirs.map(x=>({x,from:'前のURL'}))];
+    const needSave=A&&B,needSlots=cand.length>N&&theirs.length>0;
+    const finish=(useOld,pick)=>{
+      const R=MIG.mergeKeep(d);
+      if(B&&(!A||useOld))MIG.put('shiawase-save',d['shiawase-save']);
+      let slots;if(pick)slots=pick.map(k=>cand[k].x);else{slots=mine.slice();for(const x of theirs){const j=slots.indexOf(null);if(j<0)break;slots[j]=x}}
+      while(slots.length<N)slots.push(null);
+      if(theirs.length&&!MIG.put('jq-slots',slots))alert('セーブ枠を保存できませんでした（容量不足）。');
+      const msg=[R.titles?`称号 ${R.titles}個`:'',R.dex?`図鑑 ${R.dex}件`:'',R.album?`アルバム ${R.album}件`:'',R.best?`最高記録 ${R.best.toLocaleString()}pt`:'',B&&(!A||useOld)?'続きから':'',theirs.length?'セーブ枠':''].filter(Boolean);
+      const b=MIG.box(`<b style="font-size:18px">データを引き継ぎました</b><span>${msg.length?`${msg.join('・')}を引き継ぎました。`:'新しく増えたデータはありませんでした（すでに引き継ぎ済みです）。'}<br><small style="color:#7A6E66">ホーム画面に追加している人は、このページで追加し直してください。</small></span><button style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">はじめる</button>`);
+      b.querySelector('button').onclick=()=>location.reload()};
+    if(!needSave&&!needSlots){finish(false,null);return}
+    const radio=(v,x,lab,ck)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="radio" name="migsv" value="${v}" ${ck?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${lab}</small><br>${MIG.saveLabel(x)}</span></label>`;
+    const b=MIG.box(`<b style="font-size:18px">前のURLのデータを引き継ぎます</b>
+      <span style="font-size:13px">称号・図鑑・アルバム・最高記録は、今のデータに合わせて足します。下のセーブだけ、残すほうを選んでください。</span>
+      ${needSave?`<div style="display:grid;gap:6px"><b style="text-align:left">「続きから」の人生（1つ）</b>${radio('new',sv0,'この端末',true)}${radio('old',sv1,'前のURL',false)}</div>`:''}
+      ${needSlots?`<div style="display:grid;gap:6px"><b style="text-align:left">セーブ枠（${N}つまで）</b>${cand.map((c,k)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="checkbox" class="migsl" value="${k}" ${k<N?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${c.from}${c.i!=null?` 枠${c.i+1}`:''}</small><br>${MIG.saveLabel(c.x)}</span></label>`).join('')}<small id="migcnt" style="color:#7A6E66"></small></div>`:''}
+      <button id="migok" style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">この内容で引き継ぐ</button>`);
+    const inner=b.firstElementChild;inner.style.maxHeight='calc(100dvh - 32px)';inner.style.overflowY='auto';
+    const cnt=()=>{const n=b.querySelectorAll('.migsl:checked').length,el=b.querySelector('#migcnt');if(el)el.textContent=`${n} / ${N} 個を選択中（選ばなかったセーブは消えます）`;b.querySelector('#migok').disabled=n>N;b.querySelector('#migok').style.opacity=n>N?.5:1};
+    b.querySelectorAll('.migsl').forEach(e=>e.onchange=cnt);cnt();
+    b.querySelector('#migok').onclick=()=>{const old=needSave&&(b.querySelector('input[name=migsv]:checked')||{}).value==='old';
+      const pick=needSlots?[...b.querySelectorAll('.migsl:checked')].map(e=>+e.value):null;b.remove();finish(old,pick)}
+  },
+  /* 機種変更などのための「引き継ぎコード」 */
+  async exportCode(){return MIG.pack()},
+  async importCode(code){code=String(code||'').trim().replace(/^.*#migrate=/,'');if(!code)return;
+    try{const d=await MIG.unpack0(code);if(!d||typeof d!=='object')throw 0;MIG.importData(d)}catch(e){alert('引き継ぎコードを読み込めませんでした。最後までコピーできているか確かめてください。')}}
+});
 (function(){
   const run=()=>{
     /* 友だちから届いた人生の記録（#rec=） */
@@ -468,13 +523,9 @@ const MIG={
         const b=MIG.box(`<b style="font-size:18px">友だちの人生の記録が届きました</b><span><b>${e0(r.name)}</b>（享年${e0(r.age)}・${e0(r.job||'—')}）<br>しあわせ ${Number(r.score).toLocaleString()}pt</span><button style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">アルバムで見る</button><a href="#" style="color:#7A6E66;font-size:13px">あとで見る</a>`);
         b.querySelector('button').onclick=()=>{b.remove();if(window.openFriendAlbum)window.openFriendAlbum()};b.querySelector('a').onclick=ev=>{ev.preventDefault();b.remove()}}).catch(()=>{alert('記録を読み込めませんでした。リンクが途中で切れていないか確認してください。')});
       return}
-    /* 新しいサイト：引っ越しデータを受け取る */
+    /* 新しいサイト：前のURLから届いたデータを、今のデータと合わせて引き継ぐ（上書きしない） */
     if(location.hash.startsWith('#migrate=')){const s=location.hash.slice(9);history.replaceState(null,'',location.pathname+location.search);
-      MIG.unpack(s).then(d=>{let has=false;try{has=!!(localStorage.getItem('shiawase-save')||localStorage.getItem('shiawase-album'))}catch(e){}
-        if(has&&!confirm('このサイトにもセーブデータがあります。引っ越し元のデータで上書きしますか？\n（キャンセルすると、今のデータのままになります）'))return;
-        for(const k in d)if(MIG_KEYS.includes(k)){try{localStorage.setItem(k,d[k])}catch(e){}}
-        const b=MIG.box('<b style="font-size:18px">データの引っ越しが完了しました</b><span>これまでのセーブ・アルバム・図鑑を引き継ぎました。<br>ホーム画面に追加している人は、こちらのページで追加し直してください。</span><button style="font-size:16px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">はじめる</button>');
-        b.querySelector('button').onclick=()=>location.reload()}).catch(()=>{alert('データの引っ越しに失敗しました。もう一度、古いページから試してください。')});
+      MIG.unpack0(s).then(d=>{if(!d||typeof d!=='object')throw 0;MIG.importData(d)}).catch(()=>{alert('データを引き継げませんでした。もう一度、前のURLのページを開いてください。')});
       return}
     /* 古いサイト：新しいサイトへの案内 */
     if(MIGRATE_TO&&/github\.io$/.test(location.hostname)){
@@ -3363,12 +3414,16 @@ function renderSheet(){
      ${C?`<div class="upwarn" style="margin:0">${C.act==='save'?`枠${C.i+1}に上書きセーブする？（前のデータは消えます）`:C.act==='load'?`枠${C.i+1}をロードする？${s&&!s.dead?'（いまの人生の、最後のオートセーブ以降の進みは失われます）':''}`:`枠${C.i+1}のデータを消す？`}<div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="slok">はい</button><button class="mini sub" id="slno">やめる</button></div></div>`:''}
      ${A.map((d,i)=>`<div class="slot ${d?'':'empty'}"><div class="slh"><b>枠${i+1}</b>${d?`<span class="note">${fmtD(d.ts)}</span>`:''}</div>${d?`<div class="sli"><span class="hd">${(()=>{const sv=s;try{s=d.s;return portrait('me','happy',1)}catch(e){return''}finally{s=sv}})()}</span><div><b>${esc(d.s.name)}</b>　${d.s.age}歳・${STAGE_NAME[(()=>{const sv=s;try{s=d.s;return stage()}catch(e){return'adult'}finally{s=sv}})()]||''}<br><small class="note">しあわせ ${Math.round(d.s.happy||0).toLocaleString()}pt・所持金 ${fmtMoney(Math.round(d.s.money||0))}${d.s.challenge?'・チャレンジ':''}</small></div></div>`:'<p class="note" style="margin:4px 0">（空き）</p>'}
       <div class="slb">${s?`<button class="mini" data-sls="${i}" ${canSave?'':'disabled'}>ここにセーブ</button>`:''}${d?`<button class="mini" data-sll="${i}">ロード</button><button class="mini sub" data-sld="${i}">消す</button>`:''}</div></div>`).join('')}
-     ${s&&!canSave?'<p class="note" style="margin:0;color:var(--coral2)">会話やイベントの途中はセーブできません。ターンのはじめ（ホーム画面）でセーブしてください。</p>':''}`;
+     ${s&&!canSave?'<p class="note" style="margin:0;color:var(--coral2)">会話やイベントの途中はセーブできません。ターンのはじめ（ホーム画面）でセーブしてください。</p>':''}
+     <div class="slot"><div class="slh"><b>ほかの端末・URLへ引き継ぐ</b></div><p class="note" style="margin:4px 0">セーブ・称号・図鑑・アルバムをまとめた「引き継ぎコード」を作れます。引き継ぎ先の 💾 で貼ると、今のデータに足して引き継ぎます（上書きしません）。</p>
+      <div class="slb"><button class="mini" id="migexp">引き継ぎコードをコピー</button><button class="mini sub" id="migimp">引き継ぎコードを貼る</button></div></div>`;
     sh.innerHTML=head('セーブ・ロード')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
     $('shclose').onclick=()=>{UI.slotC=null;closeSheet()};
     sh.querySelectorAll('[data-sls]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sls;if(loadSlots()[i]){UI.slotC={act:'save',i};renderSheet();return}if(slotSave(i)){spawnFx({t:'セーブしました'});se('ok')}else spawnFx({t:'保存できませんでした（容量不足）'});renderSheet()});
     sh.querySelectorAll('[data-sll]').forEach(b=>b.onclick=()=>{UI.slotC={act:'load',i:+b.dataset.sll};renderSheet()});
     sh.querySelectorAll('[data-sld]').forEach(b=>b.onclick=()=>{UI.slotC={act:'del',i:+b.dataset.sld};renderSheet()});
+    $('migexp').onclick=async()=>{const c=await MIG.exportCode();try{await navigator.clipboard.writeText(c);spawnFx({t:'引き継ぎコードをコピーしました'});se('ok')}catch(e){prompt('この引き継ぎコードをコピーして、引き継ぎ先で貼ってください',c)}};
+    $('migimp').onclick=()=>{const c=prompt('引き継ぎコードを貼ってください');if(c){closeSheet();MIG.importCode(c)}};
     if($('slno'))$('slno').onclick=()=>{UI.slotC=null;renderSheet()};
     if($('slok'))$('slok').onclick=()=>{const C2=UI.slotC;UI.slotC=null;if(C2.act==='save'){if(slotSave(C2.i)){spawnFx({t:'セーブしました'});se('ok')}else spawnFx({t:'保存できませんでした（容量不足）'});renderSheet()}else if(C2.act==='load')slotLoad(C2.i);else{const a=loadSlots();a[C2.i]=null;putSlots(a);renderSheet()}};
     return;

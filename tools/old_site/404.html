@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>じんせいクエスト（引っ越しました）</title>
+<style>
+:root{--bg:#0F2A2A;--card:#fff;--ink:#2B2622;--sub:#7A6E66;--coral:#E86A4F;--line:#E5DDD3}
+@media (prefers-color-scheme:dark){:root{--card:#1F2B2B;--ink:#F3EEE8;--sub:#B9AEA5;--line:#3A4747}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+.card{max-width:400px;width:100%;background:var(--card);border-radius:18px;padding:22px 18px;display:grid;gap:12px;text-align:center;line-height:1.7}
+h1{font-size:19px;margin:0}
+p{margin:0}
+.btn{display:block;font-size:16px;padding:13px;border:0;border-radius:12px;background:var(--coral);color:#fff;text-decoration:none;font-weight:700;cursor:pointer;width:100%}
+.sub{color:var(--sub);font-size:13px}
+a.link{color:var(--sub);font-size:13px}
+textarea{width:100%;height:88px;font-size:12px;border:1px solid var(--line);border-radius:10px;padding:8px;background:transparent;color:inherit;word-break:break-all}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>じんせいクエストは<br>新しいURLに引っ越しました</h1>
+  <p id="msg">データを準備しています……</p>
+  <div id="go" hidden>
+    <a class="btn" id="gobtn" href="https://jinseiquest.github.io/jinsei-quest/">データを持って新しいページへ</a>
+  </div>
+  <div id="code" hidden style="display:grid;gap:8px">
+    <p class="sub" style="text-align:left">ホーム画面のアイコンから開いているときは、次の手順で引き継いでください。<br>① 下の「引き継ぎコードをコピー」を押す<br>② 新しいページを開く<br>③ 右上の 💾 →「引き継ぎコードを貼る」に貼る</p>
+    <textarea id="codetxt" readonly></textarea>
+    <button class="btn" id="copy">引き継ぎコードをコピー</button>
+  </div>
+  <a class="link" id="plain" href="https://jinseiquest.github.io/jinsei-quest/">データを持たずに新しいページを開く</a>
+  <p class="sub">新しいURL：https://jinseiquest.github.io/jinsei-quest/</p>
+</div>
+<script>
+/* 前のURL（martin19900513-ui.github.io/jinsei-quest/）に置く引っ越し用のページ。
+   このブラウザに残っているセーブ・称号・図鑑・アルバムなどを圧縮し、新しいURLの #migrate= に付けて移動する。
+   受け取り側（ゲーム本体の MIG.importData）が、今のデータに足して引き継ぐ。 */
+const NEW_URL='https://jinseiquest.github.io/jinsei-quest/';
+const KEYS=['shiawase-save','jq-slots','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound','jq-friends','jq-zoom'];
+const DATA_KEYS=['shiawase-save','jq-slots','shiawase-album','shiawase-best','jq-dex'];
+const $=id=>document.getElementById(id);
+const b64=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+async function pack(d){const u=new TextEncoder().encode(JSON.stringify(d));
+  if(window.CompressionStream){try{return'z'+b64(new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()))}catch(e){}}
+  return'p'+b64(u)}
+/* 前のゲームが残した、古いページを出すしくみ（service worker）を片付ける。データ（localStorage）は消さない */
+if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
+if(window.caches)caches.keys().then(ks=>ks.forEach(k=>caches.delete(k))).catch(()=>{});
+(async()=>{
+  const d={};for(const k of KEYS){try{const v=localStorage.getItem(k);if(v!=null)d[k]=v}catch(e){}}
+  const has=DATA_KEYS.some(k=>d[k]!=null&&d[k]!=='[]'&&d[k]!=='{}'&&d[k]!=='0');
+  if(!has){$('msg').innerHTML='このブラウザには、前のURLで遊んだデータが見つかりませんでした。<br><span class="sub">遊んでいたのと同じ端末・同じブラウザ（ホーム画面のアイコンから遊んでいた人はそのアイコン）で開いてください。</span>';
+    $('plain').className='btn';$('plain').textContent='新しいページを開く';return}
+  const code=await pack(d),url=NEW_URL+'#migrate='+code;
+  $('gobtn').href=url;$('codetxt').value=code;
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(code);$('copy').textContent='コピーしました'}catch(e){$('codetxt').select();document.execCommand('copy');$('copy').textContent='コピーしました'}};
+  const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  if(standalone||url.length>1500000){/* ホーム画面のアプリは、別のURLへ移るとデータを渡せないことがあるのでコードで */
+    $('msg').textContent='このアプリに残っているデータを、新しいページへ引き継げます。';$('code').hidden=false;$('go').hidden=false;$('gobtn').textContent='新しいページを開く（データ付き）';return}
+  $('msg').textContent='データを持って、新しいページへ移動します……';$('go').hidden=false;
+  setTimeout(()=>location.replace(url),600);
+})();
+</script>
+</body>
+</html>
