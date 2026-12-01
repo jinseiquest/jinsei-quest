@@ -1211,7 +1211,7 @@ function newTurn(){
       if(!active(id))continue;
       if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
       if(s.partner&&s.partner.id===id)continue;
-      if(rnd()>(PEOPLE[id].love&&!s.partner?.72:.55))continue;
+      if(rnd()>(s.age>=28&&secondLove().includes(id)?.85:PEOPLE[id].love&&!s.partner?.72:.55))continue;
       const cand=opts.filter(o=>PEOPLE[id].tags.includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest);
       if(cand.length)pick(cand).ch=id;
     }
@@ -1375,7 +1375,7 @@ const EVENTS=[
  {id:'omiai',w:.7,cond:()=>!s.partner&&s.age>=28&&s.age<=55,lines:()=>[...(!s.flags.momGone?[['mom','worried','ねえ{n}、知り合いからお見合いの話があるんだけど……会ってみない？']]:[['nar','','知人から、お見合いの話が持ち込まれた。']])],choices:[
    {label:'会ってみる',sub:'うまくいけば交際へ',run(c){const mb=pickMob(),nm=MOBS[mb].name;if(rnd()<.5+s.stats.social/300){s.partner=mobPartner(mb);c.h+=2;hl(`お見合いで${nm}さんと出会った`);return[['nar','',`${nm}さんは、穏やかで笑顔のすてきな人だった。`],[mb,'happy',`はじめまして、${nm}です。……また、お会いできたらうれしいです`],...coupleLines(mb)]}return[[mb,'worried','今日はありがとうございました。……ごめんなさい、ご縁がなかったみたいです'],['nar','','とても良い人だったけれど、ご縁はなかった。'],['me','normal','……まあ、こういうこともあるさ']]}},
    {label:'今はいいかな',run(c){return!s.flags.momGone?[['mom','sad','そう……あなたの人生だものね']]:[]}}]},
- {id:'proposal',w:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
+ {id:'proposal',w:()=>s.partner&&s.partner.second?8:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
    {label:'プロポーズする',run(c){s.partner.st=2;s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);cutin('結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=pick([0,150,250,350,500]);c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した`);
      return s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします'],{bg:'wedding'},['nar','','そして、春の日。二人は家族や友人に囲まれて式を挙げた。']]:[{bg:'wedding'},['nar','','二人は結婚した。']]}},
    {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
@@ -1579,8 +1579,8 @@ const EVENTS=[
      {label:'離婚を切り出す',sub:'慰謝料は受け取れる',run(c){const m=spouseLeft(c,.3,300,rnd()<.6+s.stats.social/400);return[['nar','','もう、元には戻れないと思った。'],['sys','',m]]}},
      {label:'見なかったことにする',sub:'ストレス↑',run(c){stress(15);s.bond=clamp(s.bond-5,0,100);return[['me','sad','（……今は、まだ）'],['sys','','何も言えなかった。心にもやもやが残る（ストレス +15）']]}}]
      :[{label:'受け入れるしかない',run(c){const m=spouseLeft(c,.5,200,rnd()<.4+s.stats.social/400);return[['sys','',m],['me','sad','……どこで間違えたんだろう']]}}]},
- {id:'second_love',w:()=>secondLove().length?1:0,cond:()=>secondLove().length>0,lines:()=>{const id=pick(secondLove());s.flags.slId=id;s.flags['sl_'+id]=s.age;return SL_LINES[id]()},
-   choices:()=>{const id=s.flags.slId,st=s.cs[id];return[{label:'気持ちを伝える',sub:'社交と、これまでの仲のよさしだい',run(c){if(rnd()<.45+s.stats.social/200+st.ev/400+(has('charm')?.12:0)+(has('g_charisma')?.15:0)){s.partner={id,name:PEOPLE[id].name,st:1,since:s.age};c.h+=3;yaruki(2);hl(`${PEOPLE[id].name}と付き合い始めた（第二の人生）`);return[[id,'happy',pick(['……うん。これからは、となりにいさせて','やっと言ってくれた。……ずっと待ってたのかも'])],...coupleLines(id)]}
+ {id:'second_love',w:()=>secondLove().length?7:0,cond:()=>secondLove().length>0&&s.flags.slNow!==s.age,lines:()=>{const id=s.flags.slForce&&secondLove().includes(s.flags.slForce)?s.flags.slForce:pick(secondLove());s.flags.slForce=null;s.flags.slId=id;s.flags['sl_'+id]=s.age;return SL_LINES[id]()},
+   choices:()=>{const id=s.flags.slId,st=s.cs[id];return[{label:'気持ちを伝える',sub:'社交と、これまでの仲のよさしだい',run(c){if(rnd()<.45+s.stats.social/200+st.ev/400+(has('charm')?.12:0)+(has('g_charisma')?.15:0)){s.partner={id,name:PEOPLE[id].name,st:1,since:s.age,second:1};c.h+=3;yaruki(2);hl(`${PEOPLE[id].name}と付き合い始めた（第二の人生）`);return[[id,'happy',pick(['……うん。これからは、となりにいさせて','やっと言ってくれた。……ずっと待ってたのかも'])],...coupleLines(id)]}
        c.h-=1;return[[id,'sad','……ごめんね。いまの関係のままが、いちばん心地いいの'],['me','s','……そっか。ありがとう'],['sys','','また何年かたてば、気持ちが変わることもあるかもしれない']]}},
      {label:'今は友だちのままでいい',run(c){c.h+=.5;return[[id,'happy','うん。……いつでも話、聞くからね']]}}]}},
  {id:'dad_talk',once:1,w:()=>!s.flags.dadGone&&s.age>=22&&s.age<=50?.8:0,cond:()=>!s.flags.dadGone&&s.age>=22&&s.age<=50,lines:()=>[{bg:'home'},['nar','','実家に帰ると、父さんが晩酌に付き合えと言ってきた。'],['dad','normal','{n}、仕事はどうだ。……無理はしてないか'],['dad','worried','父さんはな、働きすぎて、お前の小さいころをあまり見てやれなかった。それだけが心残りだ']],
@@ -1952,7 +1952,7 @@ function act(o){
   }
   L.push({flush:1});
   if(chId&&s.cs[chId])s.cs[chId].seen=s.age;
-  if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10)*(PEOPLE[chId].love||chId==='hinata'?(s.age<19?3:2):1));const ce=charEventLines(chId);if(ce)L.push(...ce);else if(chId==='hinata'&&!s.flags.ev_hinata_love&&hinataLoveOK()){s.flags.ev_hinata_love=1;L.push(...eventLines(EVENTS.find(e=>e.id==='hinata_love')))}}
+  if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10)*(PEOPLE[chId].love||chId==='hinata'?(s.age<19?3:2):1));const ce=charEventLines(chId);if(ce)L.push(...ce);else if(secondLove().includes(chId)){s.flags.slForce=chId;s.flags.slNow=s.age;L.push(...eventLines(EVENTS.find(e=>e.id==='second_love')))}else if(chId==='hinata'&&!s.flags.ev_hinata_love&&hinataLoveOK()){s.flags.ev_hinata_love=1;L.push(...eventLines(EVENTS.find(e=>e.id==='hinata_love')))}}
   else if(chId)s.bond=clamp(s.bond+(4),0,100);
   const e=rollEvent();if(e)L.push(...eventLines(e));
   if(span()>1&&rnd()<.5){const e2=rollEvent();if(e2&&e2!==e)L.push(...eventLines(e2))}
