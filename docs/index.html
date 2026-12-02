@@ -795,21 +795,42 @@ function affairRisk(){const n=(s.lovers||[]).length;if(!n||!s.partner)return 0;r
 function affairYear(c){
   if(!(s.lovers||[]).length)return;
   if(!s.partner){c.logs.push('本命がいなくなり、こっそりの関係は普通の交際になった');const L0=s.lovers.shift();s.partner={id:L0.id,name:L0.name,st:1,since:s.age};return}
-  for(const L1 of[...s.lovers])if(s.age-L1.since>=2&&rnd()<.18){s.lovers=s.lovers.filter(x=>x!==L1);exLover(L1.id);c.logs.push(`${L1.name}さんから「もう、待つのはつらい」と別れを告げられた`);c.h-=1}
+  /* その年（ターン）にこっそりデートした相手は、去っていかない */
+  for(const L1 of[...s.lovers])if(s.age-L1.since>=2&&!L1.dated&&rnd()<.18){s.lovers=s.lovers.filter(x=>x!==L1);exLover(L1.id);c.logs.push(`${L1.name}さんから「もう、待つのはつらい」と別れを告げられた`);c.h-=1}
   for(const L2 of s.lovers)if(s.age>=22&&rnd()<.35*(1-clamp(s.stats.social/250,0,.7))){const G=[['ブランドバッグ',50],['高級腕時計',300],['新しい車',400],['マンションの頭金',1500]].filter(g=>g[1]<=Math.max(50,assets()*.12));const g=pick(G);payOut(g[1]);c.logs.push(`${L2.name}さんに「${g[0]}がほしいな」とねだられ、断れずに買ってあげた（-${fmtMoney(g[1])}）`)}
   if(s.lovers.length&&rnd()<affairRisk())s.pendingScandal=1;
   s.flags.riskUp=0;
 }
+/* 浮気・二股が本命にバレたときの「必死に謝る」の成功率（修羅場の「ふたりとも大事なんだ！」と同じ式） */
+function apologizeRate(){return .2+s.stats.social/250+(has('charm')?.15:0)+(has('g_charisma')?.2:0)}
 function scandalLines(){
   const P=s.partner,pid=P&&P.id,married=P&&P.st===2,names=s.lovers.map(l=>l.name+'さん').join('・');
+  const sp=(e,tx)=>pid?[pid,e,tx]:['nar','',`${P.name}「${tx}」`];
   const L=[{banner:married?'不倫発覚':'二股発覚'},{bg:'home'}];
   L.push(pid?[pid,'angry',married?'あなたのスマホ、見ちゃった。……説明して':'……ねえ、このメッセージ、なに？']:['nar','',`${P.name}に、${names}とのことを知られてしまった。`]);
   L.push(['me','surprised','そ、それは……']);
-  if(pid)L.push([pid,'sad',married?'ずっと信じてたのに。……もう、一緒にはいられない':'信じてたのに。もう、終わりにしよう']);
   /* 結果はその場で決めて、会話の中で見せる（ログだけに出すと、何が起きたか分からないため） */
-  const Rz=applyScandal();
-  L.push({fn:()=>cutin(...Rz.cut,'bad')},...Rz.msgs.map(m=>['sys','',m]),['me','sad','……全部、自分のせいだ'],{flush:1});
+  const end=()=>{const Rz=applyScandal();return[sp('sad',married?'ずっと信じてたのに。……もう、一緒にはいられない':'信じてたのに。もう、終わりにしよう'),
+    {fn:()=>cutin(...Rz.cut,'bad')},...Rz.msgs.map(m=>['sys','',m]),['me','sad','……全部、自分のせいだ']]};
+  const pr=apologizeRate();
+  L.push({choice:[
+    {label:'必死に謝る',sub:`丸くおさめる……かも（成功率 約${Math.min(100,Math.round(pr*100))}%・社交や魅力が高いほど上がる）`,run(c){
+      if(rnd()<pr){const Rz=applyForgive(c);return[['me','sad',`ごめん。本当にごめん。${names}とは、ちゃんと終わりにする。だから……`],
+        sp('sad',married?'……許したわけじゃないから。次はないからね':'……一回だけ。次はないよ'),{fn:()=>cutin(...Rz.cut,'bad')},...Rz.msgs.map(m=>['sys','',m]),['me','worried','（信じてもらえるように、やり直そう……）']]}
+      return[['me','sad','ごめん、本当にごめん！ もう二度としないから……'],sp('angry','謝ってすむと思ってるの？'),...end()]}},
+    {label:'もう終わりにする',sub:married?'離婚・財産分与・親権など、すべてを失う':'本命とも、ほかの相手とも別れる',run(){return end()}}]});
   return L;
+}
+/* 謝って許してもらえたとき：浮気・不倫相手とはすべて終わるが、本命とは続く。離婚・財産分与・親権・社交のペナルティはなし */
+function applyForgive(c){
+  const P=s.partner,married=P.st===2,lov=s.lovers.length,names=s.lovers.map(l=>l.name+'さん').join('・'),msgs=[];s.flags.scandalN=(s.flags.scandalN||0)+1;
+  for(const l of s.lovers)exLover(l.id);s.lovers=[];
+  const loss=Math.round((married?250+lov*80:100)/2);s.happy=Math.max(0,s.happy-loss);c.h-=married?5:3;stress(20);
+  msgs.push(`${P.name}に許してもらえた。${names}とは、もう会わない。`);
+  if(married){const b0=Math.round(s.bond);s.bond=clamp(s.bond-40,0,100);msgs.push(`家族の絆 ${b0} → ${Math.round(s.bond)}。信頼を取り戻すには時間がかかりそうだ。`)}
+  msgs.push(`しあわせ -${loss}pt・ストレス大幅アップ。`);
+  hl(married?'不倫がバレたが、許してもらえた':'二股がバレたが、許してもらえた');
+  return{msgs,cut:[married?'不倫発覚……':'二股発覚……',`許してもらえた（しあわせ -${loss}pt）`]};
 }
 function applyScandal(){
   const c=cur(),P=s.partner,married=P.st===2,lov=s.lovers.length,names=s.lovers.map(l=>l.name+'さん').join('・'),msgs=[];s.flags.scandalN=(s.flags.scandalN||0)+1;
@@ -2058,7 +2079,7 @@ function act(o){
         L.push(['me','embarrassed',pick(['ねえ、ちょっとだけお金貸してくれない？ 今月ピンチでさ……','実はほしいものがあって……。お願い！','きみにしか頼めないんだ……'])],sp(0,'embarrassed',pick(['もう、しょうがないなあ……今回だけだよ？','{n}のためなら、いいよ。はい','困ってるなら言ってよ。……これ、使って'])),['me','happy','ありがとう！ 大好きだよ'],['sys','',`${h.name}から${fmtMoney(v)}もらった`])}
       else{let m='';if(h.main){if(s.partner.st===2)s.bond=clamp(s.bond-10,0,100);m=s.partner.st===2?'（家族の絆 -10）':''}else if(rnd()<.35){dropLover(h.id);m=`。${h.name}は去っていった……`}c.h-=1;
         L.push(['me','embarrassed','ねえ、ちょっとだけお金を……'],sp(0,'angry',pick(['……またお金の話？ わたしのこと、お財布だと思ってない？','ムリ。自分でなんとかして','……ちょっと、がっかりした'])),['sys','',`断られてしまった${m}`])}}
-    if(o.secret){s.flags.riskUp=1;const lv=pick(s.lovers);L.push([lv.id,'embarrassed','今日は会えてうれしかった。……また連絡しますね'],['me','worried','（このこと、バレてないよな……）'])}
+    if(o.secret){s.flags.riskUp=1;const lv=pick(s.lovers);lv.dated=1;L.push([lv.id,'embarrassed','今日は会えてうれしかった。……また連絡しますね'],['me','worried','（このこと、バレてないよな……）'])}
     if(o.konkatsu){const pr=clamp(.22+regionOf().meet+s.stats.social/300+((has('charm')?.15:0)+(has('g_charisma')?.15:0)+(has('g_deal')?.1:0))-(s.age>45?.08:0),.1,.7);
       if(rnd()<pr){const mb=pickMob(),nm=MOBS[mb].name;s.partner=mobPartner(mb);c.h+=3;yaruki(2);hl(`婚活で${nm}さんと出会った`);L.push(['nar','',`婚活パーティーで、${nm}さんと意気投合した。`],[mb,'embarrassed',`はじめまして、${nm}です。……なんだか、話しやすい人ですね`],['me','embarrassed','（話していて、すごく楽しい……）'],...coupleLines(mb))}
       else L.push(['nar','','婚活パーティーに参加した。'],['me','worried',pick(['なかなか、ピンとくる人はいないな……','……今日も空回りしてしまった','焦らず、続けてみよう'])],['sys','',`今回はご縁がなかった（成功率 約${Math.round(pr*100)}%・社交が高いほど上がる）`])}
@@ -2181,6 +2202,7 @@ function endTurn(){
     yearlyTick(c);
     if(i<Y-1){if(s.age>=6&&deathCheck()){finishLog(c,startAge);return endGame()}s.age++}
   }
+  for(const l of s.lovers||[])delete l.dated;
   const mk=c.mk?{...c.mk,gain:c.tGain||0}:null;
   const H=finishLog(c,startAge);
   if(s.age>=18)s.lastYear={inc:Math.round((c.tInc||0)/Y),cost:Math.round((c.tCost||0)/Y),bal:Math.round((c.tBal||0)/Y),gain:Math.round((c.tGain||0)/Y),hit:!!c.hit,age:s.age,years:Y,job:Math.round((c.tJob||0)/Y),biz:Math.round((c.tBiz||0)/Y),sp:Math.round((c.tSp||0)/Y),himo:Math.round((c.tHimo||0)/Y),totBal:c.tBal||0,totGain:c.tGain||0};
