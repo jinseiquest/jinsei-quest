@@ -3082,7 +3082,10 @@ function fileBgm(name){
     fadeEl(old,0,BGM_XF,()=>{old.pause();B.els=B.els.filter(x=>x!==old)})},50);
   SND.bg=B;SND.el=cur;return true;
 }
-function bgm(name){if(SND.track===name)return;SND.track=name;clearInterval(SND.timer);SND.timer=null;if(fileBgm(name))return;const c=actx();if(!c||!name)return;SND.step=0;SND.next=c.currentTime+.1;
+/* ファイルBGMが止まったまま（タップの外で切り替わり、iPhone などが play() を拒否した）なら、もう一度鳴らす */
+function resumeBgm(){const B=SND.bg,a=SND.el;if(!SND.on||!B||!a||!a.paused||B.els.length>1)return;const F=BGM_FILES[B.name];if(!F)return;
+  a.play().then(()=>{if(bgmVolOK()&&a.volume<F.vol)fadeEl(a,F.vol,.6)}).catch(()=>{})}
+function bgm(name){if(SND.track===name){resumeBgm();return}SND.track=name;clearInterval(SND.timer);SND.timer=null;if(fileBgm(name))return;const c=actx();if(!c||!name)return;SND.step=0;SND.next=c.currentTime+.1;
   SND.timer=setInterval(()=>{const c2=SND.ctx;if(!c2||!SND.on)return;const Tr=TRACKS[SND.track];if(!Tr)return;const dur=60/Tr.bpm/2;
     while(SND.next<c2.currentTime+.25){const st=SND.step%32,bar=Math.floor(st/8),ch=CH[Tr.prog[bar]];
       if(st%8===0){for(const n of ch)tone(n+12,SND.next,dur*7.5,'sine',.022);}
@@ -3091,7 +3094,7 @@ function bgm(name){if(SND.track===name)return;SND.track=name;clearInterval(SND.t
       SND.next+=dur;SND.step++}},60)}
 function stageBgm(){if(!s)return'title';if(s.dead)return'end';const st=stage(),a=s.age;if(st==='elder'||a>=65)return'calm';if(st==='child')return'child';if(st==='teen'||st==='univ'||st==='ronin')return'student';return a<35?'young':a<50?'home':'veteran'}
 function toggleSound(){SND.on=!SND.on;try{localStorage.setItem('jq-sound',SND.on?'on':'off')}catch(e){}if(!SND.on){clearInterval(SND.timer);SND.timer=null;SND.track=null;stopFileBgm();if(SND.ctx)SND.ctx.suspend()}else{actx();bgm(stageBgm())}renderAll()}
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();bgm(stageBgm())}if(b&&!b.closest('#sndbtn')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();bgm(stageBgm())}else resumeBgm();if(b&&!b.closest('#sndbtn')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
 
 /* =================================================================
    effects
