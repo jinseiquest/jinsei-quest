@@ -111,7 +111,7 @@ for _root, _dirs, _files in sorted(os.walk(OUT)):
         _h.update(os.path.relpath(_p, OUT).encode('utf-8'))
         _h.update(open(_p, 'rb').read())
 ver = _h.hexdigest()[:10]
-core = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/title/title_tall.webp', 'assets/title/title_logo.webp']
+core = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/title/title_portrait.webp', 'assets/title/title_logo.webp']
 open(os.path.join(OUT, 'sw.js'), 'w', encoding='utf-8').write(f'''/* じんせいクエスト service worker {ver} */
 const CACHE='jq-{ver}';
 const CORE={json.dumps(core)};
