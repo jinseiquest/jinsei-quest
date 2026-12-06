@@ -389,8 +389,11 @@ button{font:inherit;color:inherit}
 .logo .lg-sub{display:block;font-size:14px;margin-top:6px;text-shadow:0 2px 0 #0006}
 .catch{margin:0;font-family:var(--disp);font-size:14px;line-height:1.6;text-align:center;color:#FFE9BE}
 .tform{background:linear-gradient(var(--hud),#133337);padding:16px;display:grid;gap:10px;color:#fff;border-top:3px solid var(--frame2)}
-body.ontitle .scene{background:#133337}
-.tkv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+/* title: art area = art aspect (3:4), never cropped; the form below scrolls if short. width is capped so 生まれる stays visible */
+body.ontitle .game{grid-template-rows:auto auto minmax(0,1fr)}
+body.ontitle .scene{background:#133337;justify-self:center;width:min(100%,calc((max(520px,min(880px,calc((100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / var(--z,1)))) - 150px) * .75))}
+body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.tkv{display:block;width:100%;height:auto;aspect-ratio:1344/1792}
 @media (max-height:760px){.tform{padding:10px 14px;gap:7px}.tform .catch{font-size:12.5px;line-height:1.45}.tform .big{padding:6px 14px}.trow input{padding:6px 10px}}
 .howto summary{cursor:pointer;font-family:var(--disp);font-size:12px;opacity:.85}
 .rlogo{display:block;width:min(100%,320px);height:auto;margin:0 auto}
@@ -3591,20 +3594,16 @@ function applyZoom(){const wide=innerWidth>=700;let z=1;
   let el=document.getElementById('zoomctl');if(!wide){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='zoomctl';document.body.appendChild(el)}
   el.innerHTML=`<span>表示サイズ</span>${ZOPT.map(([k,n])=>`<button data-z="${k}" class="${zoomPref===k?'on':''}" aria-pressed="${zoomPref===k}">${n}</button>`).join('')}`;
-  el.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{zoomPref=b.dataset.z;try{localStorage.setItem('jq-zoom',zoomPref)}catch(e){};applyZoom();if(UI&&UI.mode==='title')fitTitle()})}
+  el.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{zoomPref=b.dataset.z;try{localStorage.setItem('jq-zoom',zoomPref)}catch(e){};applyZoom()})}
 addEventListener('resize',applyZoom);
 function bootDone(){const e=document.getElementById('bootld');if(!e)return;e.classList.add('out');setTimeout(()=>e.remove(),400)}
 setTimeout(bootDone,12000);
-function fitTitle(){const sc=$('scene'),im=sc&&sc.querySelector('.tkv');if(!im)return;const r=sc.clientHeight/sc.clientWidth,ir=1792/1344;
-  im.style.objectFit='cover';im.style.objectPosition=r<ir?'center 15%':'center'}
-addEventListener('resize',()=>{if(UI.mode==='title')fitTitle()});
 let cloudStarted=0;
 function renderTitle(){
   if(!cloudStarted){cloudStarted=1;setTimeout(cloudInit,0)}
   $('hud').hidden=true;$('panel').innerHTML='';
   const sc=$('scene');
-  setTimeout(fitTitle,0);
-  sc.innerHTML=`<img class="tkv" onload="fitTitle();bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
+  sc.innerHTML=`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
   const sv=loadSave();
   $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="8" value="ハル"></div>
