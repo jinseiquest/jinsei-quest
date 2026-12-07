@@ -21,7 +21,7 @@ const REPO = path.dirname(__dirname);
       lessons: LESSONS.map(l => ({ name: l.name, t: l.t })), clubs: CLUBS.map(c => ({ name: c.name, t: c.t })),
       jobs: JOBS.map(j => ({ name: j.name, req: j.req, base: j.base, stress: j.stress, dream: !!j.dream, univ: !!j.univ, hidden: !!j.hidden, hint: j.hint || '', t: j.t, city: CITY_JOBS.has(j.id) })),
       areas: Object.values(AREAS).map(a => ({ n: a.n, ex: a.ex, pro: a.pro, con: a.con, rent: a.rent })),
-      skills: Object.entries(SKILLS).map(([k, v]) => ({ name: v.name, desc: v.desc, gold: !!v.gold, ev: !!v.ev, req: (v.req || []).map(nm), cost: v.cost || null })),
+      skills: Object.entries(SKILLS).map(([k, v]) => ({ name: v.name, desc: v.desc, gold: !!v.gold, ev: !!v.ev, req: (v.req || []).map(nm), cost: v.cost || null, hidden: !!v.hidden, by: v.by ? (MOBS[v.by] ? MOBS[v.by].name : PEOPLE[v.by].name) : '' })),
       bad: Object.values(BAD).map(v => ({ name: v.name, desc: v.desc })),
       titles: TITLES.map(t => ({ id: t[0], name: t[1], desc: t[2], end: TITLE_END.has(t[0]) })),
       births: Object.values(BIRTHS).map(v => ({ name: v.name, desc: v.desc, weak: v.weak || '' })),
