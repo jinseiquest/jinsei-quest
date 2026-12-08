@@ -162,6 +162,7 @@ button{font:inherit;color:inherit}
 .panel{grid-row:3;min-width:0;background:linear-gradient(var(--hud),#133337);padding:12px 12px calc(10px + env(safe-area-inset-bottom,0px));min-height:262px;position:relative;border-top:3px solid var(--frame2);display:grid;gap:10px;align-content:start}
 .cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
 .cmdw{display:grid}
+.cmd .cl{font-size:12px;letter-spacing:-.02em;white-space:nowrap}
 .cmd{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;place-items:center;align-content:center;gap:2px;aspect-ratio:1/.66;border-radius:26px;border:4px solid #fff;color:#fff;font-family:var(--disp);font-size:15px;text-shadow:0 2px 0 #0004;transition:transform .08s}
 .cmd svg{width:36px;height:36px;filter:drop-shadow(0 2px 0 #0003)}
 .cmd:active{transform:translateY(3px)}
@@ -736,7 +737,7 @@ function pickMob(){const used=new Set([...(s.exPartners||[]),...((s.lovers||[]).
    毎年バレる危険があり、バレると相手を失い、お金・信頼・人間関係に大きなダメージ */
 const loverName=id=>MOBS[id]?MOBS[id].name+'さん':PEOPLE[id].name.replace(/さん$/,'')+(id==='nanase'?'さん':'');
 function exLover(id){(s.exPartners=s.exPartners||[]).push(id);if(s.cs[id])s.cs[id].gone=true}
-function learnGold(id,txt){if(s.skills[id])return[['nar','',txt]];s.skills[id]=1;dexAdd('skills',id);hl(`超特殊能力「${SKILLS[id].name}」を獲得`);return[['nar','',txt],{fn:()=>{cutin('超特殊能力 獲得！',SKILLS[id].name,'evt');se('win')}},['sys','',`超特殊能力「${SKILLS[id].name}」を獲得した！（${SKILLS[id].desc}）`]]}
+function learnGold(id,txt){if(s.skills[id])return[['nar','',txt]];s.skills[id]=1;dexAdd('skills',id);hl(`超特殊能力「${SKILLS[id].name}」を獲得`);return[['nar','',txt],{fn:()=>{cutin('超特殊能力 獲得！',SKILLS[id].name,'evt');se('gold')}},['sys','',`超特殊能力「${SKILLS[id].name}」を獲得した！（${SKILLS[id].desc}）`]]}
 /* 恋人になった瞬間の特別演出：カットイン・効果音・やる気アップ・経験点 */
 function coupleLines(id){const nm=MOBS[id]?MOBS[id].name:PEOPLE[id].name;
   return[{fn:()=>{cutin('恋人ができた！',`${nm}と付き合うことになった`,'love');se('love');s.pts.c+=20;s.pts.s+=10;s.happy+=30}},{fx:{t:'♥ 恋人ができた！'}},['sys','',`${nm}が恋人になった！　やる気アップ・経験点 心+20 感+10・しあわせ +30`]]}
@@ -1297,8 +1298,8 @@ function baseOptions(){
     if(s.job&&!s.retired){const k=KP[mainStat()],g={c:4};g[k]=(g[k]||0)+17;L.push(O('work','仕事','work',s.job.t,g,has('plan')?18:26,{work:1}))}
     L.push(O('qualify','資格の勉強','study','study',{m:16},20),O('gym','ジム','gym','sports',{b:15},20,{health:3}),
       O('hobby_sp','スポーツの趣味','gym','sports',{b:12,c:3},14,{money:-15,fun:.8,health:2}),O('hobby','文化系の趣味','hobby',bestCult(),{s:12,m:4},12,{money:-15,fun:.8}),O('social','人付き合い','people','people',{c:15},15,{fun:.3}));
-    if(s.partner)L.push(O('family',s.partner.st===2?'家族サービス':'デート','family',null,{c:5},12,{fun:(2+s.kids.length*.4)*(has('h_today')?1.2:1),bond:12}));
-    else if(s.age<=60)L.push(O('konkatsu','婚活','people','people',{c:10},15,{money:-10,konkatsu:1}));
+    /* デート／家族サービスは「遊ぶ」に一本化（playMode） */
+    if(!s.partner&&s.age<=60)L.push(O('konkatsu','婚活','people','people',{c:10},15,{money:-10,konkatsu:1}));
     if((s.lovers||[]).length)L.push(O('secret','こっそりデート','family',null,{c:4},14,{fun:2.4,money:-10,secret:1,note:'バレる危険↑'}));
   }
   if(st==='elder'){L.push(O('hobby','文化系の趣味（園芸・俳句など）','hobby',bestCult(),{s:10,m:3},10,{fun:1.6}),O('hobby_sp','体を動かす趣味（体操・山歩き）','gym','sports',{b:8,c:2},12,{fun:1.2,health:3}),O('walk','散歩','walk','sports',{b:8},10,{health:4}),O('read','読書・学び直し','study','study',{m:12,s:2},10,{fun:.5}),
@@ -1307,10 +1308,14 @@ function baseOptions(){
   /* おねだりは本命か浮気・不倫相手がいれば、年齢に関係なく（老後も）できる */
   if((st==='adult'||st==='elder')&&heartCount())L.push(O('mitsugu','おねだりする','himo',null,{c:6},10,{mitsugu:1,note:`お金を出してもらう・成功率 約${Math.round(himoRate()*100)}%`}));
   if(s.bedridden){L.length=0;L.push(O('bedread','読書・ラジオ','hobby','study',{m:6,s:4},4,{fun:.6}));if(s.partner||s.kids.length)L.push(O('family','家族と過ごす','family',null,{c:3},4,{fun:2,bond:8}))}
-  L.push(O('rest','休む','rest',null,{},0,{rest:1}),O('play',s.age>=18?'遊びに行く':'思いきり遊ぶ','play',null,{},0,{play:1}),
+  const pm=playMode();
+  L.push(O('rest','休む','rest',null,{},0,{rest:1}),O('play',pm==='date'?'デートする':pm==='fam'?'家族サービス':s.age>=18?'遊びに行く':'思いきり遊ぶ','play',null,{},0,{play:1,pmode:pm}),
          O('clinic','病院','clinic',null,{},0,{clinic:1}));
   return L;
 }
+/* 社会人の時期に恋人がいれば「遊ぶ」が「デート」、結婚しているか子どもがいれば「家族サービス」になる（老後・寝たきりは「家族と過ごす」） */
+function playMode(){if(!s||stage()!=='adult'||s.bedridden)return null;if(s.partner)return s.partner.st===2?'fam':'date';return s.kids.length?'fam':null}
+const PLAY_BOND=12;
 const TAG_ICON={study:['学','#4F8FD9'],sports:['体','#F0662A'],art:['絵','#A57CE0'],people:['友','#2FA44C'],lesson:['習','#E8336F'],club:['部','#F08A24'],
   biz:['¥','#D99A12'],hobby:['趣','#7B5BC2'],work:['仕','#3A4A63'],gym:['筋','#E0392B'],family:['家','#FF6F9C'],walk:['歩','#3FA96B'],community:['地','#1F92B8']};
 function failRate(o){if(o.rest||o.play||o.clinic)return 0;let f=(s&&has('g_iron')?.5:1)*Math.max(0,(50-s.genki)*1.6)+Math.max(0,((s.stress||0)-65)*.8);if(has('focus'))f/=2;return Math.round(clamp(f,0,90))}
@@ -1352,7 +1357,7 @@ function newTurn(){
   const same=s.turnKey===s.age&&!!s.chMap;
   if(!same){s.bought={};for(const id in(s.autoDone||{}))if(s.autoBuy&&s.autoBuy[id])s.bought[id]='auto';s.autoDone={};s.freeBase=freeYear();s.freeLeft=Math.round(s.freeBase*span()*10)/10}
   const opts=baseOptions();
-  if(s.partner&&s.partner.id){const f=opts.find(o=>o.id==='family');if(f)f.ch=s.partner.id}
+  if(s.partner&&s.partner.id){const f=opts.find(o=>o.id==='family'||(o.play&&o.pmode));if(f)f.ch=s.partner.id}
   if(same){
     for(const[id,oid]of Object.entries(s.chMap)){
       if(!active(id))continue;
@@ -1370,7 +1375,7 @@ function newTurn(){
       if(cand.length)pick(cand).ch=id;
     }
   }
-  s.chMap={};for(const o of opts)if(o.ch&&NAKAMA.includes(o.ch)&&!(s.partner&&s.partner.id===o.ch&&o.id==='family'))s.chMap[o.ch]=o.id;
+  s.chMap={};for(const o of opts)if(o.ch&&NAKAMA.includes(o.ch)&&!(s.partner&&s.partner.id===o.ch&&(o.id==='family'||o.play)))s.chMap[o.ch]=o.id;
   s.turnKey=s.age;s.offer=opts;
 }
 
@@ -1832,7 +1837,7 @@ Object.assign(SKILLS,{
 const SK_OPEN=()=>Object.keys(SKILLS).filter(k=>!SKILLS[k].hidden);
 const HIDDEN_BY=Object.fromEntries(Object.entries(SKILLS).filter(([k,v])=>v.hidden).map(([k,v])=>[v.by,k]));
 function learnHidden(id){const k=HIDDEN_BY[id];if(!k)return[];const S=SKILLS[k];if(s.skills[k])return[];
-  return[{fn:()=>{s.skills[k]=1;dexAdd('skills',k);hl(`${loverName(id).replace(/さん$/,'')}から隠し特殊能力「${S.name}」を伝授された`);cutin('隠し特殊能力 伝授！',S.name,'evt');se('win')}},
+  return[{fn:()=>{s.skills[k]=1;dexAdd('skills',k);hl(`${loverName(id).replace(/さん$/,'')}から隠し特殊能力「${S.name}」を伝授された`);cutin('隠し特殊能力 伝授！',S.name,'evt');se('gold')}},
     ['sys','',`隠し特殊能力「${S.name}」を手に入れた！（${S.desc}）　図鑑の「隠し能力」に記録された`]]}
 /* 結婚相手の「後悔」の打ち明け話（キャラごとに1回）。絆70以上・結婚3年以上で起きる */
 const REGRET={
@@ -2203,10 +2208,13 @@ function act(o){
   if(UI.mode==='talk'||!o)return;UI.planOpen=null;
   ctx={h:carry.h,logs:[...carry.logs],act:o.name,_fl:carry.logs.length};carry={h:0,logs:[],_fl:0};
   s.yrTags=s.yrTags||{};s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;
-  const c=ctx,chId=o.ch,bg=bgFor(o),fl=FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
+  const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
   const L=[{bg},['me',fl[0],fl[1]]];
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
+  else if(o.play&&o.pmode){const fam=o.pmode==='fam';s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=10;s.yrTags.family=1;
+    c.h+=fam?(2+s.kids.length*.4)*(has('h_today')?1.2:1):2;s.bond=clamp(s.bond+PLAY_BOND,0,100);
+    L.push({fx:{t:'絆 UP!'}},['sys','',`${fam?'家族と楽しい時間を過ごした！':'楽しいデートだった！'}　元気 +15・ストレス -16・家族の絆 +${PLAY_BOND}　（${fam?'お出かけ':'デート'}の費用 -10万円）`])}
   else if(o.play){s.genki=clamp(s.genki+15,0,100);yaruki(1);c.h+=1.6;stress(-16);if(s.age>=18)s.money-=10;L.push({fx:{t:'やる気 UP!'}},['sys','',`やる気が上がった！　元気 +15・ストレス -16${s.age>=18?'　（遊んだ費用 -10万円）':''}`])}
   else if(o.clinic){s.health=clamp(s.health+12,0,100);s.genki=clamp(s.genki+20,0,100);stress(-8);if(s.ill&&s.ill.mental)stress(-10);if(s.age>=18)s.money-=20;c.h-=.3;
     if(s.ill){s.ill.treated++;s.ill.visits++;L.push(['nar','',`${s.ill.name}の通院日。`],['doctor','happy',pick(['数値は少しずつ良くなっています。この調子で続けましょう','薬が効いていますね。無理はしないでください','焦らず、ゆっくり治していきましょう'])],['me','relieved','（ちゃんと通っていれば、きっと治る……）'])}
@@ -3210,14 +3218,23 @@ const SE={love:[[79,.12,'triangle',.07,0],[83,.12,'triangle',.07,.12],[86,.12,'t
   bad:[[64,.15,'sawtooth',.03,0],[58,.35,'sawtooth',.03,.14]]};
 /* SE は音声ファイルを先に読み込み、Web Audio のバッファで鳴らす（遅れが出ないように）。
    音量は合成音と同じ聞こえ方になるよう合わせた値。ピッチ指定（半音）は再生速度で近似。読み込めないSEは合成音で鳴らす */
-const SE_VOL={click:.105,blip:.053,sel:.327,ok:.133,confirm:.070,up:.074,down:.097,reset:.138,coin:.059,event:.054,win:.085,lose:.055,bad:.033,love:.082};
+/* 2026-12-08 SEを全体に大きく（UI系は最大+12dB、そのほかは最大+8dB。BGMより10dBほど小さい目安） */
+const SE_VOL={click:.42,blip:.133,sel:.976,ok:.515,confirm:.215,up:.238,down:.388,reset:.549,coin:.148,event:.136,win:.149,lose:.138,bad:.083,love:.178};
 const SE_RAW={},SEB={};
 function fetchSE(){for(const k in SE_VOL){if(SE_RAW[k])continue;SE_RAW[k]=fetch(`assets/audio/se_${k}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>null)}}
 function decodeSE(c){for(const k in SE_RAW)SE_RAW[k].then(b=>{if(!b||SEB[k]||SND.ctx!==c)return;c.decodeAudioData(b.slice(0),buf=>{SEB[k]=buf},()=>{})})}
 if(SND.on)fetchSE();
 function se(name,sh=0){const c=actx();if(!c)return;const B=SEB[name];
   if(B){const src=c.createBufferSource(),g=c.createGain();src.buffer=B;src.playbackRate.value=Math.pow(2,sh/12);g.gain.value=SE_VOL[name];src.connect(g);g.connect(SND.out);src.start(c.currentTime+.005);return}
-  if(!SE[name])return;const t0=c.currentTime+.01;for(const[n,d,ty,v,dt]of SE[name])tone(n+sh,t0+(dt||0),d,ty,v)}
+  if(!SE[name])return;const t0=c.currentTime+.01,x=FANFARE[name]?1:2;for(const[n,d,ty,v,dt]of SE[name])tone(n+sh,t0+(dt||0),d,ty,v*x)}
+/* 特殊能力の取得ファンファーレ（合成音）。skill＝ふつうの特殊能力、gold＝超特殊能力・隠し特殊能力 */
+const FANFARE={skill:1,gold:1};
+SE.skill=[[72,.09,'square',.07,0],[76,.09,'square',.07,.08],[79,.09,'square',.07,.16],
+  [84,.55,'square',.08,.26],[79,.55,'triangle',.07,.26],[76,.55,'triangle',.06,.26],[60,.55,'triangle',.09,.26],[91,.25,'sine',.04,.5]];
+SE.gold=[[67,.07,'square',.06,0],[72,.07,'square',.06,.07],[76,.07,'square',.06,.14],[79,.07,'square',.06,.21],[84,.1,'square',.07,.28],
+  [79,.12,'square',.06,.42],[84,.12,'square',.07,.52],
+  [88,.9,'square',.08,.64],[84,.9,'triangle',.07,.64],[79,.9,'triangle',.06,.64],[76,.9,'triangle',.05,.64],[52,.9,'triangle',.1,.64],[64,.9,'triangle',.07,.64],
+  [96,.3,'sine',.05,.9],[100,.3,'sine',.045,1.02],[103,.45,'sine',.045,1.14],[108,.5,'sine',.035,1.28]];
 let upCombo=0,upT=0;
 function seFor(b){
   if(b.disabled)return null;
@@ -3418,7 +3435,7 @@ function renderPanel(){
     <div class="cmdw"><button class="cmd c-train" id="b-train">${ICON.train}がんばる</button>${anyC.length?`<span class="chip">${portrait(anyC[0].ch,'h',1)}</span>`:''}</div>
     <div class="cmdw"><button class="cmd c-up ${canUpgrade()?'pulse4':''}" id="b-up">${ICON.up}能力アップ</button>${canUpgrade()?'<span class="badge2" style="background:#E0662A">経験点あり</span>':''}</div>
     <div class="cmdw"><button class="cmd c-clinic ${s.ill?'pulse2':''} ${s.health>=75&&!s.ill?'off':''}" id="b-clinic" ${s.health>=75&&!s.ill?`aria-disabled="true" title="健康が${Math.round(s.health)}と高いので、いまは病院に行く必要はありません（健康75未満か、病気のときに使えます）。元気を回復したいときは「休む」へ"`:''}>${ICON.clinic}${s.ill?'通院':'病院'}</button>${s.ill?'<span class="badge2">治療中</span>':''}</div>
-    <div class="cmdw"><button class="cmd c-play" id="b-play">${ICON.play}${s.age>=18?'遊ぶ':'遊ぶ'}</button>${pc?`<span class="chip">${portrait(pc,'h',1)}</span>`:''}</div>
+    <div class="cmdw"><button class="cmd c-play" id="b-play">${ICON.play}${play&&play.pmode==='date'?'デート':play&&play.pmode==='fam'?'<span class="cl">家族サービス</span>':'遊ぶ'}</button>${pc?`<span class="chip">${portrait(pc,'h',1)}</span>`:''}</div>
     <div class="cmdw"><button class="cmd c-nk" id="b-nk">${ICON.nk}仲間</button></div></div>
    ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・'):'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
    <div class="sbar" style="--n:${Math.ceil((4+(s.age>=18&&!s.flags.noInvest?1:0)+(s.age>=18&&s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&(s.retired||!s.bedridden)?1:0))/2)}"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="s-shop">買い物${s.flags.shopNew?'<i class="newb">NEW</i>':''}</button>${s.age>=18&&!s.flags.noInvest?`<button class="sbtn" id="s-inv">資産運用${!s.flags.invSeen?'<i class="newb">NEW</i>':''}</button>`:''}${s.age>=18&&s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&(s.retired||!s.bedridden)?`<button class="sbtn" id="s-job">${s.retired?'暮らし・仕事':'仕事'}</button>`:''}</div>`;
@@ -3460,7 +3477,9 @@ const HINTS=[
  {id:'inv',when:()=>s.age>=18&&!s.flags.noInvest,sel:'#s-inv',t:'資産運用が解放',x:'18歳から<b>資産運用</b>ができる。投資信託・個別株・債券・高配当株に分けて、お金にお金をかせいでもらおう。<br>配分は「確定」で反映。値動きは毎年の終わりに決まるよ。'},
  {id:'job',when:()=>working(),sel:'#s-job',t:'仕事',x:'社会人になった！ <b>仕事</b>から転職や引っ越しができる。<br>忙しい仕事ほど収入は多いけど、ストレスがたまり、自由時間も減るよ。'},
  {id:'span2',when:()=>s.age>=23,sel:'.hud .badge',t:'1ターン2年',x:'23歳からは、1ターンで<b>2年</b>進むよ。'},
- {id:'konkatsu',when:()=>s.age>=23&&s.age<=60&&!s.partner&&working(),sel:'#b-train',t:'婚活',x:'結婚相手をさがすなら、<b>がんばる</b>の中の<b>婚活</b>へ。出会った人や恋人との<b>デート</b>を重ねると、結婚につながるよ。'},
+ {id:'konkatsu',when:()=>s.age>=23&&s.age<=60&&!s.partner&&working(),sel:'#b-train',t:'婚活',x:'結婚相手をさがすなら、<b>がんばる</b>の中の<b>婚活</b>へ。恋人ができると<b>遊ぶ</b>が<b>デート</b>に変わり、デートを重ねると結婚につながるよ。'},
+ {id:'date',when:()=>playMode()==='date',sel:'#b-play',t:'デート',x:'恋人ができたので、<b>遊ぶ</b>が<b>デート</b>に変わったよ。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。'},
+ {id:'famsv',when:()=>playMode()==='fam',sel:'#b-play',t:'家族サービス',x:'家族ができたので、<b>遊ぶ</b>が<b>家族サービス</b>に変わったよ。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。'},
  {id:'fire',when:()=>working()&&s.age>=25&&invTotal()>=300,sel:'#s-job',t:'FIRE（早期リタイア）',x:'資産が育ってきた。運用資産の取り崩しで暮らせるようになったら、<b>仕事</b>から<b>FIRE</b>（早期リタイア）もできるよ。目安は資産運用の画面で確認できる。'},
  {id:'span3',when:()=>s.age>=60,sel:'.hud .badge',t:'1ターン3年',x:'60歳からは、1ターンで<b>3年</b>進むよ。'}];
 const SHEET_HINTS={up:{t:'能力アップのしかた',x:'①能力の＋1／＋5で経験点を振り分ける → ②下の「確定」で反映。<br>特殊能力も経験点で取れる（コツがあると安い）。'},
@@ -3509,7 +3528,13 @@ const TUT=[
  ['お金と人生の流れ','18歳からは<b>買い物・資産運用</b>ができます。上の自分の顔をタップすると、能力・健康・人間関係・お金をまとめて確認できます。<br>23歳からは1ターン2年、60歳からは1ターン3年で進みます。'],
  ['さあ、冒険へ！','このチュートリアルは、左上の「あそびかた」ボタンからいつでも見返せます。<br>あなただけの人生を楽しんでください！']];
 function upResult(det){const g=$('game');if(!g)return;document.querySelectorAll('.upres').forEach(e=>e.remove());const el=document.createElement('div');el.className='upres';el.setAttribute('role','status');
-  el.innerHTML=`<b>能力アップ完了！</b><ul>${det.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="fbtn ok">OK</button>`;g.appendChild(el);el.querySelector('button').onclick=()=>el.remove();el._t=setTimeout(()=>{if(el.parentNode)el.remove()},6000)}
+  el.innerHTML=`<b>能力アップ完了！</b><ul>${det.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="fbtn ok">OK</button>`;g.appendChild(el);
+  /* カードの外をタップ／クリックしても閉じる（そのタップは下のボタンには伝えない） */
+  const close=()=>{clearTimeout(el._t);el.remove();document.removeEventListener('click',out,true);document.removeEventListener('keydown',esc_,true)},
+    out=e=>{if(!el.parentNode){document.removeEventListener('click',out,true);return}if(el.contains(e.target))return;e.preventDefault();e.stopPropagation();close()},
+    esc_=e=>{if(e.key==='Escape'&&el.parentNode)close()};
+  setTimeout(()=>{if(el.parentNode){document.addEventListener('click',out,true);document.addEventListener('keydown',esc_,true)}},0);
+  el.querySelector('button').onclick=close;el._t=setTimeout(()=>{if(el.parentNode)close()},6000)}
 function showTip(title,body,kind){const g=$('game');if(!g)return;let el=$('sktip');if(!el){el=document.createElement('div');el.id='sktip';el.setAttribute('role','status');g.appendChild(el);el.onclick=()=>el.remove()}
   el.className='sktip '+(kind||'');el.innerHTML=`<b>${esc(title)}</b><span>${esc(body)}</span><small>タップで閉じる</small>`;clearTimeout(el._t);el._t=setTimeout(()=>{if(el.parentNode)el.remove()},4500)}
 document.addEventListener('click',e=>{const t=e.target.closest('[data-skinfo],[data-badinfo]');if(!t)return;const k=t.dataset.skinfo,b=t.dataset.badinfo,S=k?SKILLS[k]:BAD[b];if(!S)return;se('sel');showTip(S.name+(k&&S.gold?'（超特殊能力）':b?'（よくない性格）':''),S.desc+(S.req?`／${S.req.map(r=>SKILLS[r].name).join('＋')}から進化`:''),k?(S.gold?'gold':''):'bad')});
@@ -3759,7 +3784,7 @@ function commitDraft(){
   for(const k in D.st)s.stats[k]=Math.round(s.stats[k])+D.st[k];
   for(const x of D.sk){s.skills[x]=1;delete s.kotsu[x]}
   const ups=Object.keys(D.st).filter(k=>D.st[k]).map(k=>`${STAT[k]}+${D.st[k]}`).concat(D.sk.map(x=>SKILLS[x].name));
-  UI.draft=null;UI.warned=0;spawnFx({t:'能力アップ！'});se('up');if(ups.length)carry.logs.push('能力アップ：'+ups.join('・'));save();return det;
+  UI.draft=null;UI.warned=0;spawnFx({t:'能力アップ！'});se(D.sk.some(x=>SKILLS[x].gold)?'gold':D.sk.length?'skill':'up');if(ups.length)carry.logs.push('能力アップ：'+ups.join('・'));save();return det;
 }
 
 
