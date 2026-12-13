@@ -1846,6 +1846,26 @@ EVENTS.push({id:'midlife_follow',w:0,cond:()=>false,lines:()=>{const m=s.flags.m
     else if(m.t==='biz'){s.sideInc=(s.sideInc||0)+40;c.logs.push('副業の収入 年+40万円・心の経験点+20')}
     else c.logs.push('感の経験点+20')}
   else{c.h+=1.5;s.pts[k]+=5;stress(-5);c.logs.push(`${{sports:'ランニング',study:'学び直し',music:'楽器',art:'絵',people:'地域の活動',biz:'副業'}[m.t]}が、いい趣味になった（${PL[k]}の経験点+5・ストレス少し↓）`)}}});
+/* =================================================================
+   老後：思い出・回想（主に80歳以降。繰り返し起きる。直近に出た場面は避ける）
+   亡くなった配偶者（s.flags.lateSp）・仲間（MEM）・母・人生のハイライト（年表）から場面を作る。報酬は控えめで、読むこと自体が報酬
+================================================================= */
+function memScenes(){const S=[],sp=s.flags.lateSp,spk=(e,t)=>sp.id?[sp.id,e,t]:['nar','',`${sp.name}「${t}」`];
+  if(sp&&!s.partner){const nm=sp.name;
+    S.push(['sp_dream',()=>[{bg:'night_home'},['nar','',`夢の中で、${nm}が笑っていた。若いころの、あの笑い方で。`],spk('happy','ほら、{n}。ちゃんとごはん食べてる？'),['me','relieved','……ああ。食べてるよ'],['nar','','目が覚めると、まだ外は暗かった。もう少しだけ、目を閉じていた。']]],
+      ['sp_cups',()=>[['nar','','朝、気づけばコーヒーカップを2つ並べていた。'],['me','s','……あ。つい、な'],['nar','',`捨てるのも違う気がして、${nm}の分にも少しだけ注いでおいた。`]]],
+      ['sp_gift',()=>[['nar','',`押し入れの奥から、${nm}にもらった古い贈り物が出てきた。`],['nar','','箱の底に、小さなメモがはさまっていた。「いつもありがとう。これからも、よろしくね」'],['me','relieved','……こちらこそ。ずっと、ありがとう']]],
+      ['sp_seat',()=>[['nar','',`いつもの散歩道のベンチ。となりは、${nm}の席だった。`],['me','n',`（${nm}なら、この景色を見て、なんて言うかな）`],['nar','','風が吹いて、どこかで子どもの笑い声がした。']]]);
+    if(sp.mAt!=null&&s.age-sp.mAt>=10)S.push(['sp_anniv',()=>[['nar','',`今日は、${nm}と結婚した日だ。生きていれば、結婚${s.age-sp.mAt}年になる。`],['nar','','ふたり分のケーキを買うのはやめて、小さなのをひとつだけ買った。'],['me','relieved','……おめでとう、おれたち']]])}
+  for(const id of NAKAMA){const c=s.cs[id];if(!c||!c.met||!c.dead||(sp&&sp.id===id))continue;
+    S.push(['fr_'+id,()=>[['nar','','古い写真を整理していたら、懐かしい顔が出てきた。'],['nar','',`写真の中で、${PEOPLE[id].name}が笑っている。`],['nar','',MEM[id]||'たくさんの思い出がよみがえった。'],['me','relieved',pick(['……そっちは、元気にしてるか','会いたいな、また','ありがとうな'])]]])}
+  if(s.flags.momGone)S.push(['mom',()=>[['nar','','ふと思い立って、母さんの味の肉じゃがを作ってみた。'],['me','relieved','……ちょっと、しょっぱいな。でも、この味だ'],['nar','','台所に立つ母さんの背中が、湯気の向こうに見えた気がした。']]]);
+  const H=(s.highlights||[]).filter(x=>x&&x.t&&x.age<s.age-5&&!/亡くな|訃報|見送|お別れ|失った|離婚|債務|詐欺|ギャンブル|病気|見つかった/.test(x.t));
+  if(H.length)S.push(['album',()=>{const x=pick(H);return[['nar','',`古いアルバムをめくっていたら、${x.age}歳のころの写真が出てきた。`],['nar','',`「${x.t}」——写真の中に、あのころの自分がいた。`],['me','relieved',pick(['いろいろ、あったなあ','……がんばってたんだな、あのころの自分','なつかしいな。昨日のことみたいだ'])]]}]);
+  return S}
+EVENTS.push({id:'reminisce',w:()=>s.age>=85?2.4:s.age>=80?1.6:s.age>=72?.4:0,cond:()=>s.age>=72&&memScenes().length>0,
+ lines:()=>{const S=memScenes(),R=s.memRecent||[],F=S.filter(x=>!R.includes(x[0])),x=pick(F.length?F:S);s.memRecent=[...R.filter(k=>k!==x[0]),x[0]].slice(-4);return x[1]()},
+ banner:'思い出',run(c){c.h+=.8;stress(-4)}});
 function rollEvent(){
   {const tr=stressTrap();if(tr)return tr}
   {const mf=midFollowEv();if(mf)return mf}
@@ -2325,7 +2345,7 @@ function retroTitles(){try{if(localStorage.getItem('jq-retro-titles2'))return;co
 function earnTitles(){trackTitles();const got=[];for(const[id,name,,cond]of TITLES){let ok=!TITLE_END.has(id)&&!!(s.tg&&s.tg[id]!=null);if(!ok)try{ok=cond()}catch(e){}if(ok)got.push({id,name,isNew:dexAdd('titles',id)})}return got}
 const evLabel=L=>{const x=L.find(l=>Array.isArray(l)&&l[2]);return x?fill(x[2]).slice(0,34):''};
 function eventLines(e){
-  const L=[{banner:e.rare?'超レアイベント':'EVENT'}];if(e.rare)L.push({fn:()=>se('win')});
+  const L=[{banner:e.banner||(e.rare?'超レアイベント':'EVENT')}];if(e.rare)L.push({fn:()=>se('win')});
   if(e.lines)L.push(...e.lines());else L.push(['nar','',typeof e.text==='function'?e.text():e.text]);
   dexAdd('events',e.id,evLabel(L));
   if(e.choices)L.push({choice:typeof e.choices==='function'?e.choices():e.choices});
@@ -3131,7 +3151,7 @@ function lifeDeaths(ages){
     L.push({banner:'訃報',who:id},{bg:'funeral'},['nar','',`${PEOPLE[id].name}が亡くなったと、知らせが届いた。`],['me','sad','……そんな'],['nar','',MEM[id]||'たくさんの思い出がよみがえった。'],{fn:()=>{cur().h-=c0.ev>=60?3:1.5;hl(`${PEOPLE[id].name}とお別れした`)}})}
   if(s.partner&&s.partner.st===2&&at(s.partner.deathAt)){const P=s.partner;
     L.push({banner:'訃報',who:P.id||undefined},{bg:'hospital_room'},...(P.id?[[P.id,'happy','……ねえ、{n}。一緒にいられて、しあわせだったよ']]:[]),['nar','',`長年連れ添った${P.name}が、静かに旅立った。`],['me','sad','……ありがとう。本当に、ありがとう'],
-      {fn:()=>{const c=cur();if(P.id&&s.cs[P.id])s.cs[P.id].dead=s.cs[P.id].gone=true;s.partner=null;s.flags.widowed=1;c.h-=8;yaruki(-2);hl(`${P.name}を見送った`)}})}
+      {fn:()=>{const c=cur();if(P.id&&s.cs[P.id])s.cs[P.id].dead=s.cs[P.id].gone=true;s.flags.lateSp={name:P.name,id:P.id||null,at:s.age,mAt:P.marriedAt??null};s.partner=null;s.flags.widowed=1;c.h-=8;yaruki(-2);hl(`${P.name}を見送った`)}})}
   return L;
 }
 function setDeathAges(){s.deathAt=s.deathAt||{mom:ri(55,76),dad:ri(50,72),oomori:ri(52,70),gen:ri(66,84),kiryu:ri(68,88),hinata:ri(76,96),ren:ri(76,96),chihiro:ri(78,98),aoi:ri(76,96),nanase:ri(74,94)}}
@@ -3148,6 +3168,8 @@ function yearSummary(mk){
   return[['me',L[0],L[1]]];
 }
 function migrate(){
+  /* 亡くなった配偶者：記録を始める前のセーブは、ハイライト「〇〇を見送った」（父・母以外）から名前を復元する */
+  if(s.flags&&s.flags.widowed&&!s.flags.lateSp){const h=[...(s.highlights||[])].reverse().find(x=>x&&/^(.+)を見送った$/.test(x.t||'')&&!/^(母|父)を/.test(x.t));if(h){const nm=h.t.replace(/を見送った$/,''),id=Object.keys(PEOPLE).find(k=>PEOPLE[k].name===nm)||Object.keys(MOBS).find(k=>MOBS[k].name===nm)||null;s.flags.lateSp={name:nm,id,at:h.age,mAt:null}}}
   /* スカウト：分野を記録する前のセーブは、ハイライトと今の才能から分野を見積もる（わからなければ記録しない） */
   if(s.flags&&!s.flags.scout){const h=(s.highlights||[]).find(x=>x&&x.t==='プロにスカウトされた');if(h){const c=['sports','music','art'].filter(t=>T(t)>=4);const t=c.includes('sports')&&s.stats.body>=55?'sports':c.includes('music')&&(!c.includes('art')||T('music')>=T('art'))?'music':c.includes('art')?'art':null;if(t){s.flags.scout=t;s.flags.scoutAge=h.age}}}
   /* 働いた年数：記録を始める前のセーブは、収入のあった18〜64歳の年数から見積もる */
