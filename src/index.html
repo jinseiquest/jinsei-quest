@@ -331,6 +331,7 @@ button{font:inherit;color:inherit}
 .pie{width:120px;height:120px}
 .parr{font-family:var(--disp);font-size:22px;color:var(--coral2)}
 .plg{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 10px;font-size:12px;font-weight:700}
+.volrow{display:grid;grid-template-columns:7.5em 1fr 3em;align-items:center;gap:8px;font-weight:700;font-size:13px;margin:6px 0}.volrow input{width:100%;accent-color:var(--coral2,#E8664F)}.volrow b{text-align:right}
 .inct tr.ig td{background:var(--cream2);font-size:12px}.inct tr.ig small{display:block;font-size:10px;font-weight:400;color:var(--muted)}.inct tr.ic td:first-child{padding-left:12px}
 .inct{width:100%;border-collapse:collapse;font-size:12px;font-weight:700;margin-top:6px}.inct th{color:var(--muted);font-weight:700;text-align:right;padding:2px 4px}.inct td{padding:3px 4px;text-align:right;border-top:1px solid var(--cream2)}.inct td:first-child{text-align:left}.inct i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
 .freet{font-size:12px;color:#7B5BC2;font-family:var(--ui,inherit)}
@@ -3572,9 +3573,16 @@ function judgeNext(){
 ================================================================= */
 const SND={on:true,ctx:null,track:null,step:0,next:0,timer:null};
 try{SND.on=localStorage.getItem('jq-sound')!=='off'}catch(e){}
-function actx(){if(!SND.on)return null;try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;SND.ctx=new A();SND.out=SND.ctx.createGain();SND.out.gain.value=.55;SND.out.connect(SND.ctx.destination);fetchSE();decodeSE(SND.ctx)}if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}catch(e){return null}}
+/* 音量（端末ごとの設定。セーブデータには入れない）。bgm・se は 0〜1 の倍率で、1＝もとの音量。
+   BGMは曲ごとの基本音量 BGM_VOL × 倍率、SEは個別の SE_VOL のあとにSE用のゲイン（倍率）を通す */
+const VOL={bgm:1,se:1};
+try{const v=JSON.parse(localStorage.getItem('jq-vol')||'{}');for(const k in VOL)if(typeof v[k]==='number'&&isFinite(v[k]))VOL[k]=Math.max(0,Math.min(1,v[k]))}catch(e){}
+function setVol(k,v){VOL[k]=Math.max(0,Math.min(1,v));try{localStorage.setItem('jq-vol',JSON.stringify(VOL))}catch(e){}
+  if(k==='se'&&SND.seOut)SND.seOut.gain.value=VOL.se;
+  if(k==='bgm'){if(SND.mOut)SND.mOut.gain.value=VOL.bgm;if(SND.bg)for(const a of SND.bg.els)bgmApply(a)}}
+function actx(){if(!SND.on)return null;try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;SND.ctx=new A();SND.out=SND.ctx.createGain();SND.out.gain.value=.55;SND.out.connect(SND.ctx.destination);SND.seOut=SND.ctx.createGain();SND.seOut.gain.value=VOL.se;SND.seOut.connect(SND.out);SND.mOut=SND.ctx.createGain();SND.mOut.gain.value=VOL.bgm;SND.mOut.connect(SND.out);fetchSE();decodeSE(SND.ctx)}if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}catch(e){return null}}
 const hz=n=>440*Math.pow(2,(n-69)/12);
-function tone(n,t0,d,type,v){const c=SND.ctx;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz(n);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(SND.out);o.start(t0);o.stop(t0+d+.02)}
+function tone(n,t0,d,type,v,dest){const c=SND.ctx;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz(n);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(dest||SND.seOut);o.start(t0);o.stop(t0+d+.02)}
 const SE={love:[[79,.12,'triangle',.07,0],[83,.12,'triangle',.07,.12],[86,.12,'triangle',.07,.24],[91,.4,'triangle',.08,.36],[86,.4,'sine',.04,.36]],sel:[[88,.035,'square',.045,0],[95,.07,'square',.045,.035]],up:[[84,.03,'square',.045,0],[91,.06,'square',.045,.03]],down:[[79,.04,'square',.035,0],[72,.06,'square',.035,.04]],
   confirm:[[76,.06,'square',.05,0],[79,.06,'square',.05,.06],[84,.06,'square',.05,.12],[88,.2,'square',.055,.18]],
   reset:[[88,.035,'triangle',.07,0],[84,.035,'triangle',.07,.035],[79,.035,'triangle',.07,.07],[72,.035,'triangle',.07,.105],[67,.14,'triangle',.07,.14]],
@@ -3592,7 +3600,7 @@ function fetchSE(){for(const k in SE_VOL){if(SE_RAW[k])continue;SE_RAW[k]=fetch(
 function decodeSE(c){for(const k in SE_RAW)SE_RAW[k].then(b=>{if(!b||SEB[k]||SND.ctx!==c)return;c.decodeAudioData(b.slice(0),buf=>{SEB[k]=buf},()=>{})})}
 if(SND.on)fetchSE();
 function se(name,sh=0){const c=actx();if(!c)return;const B=SEB[name];
-  if(B){const src=c.createBufferSource(),g=c.createGain();src.buffer=B;src.playbackRate.value=Math.pow(2,sh/12);g.gain.value=SE_VOL[name];src.connect(g);g.connect(SND.out);src.start(c.currentTime+.005);return}
+  if(B){const src=c.createBufferSource(),g=c.createGain();src.buffer=B;src.playbackRate.value=Math.pow(2,sh/12);g.gain.value=SE_VOL[name];src.connect(g);g.connect(SND.seOut);src.start(c.currentTime+.005);return}
   if(!SE[name])return;const t0=c.currentTime+.01,x=FANFARE[name]?1:2;for(const[n,d,ty,v,dt]of SE[name])tone(n+sh,t0+(dt||0),d,ty,v*x)}
 /* 特殊能力の取得ファンファーレ（合成音）。skill＝ふつうの特殊能力、gold＝超特殊能力・隠し特殊能力 */
 const FANFARE={skill:1,gold:1};
@@ -3633,33 +3641,38 @@ const BGM_MISS={};
 const BGM_XF=1.2;
 let BGM_VOLOK=null;
 function bgmVolOK(){if(BGM_VOLOK===null){try{const a=new Audio();a.volume=.5;BGM_VOLOK=Math.abs(a.volume-.5)<.01}catch(e){BGM_VOLOK=false}}return BGM_VOLOK}
-function fadeEl(a,to,sec,done){clearInterval(a._fd);const from=a.volume,n=Math.max(1,Math.round(sec*1000/50));let i=0;
-  a._fd=setInterval(()=>{i++;try{a.volume=Math.max(0,Math.min(1,from+(to-from)*i/n))}catch(e){}if(i>=n){clearInterval(a._fd);if(done)done()}},50)}
+/* フェードは 0〜1 の係数 a._g を動かし、実際の音量は「係数 × 曲の基本音量（a._v）× 音量設定」。
+   フェード中に音量設定を変えても、フェードはそのまま続き、新しい音量に向かう */
+function bgmApply(a){try{a.volume=Math.max(0,Math.min(1,(a._g??1)*(a._v??1)*VOL.bgm))}catch(e){}}
+function fadeEl(a,to,sec,done){clearInterval(a._fd);const from=a._g??1,n=Math.max(1,Math.round(sec*1000/50));let i=0;
+  a._fd=setInterval(()=>{i++;a._g=Math.max(0,Math.min(1,from+(to-from)*i/n));bgmApply(a);if(i>=n){clearInterval(a._fd);if(done)done()}},50)}
 function stopFileBgm(){const B=SND.bg;if(!B)return;clearInterval(B.timer);for(const a of B.els){clearInterval(a._fd);a.pause()}SND.bg=null;SND.el=null}
 function fileBgm(name){
   stopFileBgm();
   const F=BGM_FILES[name];if(!F||!SND.on||BGM_MISS[name])return false;
   const xf=bgmVolOK(),B={name,els:[],timer:null};
-  const mk=()=>{const a=new Audio(F.src);a.preload='auto';a.loop=!xf;a.volume=xf?0:F.vol;
+  const mk=()=>{const a=new Audio(F.src);a.preload='auto';a.loop=!xf;a._v=F.vol;a._g=xf?0:1;bgmApply(a);
     a.addEventListener('error',()=>{BGM_MISS[name]=1;if(SND.bg===B){stopFileBgm();if(SND.track===name){SND.track=null;bgm(name)}}});
     B.els.push(a);return a};
-  let cur=mk();cur.play().catch(()=>{});if(xf)fadeEl(cur,F.vol,1.2);
+  let cur=mk();cur.play().catch(()=>{});if(xf)fadeEl(cur,1,1.2);
   if(xf)B.timer=setInterval(()=>{const d=cur.duration;if(!d||!isFinite(d)||cur.paused||cur.currentTime<d-BGM_XF-.05)return;
-    const old=cur;cur=mk();SND.el=cur;cur.play().catch(()=>{});fadeEl(cur,F.vol,BGM_XF);
+    const old=cur;cur=mk();SND.el=cur;cur.play().catch(()=>{});fadeEl(cur,1,BGM_XF);
     fadeEl(old,0,BGM_XF,()=>{old.pause();B.els=B.els.filter(x=>x!==old)})},50);
   SND.bg=B;SND.el=cur;return true;
 }
 /* ファイルBGMが止まったまま（タップの外で切り替わり、iPhone などが play() を拒否した）なら、もう一度鳴らす */
 function resumeBgm(){const B=SND.bg,a=SND.el;if(!SND.on||!B||!a||!a.paused||B.els.length>1)return;const F=BGM_FILES[B.name];if(!F)return;
-  a.play().then(()=>{if(bgmVolOK()&&a.volume<F.vol)fadeEl(a,F.vol,.6)}).catch(()=>{})}
+  a.play().then(()=>{if(bgmVolOK()&&(a._g??1)<1)fadeEl(a,1,.6)}).catch(()=>{})}
 function bgm(name){if(SND.track===name){resumeBgm();return}SND.track=name;clearInterval(SND.timer);SND.timer=null;if(fileBgm(name))return;const c=actx();if(!c||!name)return;SND.step=0;SND.next=c.currentTime+.1;
   SND.timer=setInterval(()=>{const c2=SND.ctx;if(!c2||!SND.on)return;const Tr=TRACKS[SND.track];if(!Tr)return;const dur=60/Tr.bpm/2;
     while(SND.next<c2.currentTime+.25){const st=SND.step%32,bar=Math.floor(st/8),ch=CH[Tr.prog[bar]];
-      if(st%8===0){for(const n of ch)tone(n+12,SND.next,dur*7.5,'sine',.022);}
-      if(st%4===0)tone(ch[0],SND.next,dur*3,'triangle',.07);
-      const m=Tr.mel[st];if(m)tone(m,SND.next,dur*1.6,Tr.lead,Tr.lv);
+      if(st%8===0){for(const n of ch)tone(n+12,SND.next,dur*7.5,'sine',.022,SND.mOut);}
+      if(st%4===0)tone(ch[0],SND.next,dur*3,'triangle',.07,SND.mOut);
+      const m=Tr.mel[st];if(m)tone(m,SND.next,dur*1.6,Tr.lead,Tr.lv,SND.mOut);
       SND.next+=dur;SND.step++}},60)}
 function stageBgm(){if(!s)return'title';if(s.dead)return'end';const st=stage(),a=s.age;if(st==='elder'||a>=65)return'calm';if(st==='child')return'child';if(st==='teen'||st==='univ'||st==='ronin')return'student';return a<35?'young':a<50?'home':'veteran'}
+function volHTML(){return`<div class="sec volsec"><h4>音量</h4>${[['bgm','BGM'],['se','効果音（SE）']].map(([k,n])=>`<label class="volrow"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${Math.round(VOL[k]*100)}" data-vol="${k}" aria-label="${n}の音量"><b>${Math.round(VOL[k]*100)}%</b></label>`).join('')}<p class="note" style="margin:0">この端末に保存されます（セーブデータとは別）。タイトル画面とステータス画面のどちらから変えても同じ設定です。${SND.on?'':'<br>いまはサウンドがオフです（♪ボタンでオン）。'}</p></div>`}
+function bindVol(root){root.querySelectorAll('[data-vol]').forEach(r=>{const k=r.dataset.vol,lb=r.nextElementSibling;r.oninput=()=>{setVol(k,r.value/100);lb.textContent=r.value+'%'};if(k==='se')r.onchange=()=>se('ok')})}
 function toggleSound(){SND.on=!SND.on;try{localStorage.setItem('jq-sound',SND.on?'on':'off')}catch(e){}if(!SND.on){clearInterval(SND.timer);SND.timer=null;SND.track=null;stopFileBgm();if(SND.ctx)SND.ctx.suspend()}else{actx();bgm(stageBgm())}renderAll()}
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();bgm(stageBgm())}else resumeBgm();if(b&&!b.closest('#sndbtn')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
 
@@ -3927,6 +3940,7 @@ function renderSheet(){
   if(k==='tut'){const i=UI.tutP||0,P=TUT[i];sh.innerHTML=`<div class="shd"><span>あそびかた（${i+1}/${TUT.length}）</span></div><div class="sbody tut"><h3>${P[0]}</h3><p>${P[1]}</p><div class="tdots">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div></div><div class="sfoot">${i>0?`<button class="fbtn back2" id="tprev">${BACKI}前へ</button>`:`<button class="fbtn back2" id="shclose">閉じる</button>`}<button class="fbtn ok" id="tnext">${i<TUT.length-1?'次へ':'はじめる'}</button></div>`;
     if($('tprev'))$('tprev').onclick=()=>{UI.tutP--;renderSheet()};if($('shclose'))$('shclose').onclick=closeSheet;
     $('tnext').onclick=()=>{if(UI.tutP<TUT.length-1){UI.tutP++;renderSheet()}else{try{localStorage.setItem('jq-tut','1')}catch(e){}closeSheet()}};return}
+  if(k==='vol'){sh.innerHTML=`<div class="shd"><span>音量</span></div><div class="sbody">${volHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;bindVol(sh);$('shclose').onclick=closeSheet;return}
   if(k==='chal'){const d=dexLoad().challenges||{};
     sh.innerHTML=`<div class="shd"><span>チャレンジ</span></div><div class="sbody"><p class="note" style="margin:0"><b>上級者向けのモード</b>です。ふつうの人生とは別に、お題（目標）つきの人生に挑戦します。生まれる家や使える機能が決まっていることもあります。はじめての人は、タイトル画面の「生まれる」から遊んでください。</p>
       ${CHALLENGES.map(c=>`<div class="skrow ${d[c.id]?'chg':''}"><div><b>${esc(c.name)}${d[c.id]?' <span style="color:var(--mint2)">✓ 達成済み</span>':''}</b><small>${esc(c.desc)}</small></div><button class="mini" data-ch="${c.id}">挑戦する</button></div>`).join('')}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
@@ -4124,6 +4138,7 @@ function renderSheet(){
      <div class="sec"><h4>人間関係</h4>${(s.lovers||[]).length?`<p class="upwarn" style="margin:0">バレる危険：今年 約${Math.round(affairRisk()*100)}%（相手が増える・既婚・こっそりデートで上がる）</p>`:''}<div class="rls">${rel.join('')||'<p class="note" style="margin:0">まだ親しい人はいない。</p>'}</div>${!s.partner&&s.age>=22&&s.age<=60?'<p class="note" style="margin:0">結婚したいときは「がんばる」の「婚活」へ。</p>':''}</div>
      ${s.age>=18?incomeHTML()+costHTML()+fireHTML():''}${s.age>=18?`<div class="sec"><h4>お金</h4><dl class="kv"><dt>現金</dt><dd>${fmtMoney(s.money)}</dd><dt>運用資産</dt><dd>${fmtMoney(invTotal())}</dd>${propTotal()?`<dt>不動産（投資）</dt><dd>${fmtMoney(Math.round(propTotal()))}</dd>`:''}${durTotal()?`<dt>家・車など</dt><dd>${fmtMoney(Math.round(durTotal()))}</dd>`:''}${loanTotal()?`<dt>借入</dt><dd>-${fmtMoney(Math.round(loanTotal()))}</dd>`:''}<dt>純資産</dt><dd>${fmtMoney(Math.round(assets()))}</dd><dt>年収（見込み）</dt><dd>${fmtMoney(estIncome())}</dd><dt>資産収入（見込み）</dt><dd>${fmtMoney(assetIncome())}<small style="display:block;font-size:10px;color:var(--muted);font-weight:400">配当金・取り崩し（審査には数えない）</small></dd><dt>支出（見込み）</dt><dd>${fmtMoney(estCost())}</dd><dt>暮らし</dt><dd>${lifeTag()}</dd>${Y?`<dt>去年の収入</dt><dd>${fmtMoney(Y.inc)}</dd><dt>去年の生活費</dt><dd>${fmtMoney(Y.cost)}</dd><dt>去年の運用損益</dt><dd>${Y.gain>=0?'+':''}${fmtMoney(Y.gain)}</dd>`:''}</dl></div>`:''}`;
     sh.innerHTML=head('ステータス')+`<div class="sbody">${body}</div>`;
+    sh.querySelector('.sbody').insertAdjacentHTML('beforeend',volHTML());bindVol(sh);
     bindLifeCharts(sh);sh.querySelectorAll('[data-lctab]').forEach(b=>b.onclick=()=>{UI.lcTab=b.dataset.lctab;const sb=sh.querySelector('.sbody'),st=sb.scrollTop;renderSheet();const sb2=sh.querySelector('.sbody');if(sb2)sb2.scrollTop=st});
     sh.querySelectorAll('[data-endaff]').forEach(b=>b.onclick=()=>{const i=+b.dataset.endaff;UI.sheet=null;renderSheet();carry._fl=carry.logs.length;talk({bg:'city_night',lines:[...breakupLines(i),{flush:1}]},()=>{save();renderAll()})});
   }else if(k==='log'){
@@ -4200,10 +4215,12 @@ function renderTitle(){
     ${loadAlbum().length?'<button class="sml" id="questb" style="width:100%">📜 人生クエスト<small>育てた人で挑む、5場面の短い物語</small></button>':''}
     ${loadSlots().some(Boolean)?'<button class="sml" id="slotb" style="width:100%">セーブ枠からロード<small>手動でセーブしたデータ</small></button>':''}
     ${loadAlbum().length?`<label class="tutoff"><input type="checkbox" id="tutoffcb" ${tutOff()?'checked':''}> 説明（チュートリアル）をすべてスキップする<small>2周目以降向け。「あそびかた」はいつでも見られます</small></label>`:''}
+    <button class="sml" id="volb" style="width:100%">🔊 音量<small>BGM・効果音の大きさ</small></button>
     <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}ターンごとにオートセーブ・💾で手動セーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:11px;margin-top:-6px">${cloudNoteText()}</span></div>`;
   $('panel').style.padding='0';
   if($('cont'))$('cont').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';s=sv.s;migrate();carry=sv.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';renderAll()};
   $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>openSheet('slots');if($('questb'))$('questb').onclick=()=>{UI.qrec=null;UI.qres=null;openSheet('quest')};$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
+  $('volb').onclick=()=>openSheet('vol');
   if($('tutoffcb'))$('tutoffcb').onchange=e=>setTutOff(e.target.checked);
   $('born').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(($('nm').value||'ハル').trim().slice(0,8))};
 }
