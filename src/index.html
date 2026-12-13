@@ -3580,7 +3580,7 @@ try{const v=JSON.parse(localStorage.getItem('jq-vol')||'{}');for(const k in VOL)
 function setVol(k,v){VOL[k]=Math.max(0,Math.min(1,v));try{localStorage.setItem('jq-vol',JSON.stringify(VOL))}catch(e){}
   if(k==='se'&&SND.seOut)SND.seOut.gain.value=VOL.se;
   if(k==='bgm'){if(SND.mOut)SND.mOut.gain.value=VOL.bgm;if(SND.bg)for(const a of SND.bg.els)bgmApply(a)}}
-function actx(){if(!SND.on)return null;try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;SND.ctx=new A();SND.out=SND.ctx.createGain();SND.out.gain.value=.55;SND.out.connect(SND.ctx.destination);SND.seOut=SND.ctx.createGain();SND.seOut.gain.value=VOL.se;SND.seOut.connect(SND.out);SND.mOut=SND.ctx.createGain();SND.mOut.gain.value=VOL.bgm;SND.mOut.connect(SND.out);fetchSE();decodeSE(SND.ctx)}if(SND.ctx.state==='suspended')SND.ctx.resume();return SND.ctx}catch(e){return null}}
+function actx(){if(!SND.on)return null;try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;SND.ctx=new A();SND.out=SND.ctx.createGain();SND.out.gain.value=.55;SND.out.connect(SND.ctx.destination);SND.seOut=SND.ctx.createGain();SND.seOut.gain.value=VOL.se;SND.seOut.connect(SND.out);SND.mOut=SND.ctx.createGain();SND.mOut.gain.value=VOL.bgm;SND.mOut.connect(SND.out);fetchSE();decodeSE(SND.ctx)}if(SND.ctx.state!=='running')SND.ctx.resume().catch(()=>{});return SND.ctx}catch(e){return null}}
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function tone(n,t0,d,type,v,dest){const c=SND.ctx;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz(n);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(dest||SND.seOut);o.start(t0);o.stop(t0+d+.02)}
 const SE={love:[[79,.12,'triangle',.07,0],[83,.12,'triangle',.07,.12],[86,.12,'triangle',.07,.24],[91,.4,'triangle',.08,.36],[86,.4,'sine',.04,.36]],sel:[[88,.035,'square',.045,0],[95,.07,'square',.045,.035]],up:[[84,.03,'square',.045,0],[91,.06,'square',.045,.03]],down:[[79,.04,'square',.035,0],[72,.06,'square',.035,.04]],
@@ -3643,26 +3643,35 @@ let BGM_VOLOK=null;
 function bgmVolOK(){if(BGM_VOLOK===null){try{const a=new Audio();a.volume=.5;BGM_VOLOK=Math.abs(a.volume-.5)<.01}catch(e){BGM_VOLOK=false}}return BGM_VOLOK}
 /* フェードは 0〜1 の係数 a._g を動かし、実際の音量は「係数 × 曲の基本音量（a._v）× 音量設定」。
    フェード中に音量設定を変えても、フェードはそのまま続き、新しい音量に向かう */
-function bgmApply(a){try{a.volume=Math.max(0,Math.min(1,(a._g??1)*(a._v??1)*VOL.bgm))}catch(e){}}
+function bgmApply(a){const v=Math.max(0,Math.min(1,(a._g??1)*(a._v??1)));if(a._gn){a._gn.gain.value=v;return}try{a.volume=Math.max(0,Math.min(1,v*VOL.bgm))}catch(e){}}
+/* Audio 要素の音量を変えられない環境（iPhone の Safari など）では、BGMを Web Audio に通して鳴らす
+   （要素 → 曲ごとのゲイン（係数×基本音量）→ 音楽用ゲイン SND.mOut（音量設定）→ 全体）。これで音量設定とフェードが効く。
+   Web Audio の準備（actx）は最初のタップで行うので、BGMもタップ後に始まる今の流れのまま。
+   別のオリジンのファイルは Web Audio に通すと無音になるため、同じオリジンの http(s) のときだけ */
+function bgmWA(src){try{return!bgmVolOK()&&!!(SND.ctx&&SND.mOut)&&/^https?:$/.test(location.protocol)&&new URL(src,location.href).origin===location.origin}catch(e){return false}}
 function fadeEl(a,to,sec,done){clearInterval(a._fd);const from=a._g??1,n=Math.max(1,Math.round(sec*1000/50));let i=0;
   a._fd=setInterval(()=>{i++;a._g=Math.max(0,Math.min(1,from+(to-from)*i/n));bgmApply(a);if(i>=n){clearInterval(a._fd);if(done)done()}},50)}
-function stopFileBgm(){const B=SND.bg;if(!B)return;clearInterval(B.timer);for(const a of B.els){clearInterval(a._fd);a.pause()}SND.bg=null;SND.el=null}
+function stopFileBgm(){const B=SND.bg;if(!B)return;clearInterval(B.timer);for(const a of B.els){clearInterval(a._fd);a.pause();if(a._gn)try{a._gn.disconnect()}catch(e){}}SND.bg=null;SND.el=null}
 function fileBgm(name){
   stopFileBgm();
   const F=BGM_FILES[name];if(!F||!SND.on||BGM_MISS[name])return false;
-  const xf=bgmVolOK(),B={name,els:[],timer:null};
-  const mk=()=>{const a=new Audio(F.src);a.preload='auto';a.loop=!xf;a._v=F.vol;a._g=xf?0:1;bgmApply(a);
+  /* xf＝曲の終わりと頭を重ねるクロスフェード（要素の音量を変えられる環境だけ）。
+     wa＝Web Audio 経由（iPhone など）。ループのつなぎ目は従来どおりふつうのループ（タップの外で新しい要素を鳴らせないため）だが、フェードと音量は効く */
+  const xf=bgmVolOK(),wa=bgmWA(F.src),fd=xf||wa,B={name,els:[],timer:null,wa};
+  const mk=()=>{const a=new Audio(F.src);a.preload='auto';a.loop=!xf;a._v=F.vol;a._g=fd?0:1;
+    if(wa){try{const n=SND.ctx.createMediaElementSource(a),g=SND.ctx.createGain();n.connect(g);g.connect(SND.mOut);a._gn=g}catch(e){}}
+    bgmApply(a);
     a.addEventListener('error',()=>{BGM_MISS[name]=1;if(SND.bg===B){stopFileBgm();if(SND.track===name){SND.track=null;bgm(name)}}});
     B.els.push(a);return a};
-  let cur=mk();cur.play().catch(()=>{});if(xf)fadeEl(cur,1,1.2);
+  let cur=mk();cur.play().catch(()=>{});if(fd)fadeEl(cur,1,1.2);
   if(xf)B.timer=setInterval(()=>{const d=cur.duration;if(!d||!isFinite(d)||cur.paused||cur.currentTime<d-BGM_XF-.05)return;
     const old=cur;cur=mk();SND.el=cur;cur.play().catch(()=>{});fadeEl(cur,1,BGM_XF);
-    fadeEl(old,0,BGM_XF,()=>{old.pause();B.els=B.els.filter(x=>x!==old)})},50);
+    fadeEl(old,0,BGM_XF,()=>{old.pause();if(old._gn)try{old._gn.disconnect()}catch(e){}B.els=B.els.filter(x=>x!==old)})},50);
   SND.bg=B;SND.el=cur;return true;
 }
 /* ファイルBGMが止まったまま（タップの外で切り替わり、iPhone などが play() を拒否した）なら、もう一度鳴らす */
-function resumeBgm(){const B=SND.bg,a=SND.el;if(!SND.on||!B||!a||!a.paused||B.els.length>1)return;const F=BGM_FILES[B.name];if(!F)return;
-  a.play().then(()=>{if(bgmVolOK()&&(a._g??1)<1)fadeEl(a,1,.6)}).catch(()=>{})}
+function resumeBgm(){const B=SND.bg,a=SND.el;if(B&&B.wa&&SND.on)actx();if(!SND.on||!B||!a||!a.paused||B.els.length>1)return;const F=BGM_FILES[B.name];if(!F)return;
+  if(a._gn){a._g=0;bgmApply(a)}a.play().then(()=>{if((bgmVolOK()||a._gn)&&(a._g??1)<1)fadeEl(a,1,.6)}).catch(()=>{})}
 function bgm(name){if(SND.track===name){resumeBgm();return}SND.track=name;clearInterval(SND.timer);SND.timer=null;if(fileBgm(name))return;const c=actx();if(!c||!name)return;SND.step=0;SND.next=c.currentTime+.1;
   SND.timer=setInterval(()=>{const c2=SND.ctx;if(!c2||!SND.on)return;const Tr=TRACKS[SND.track];if(!Tr)return;const dur=60/Tr.bpm/2;
     while(SND.next<c2.currentTime+.25){const st=SND.step%32,bar=Math.floor(st/8),ch=CH[Tr.prog[bar]];
@@ -3674,7 +3683,7 @@ function stageBgm(){if(!s)return'title';if(s.dead)return'end';const st=stage(),a
 function volHTML(){return`<div class="sec volsec"><h4>音量</h4>${[['bgm','BGM'],['se','効果音（SE）']].map(([k,n])=>`<label class="volrow"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${Math.round(VOL[k]*100)}" data-vol="${k}" aria-label="${n}の音量"><b>${Math.round(VOL[k]*100)}%</b></label>`).join('')}<p class="note" style="margin:0">この端末に保存されます（セーブデータとは別）。タイトル画面とステータス画面のどちらから変えても同じ設定です。${SND.on?'':'<br>いまはサウンドがオフです（♪ボタンでオン）。'}</p></div>`}
 function bindVol(root){root.querySelectorAll('[data-vol]').forEach(r=>{const k=r.dataset.vol,lb=r.nextElementSibling;r.oninput=()=>{setVol(k,r.value/100);lb.textContent=r.value+'%'};if(k==='se')r.onchange=()=>se('ok')})}
 function toggleSound(){SND.on=!SND.on;try{localStorage.setItem('jq-sound',SND.on?'on':'off')}catch(e){}if(!SND.on){clearInterval(SND.timer);SND.timer=null;SND.track=null;stopFileBgm();if(SND.ctx)SND.ctx.suspend()}else{actx();bgm(stageBgm())}renderAll()}
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();bgm(stageBgm())}else resumeBgm();if(b&&!b.closest('#sndbtn')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();if(SND.bg&&!SND.bg.wa&&BGM_FILES[SND.bg.name]&&bgmWA(BGM_FILES[SND.bg.name].src))SND.track=null;bgm(stageBgm())}else resumeBgm();if(b&&!b.closest('#sndbtn')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
 
 /* =================================================================
    effects
