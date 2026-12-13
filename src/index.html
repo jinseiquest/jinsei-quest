@@ -737,11 +737,15 @@ function learnGold(id,txt){if(s.skills[id])return[['nar','',txt]];s.skills[id]=1
 /* 恋人になった瞬間の特別演出：カットイン・効果音・やる気アップ・経験点 */
 function coupleLines(id){const nm=MOBS[id]?MOBS[id].name:PEOPLE[id].name;
   return[{fn:()=>{cutin('恋人ができた！',`${nm}と付き合うことになった`,'love');se('love');s.pts.c+=20;s.pts.s+=10;s.happy+=30}},{fx:{t:'♥ 恋人ができた！'}},['sys','',`${nm}が恋人になった！　やる気アップ・経験点 心+20 感+10・しあわせ +30`]]}
-function hinataLoveOK(){const c=s.cs.hinata;return!!(c&&c.met&&!c.gone&&!c.dead&&marOf('hinata').st!=='married'&&c.step>=3&&!(s.partner&&s.partner.id==='hinata')&&!(s.lovers||[]).some(l=>l.id==='hinata')&&s.age>=16&&s.age<=(s.partner&&s.partner.st===2?45:34)&&!(s.exPartners||[]).includes('hinata'))}
-function affOK(id,a0,a1,anyGone){const c=s.cs[id];return!!(c&&c.met&&!c.dead&&(anyGone||!c.gone)&&s.partner&&s.partner.st===2&&s.partner.id!==id&&s.age>=a0&&s.age<=a1&&!(s.lovers||[]).some(l=>l.id===id)&&!s.flags.custodyLost&&!(s.flags.scandalUntil>s.age))}
+function hinataLoveOK(){const c=s.cs.hinata;return!!(c&&c.met&&!c.gone&&!c.dead&&c.declined==null&&marOf('hinata').st!=='married'&&c.step>=3&&!(s.partner&&s.partner.id==='hinata')&&!(s.lovers||[]).some(l=>l.id==='hinata')&&s.age>=16&&s.age<=(s.partner&&s.partner.st===2?45:34)&&!(s.exPartners||[]).includes('hinata'))}
+function affOK(id,a0,a1,anyGone){const c=s.cs[id];return!!(c&&c.met&&!c.dead&&c.declined==null&&(anyGone||!c.gone)&&s.partner&&s.partner.st===2&&s.partner.id!==id&&s.age>=a0&&s.age<=a1&&!(s.lovers||[]).some(l=>l.id===id)&&!s.flags.custodyLost&&!(s.flags.scandalUntil>s.age))}
 function affChoices(id,yesL,noL){return[
   {label:'……気持ちに応える',sub:'まさかの不倫・バレたら家庭も信用も失う',run(c){startAffair(id);c.h+=4;yaruki(2);stress(5);if(s.cs[id])s.cs[id].gone=false;return yesL}},
-  {label:'家族を裏切れない',sub:'家族の絆↑',run(c){s.bond=clamp(s.bond+(8),0,100);c.h+=1;return noL}}]}
+  {label:'家族を裏切れない',sub:'家族の絆↑',run(c){s.bond=clamp(s.bond+(8),0,100);c.h+=1;declineLove(id);return noL}}]}
+/* 告白を断った相手は「友達ルート」：s.cs[id].declined に断った年齢を記録。
+   以後、その相手の浮気・告白系イベント（aff_・告白・再婚の告白）は起きず、恋愛色の強い仲間イベントは友達版（FRIEND_CEV）になる */
+function declineLove(id){const c=s.cs[id];if(c)c.declined=s.age}
+const declined=id=>!!(s&&s.cs&&s.cs[id]&&s.cs[id].declined!=null);
 /* 今の本命と別れる（結婚していれば離婚：財産の4割・親権を失い、絆は0） */
 /* 結婚相手になりうる仲間の「結婚の状況」。独身→結婚→離婚・死別→再婚…が、年を重ねるうちに少しずつ変わる */
 /* 図鑑の「結婚相手」（仲間から4人・婚活で出会う4人）と、図鑑で使う絵 */
@@ -1335,11 +1339,11 @@ const SL_LINES={
  chihiro:()=>[{bg:'city_night'},['nar','','同窓会の帰り道、千尋と並んで歩いた。'],['chihiro','normal','{n}くん、いまはひとりなんだってね'],['chihiro','embarrassed','……わたしもなの。だから、ってわけじゃないけど……もう少し、一緒にいたいな']],
  aoi:()=>[{bg:'cafe'},['aoi','thinking','{n}、最近ちゃんとごはん食べてる？'],['aoi','embarrassed','……よかったら、これからはわたしが一緒に食べてあげてもいいよ。毎日でも']],
  nanase:()=>[{bg:'cafe'},['nanase','normal','{n}くん、ひとりの暮らしには慣れた？'],['nanase','embarrassed','わたしね……人生の後半の計画を、あなたと一緒に立ててみたいの']]};
-const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!c||!c.met||c.gone||c.dead||c.ev<60)return false;if(marOf(id).st==='married')return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
+const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!c||!c.met||c.gone||c.dead||c.ev<60||c.declined!=null)return false;if(marOf(id).st==='married')return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
   if(s.age-(s.flags['sl_'+id]??-99)<6)return false;if(id==='hinata')return!!s.flags.ev_hinata_love||s.age>34;if(LOVE[id])return c.step>=3;return true});
 /* 仲間画面の目安：次のイベントまであと評価いくつか。結婚相手になりうる人は告白・再婚のチャンスも示す */
-function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=Math.round(c.ev),cand=!!(LOVE[id]||SL_LINES[id]||id==='hinata');if(!cand&&PEOPLE[id].ages&&s.age>PEOPLE[id].ages[1])return'';
-  if(c.step<3){const t=[30,60,90][c.step],what=LOVE[id]&&c.step===2?'告白のチャンス':'次のイベント';
+function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=Math.round(c.ev),cand=c.declined==null&&!!(LOVE[id]||SL_LINES[id]||id==='hinata');if(!cand&&PEOPLE[id].ages&&s.age>PEOPLE[id].ages[1])return'';
+  if(c.step<3){const t=[30,60,90][c.step],what=LOVE[id]&&c.step===2&&c.declined==null?'告白のチャンス':'次のイベント';
     if(c.loveWait&&s.age<c.loveWait)return`${c.loveWait}歳になると${what}`;return ev>=t?`次に会うと${what}が起きる`:`${what}まで あと評価${t-ev}（${ev}/${t}）`}
   if(!cand)return'イベントはすべて見た';
   if(MAR_IDS.includes(id)&&marOf(id).st==='married'&&!s.partner&&s.flags.wasMarried)return'いまは既婚のため、再婚の相手にはならない';
@@ -1479,6 +1483,12 @@ const CEV={
   {lines:[['gen','n','手ぇ出してみな。この枝を、こう……な'],['me','o','難しいですね'],['gen','confident','急がんことだ。木も人もな']],run(c){kotsu('healthy',2);c.h+=1}},
   {lines:[['nar','','源さんとの朝の散歩が日課になった。'],['gen','excited','歩くとな、腹が減る。腹が減ると飯がうまい。それで十分よ']],run(c){s.health+=6}},
   {lines:[['gen','happy','あんたと話す時間がな、近頃いちばんの楽しみなんだ'],['me','h','俺もですよ、源さん'],['gen','embarrassed','……ふん。茶が冷めちまう、飲め飲め']],run(c){c.h+=2.5;hl('源さんと茶飲み友達に')}}]};
+/* 告白を断った相手の、恋愛色の強い仲間イベントの友達版（場面の番号＝CEVの番号。ないものは元の場面のまま） */
+const FRIEND_CEV={
+ aoi:{1:{lines:[['nar','','趣味仲間みんなで、少し遠くの街のスケッチ会に出かけた。'],['aoi','excited','見て見て、この路地！ 絵になるよね〜'],['me','h','ほんとだ。葵が好きそうな色だな'],['aoi','h','でしょ？ やっぱり{n}とは、好きなものが合うんだよね。いい友達だよ、ほんと']],run(c){c.h+=2;yaruki(1)}},
+      2:{lines:[['nar','','葵の絵が、街の小さなギャラリーに飾られることになった。'],['aoi','embarrassed','来てくれたんだ！ ……へへ、友達に見てもらうのが、いちばん緊張する'],['me','h','いい絵だよ。葵らしい'],['aoi','h','ありがと。{n}はずっと応援してくれる、大事な友達だよ。楽しんだもん勝ち、これからもね！']],run(c){c.h+=2;yaruki(1);hl('葵と、いい友達に')}}},
+ chihiro:{1:{lines:[['nar','','久しぶりに、高校の仲間で集まった。'],['chihiro','happy','{n}くん、来てたんだ。みんな変わらないね'],['me','h','千尋も。あのころの話、なつかしいな'],['chihiro','normal','ふふ。こうやって昔の友達として会えるの、うれしいよ']],run(c){c.h+=1.5;yaruki(1)}},
+      2:{lines:[['chihiro','happy','{n}くん、聞いて。最近ね、新しいことを始めたの'],['nar','','千尋は、いま打ち込んでいることを楽しそうに話してくれた。'],['me','h','いいじゃん。いつでも話、聞くよ'],['chihiro','h','……ありがとう。何でも話せる友達がいるって、心強いね']],run(c){c.h+=2;yaruki(1);hl('千尋と、いい友達に')}}}};
 const LOVE={
  chihiro:{pre:[{clear:1},{bg:'town'},['nar','','夕暮れの帰り道。二人の影が長く伸びていた。'],['chihiro','worried','……ねえ、{n}くん。なにか言いたそうな顔してる']],
    yes:[['chihiro','surprised','……{e:embarrassed}うん。わたしも、ずっとそう思ってた'],['me','h','ほんとに！？'],['chihiro','h','ふふ、これからよろしくね']],
@@ -1694,9 +1704,9 @@ const EVENTS=[
    choices:()=>s.partner?[
     {label:s.partner.st===2?'離婚して、ひなたと生きる':'おれも、ひなたが好きだ',sub:s.partner.st===2?`${s.partner.name}と離婚することになる（財産の4割・親権を失う）`:`${s.partner.name}とは別れることになる`,run(c){const P=s.partner;leavePartner(c);s.partner={id:'hinata',name:'ひなた',st:1,since:s.age};c.h+=3;yaruki(2);hl('幼なじみのひなたと付き合い始めた');return[['me','determined',`……${P.name}とは、ちゃんと${P.st===2?'離婚する':'別れる'}。おれが好きなのは、ひなただ`],['hinata','excited','……ほんと！？ やったー！'],...coupleLines('hinata')]}},
     {label:`こっそり付き合う（${s.partner.st===2?'不倫':heartCount()>=2?`${heartCount()+1}股`:'二股'}）`,sub:'バレたら、すべてを失うかもしれない',run(c){if(rnd()<.5+s.stats.social/250-(heartCount()-1)*.05){startAffair('hinata');c.h+=2;stress(4);return[['hinata','worried',`${s.partner.name}のこと……知ってるよ。それでも、いい`],['me','worried','（これで、本当によかったのかな……）'],['sys','','こっそり付き合うことになった（二股）。毎年、バレる危険がある']]}s.cs.hinata.ev=Math.max(0,s.cs.hinata.ev-40);c.h-=3;return[['hinata','angry','……は？ 二股ってこと？ 見損なったよ'],['sys','','ひなたとの関係がぎくしゃくしてしまった（好感度 -40）']]}},
-    {label:s.partner.st===2?'家族を大切にしたい':'今の恋人を大切にしたい',sub:'ひなたとは親友のまま',run(c){c.h-=.5;return[['hinata','sad','……そっか。うん、知ってた'],['hinata','determined','じゃあ一生の親友、継続ね！ ……幸せにしてあげなよ'],['me','h','ああ。ありがとな、ひなた']]}}]:[
+    {label:s.partner.st===2?'家族を大切にしたい':'今の恋人を大切にしたい',sub:'ひなたとは親友のまま',run(c){c.h-=.5;declineLove('hinata');return[['hinata','sad','……そっか。うん、知ってた'],['hinata','determined','じゃあ一生の親友、継続ね！ ……幸せにしてあげなよ'],['me','h','ああ。ありがとな、ひなた']]}}]:[
     {label:'おれも、ひなたが好きだ',sub:'幼なじみと恋人に',run(c){s.partner={id:'hinata',name:'ひなた',st:1,since:s.age};c.h+=4;yaruki(2);hl('幼なじみのひなたと付き合い始めた');return[['hinata','excited','……ほんと！？ やったー！'],['hinata','embarrassed','へへ……これからも、よろしくね'],...coupleLines('hinata')]}},
-     {label:'これからも親友でいたい',sub:'今の関係を大切にする',run(c){c.h-=.5;return[['hinata','sad','……そっか'],['hinata','determined','よし！ じゃあ一生の親友、継続ね！ 約束だよ'],['me','h','ああ。ありがとな、ひなた']]}}]},
+     {label:'これからも親友でいたい',sub:'今の関係を大切にする',run(c){c.h-=.5;declineLove('hinata');return[['hinata','sad','……そっか'],['hinata','determined','よし！ じゃあ一生の親友、継続ね！ 約束だよ'],['me','h','ああ。ありがとな、ひなた']]}}]},
  {id:'aff_chihiro',once:1,w:()=>affOK('chihiro',30,52,true)?.3:0,cond:()=>affOK('chihiro',30,52,true),lines:()=>[{bg:'city_night'},['nar','','高校の同窓会。二次会のあと、帰り道がたまたま同じになった。'],['chihiro','normal','{n}くん、ほんとに変わらないね'],['me','h','千尋こそ。……なつかしいな'],
    ['nar','','駅の手前で、千尋が足を止めた。'],['chihiro','embarrassed','……ねえ。わたし、ずっと後悔してたの。あのころ、ちゃんと気持ちを伝えればよかったって'],['me','surprised','え……！？'],['chihiro','worried','今さらだよね。結婚してるのも、知ってる。……でも、もう少しだけ一緒にいたい']],
    choices:()=>affChoices('chihiro',[['chihiro','embarrassed','……ありがとう。このことは、二人だけの秘密ね']],[['chihiro','relieved','……そう言うと思った。{n}くんらしいね'],['nar','','千尋は小さく手を振って、改札の向こうに消えていった。']])},
@@ -2323,7 +2333,7 @@ function eventLines(e){
 }
 function charEventLines(id){
   const st=s.cs[id];if(st.step>=3||st.ev<[30,60,90][st.step]||(st.loveWait&&s.age<st.loveWait))return null;
-  const E0=CEV[id][st.step],E=(s.age>=18&&E0.adult)||E0;st.step++;dexAdd('events','c_'+id+'_'+st.step,`${PEOPLE[id].name}イベント${st.step}`);
+  const E0=CEV[id][st.step],FR=st.declined!=null&&FRIEND_CEV[id]&&FRIEND_CEV[id][st.step],E=FR||(s.age>=18&&E0.adult)||E0;st.step++;dexAdd('events','c_'+id+'_'+st.step,`${PEOPLE[id].name}イベント${st.step}`);
   const L=[{banner:`${PEOPLE[id].name}イベント`,who:id}];
   if(E.love)return L.concat(loveLines(id));
   L.push(...(typeof E.lines==='function'?E.lines():E.lines));
@@ -2340,7 +2350,7 @@ function loveLines(id){
     return D.pre.concat([{choice:[
     {label:mar?'離婚して、好きだと伝える':'好きだ、と伝える',sub:mar?`${s.partner.name}と離婚することになる（財産の4割・親権を失う）`:`${s.partner.name}とは別れることになる`,run(c){return tryLove(c,true)}},
     {label:`こっそり付き合う（${kind}）`,sub:n>=2?'相手が増えるほどバレやすい。修羅場の危険も':'バレたら、すべてを失うかもしれない',run(c){if(rnd()<.45+s.stats.social/200+st.ev/400-(n-1)*.05+(has('charm')?.1:0)+(has('g_charisma')?.15:0)){startAffair(id);s.cs[id].gone=false;c.h+=2;stress(4);return[[id,'embarrassed',mar?'……結婚してるのは知ってる。それでも……会いたいの':`……${s.partner.name}のことは知ってる。それでも……いいよ`],['me','worried','（これで、本当によかったのかな……）'],['sys','',`こっそり付き合うことになった（${kind}）。毎年、バレる危険がある`]]}st.fail=(st.fail||0)+1;st.gone=true;c.h-=3;return[[id,'angry','……最低。そういう人だと思わなかった'],['sys','',`${PEOPLE[id].name}は離れていった……`]]}},
-    {label:mar?'家族を大切にする':'今の恋人を大切にする',run(c){c.h+=.5;if(mar)s.bond=clamp(s.bond+5,0,100);return D.friend}}]},{flush:1}])}
+    {label:mar?'家族を大切にする':'今の恋人を大切にする',run(c){c.h+=.5;declineLove(id);if(mar)s.bond=clamp(s.bond+5,0,100);return D.friend}}]},{flush:1}])}
   return D.pre.concat([{choice:[
     {label:'好きだ、と伝える',sub:'社交と評価が高いほど成功しやすい',run(c){return tryLove(c,false)}},
     {label:'今の関係を大切にする',run(c){c.h+=.5;return D.keep}}]},{flush:1}]);
