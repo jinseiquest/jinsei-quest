@@ -148,6 +148,7 @@ button{font:inherit;color:inherit}
 .lS{color:#E8336F}.lA{color:#F0622A}.lB{color:#E39B00}.lC{color:#9AAE12}.lD{color:#2FA44C}.lE{color:#1F92B8}.lF{color:#5A7CD0}.lG{color:#9A8E84}
 .banner{position:absolute;top:10px;left:0;display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--coral2),var(--coral) 60%,#FFA36B);color:#fff;font-family:var(--disp);font-size:14px;padding:5px 18px 5px 12px;border-radius:0 999px 999px 0;border:3px solid #fff;border-left:0;box-shadow:0 4px 0 #0004;max-width:92%}
 .banner small{font-size:10px;background:#0003;padding:1px 6px;border-radius:6px}
+.joyn{position:absolute;left:10px;bottom:36px;max-width:calc(100% - 20px);background:#FFFDF4e8;color:#5A4632;border:1px dashed #C9A97A;border-radius:10px;padding:3px 9px;font-size:11px;font-weight:700;line-height:1.35;pointer-events:none}.joyn b{color:#3FA37A;font-weight:900;margin-right:4px}
 .tag{position:absolute;left:10px;bottom:10px;background:#0007;color:#fff;font-size:11px;font-weight:700;padding:2px 10px;border-radius:999px}
 /* ---- panel ---- */
 .panel{grid-row:3;min-width:0;background:linear-gradient(var(--hud),#133337);padding:12px 12px calc(10px + env(safe-area-inset-bottom,0px));min-height:262px;position:relative;border-top:3px solid var(--frame2);display:grid;gap:10px;align-content:start}
@@ -1906,6 +1907,16 @@ function memScenes(){const S=[],sp=s.flags.lateSp,spk=(e,t)=>sp.id?[sp.id,e,t]:[
 EVENTS.push({id:'reminisce',w:()=>s.age>=85?2.4:s.age>=80?1.6:s.age>=72?.4:0,cond:()=>s.age>=72&&memScenes().length>0,
  lines:()=>{const S=memScenes(),R=s.memRecent||[],F=S.filter(x=>!R.includes(x[0])),x=pick(F.length?F:S);s.memRecent=[...R.filter(k=>k!==x[0]),x[0]].slice(-4);return x[1]()},
  banner:'思い出',run(c){c.h+=.8;stress(-4)}});
+/* =================================================================
+   老後：「次の楽しみ」。ホームに小さく出す、近いうちのささやかな楽しみ。2〜3ターンで入れかわる。
+   達成・未達成の概念はなく、人生が終わっても何も残さない（目標とは別物）
+================================================================= */
+const JOYS=['庭のチューリップが、もうすぐ咲きそう','読みかけの小説の、続きが気になる','来月は、久しぶりの同窓会','近所のお祭りが、もうすぐ','新しいお茶っ葉を買ってきた。明日の朝が楽しみ','趣味の教室の、小さな発表会がある','図書館に予約した本が、そろそろ届くころ','商店街の福引き、今年は当たるかな','春になったら、少し遠くの公園まで歩いてみよう','次の満月は、晴れるといいな','新米の季節。炊きたてが楽しみ','朝顔のつるが、ぐんぐん伸びている','好きな歌手が、ラジオに出るらしい','梅を漬けた。食べごろが待ち遠しい','あたたかくなったら、靴を新しくしよう',
+ ['孫から「今度遊びに行くね」と連絡があった',()=>gAge()>=3],['子どもと、来月ごはんに行く約束をした',()=>s.kids.length&&!s.flags.custodyLost],['ふたりで、近くの温泉に行く計画を立てている',()=>s.partner&&s.partner.st===2],['ひ孫の写真が、そろそろ届くころ',()=>s.flags.hiMago!=null],
+ ['散歩の途中のパン屋、新作が出るらしい',()=>s.yrTags&&s.yrTags.walk],['地域の夏祭りで、受付を手伝うことになった',()=>s.yrTags&&s.yrTags.community]];
+function joyTick(){if(!s||s.dead||stage()!=='elder'){s&&(s.joy=null);return}const J=s.joy;if(J&&--J.n>0)return;
+  const P=JOYS.map(x=>Array.isArray(x)?(x[1]()?x[0]:null):x).filter(t=>t&&!(J&&J.t===t));s.joy={t:pick(P),n:2+(rnd()<.5?1:0)}}
+function joyNote(){if(!s||s.dead||stage()!=='elder')return'';if(!s.joy)joyTick();return s.joy?`<div class="joyn" aria-label="次の楽しみ"><b>🌱 次の楽しみ</b>${esc(s.joy.t)}</div>`:''}
 function rollEvent(){
   {const tr=stressTrap();if(tr)return tr}
   {const mf=midFollowEv();if(mf)return mf}
@@ -2830,7 +2841,7 @@ function endTurn(){
     const mkRow=x=>`株${pct(x.r.stock)} 投信${pct(x.r.fund)} 債券${pct(x.r.bond)}${x.hd?` 高配当${pct(x.r.hdiv)}`:''}${x.prop!=null?` 不動産${pct(x.prop)}`:''}`;
     c.logs.push(M.length>1?`運用成績（${M.length}年間）${M.map((x,i)=>`${i+1}年目 ${mkRow(x)}`).join('／')}　合計 ${g>=0?'+':''}${fmtMoney(Math.round(g))}`:`運用成績 ${mkRow(M[0])}（${g>=0?'+':''}${fmtMoney(Math.round(g))}）`)}
   if(c.autoInv)c.logs.push(`自動投資：余った現金 ${fmtMoney(Math.round(c.autoInv))} を今の配分で運用に回した`);
-  const yearMsgs=c.logs.slice(c._fl||0);s.autoRepLast=c.autoRep||null;
+  const yearMsgs=c.logs.slice(c._fl||0);s.autoRepLast=c.autoRep||null;joyTick();
   ctx=null;
   floatPt(H);
   if(s.age>=6&&deathCheck())return endGame();
@@ -3915,7 +3926,7 @@ function renderScene(){
     return;
   }
   sc.dataset.mode='home';sc.dataset.bg='';
-  preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}
+  preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${joyNote()}
    <div class="statov"><h3>${esc(s.name)}<small>${s.job&&!s.retired&&s.edu!=='univ_in'?esc(s.job.name):STAGE_NAME[stage()]}</small></h3>
    ${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="sr"><span>${STAT[k]}</span><span class="ltr l${L}">${L}</span><em>${Math.round(v)}</em></div>`}).join('')}
    <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>
