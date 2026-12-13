@@ -130,6 +130,8 @@ button{font:inherit;color:inherit}
 .pl.dim{filter:brightness(.55) saturate(.6)}
 .pl.talking{animation:hop .35s ease-out}
 @keyframes hop{30%{transform:translateY(-4%)}}
+.qhud{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:6px 4px;color:#fff}.qhud b{display:block;font-family:var(--disp);font-weight:400;font-size:15px;color:#FFD34E}.qhud span{font-size:13px;font-weight:900}.qhr{text-align:right}.qhr small{display:block;font-size:11px;opacity:.85}.qhr em{font-style:normal;font-weight:900;font-size:13px;background:#0005;border-radius:99px;padding:2px 10px}
+.mini.qgo{background:#6B4FA8;box-shadow:0 3px 0 #4A3478}
 .goalb{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;max-width:calc(100% - 172px);background:#FFF8EAf0;border:3px solid #fff;border-radius:999px;padding:4px 10px;box-shadow:0 3px 0 #0003;font:inherit;font-size:12px;font-weight:900;color:var(--ink);cursor:pointer;z-index:2}
 .goalb span{white-space:nowrap}.goalb i{display:block;width:54px;height:8px;border-radius:99px;background:#E8DCC4;overflow:hidden;flex:none}.goalb i u{display:block;height:100%;background:linear-gradient(90deg,#F2A93B,#E8664F)}.goalb b{font-size:12px;color:var(--coral2);white-space:nowrap}.goalb b.fr{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
 .goalb.set{background:#FFD34E;animation:gpulse 1.6s ease-in-out infinite}@keyframes gpulse{50%{transform:scale(1.05)}}
@@ -2020,6 +2022,199 @@ EVENTS.push(
    return[{bg:pastBg('lecture')},['nar','','ふらりと入ったカルチャー教室。教えていたのは、穏やかな目をしたお年寄りだった。'],['sys','',`先生：${r.name}さん（もと${pastJob(r)}）`],...pastSame(r),
     ['past','h','おや、新しい生徒さんだね。……ふむ。きみの顔、どこかで見たことがある気がするよ'],
     ['past','normal','長く生きてきて、身につけたことがいくつかある。よかったら、ひとつ持っていきなさい'],pastKotsuChoice(r,'師匠')]},run(){}});
+/* =================================================================
+   人生クエスト：人生アルバムの記録（育てたキャラ）で挑む、5場面の短い物語。
+   元の人生には影響しない番外編。判定は記録に残った能力・職業・特殊能力・生き方ラベルで行う。
+   選択肢は「人の力（p）」「知恵（w）」「行動力（f）」の3つの道に分かれ、いちばん多く成功した道で結末が変わる
+   報酬はクエスト専用の称号とエピソード（図鑑）だけ。キャラは強くならない
+================================================================= */
+/* 選択肢：[道, ラベル, 能力, 必要値, {j:職業id, k:特殊能力id, l:生き方ラベル名}, 成功の文, 失敗の文] */
+const QUESTS=[
+ {id:'shotengai',name:'商店街の灯り',bg:'town',npc:'gen',title:'商店街の恩人',desc:'シャッターが目立つ、むかし通った商店街を立て直す',
+  intro:[['nar','','ふと立ち寄った、むかし通った商店街。シャッターを下ろした店が目立つ。'],['gen','normal','おや、懐かしい顔だね。……見ての通りさ。来月には、また2軒閉まる'],['me','thinking','（……なんとか、できないかな）']],
+  turns:[
+   ['商店街の人たちは、すっかりあきらめ顔だ。まずは何から始める？',[
+    ['p','お店を一軒ずつ回って、話を聞く','social',75,{j:['sales','civil','teacher'],k:['listen','mood'],l:['人望の人']},'「話を聞いてもらえただけで、うれしかったよ」。店主たちの顔が、少しやわらいだ。','「今さら何をしても無駄だよ」……話を聞いてもらえない店も多かった。'],
+    ['w','人の流れを調べて、原因を探る','mind',75,{j:['engineer','researcher','trader','office'],k:['plan','focus'],l:['学びの人']},'駅からの人の流れが、商店街を素通りしていることがわかった。','データを集めてみたが、決め手になる原因は見つからなかった。'],
+    ['f','まず自分が、毎日ここで買い物をする','body',70,{j:['factory','cook','athlete'],k:['early','strong'],l:['体ひとつで']},'毎朝やってくる{n}に、店主たちが声をかけてくれるようになった。','毎日通うつもりが、疲れて続かなかった……']]],
+   ['空き店舗をひとつ、借りられることになった。何に使う？',[
+    ['p','誰でも集まれる「たまり場」にする','social',80,{j:['care','teacher'],k:['listen','charm'],l:['家族思い','人望の人']},'たまり場には、お年寄りと子どもたちが集まるようになった。','場所は作ったが、なかなか人が来なかった。'],
+    ['w','ここでしか買えない名物を開発する','sense',80,{j:['cook','designer','artist'],k:['craft','genius'],l:['職人肌','芸の人']},'試作した名物を食べた源さんが、目を丸くした。「こりゃ、いける」','試作品の評判は、いまひとつだった。'],
+    ['f','週末だけのお店を、自分で開いてみる','body',78,{j:['founder','serial','sales'],k:['clutch','strong'],l:['自由人']},'にぎやかな週末の店に、つられて足を止める人が増えた。','慣れない店番に追われて、へとへとになってしまった。']]],
+   ['商店街の会長が「よそ者が余計なことをするな」と反対している。',[
+    ['p','会長の昔話に、じっくり付き合う','social',85,{j:['care','teacher','politician'],k:['listen','positive'],l:['人望の人','おしどり夫婦']},'会長は最後に、ぽつりと言った。「……この通りを、もう一度にぎやかにしたかったんだ」','会長は、最後まで首を縦に振らなかった。'],
+    ['w','このままだとどうなるかを、数字で示す','mind',85,{j:['lawyer','trader','pro_investor','office'],k:['investor','plan'],l:['堅実家']},'数字を見た会長は、しばらく黙りこみ、「……やってみろ」と言った。','「数字で商店街がわかるか」と、かえって怒らせてしまった。'],
+    ['f','会長の店の手伝いを、黙って続ける','body',80,{j:['factory','care','cook'],k:['strong','early'],l:['職人肌']},'ひと月後、会長は無言で、{n}にエプロンを渡した。','手伝いを申し出たが、追い返されてしまった。']]],
+   ['若い人が来ない。どうやって知ってもらう？',[
+    ['p','地元の学校や子ども会を巻きこむ','social',85,{j:['teacher','civil','care'],k:['mood','charm'],l:['子だくさん','家族思い']},'子どもたちが描いた商店街の地図が、駅に貼り出された。','学校との話し合いは、うまくまとまらなかった。'],
+    ['w','商店街の物語を、絵と文章で発信する','sense',85,{j:['designer','artist','musician','star_artist'],k:['sensitive','genius'],l:['芸の人']},'店主たちの人生を描いた発信が、思いがけず大きな話題になった。','発信してみたが、ほとんど見てもらえなかった。'],
+    ['f','夜市を企画して、自分で走り回る','body',85,{j:['founder','athlete','sales'],k:['clutch','strong'],l:['波乱万丈','自由人']},'夜市の準備は、商店街じゅうを巻きこんで進みはじめた。','走り回りすぎて、体をこわしかけた……']]],
+   ['夜市の当日。夕方から、雨が降りだしそうな空模様だ。',[
+    ['p','店主たち全員に声をかけて、いっしょに乗り切る','social',90,{j:['sales','politician','teacher'],k:['mood','g_charisma'],l:['人望の人']},'「よし、やるぞ！」——店主たちの声が、ひとつになった。','声をかけたが、雨を心配して店じまいする人も出た。'],
+    ['w','雨でも楽しめるよう、配置を考え直す','mind',90,{j:['engineer','office','civil'],k:['plan','focus'],l:['学びの人','堅実家']},'アーケードの下に移した屋台は、雨の夜をかえって特別なものにした。','配置の変更が間に合わず、現場は混乱してしまった。'],
+    ['f','テントを担いで、雨の前に全部張り終える','body',90,{j:['factory','athlete','cook'],k:['strong','iron'],l:['体ひとつで']},'最後のテントを張り終えた瞬間、雨が降りだした。間に合った。','テントは張りきれず、半分の屋台がずぶぬれになった。']]]],
+  ends:{p:['みんなの商店街','あの日から、商店街には「たまり場」ができた。シャッターは少しずつ開き、店主たちは今日も、誰かの話を聞いている。'],
+   w:['新しい名物','{n}の考えた名物は評判になり、遠くから買いに来る人も出てきた。商店街の地図に、新しい星印が増えた。'],
+   f:['灯りのともる夜','夜市は、毎年の恒例になった。灯りのともる商店街を、子どもたちが走り回っている。'],
+   x:['それでも灯りは','商店街を立て直すことはできなかった。それでも最後の夜、源さんは「ありがとう」と言った。灯りは、誰かの胸の中に残った。']}},
+ {id:'shelter',name:'嵐の夜の避難所',bg:'gym',npc:'kiryu',title:'嵐の夜の灯台',desc:'台風の夜、小学校の体育館につくられた避難所を切り盛りする',
+  intro:[['nar','','記録的な台風の夜。近くの小学校の体育館が、避難所になった。'],['kiryu','worried','おう、{n}か。役所の人手が足りなくてな……手を貸してくれないか'],['me','determined','（朝まで、みんなを守らないと）']],
+  turns:[
+   ['人が次々と集まってくる。まず何をする？',[
+    ['p','不安そうなお年寄りに、声をかけて回る','social',75,{j:['care','doctor','teacher'],k:['listen','positive'],l:['人望の人','家族思い']},'声をかけられたお年寄りたちが、ほっとした顔で座りこんだ。','声をかけて回ったが、不安はなかなか消えなかった。'],
+    ['w','受付と名簿を作り、場所割りを決める','mind',75,{j:['civil','office','lawyer'],k:['plan','focus'],l:['堅実家']},'名簿と場所割りのおかげで、避難所に秩序が生まれた。','受付はすぐに人であふれ、名簿づくりは追いつかなかった。'],
+    ['f','毛布と水を、倉庫から運び出す','body',75,{j:['factory','athlete','care'],k:['strong','early'],l:['体ひとつで']},'あっという間に、全員に毛布と水が行きわたった。','重い荷物に手間どり、配り終えるのが遅れてしまった。']]],
+   ['停電した。真っ暗な体育館で、赤ちゃんが泣きだした。',[
+    ['p','子どもたちを集めて、歌と遊びで気をまぎらわす','sense',80,{j:['musician','teacher','star_artist'],k:['mood','sensitive'],l:['子だくさん','家族思い']},'暗闇の中に、小さな歌声が広がった。泣き声は、いつのまにか笑い声に変わっていた。','歌いはじめたが、泣き声のほうが大きかった。'],
+    ['w','懐中電灯とラジオを集めて、明かりと情報を確保する','mind',80,{j:['engineer','researcher','astronaut'],k:['focus','plan'],l:['学びの人']},'ラジオから流れる情報に、みんなが少し落ち着きを取り戻した。','電池が足りず、明かりは半分しか確保できなかった。'],
+    ['f','発電機を動かしに、雨の中を走る','body',82,{j:['factory','athlete','astronaut'],k:['strong','iron'],l:['波乱万丈','体ひとつで']},'発電機がうなりをあげ、体育館に明かりが戻った。歓声があがった。','発電機は、どうしても動かなかった。']]],
+   ['体調を崩した人が出た。道路が冠水して、救急車は来られない。',[
+    ['p','家族を落ち着かせ、そばに付き添う','social',85,{j:['care','doctor'],k:['listen','positive'],l:['家族思い']},'{n}がそばにいるあいだ、家族はずっと手を握っていた。容体は、落ち着いていった。','付き添ったが、家族の不安をしずめることはできなかった。'],
+    ['w','症状を聞き取って、電話で医師の指示をあおぐ','mind',85,{j:['doctor','care','researcher'],k:['focus'],l:['学びの人']},'医師の指示どおりの手当てで、峠を越えることができた。','電話がなかなかつながらず、時間ばかりが過ぎた。'],
+    ['f','近くの病院まで、背負って運べる道を探す','body',88,{j:['athlete','care','factory'],k:['strong','iron','lucky'],l:['体ひとつで']},'水の引いた細い道を見つけ、無事に病院まで送り届けた。','道はどこも水につかっていて、引き返すしかなかった。']]],
+   ['食料が足りなくなってきた。もめごとが起きはじめている。',[
+    ['p','みんなで話し合いの場を作る','social',85,{j:['politician','civil','teacher'],k:['mood','g_charisma'],l:['人望の人']},'話し合いのあと、食べ物を分け合う人の輪ができていた。','話し合いは、かえって言い争いになってしまった。'],
+    ['w','残りの量を計算して、公平な配り方を決める','mind',85,{j:['office','trader','civil'],k:['thrift','plan'],l:['堅実家']},'公平な配り方に、文句を言う人はいなかった。','計算は合っていたが、納得してもらえなかった。'],
+    ['f','近くのお店を回って、食料をかき集めてくる','body',85,{j:['sales','founder','cook'],k:['lucky','clutch'],l:['自由人']},'両手いっぱいの食料を抱えて戻ると、拍手がわいた。','開いているお店は、一軒も見つからなかった。']]],
+   ['夜明け前、いちばん風が強くなった。窓ガラスが、きしみはじめる。',[
+    ['p','みんなを真ん中に集めて、励まし続ける','social',90,{j:['care','teacher','politician'],k:['positive','mood'],l:['家族思い','人望の人']},'肩を寄せあって、みんなで朝を待った。誰も、ひとりではなかった。','励ましの声は、風の音にかき消されてしまった。'],
+    ['w','風の向きを読んで、安全な場所に移動させる','mind',90,{j:['researcher','astronaut','engineer'],k:['focus','plan'],l:['学びの人']},'移動した直後、さっきまでいた場所の窓が割れた。間一髪だった。','判断に迷っているうちに、窓が割れて混乱が起きた。'],
+    ['f','窓に板を打ちつけて、ふさいで回る','body',90,{j:['factory','cook','athlete'],k:['strong','craft'],l:['職人肌','体ひとつで']},'最後の窓をふさいだとき、体育館はしんと静かになった。','板が足りず、全部の窓はふさぎきれなかった。']]]],
+  ends:{p:['朝の光の中で','みんなで迎えた朝。避難所で出会った人たちとは、そのあとも年賀状のやりとりが続いた。'],
+   w:['誰も迷わなかった夜','{n}の作った避難所の段取りは、町の防災マニュアルに載ることになった。'],
+   f:['嵐を越えて','泥だらけの{n}に、子どもたちが「ヒーローだ！」と駆け寄ってきた。'],
+   x:['長い夜','思うようには動けなかった。それでも朝はやってきて、誰かが「いてくれて心強かった」と言ってくれた。']}},
+ {id:'letter',name:'同窓会の手紙',bg:'school',npc:'hinata',title:'約束を覚えていた人',desc:'同窓会に届いた、差出人不明の手紙の謎を追う',
+  intro:[['nar','','同窓会の会場に、差出人不明の手紙が届いていた。「20年前の約束を、覚えていますか」'],['hinata','surprised','ねえ、これ……{n}あてじゃない？'],['me','thinking','（約束……？ 何のことだろう）']],
+  turns:[
+   ['手紙には、校舎の写真が1枚だけ入っていた。',[
+    ['p','同級生たちに、写真に心当たりがないか聞いて回る','social',75,{j:['sales','teacher'],k:['listen','charm'],l:['人望の人','恋多き人']},'「これ、旧校舎の裏じゃない？」——ひとりが思い出してくれた。','みんな首をかしげるばかりだった。'],
+    ['w','写真の影の向きから、撮られた場所を割り出す','mind',78,{j:['researcher','engineer','lawyer'],k:['focus'],l:['学びの人']},'影の向きと屋根の形から、旧校舎の裏だと突き止めた。','手がかりが少なすぎて、場所はしぼりこめなかった。'],
+    ['f','写真の場所を探して、校舎を歩き回る','body',72,{j:['athlete','factory'],k:['strong','early'],l:['体ひとつで']},'歩き回るうちに、写真と同じ景色の前に立っていた。','広い校舎を歩き回ったが、見つからなかった。']]],
+   ['旧校舎の裏で、古い鍵が見つかった。',[
+    ['p','用務員だった人を訪ねて、鍵の話を聞く','social',80,{j:['civil','care'],k:['listen'],l:['人望の人']},'「ああ、それは音楽室のロッカーの鍵だよ」','用務員さんは、もう覚えていなかった。'],
+    ['w','鍵の形から、どこの鍵かを調べる','mind',80,{j:['engineer','lawyer','researcher'],k:['craft','focus'],l:['職人肌']},'古いロッカー用の鍵だとわかった。校舎でロッカーがあるのは、音楽室だけ。','鍵の形は、どれも似たり寄ったりだった。'],
+    ['f','開きそうな扉を、片っぱしから試す','body',78,{j:['factory','athlete'],k:['lucky'],l:['波乱万丈']},'十数か所目、音楽室のロッカーで、鍵がかちりと回った。','どの扉も、鍵は合わなかった。']]],
+   ['ロッカーの中には、色あせたノートが1冊。',[
+    ['p','寄せ書きの名前から、ひとりずつ連絡をとる','social',85,{j:['sales','politician'],k:['charm','mood'],l:['人望の人']},'連絡がつながるたびに、ノートの思い出がひとつずつよみがえった。','連絡先がわかる人は、ほとんどいなかった。'],
+    ['w','暗号のような落書きを読み解く','mind',85,{j:['researcher','lawyer','engineer'],k:['genius','focus'],l:['学びの人']},'落書きは、ある人の名前と、町の地図を表していた。','落書きの意味は、どうしてもわからなかった。'],
+    ['f','ノートに描かれた風景を探しに、町へ出る','sense',82,{j:['artist','designer','musician'],k:['sensitive'],l:['芸の人']},'ノートの絵と同じ、川沿いの土手を見つけた。','町は20年でずいぶん変わっていて、見つからなかった。']]],
+   ['手紙の主は、転校していったクラスメイトだとわかった。でも、今どこにいるのか誰も知らない。',[
+    ['p','同級生のつてを、粘り強くたどる','social',88,{j:['sales','founder'],k:['charm','listen'],l:['恋多き人','人望の人']},'つてのつてのつてで、ようやく連絡先にたどりついた。','つては、途中で途切れてしまった。'],
+    ['w','当時の記録や新聞記事から、行き先を推理する','mind',88,{j:['lawyer','researcher','civil'],k:['focus'],l:['学びの人']},'小さな新聞記事に、その人の名前が載っていた。','記録をいくら調べても、手がかりはなかった。'],
+    ['f','最後に住んでいた町まで、実際に行ってみる','body',85,{j:['athlete','trader'],k:['lucky','strong'],l:['自由人']},'たずね歩いた先で、「その人なら、この先の店にいるよ」と教えてもらえた。','一日歩き回ったが、空振りに終わった。']]],
+   ['ようやく会えた。「約束、覚えててくれたんだ」——約束の中身を、思い出せるだろうか。',[
+    ['p','相手の話に耳をかたむけ、ゆっくり思い出す','social',90,{j:['care','teacher'],k:['listen'],l:['家族思い','ひとり上手']},'話を聞くうちに、あの日の約束が、はっきりと胸によみがえった。','懐かしい話はできたが、約束の中身までは思い出せなかった。'],
+    ['w','ノートと手紙の手がかりを、ひとつにつなぎ合わせる','mind',90,{j:['researcher','lawyer'],k:['genius'],l:['学びの人']},'すべての手がかりがつながった瞬間、約束の言葉が浮かんだ。','手がかりは、最後までつながらなかった。'],
+    ['f','あの日の場所に、いっしょに行ってみる','sense',90,{j:['artist','musician','designer'],k:['sensitive'],l:['芸の人']},'夕焼けの土手に並んで座ったとき、ふたりは同時に笑いだした。','あの日の場所は、もう工事で入れなくなっていた。']]]],
+  ends:{p:['20年ぶりのクラス','その年の同窓会には、転校していったあの人も来た。20年ぶりに、クラス全員がそろった。'],
+   w:['解けた約束','約束は「大人になったら、このノートの続きを書こう」だった。ノートの白いページが、また少しずつ埋まりはじめた。'],
+   f:['あの日の夕焼け','ふたりで見た夕焼けは、20年たっても、あの日と同じ色をしていた。'],
+   x:['届かなかった返事','約束の中身は、とうとう思い出せなかった。それでも手紙は、今も{n}の机の引き出しにある。']}},
+ {id:'contest',name:'小さな発明コンテスト',bg:'meeting',npc:'nanase',title:'町の発明家',desc:'町の「暮らしを変えるアイデアコンテスト」に挑む',
+  intro:[['nar','','町の「暮らしを変えるアイデアコンテスト」に、エントリーすることになった。'],['nanase','happy','賞金は小さいけれど、優勝したアイデアは、町が本気で応援してくれるのよ'],['me','determined','（よし、やってみよう）']],
+  turns:[
+   ['まずは、何を作るかを決めないと。',[
+    ['p','町の人の困りごとを、聞いて集める','social',75,{j:['care','civil','sales'],k:['listen'],l:['人望の人']},'お年寄りの「ゴミ出しがつらい」という声に、ピンときた。','困りごとは山ほど集まったが、しぼりこめなかった。'],
+    ['w','誰も思いつかないアイデアを、とことん考える','sense',78,{j:['designer','artist','researcher'],k:['genius','sensitive'],l:['芸の人']},'夜中、ふいに誰も見たことのないアイデアがひらめいた。','考えれば考えるほど、どこかで見たアイデアばかりだった。'],
+    ['f','暮らしの不便を、片っぱしから試作してみる','body',72,{j:['factory','cook','engineer'],k:['craft'],l:['職人肌']},'十個目の試作品が、思いのほか使える代物になった。','試作品の山ができただけだった。']]],
+   ['ひとりでは手が足りない。',[
+    ['p','得意分野のちがう仲間を集める','social',80,{j:['founder','serial','teacher'],k:['charm','mood'],l:['人望の人']},'集まった仲間は、見事にばらばらで、見事にかみ合っていた。','声をかけたが、集まったのは2人だけだった。'],
+    ['w','作業を分解して、むだのない計画を立てる','mind',80,{j:['engineer','office','trader'],k:['plan'],l:['堅実家']},'計画どおりに進めると、作業は驚くほど早く片づいた。','計画を立てるのに時間がかかりすぎてしまった。'],
+    ['f','睡眠時間をけずって、自分で全部やる','body',82,{j:['founder','athlete'],k:['strong','iron'],l:['仕事人']},'気合いで、締め切りより早く形にした。','無理がたたって、寝こんでしまった。']]],
+   ['試作品が、うまく動かない。',[
+    ['p','仲間と夜通し話し合って、原因を探る','social',85,{j:['teacher','founder'],k:['mood','positive'],l:['人望の人']},'明け方、仲間のひとことで、原因がわかった。','話し合いは堂々めぐりになってしまった。'],
+    ['w','設計図を一から見直す','mind',85,{j:['engineer','researcher','astronaut'],k:['focus','craft'],l:['学びの人']},'設計図の小さなまちがいを見つけた。直すと、ぴたりと動いた。','見直したが、どこが悪いのかわからなかった。'],
+    ['f','何十回も、試しては直すをくり返す','body',85,{j:['factory','cook','athlete'],k:['craft','strong'],l:['職人肌']},'五十回目で、ついに思いどおりに動いた。','直すたびに、別のところが壊れた。']]],
+   ['本番前日、ライバルのチームが似たアイデアを出していることがわかった。',[
+    ['p','ライバルに会いに行き、いっしょにやらないかと持ちかける','social',88,{j:['founder','politician','trader'],k:['charm','g_charisma'],l:['人望の人']},'ライバルは驚いたあと、笑って手を差し出した。','「冗談じゃない」と、はねつけられてしまった。'],
+    ['w','自分たちだけの強みを、一晩で磨きなおす','mind',88,{j:['designer','lawyer','trader'],k:['genius','plan'],l:['学びの人']},'一晩で、ライバルにはない強みがくっきりと見えた。','磨きなおすうちに、かえって迷ってしまった。'],
+    ['f','町に出て、使ってもらった人の声を集める','body',85,{j:['sales','care'],k:['early'],l:['自由人']},'「これがあると助かる」。集めた声は、何よりの武器になった。','声をかけても、なかなか試してもらえなかった。']]],
+   ['本番のプレゼン。審査員の前に立つ。',[
+    ['p','使ってくれる人の顔を思い浮かべて、気持ちを伝える','social',90,{j:['sales','teacher','politician'],k:['clutch','charm'],l:['家族思い']},'話し終えると、会場から大きな拍手が起きた。','緊張で、伝えたいことの半分も言えなかった。'],
+    ['w','数字と根拠で、町の未来を語る','mind',90,{j:['trader','lawyer','pro_investor'],k:['investor','clutch'],l:['堅実家','大富豪']},'審査員たちが、何度もうなずきながらメモをとっていた。','数字ばかりの説明に、審査員はあくびをかみ殺していた。'],
+    ['f','会場で、実際に動かしてみせる','sense',90,{j:['engineer','designer','factory'],k:['clutch','craft'],l:['職人肌']},'実演が終わった瞬間、審査員が思わず立ち上がった。','本番で、試作品が動かなかった。']]]],
+  ends:{p:['チームの勝利','優勝は、チームみんなのものだった。あのとき集まった仲間とは、今も新しいアイデアを考えている。'],
+   w:['ひらめきの賞','{n}のアイデアは、町の暮らしをほんの少しだけ変えた。それは、ずっと残る種類の「少し」だった。'],
+   f:['使われる発明','派手な賞ではなかったけれど（審査員特別賞）、試作品は今日も、どこかの家で使われている。'],
+   x:['来年こそは','結果は選外だった。でも帰り道、仲間と「来年こそは」と笑い合った。']}},
+ {id:'festival',name:'最後の文化祭',bg:'schoolyard',npc:'oomori',title:'母校を見送った人',desc:'廃校が決まった母校で、最後の文化祭をひらく',
+  intro:[['nar','','母校が、今年度で廃校になる。最後の文化祭を、卒業生も手伝うことになった。'],['oomori','happy','{n}さん、よく来てくれたね。……最後くらい、にぎやかに送り出してやりたいんだ'],['me','determined','（任せてください）']],
+  turns:[
+   ['在校生は、たったの12人。人手が足りない。',[
+    ['p','卒業生に、手当たりしだい声をかける','social',75,{j:['sales','teacher'],k:['charm','mood'],l:['人望の人']},'懐かしい顔が、次々と手伝いに来てくれた。','声をかけたが、みんな忙しそうだった。'],
+    ['w','12人でもできる、小さくて濃い企画を考える','mind',75,{j:['office','engineer','civil'],k:['plan'],l:['堅実家']},'12人の得意を生かした、ぴったりの企画ができあがった。','企画は立派だったが、12人には大きすぎた。'],
+    ['f','準備を、毎日手伝いに通う','body',72,{j:['factory','care'],k:['early','strong'],l:['体ひとつで']},'毎日通う{n}に、生徒たちがすっかりなついた。','仕事との両立がきつく、通いきれなかった。']]],
+   ['出し物を決める会議。意見がまとまらない。',[
+    ['p','ひとりひとりの「やりたい」を聞き出す','social',80,{j:['teacher','care'],k:['listen'],l:['家族思い']},'みんなの「やりたい」を合わせると、ひとつの物語になった。','聞けば聞くほど、意見はばらばらになった。'],
+    ['w','校舎の思い出を集めた「展示」を提案する','sense',80,{j:['artist','designer','researcher'],k:['sensitive'],l:['芸の人']},'「それ、いい！」——生徒たちの目が輝いた。','「なんか地味」と、反応はいまひとつだった。'],
+    ['f','「全員で劇をやろう」と言い出す','sense',80,{j:['musician','star_artist','athlete'],k:['mood','clutch'],l:['波乱万丈']},'勢いに押されて、全員で劇をやることに決まった。','「無理だよ」と、空気が冷えてしまった。']]],
+   ['古い体育館の舞台が、壊れていて使えない。',[
+    ['p','地域の大工さんたちに、協力をお願いする','social',85,{j:['civil','politician','sales'],k:['charm'],l:['人望の人']},'「母校のためなら」と、大工さんたちが道具を担いで集まった。','どこも忙しく、手を貸してもらえなかった。'],
+    ['w','校庭を舞台にする設計を考える','mind',85,{j:['engineer','designer'],k:['craft','plan'],l:['職人肌']},'校庭の野外舞台は、体育館よりずっと広くて開放的だった。','設計は思いのほかむずかしく、まとまらなかった。'],
+    ['f','自分で板を運んで、舞台を直す','body',85,{j:['factory','athlete'],k:['strong','craft'],l:['職人肌','体ひとつで']},'汗だくで直した舞台は、びくともしなかった。','板を運ぶだけで、日が暮れてしまった。']]],
+   ['前日。主役の生徒が、熱を出して休んでしまった。',[
+    ['p','生徒たちを集めて、みんなで役を分け合う','social',88,{j:['teacher','care'],k:['mood','g_charisma'],l:['子だくさん','人望の人']},'ひとつの役を、5人で分け合うことになった。それが、思いがけずいい場面になった。','役の分け方で、もめてしまった。'],
+    ['w','台本を書き直して、今いる人でできる形にする','sense',88,{j:['artist','designer','musician'],k:['genius'],l:['芸の人']},'書き直した台本は、前よりずっといい物語になった。','書き直しは、夜明けまでに終わらなかった。'],
+    ['f','代役として、自分が舞台に立つ','body',85,{j:['athlete','musician','star_artist'],k:['clutch'],l:['自由人','波乱万丈']},'{n}の代役ぶりに、生徒たちは大笑いし、そして本気になった。','せりふが、まるで頭に入らなかった。']]],
+   ['最後の文化祭、当日。夕方、校舎にお別れをするときが来た。',[
+    ['p','集まった全員で、校歌を歌う','social',90,{j:['musician','teacher'],k:['mood'],l:['人望の人']},'最初は小さかった歌声が、最後には校庭いっぱいに響いていた。','歌いだしがそろわず、歌声はまばらになってしまった。'],
+    ['w','校舎の窓に、みんなの思い出の写真を映しだす','sense',90,{j:['designer','artist','engineer'],k:['sensitive'],l:['芸の人']},'窓という窓に、何十年分の笑顔が浮かびあがった。','機械の調子が悪く、写真はうまく映らなかった。'],
+    ['f','校庭いっぱいに、ろうそくを並べて灯す','body',90,{j:['cook','factory','care'],k:['early','strong'],l:['家族思い']},'日が沈むと同時に、校庭いっぱいの灯りがゆれはじめた。','風が強く、ろうそくはすぐに消えてしまった。']]]],
+  ends:{p:['みんなの校歌','体育館に入りきらないほどの卒業生が集まった。最後の校歌は、きっと町じゅうに聞こえていた。'],
+   w:['窓いっぱいの思い出','窓に映った写真の中に、若いころの{n}もいた。校舎は最後に、みんなの思い出を見せてくれた。'],
+   f:['ろうそくの校庭','校庭のろうそくの灯りは、空から見ると、校章の形をしていた。'],
+   x:['さよなら、母校','思い描いた文化祭にはならなかった。それでも最後のチャイムが鳴ったとき、誰もが同じ顔をして校舎を見上げていた。']}}];
+const QROUTE={p:'人の力',w:'知恵',f:'行動力',x:'ほろ苦い結末'};
+const QTITLES=[...QUESTS.map(q=>['qt_'+q.id,q.title,`人生クエスト「${q.name}」を、ほろ苦い結末以外でクリアする`]),['qt_all','人生クエスト制覇','5つの人生クエストを、すべてクリアする'],['qt_ep','エピソードコレクター','人生クエストの結末（エピソード）を、すべて見る']];
+let QS=null;
+const qJobId=r=>{const j=JOBS.find(x=>x.name===r.job);return j?j.id:''};
+/* 判定のあと押し：その生き方に合った経験（職業・特殊能力・生き方ラベル）があると有利。最大+30 */
+function qBonus(c){const r=QS.r,B=c[4]||{},why=[];let v=0;const jid=qJobId(r);
+  if(jid&&(B.j||[]).includes(jid)){v+=15;why.push(r.job)}
+  const ks=(B.k||[]).filter(k=>s.skills[k]).slice(0,2);for(const k of ks){v+=8;why.push(SKILLS[k].name)}
+  const lb=(B.l||[]).filter(x=>(r.labels||[]).includes(x))[0];if(lb){v+=10;why.push(lb)}
+  return{v:Math.min(30,v),why}}
+function questS(r){const st=r.stats||{},sk={};for(const nm of r.skills||[]){const k=skIdByName(nm);if(k)sk[k]=1}
+  const cs={};for(const id of NAKAMA)cs[id]={ev:60,step:3,gone:false,met:true};
+  return{quest:1,name:r.name,age:clamp(r.age||40,25,58),half:0,fam:FAM.find(f=>f.id==='normal')||FAM[0],warm:WARM[0],ped:'normal',talents:{...(r.talents||{})},exp:{},
+    stats:{body:st.body||0,mind:st.mind||0,sense:st.sense||0,social:st.social||0},pts:{b:0,m:0,s:0,c:0},genki:100,yaruki:0,stress:0,health:80,money:0,happy:0,
+    yearly:[],lessons:[],club:null,edu:'univ',job:JOBS.find(j=>j.name===r.job)||null,career:0,cprog:0,partner:null,bond:0,kids:[],skills:sk,kotsu:{},bad:{},cs,
+    inv:{stock:0,fund:0,bond:0,hdiv:0},wd:{m:'none'},loans:[],props:[],subs:{},lovers:[],buyN:{},invHist:[],invProfit:0,flags:{},log:[],retired:false,pension:0,highlights:[],cause:'',dead:true,offer:[]}}
+function qTurn(i){const Q=QS.q,T=Q.turns[i];
+  return[{fn:()=>{QS.turn=i+1;renderAll()}},['sys','',`― 場面 ${i+1}／${Q.turns.length} ―`],['nar','',T[0]],
+   {choice:T[1].map(c=>{const st=c[2];return{label:c[1],sub:()=>{const b=qBonus(c);return`${STAT[st]}${Math.round(s.stats[st])}${b.v?`＋${b.v}（${b.why.join('・')}）`:''}で判定・必要 ${c[3]}`},
+     run(){const b=qBonus(c);return[{judge:{title:c[1],st,val:()=>s.stats[st]+b.v,need:c[3],ok(){QS.res[c[0]]++;QS.ok++;QS.last=c[0]},ng(){},
+       okL:()=>[['nar','',c[5]]],ngL:()=>[['nar','',c[6]]]},prep:1},{fn:()=>{QS.path.push([c[0],TK&&TK.jok?1:0]);if(i+1<Q.turns.length)TK.lines.splice(TK.i,0,...qTurn(i+1));else TK.lines.splice(TK.i,0,...qEnd())}}]}}})}]}
+function qEnd(){const Q=QS.q,R=QS.res;let e='x';
+  if(QS.ok>=3){const mx=Math.max(R.p,R.w,R.f),c=['p','w','f'].filter(k=>R[k]===mx);e=c.includes(QS.last)?QS.last:c[0]}
+  const E=Q.ends[e],dx=dexLoad(),seen=(dx.quests||{})[Q.id+'_'+e];
+  const isNew=dexAdd('quests',Q.id+'_'+e,QS.r.name),got=[];
+  if(e!=='x'&&dexAdd('qtitles','qt_'+Q.id))got.push(Q.title);
+  const d2=dexLoad();if(QUESTS.every(q=>(d2.qtitles||{})['qt_'+q.id])&&dexAdd('qtitles','qt_all'))got.push('人生クエスト制覇');
+  if(QUESTS.every(q=>['p','w','f','x'].every(k=>(d2.quests||{})[q.id+'_'+k]))&&dexAdd('qtitles','qt_ep'))got.push('エピソードコレクター');
+  QS.result={e,name:E[0],text:E[1].replace(/\{n\}/g,QS.r.name),isNew,got,ok:QS.ok};
+  return[{fn:()=>{se(e==='x'?'lose':'win');cutin(e==='x'?'クエスト終了':'クエストクリア！',E[0],'evt')}},{banner:`結末：${E[0]}`},['nar','',E[1]],
+    ['sys','',`【${QROUTE[e]}の結末「${E[0]}」】${isNew?'新しいエピソードとして、図鑑の「クエスト」に記録された。':'（見たことのあるエピソード）'}`],
+    ...got.map(t=>['sys','',`クエストの称号「${t}」を手に入れた！`]),
+    ['sys','','これは番外編の物語。元の人生の記録は、何も変わらない。']]}
+function questStart(r,qid){const q=QUESTS.find(x=>x.id===qid);if(!q||!r)return;
+  UI.sheet=null;renderSheet();document.body.classList.remove('ontitle');$('panel').style.padding='';
+  QS={r,q,turn:0,res:{p:0,w:0,f:0},ok:0,last:null,path:[]};s=questS(r);carry={h:0,logs:[],_fl:0};ctx=null;UI.tlog=[];
+  talk({bg:q.bg,lines:[{banner:`人生クエスト：${q.name}`},['sys','',`これは、${r.name}（${r.job||'—'}・享年${r.age}）の人生のどこかにあった、もうひとつの物語。`],...q.intro,
+    ['sys','','5つの場面で、どう動くかを選ぼう。道は「人の力」「知恵」「行動力」の3つ。その人の能力・仕事・特殊能力・生き方に合った道ほど、うまくいきやすい。'],...qTurn(0)]},questDone)}
+function questDone(){const r=QS&&QS.r,res=QS&&QS.result;QS=null;s=null;carry={h:0,logs:[],_fl:0};ctx=null;TK=null;
+  UI={mode:'title',sheet:null,fast:UI.fast};renderAll();UI.qrec=r;UI.qres=res;openSheet('quest')}
+function questHud(){const Q=QS.q;return`<div class="qhud"><div><b>📜 人生クエスト</b><span>${esc(Q.name)}</span></div><div class="qhr"><small>${esc(QS.r.name)}・${esc(QS.r.job||'—')}</small><em>場面 ${Math.max(1,QS.turn)}／${Q.turns.length}</em></div></div>`}
+function questSheetHTML(){const r=UI.qrec,d=dexLoad(),q=d.quests||{},R=UI.qres;
+  const pick1=r?`<div class="mehead"><span class="mebig">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><div><b class="mename">${esc(r.name)}</b><div class="note">享年${r.age}・${esc(r.job||'—')}・${r.rank}ランク</div>${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${Object.keys(STAT).map(k=>`${STAT[k]}${(r.stats||{})[k]||0}`).join('・')}</div></div></div>`:'';
+  return`<div class="shd"><span>人生クエスト</span></div><div class="sbody">
+   ${R?`<div class="sec goalres"><h4>結末：${esc(R.name)}${R.isNew?'<i class="newt">NEW</i>':''}</h4><p style="margin:0">${esc(R.text)}</p>${R.got.length?`<div class="sks">${R.got.map(t=>`<span class="sk gold">${esc(t)}<i class="newt">NEW</i></span>`).join('')}</div>`:''}<p class="note" style="margin:6px 0 0">成功した場面：${R.ok}／5。結末は、いちばん多く成功した道（人の力・知恵・行動力）で変わる。</p></div>`:''}
+   <p class="note" style="margin:0">人生アルバムの人で挑む、5つの場面の短い物語（3〜5分）。<b>元の人生には影響しない番外編</b>で、亡くなった人でも挑める。判定には、その人の能力・仕事・特殊能力・生き方ラベルが使われる。手に入るのは、クエストの称号とエピソード（図鑑の「クエスト」）だけ。</p>
+   ${pick1}
+   ${QUESTS.map(Q=>{const n=['p','w','f','x'].filter(k=>q[Q.id+'_'+k]).length;return`<div class="skrow"><div><b>${esc(Q.name)}${(d.qtitles||{})['qt_'+Q.id]?' <span style="color:var(--mint2)">✓</span>':''}</b><small>${esc(Q.desc)}・エピソード ${n}/4</small></div><button class="mini" data-qgo="${Q.id}" ${r?'':'disabled'}>挑む</button></div>`}).join('')}
+   ${r?'':`<div class="sec"><h4>挑む人を選ぶ</h4>${[...loadAlbum().map((x,i)=>['a',i,x]),...loadFriends().map((x,i)=>['f',i,x])].map(([t,i,x])=>`<div class="skrow qpick"><div style="display:flex;gap:8px;align-items:center"><span class="hd" style="width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;background:#fff">${portrait('me',x.score>=5000?'h':'n',1,x.look)}</span><div><b>${esc(x.name)}${t==='f'?' <small style="display:inline">（友だち）</small>':''}</b><small>享年${x.age}・${esc(x.job||'—')}${(x.labels||[]).length?'・'+x.labels.map(esc).join('・'):''}</small></div></div><button class="mini" data-qpick="${t}${i}">選ぶ</button></div>`).join('')||'<p class="note">人生アルバムに記録がない。人生を1回最後まで終えると、その人で挑める。</p>'}</div>`}
+  </div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button>${r?'<button class="fbtn" id="qalb">別の人を選ぶ</button>':''}</div>`}
 const TITLES=[
  ['oku','億り人','純資産1億円以上で人生を終える',()=>assets()>=10000],
  ['daifugo','大富豪','純資産10億円以上で人生を終える',()=>assets()>=100000],
@@ -2959,7 +3154,7 @@ function updCloudNote(){const n=$('cloudnote');if(n)n.textContent=cloudNoteText(
 /* 自分のサイト（Claude の外）ではクラウド保存がないので、注意書きは出さない */
 const onClaude=/claude\.(ai|site)|claudeusercontent/.test(location.hostname);
 const cloudNoteText=()=>!onClaude&&!CLOUD.db?'':CLOUD.db?'記録はクラウドに保存されています（ほかの端末でも続きから遊べます）':CLOUD.state==='readonly'?'この端末にだけ保存されます（閲覧のみのため、クラウドには保存できません）':'この端末にだけ保存されます（Claudeにログインすると、クラウドにも保存されます）';
-function save(){const d={v:1,s,carry,ts:Date.now()};try{localStorage.setItem('shiawase-save',JSON.stringify(d))}catch(e){}cloudPut('save',d)}
+function save(){if(s&&s.quest)return;const d={v:1,s,carry,ts:Date.now()};try{localStorage.setItem('shiawase-save',JSON.stringify(d))}catch(e){}cloudPut('save',d)}
 function loadSave(){try{const d=JSON.parse(localStorage.getItem('shiawase-save')||'null');return d&&d.v===1&&d.s&&!d.s.dead?d:null}catch(e){return null}}
 /* 手動セーブ枠（3つ）。オートセーブとは別に、好きなときの状態を残しておける */
 const SLOT_N=3;
@@ -2982,14 +3177,14 @@ function albumHTML(){
   const fr=UI.albTab==='friends',A=fr?loadFriends():loadAlbum();
   const tabs=`<div class="lessons albtabs"><button class="lchip ${fr?'':'on'}" data-albtab="mine">自分の人生</button><button class="lchip ${fr?'on':''}" data-albtab="friends">友だちの人生${loadFriends().length?`（${loadFriends().length}）`:''}</button></div>`;
   if(!A.length)return tabs+(fr?'<p class="note" style="margin:0">まだ友だちの記録はありません。友だちのアルバムで「友だちに送る」を押してもらい、届いたリンクを開くと、ここに追加されます。</p>':'<p class="note" style="margin:0">まだ記録がありません。人生を最後まで生きると、その人がここに残ります。</p>');
-  return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）</p>':'<p class="note" style="margin:0">記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><span class="ainfo"><b>${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${RTITLE[r.rank]}</span></span><span class="ar"><span class="ltr l${r.rank}">${r.rank}</span><em>${r.score.toLocaleString()}pt</em></span></summary>
+  return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）。「人生クエスト」で、友だちの人でも物語に挑める。</p>':'<p class="note" style="margin:0">記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。「人生クエスト」を押すと、その人で短い物語に挑める。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><span class="ainfo"><b>${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${RTITLE[r.rank]}</span></span><span class="ar"><span class="ltr l${r.rank}">${r.rank}</span><em>${r.score.toLocaleString()}pt</em></span></summary>
     <div class="adet">${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}${r.goal?`<div class="note">目指した人生：${esc(r.goal)}${(r.goalHist||[]).length>1?`（${r.goalHist.map(esc).join(' → ')}）`:''}</div>`:''}<div class="astat">${Object.keys(STAT).map(k=>`<span>${STAT[k]} <b class="ltr l${letter(r.stats[k])}">${letter(r.stats[k])}</b></span>`).join('')}</div>
     <div class="sks">${r.skills.map(x=>`<span class="sk">${x}</span>`).join('')||'<span class="note">特殊能力なし</span>'}</div>
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
     ${r.ch&&(r.ch.y||[]).length>1?`<div class="achart"><b class="ach">年ごとのしあわせ</b>${lifeChartSVG('happy',r.ch,(fr?'f':'a')+i+'h')}${(r.ch.f||[]).length>1?`<b class="ach">資産・年収・支出の推移</b>${lifeChartSVG('money',r.ch,(fr?'f':'a')+i+'m')}`:''}</div>`:''}
     <div class="tl">${r.hl.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
-    <div class="btns" style="justify-content:flex-end">${fr?`<button class="mini" data-shimg="${i}">画像でシェア</button><button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-shimg="${i}">画像でシェア</button><button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
+    <div class="btns" style="justify-content:flex-end"><button class="mini qgo" data-quest="${i}">📜 人生クエスト</button>${fr?`<button class="mini" data-shimg="${i}">画像でシェア</button><button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-shimg="${i}">画像でシェア</button><button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
 }
 /* 記録のリンク。サーバー（Cloudflare）が使えれば /r/xxxx の短いリンク、だめなら記録そのものを入れたリンク */
 async function recLink(r){const code=await MIG.encRec(r),base=location.origin+location.pathname.replace(/[^/]*$/,'');
@@ -3481,6 +3676,7 @@ function renderAll(){
   if(SND.ctx&&SND.on)bgm(stageBgm());
   const game=$('game');
   if(UI.mode==='title'){renderTitle();return}
+  if(s&&s.quest&&QS){$('hud').hidden=false;$('hud').innerHTML=questHud();renderScene();renderPanel();renderSheet();return}
   const M=MOOD[s.yaruki+2];
   $('hud').hidden=false;
   $('hud').innerHTML=`<div class="hudl"><div class="badge"><b>${s.age}<small>歳</small></b><span>　</span></div><button class="helpb" id="s-help">あそびかた</button></div>
@@ -3693,11 +3889,12 @@ function renderSheet(){
       ${CHALLENGES.map(c=>`<div class="skrow ${d[c.id]?'chg':''}"><div><b>${esc(c.name)}${d[c.id]?' <span style="color:var(--mint2)">✓ 達成済み</span>':''}</b><small>${esc(c.desc)}</small></div><button class="mini" data-ch="${c.id}">挑戦する</button></div>`).join('')}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
     sh.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const nm=(($('nm')&&$('nm').value)||'ハル').trim().slice(0,8);UI.sheet=null;renderSheet();document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(nm,{challenge:b.dataset.ch})});
     $('shclose').onclick=closeSheet;return}
+  if(k==='quest'){sh.innerHTML=questSheetHTML();sh.querySelectorAll('[data-qgo]').forEach(b=>b.onclick=()=>{se('ok');questStart(UI.qrec,b.dataset.qgo)});$('shclose').onclick=()=>{UI.qres=null;closeSheet()};if($('qalb'))$('qalb').onclick=()=>{UI.qres=null;UI.qrec=null;renderSheet()};sh.querySelectorAll('[data-qpick]').forEach(b=>b.onclick=()=>{const t=b.dataset.qpick[0],i=+b.dataset.qpick.slice(1);UI.qrec=(t==='f'?loadFriends():loadAlbum())[i];renderSheet()});return}
   if(k==='goal'){sh.innerHTML=goalSheetHTML();sh.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{setGoal(b.dataset.goal);se('ok');save();renderSheet();renderScene()});$('shclose').onclick=closeSheet;return}
   if(k==='dex'){const d=dexLoad(),tab=UI.dexTab||'titles';
 
     const EVS=[...EVENTS.map(e=>e.id),...TRAPS.map(e=>e.id),...NAKAMA.flatMap(id=>[1,2,3].map(n=>'c_'+id+'_'+n)),...Object.keys(REGRET).map(id=>'rg_'+id)],SKO=SK_OPEN(),SKH=Object.keys(SKILLS).filter(k=>SKILLS[k].hidden);
-    const TABS={challenges:['チャレンジ',CHALLENGES.length,CHALLENGES.filter(c=>(d.challenges||{})[c.id]).length],births:['生まれ',Object.keys(BIRTHS).length,Object.keys(BIRTHS).filter(k=>(d.births||{})[k]).length],titles:['称号',TITLES.length,TITLES.filter(x=>(d.titles||{})[x[0]]).length],jobs:['職業',JOBS.length,JOBS.filter(j=>(d.jobs||{})[j.id]).length],skills:['特殊能力',SKO.length,SKO.filter(k=>(d.skills||{})[k]).length],hidden:['隠し能力',SKH.length,SKH.filter(k=>(d.skills||{})[k]).length],partners:['結婚相手',PART.length,PART.filter(p=>(d.partners||{})[p[0]]).length],events:['出来事',EVS.length,EVS.filter(e=>(d.events||{})[e]).length],lives:['生き方',LIVES.length,LIVES.filter(x=>(d.lives||{})[x[0]]).length]};
+    const TABS={challenges:['チャレンジ',CHALLENGES.length,CHALLENGES.filter(c=>(d.challenges||{})[c.id]).length],births:['生まれ',Object.keys(BIRTHS).length,Object.keys(BIRTHS).filter(k=>(d.births||{})[k]).length],titles:['称号',TITLES.length,TITLES.filter(x=>(d.titles||{})[x[0]]).length],jobs:['職業',JOBS.length,JOBS.filter(j=>(d.jobs||{})[j.id]).length],skills:['特殊能力',SKO.length,SKO.filter(k=>(d.skills||{})[k]).length],hidden:['隠し能力',SKH.length,SKH.filter(k=>(d.skills||{})[k]).length],partners:['結婚相手',PART.length,PART.filter(p=>(d.partners||{})[p[0]]).length],events:['出来事',EVS.length,EVS.filter(e=>(d.events||{})[e]).length],lives:['生き方',LIVES.length,LIVES.filter(x=>(d.lives||{})[x[0]]).length],quests:['クエスト',QUESTS.length*4,QUESTS.reduce((a,q)=>a+['p','w','f','x'].filter(k=>(d.quests||{})[q.id+'_'+k]).length,0)]};
     const has=(c,id)=>!!(d[c]||{})[id];let list='';
     if(tab==='titles')list=TITLES.map(([id,name,hint])=>`<div class="dx ${has('titles',id)?'got':''}"><b>${has('titles',id)?esc(name):'？？？'}</b><small>${esc(hint)}</small></div>`).join('');
     if(tab==='challenges')list=CHALLENGES.map(c=>`<div class="dx gold ${has('challenges',c.id)?'got':''}"><b>${esc(c.name)}${has('challenges',c.id)?' ✓':''}</b><small>${esc(c.desc)}</small></div>`).join('');
@@ -3706,6 +3903,7 @@ function renderSheet(){
     if(tab==='hidden')list=`<p class="note" style="margin:0;grid-column:1/-1">結婚相手との絆が深まると、その人が人生の後悔を打ち明けてくれることがある。話の最後に、その人だけの「コツ」を伝授される。</p>`+SKH.map(k=>{const S=SKILLS[k],g=has('skills',k),by=S.by,nm=MOBS[by]?MOBS[by].name:PEOPLE[by].name,v=(PART.find(x=>x[0]===by)||[])[1];return`<div class="dx dxp gold ${g?'got':''}"><span class="hd ${g?'':'sil'}">${portrait(by,g?'happy':'normal',1,{variant:v})}</span><div><b>${g?esc(S.name):'？？？'}</b><small>${g?`${esc(S.desc)}（${esc(nm)}から伝授）`:'ヒント：'+esc(S.hint)}</small></div></div>`}).join('');
     if(tab==='skills')list=SKO.map(k=>{const S=SKILLS[k];return`<div class="dx ${has('skills',k)?'got':''} ${S.gold?'gold':''}"><b>${has('skills',k)?esc(S.name):'？？？'}</b><small>${has('skills',k)?esc(S.desc):S.gold?'超特殊能力':'特殊能力'}</small></div>`}).join('');
     if(tab==='partners')list=PART.map(([id,v])=>{const g=has('partners',id),nm=MOBS[id]?MOBS[id].name:PEOPLE[id].name;return`<div class="dx dxp ${g?'got':''}"><span class="hd">${g?portrait(id,'happy',1,{variant:v}):'<i class="ph">？</i>'}</span><div><b>${g?esc(nm):'？？？'}</b><small>${g?'結婚した':MOBS[id]?'婚活で出会えるかも':'仲間との絆が深まると…'}</small></div></div>`}).join('');
+    if(tab==='quests')list=`<p class="note" style="margin:0;grid-column:1/-1">人生アルバムの人で挑む「人生クエスト」の結末（エピソード）と、クエストの称号。タイトル画面の「人生クエスト」から挑める。</p><div class="sks" style="grid-column:1/-1">${QTITLES.map(([id,n,hint])=>`<span class="sk ${has('qtitles',id)?'gold':''}" title="${esc(hint)}">${has('qtitles',id)?esc(n):'？？？'}</span>`).join('')}</div>`+QUESTS.map(Q=>['p','w','f','x'].map(k=>{const r=(d.quests||{})[Q.id+'_'+k],E=Q.ends[k];return`<div class="dx ${r?'got':''} ${k==='x'?'':'gold'}"><b>${r?esc(E[0]):'？？？'}</b><small>${esc(Q.name)}・${QROUTE[k]}${r?`<br>${esc(E[1].replace(/\{n\}/g,r.l||'あの人'))}（${esc(r.l||'')}）`:''}</small></div>`}).join('')).join('');
     if(tab==='lives')list=`<p class="note" style="margin:0;grid-column:1/-1">人生の終わりに、その人生がどんな人生だったかを表す「生き方ラベル」がつく（1人に2〜4個）。優劣ではなく、人生の種類。</p>`+LIVES.map(([id,name,desc])=>`<div class="dx ${has('lives',id)?'got':''}"><b>${has('lives',id)?esc(name):'？？？'}</b><small>${esc(desc)}</small></div>`).join('');
     if(tab==='events')list=EVS.map(id=>{const r=(d.events||{})[id];return`<div class="dx ${r?'got':''}"><b>${r?esc(r.l||'出来事'):'？？？'}</b></div>`}).join('');
     sh.innerHTML=`<div class="shd"><span>図鑑</span></div><div class="sbody"><div class="dtabs">${Object.entries(TABS).map(([k2,[n,tot,got]])=>`<button class="dtab ${k2===tab?'on':''}" data-dt="${k2}">${n}<small>${got}/${tot}</small></button>`).join('')}</div>
@@ -3714,6 +3912,7 @@ function renderSheet(){
   if(k==='album'){sh.innerHTML=`<div class="shd"><span>人生アルバム</span></div><div class="sbody">${albumHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;$('shclose').onclick=()=>{UI.albTab=null;closeSheet()};
     sh.querySelectorAll('[data-albtab]').forEach(b=>b.onclick=()=>{UI.albTab=b.dataset.albtab;renderSheet()});bindLifeCharts(sh);
     sh.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRecord(loadAlbum()[+b.dataset.share]));
+    sh.querySelectorAll('[data-quest]').forEach(b=>b.onclick=()=>{UI.qrec=(UI.albTab==='friends'?loadFriends():loadAlbum())[+b.dataset.quest];UI.qres=null;openSheet('quest')});
     sh.querySelectorAll('[data-shimg]').forEach(b=>b.onclick=()=>shareImage((UI.albTab==='friends'?loadFriends():loadAlbum())[+b.dataset.shimg]));
     sh.querySelectorAll('[data-frdel]').forEach(b=>b.onclick=()=>{if(!confirm('この友だちの記録を消しますか？'))return;const L=loadFriends();L.splice(+b.dataset.frdel,1);try{localStorage.setItem('jq-friends',JSON.stringify(L))}catch(e){}renderSheet()});
     return}
@@ -3887,7 +4086,7 @@ function renderSheet(){
   }else if(k==='log'){
     body=`<div class="log">${s.log.slice(0,60).map(y=>`<div class="yr ${y.h>=45?'good':y.h<15?'bad':''}"><h5>${y.age}<em>+${y.h}pt</em></h5>${y.lines.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</div>`;
     sh.innerHTML=head('人生の記録')+`<div class="sbody">${body}</div>`;
-  }else if(k==='result'){sh.innerHTML=resultHTML();bindLifeCharts(sh);$('shimgr').onclick=$('shimgr2').onclick=()=>shareImage(albumRec());$('again').onclick=()=>{s=null;carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast};renderSheet();renderAll()};return}
+  }else if(k==='result'){sh.innerHTML=resultHTML();bindLifeCharts(sh);$('shimgr').onclick=$('shimgr2').onclick=()=>shareImage(albumRec());$('again').onclick=()=>{s=null;carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast};renderSheet();renderAll()};$('questr').onclick=()=>{const rec=loadAlbum().reduce((a,b)=>!a||(b.date||0)>(a.date||0)?b:a,null);$('again').onclick();UI.qrec=rec;UI.qres=null;openSheet('quest')};return}
   if(foot&&!sh.querySelector('.sfoot'))sh.insertAdjacentHTML('beforeend',foot);
   const c=$('shclose');if(c){c.onclick=closeSheet;c.focus({preventScroll:true})}
 }
@@ -3948,19 +4147,20 @@ let cloudStarted=0;
 function renderTitle(){
   if(!cloudStarted){cloudStarted=1;setTimeout(cloudInit,0)}
   $('hud').hidden=true;$('panel').innerHTML='';
-  const sc=$('scene');
+  const sc=$('scene');sc.dataset.mode='title';sc.dataset.bg='';
   sc.innerHTML=`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
   const sv=loadSave();
   $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="8" value="ハル"></div>
     ${sv?`<div class="two"><button class="big wide" id="cont" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">つづきから<small>${esc(sv.s.name)}・${sv.s.age}歳</small></button><button class="big wide" id="born">新しく生まれる<small>ふつうの人生</small></button></div>`:`<button class="big wide" id="born">生まれる<small>ふつうの人生をはじめる（はじめての人はこちら）</small></button>`}
     <div class="trow sub3"><button class="sml" id="album">人生アルバム<small>${loadAlbum().length}人</small></button><button class="sml" id="dexb">図鑑<small>集めた記録</small></button><button class="sml ${loadAlbum().length?'hot':'off'}" id="chalb" ${loadAlbum().length?'':'aria-disabled="true" title="人生を1回最後まで終える（亡くなって結果画面まで進む）と遊べるようになります"'}>${loadAlbum().length?'<span aria-hidden="true">🔥</span>':''}チャレンジ<small>${loadAlbum().length?'上級者向け':'🔒 人生を1回終えると解放'}</small></button></div>
+    ${loadAlbum().length?'<button class="sml" id="questb" style="width:100%">📜 人生クエスト<small>育てた人で挑む、5場面の短い物語</small></button>':''}
     ${loadSlots().some(Boolean)?'<button class="sml" id="slotb" style="width:100%">セーブ枠からロード<small>手動でセーブしたデータ</small></button>':''}
     ${loadAlbum().length?`<label class="tutoff"><input type="checkbox" id="tutoffcb" ${tutOff()?'checked':''}> 説明（チュートリアル）をすべてスキップする<small>2周目以降向け。「あそびかた」はいつでも見られます</small></label>`:''}
     <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}ターンごとにオートセーブ・💾で手動セーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:11px;margin-top:-6px">${cloudNoteText()}</span></div>`;
   $('panel').style.padding='0';
   if($('cont'))$('cont').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';s=sv.s;migrate();carry=sv.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';renderAll()};
-  $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>openSheet('slots');$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
+  $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>openSheet('slots');if($('questb'))$('questb').onclick=()=>{UI.qrec=null;UI.qres=null;openSheet('quest')};$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
   if($('tutoffcb'))$('tutoffcb').onchange=e=>setTutOff(e.target.checked);
   $('born').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(($('nm').value||'ハル').trim().slice(0,8))};
 }
@@ -4050,6 +4250,7 @@ function resultHTML(){
    <div class="sec"><h4>人生年表</h4><div class="tl">${s.highlights.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div></div>
    <div class="sec"><dl class="kv"><dt>最終資産</dt><dd>${fmtMoney(assets())}</dd><dt>所持金</dt><dd>${fmtMoney(Math.round(s.money))}</dd><dt>借金</dt><dd>${loanTotal()>0?fmtMoney(Math.round(loanTotal())):'なし'}</dd><dt>運用損益</dt><dd>${s.invProfit>=0?'+':''}${fmtMoney(Math.round(s.invProfit))}</dd><dt>最後の職業</dt><dd>${s.job?s.job.name:'—'}</dd><dt>生まれ</dt><dd>${s.fam.name}</dd></dl></div>
    <button class="big" id="shimgr" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">結果を画像でシェア</button>
+   <button class="big" id="questr" style="background:#6B4FA8;box-shadow:0 4px 0 #4A3478">📜 この人で人生クエストに挑む</button>
    <button class="big" id="again">タイトル画面に戻る</button></div>`;
 }
 

@@ -27,6 +27,7 @@ const REPO = path.dirname(__dirname);
       births: Object.values(BIRTHS).map(v => ({ name: v.name, desc: v.desc, weak: v.weak || '' })),
       chal: CHALLENGES.map(c => ({ name: c.name, desc: c.desc })),
       lives: LIVES.map(x => ({ name: x[1], desc: x[2] })),
+      quests: QUESTS.map(q => ({ name: q.name, desc: q.desc, title: q.title })), qtitles: QTITLES.map(t => ({ name: t[1], desc: t[2] })),
       inv: Object.values(INV).map(v => ({ name: v.name, risk: v.risk, desc: v.desc, exp: v.exp })),
       props: Object.values(PROPS).map(p => ({ name: p.name, price: p.price, yld: p.yld })),
       loans: Object.entries(LOANSPEC).map(([k, l]) => ({ key: k, name: l.name, down: l.down, years: l.years, rate: l.rate, for: k === 'prop' ? Object.values(PROPS).map(p => p.name) : ITEMS.filter(it => it.loan === k).map(it => it.name) })),
