@@ -357,6 +357,7 @@ button{font:inherit;color:inherit}
 .plg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
 .invc.chg{border-color:var(--coral);background:#FFF4EE}
 .invc .btns{margin-top:4px}
+.nisab{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;background:#24997A;color:#fff;font-size:10px;font-weight:900;line-height:16px;vertical-align:middle}
 .skrow.gold{border-color:#E0B21E;background:linear-gradient(90deg,#FFF8DC,#fff)}
 .sk.gold{background:#FFF3C4;border-color:#D99A12}.sk.life{background:#E6F1FC;border-color:#6FA3DA;color:#24527F}
 .cutin{position:absolute;inset:0;z-index:30;pointer-events:none;display:grid;place-items:center;overflow:hidden}
@@ -2028,7 +2029,7 @@ const TRAPS=[
   run(c){payOut(s.flags.trapAmt);c.h-=3;stress(6);hl(`ロマンス詐欺で${fmtMoney(s.flags.trapAmt)}を失った`)}},
  {id:'trap_gamble',cond:()=>s.age>=20&&s.money>=50,lines:()=>{const amt=Math.round(clamp(s.money*(.15+rnd()*.25),30,1500)/10)*10;s.flags.trapAmt=amt;return[{bg:'city_night'},['nar','',`むしゃくしゃして、${working()?'仕事帰りに':s.edu==='univ_in'?'授業の帰りに':s.edu==='ronin'?'予備校の帰りに':'ふらりと'}ギャンブルに立ち寄った。`],['me','excited','（当たった……！ この感じ、たまらない！）'],['nar','','次の日も、その次の日も。「次こそ取り返せる」と通い続けた。'],['sys','',`【ストレスの罠】ギャンブルにのめり込み、${fmtMoney(amt)}を失った……`]]},
   run(c){payOut(s.flags.trapAmt);c.h-=2;hl(`ギャンブルで${fmtMoney(s.flags.trapAmt)}を失った`)}}];
-function payOut(v){if(s.money>=v){s.money-=v;return}let need=v-Math.max(0,s.money);s.money=Math.min(s.money,0);for(const k of['bond','fund','hdiv','stock']){const x=Math.min(need,s.inv[k]||0);s.inv[k]-=x;need-=x}if(need>0)s.money-=need}
+function payOut(v){if(s.money>=v){s.money-=v;return}let need=v-Math.max(0,s.money);s.money=Math.min(s.money,0);for(const k of['bond','fund','hdiv','stock']){const x=Math.min(need,s.inv[k]||0);need-=invSell(k,x).cash}if(need>0)s.money-=need}
 function stressTrap(){
   const v=s.stress||0;if(v<65||s.age<20||s.bedridden)return null;
   if(s.flags.trapAge!=null&&s.age-s.flags.trapAge<8)return null;
@@ -3073,6 +3074,36 @@ function incomeHTML(){
     <table class="inct"><tr><th></th><th>見込み</th>${hasY?'<th>去年</th>':''}</tr>${rows}<tr><td><b>収入の合計</b></td><td><b>${fmtMoney(Math.round(tot))}</b></td>${hasY?`<td><b>${fmtMoney(Math.round(sub('y',Y)+sub('a',Y)+sub('o',Y)))}</b></td>`:''}</tr></table>
     <p class="note" style="margin:0">「年収」は働いて得る収入（本業・配偶者・不動産・副業。引退後は年金）で、ローンやカードローンの審査はこの年収で決まる。「資産収入」は高配当株の配当金と投資信託の取り崩しで、毎年現金で入るが、審査では収入に数えない。投資（運用益）は値上がり分の見込みで、現金には入らないため収入の合計にも含めない。年収に頼らない収入が増えるほど、FIREに近づく。</p></div>`;
 }
+/* =================================================================
+   大人のNISA（2027年1月時点の制度をもとにしたゲーム内ルール）
+   ・年間投資枠360万円・生涯の非課税保有限度額1,800万円（つみたて・成長の区別はなく1本の枠）
+   ・買うと、枠が残っている分だけ自動でNISAで買い付け、超えた分は課税口座に入る（口座を選ぶ操作はない）
+   ・売ると、NISAと課税口座から同じ割合で売る。NISAで売った分の取得元本（簿価）ぶん、生涯枠が翌年に戻る
+   ・債券はNISAの対象外（課税口座のみ）
+   ・s.inv[k] は口座を合わせた評価額。そのうちNISA分の評価額が s.nv[k]、取得元本が s.nb[k]。課税口座の取得元本が s.bs[k]
+   ・枠を使ったこと・使わなかったことに、幸福度や評価のボーナス・ペナルティはつけない
+================================================================= */
+const NISA_Y=360,NISA_L=1800,NISA_K=['stock','fund','hdiv'];
+function nisaInit(){if(!s)return;s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};
+  if(!s.bs){s.bs={stock:s.inv.stock||0,fund:s.inv.fund||0,bond:s.inv.bond||0,hdiv:s.inv.hdiv||0}}   /* 以前からの保有は課税口座に。簿価＝いまの評価額（移行で資産は減らない） */
+  if(!s.nv)s.nv={stock:0,fund:0,hdiv:0};if(!s.nb)s.nb={stock:0,fund:0,hdiv:0};
+  if(!s.nisa)s.nisa={used:0,yr:0,yrAge:s.age,back:0};s.taxPaid=s.taxPaid||0;s.taxSaved=s.taxSaved||0;
+  const N=s.nisa;if(N.yrAge!==s.age){N.yr=0;N.yrAge=s.age;if(N.back){N.used=Math.max(0,N.used-N.back);N.back=0}}}   /* 年が変わったら年間枠をリセットし、売った分の生涯枠を戻す */
+function nisaRoom(){nisaInit();const N=s.nisa;return Math.max(0,Math.min(NISA_Y-N.yr,NISA_L-N.used))}
+/* 買う：NISA枠の範囲はNISAで、超えた分は課税口座で。NISAで買った額を返す */
+function invBuy(k,amt){nisaInit();if(!(amt>0))return 0;s.inv[k]=(s.inv[k]||0)+amt;let n=0;
+  if(NISA_K.includes(k)){n=Math.min(amt,nisaRoom());s.nv[k]+=n;s.nb[k]+=n;s.nisa.yr+=n;s.nisa.used+=n}
+  s.bs[k]=(s.bs[k]||0)+amt-n;return n}
+/* 売る（評価額で amt ぶん）：NISAと課税口座から同じ割合で。手取り・税金・内訳を返す。dry=true なら見込みだけ */
+function invSell(k,amt,dry){nisaInit();const tot=s.inv[k]||0;amt=Math.min(amt,tot);if(!(amt>0)||tot<=0)return{cash:0,tax:0,gain:0,nisa:0};
+  const f=amt/tot,nv=NISA_K.includes(k)?Math.min(s.nv[k],tot):0,tv=tot-nv,nvS=nv*f,nbS=(NISA_K.includes(k)?s.nb[k]:0)*f,tvS=tv*f,bsS=(s.bs[k]||0)*f;
+  const gain=tvS-bsS,tax=Math.max(0,gain)*sellTaxRate(),R={cash:amt-tax,tax,gain,nisa:nvS,nGain:nvS-nbS};
+  if(dry)return R;
+  s.inv[k]=Math.max(0,tot-amt);s.bs[k]=Math.max(0,(s.bs[k]||0)-bsS);
+  if(NISA_K.includes(k)){s.nv[k]=Math.max(0,s.nv[k]-nvS);s.nb[k]=Math.max(0,s.nb[k]-nbS);s.nisa.back+=nbS;s.taxSaved+=Math.max(0,nvS-nbS)*sellTaxRate()}
+  s.taxPaid+=tax;return R}
+const sellTaxRate=()=>0;
+const nisaTotal=()=>s&&s.nv?NISA_K.reduce((a,k)=>a+(s.nv[k]||0),0):0;
 const invTotal=()=>s&&s.inv?(s.inv.stock||0)+(s.inv.fund||0)+(s.inv.bond||0)+(s.inv.hdiv||0):0;
 /* 高配当株の配当（税引後）と、投資信託の取り崩し（定期売却）。どちらも毎年の終わりに現金で入り、収入として数える */
 const DIV_Y=.04,DIV_TAX=.20315;
@@ -3194,10 +3225,10 @@ function knTellLines(){const K=s.kn,p=Math.round(K.p),v=Math.round(K.v),d=v-p;K.
 function knGetLines(){const K=s.kn;if(K.k==='none'){K.done=1;return[]}
   const v=Math.round(K.v),p=Math.round(K.p),g=v-p,save=K.k==='save',tax=g>0?Math.round(g*KN_TAX):0,fin=u=>{K.done=1;K.got=v;K.use=u};   /* 選んだときに確定（途中で閉じても、次に開いたときにもう一度出る） */
   const ch={choice:[
-    {label:save?'このお金で運用を始める':'そのまま運用を続ける',sub:save?'投資信託にする（大人のNISAで、運用益は非課税）':'投資信託のまま、大人のNISAで運用を続ける',run(){s.inv.fund+=v;fin('keep');return[['me','determined',save?'せっかくだから、ここから育ててみるよ':'このまま、育ててみるよ'],['sys','',`${fmtMoney(v)}を投資信託で運用する（資産運用の画面で確認できる）`]]}},
-    {label:'進学や自己投資に使う',sub:'現金で受け取る。大学に進むなら、奨学金を借りる額が減る',run(){s.money+=v;s.flags.knEdu=v;fin('edu');return[['me','determined','勉強とか、自分を育てることに使いたい'],['sys','',`${fmtMoney(v)}を現金で受け取った。大学に進む場合は、学費にあてて奨学金を減らせる`]]}},
-    {label:'やりたい挑戦に使う',sub:'現金で受け取る。何に使うかは、これからの自分しだい',run(){s.money+=v;fin('chal');return[['me','excited','やってみたいことがあるんだ。そのために使いたい'],['mom','h','うん。{n}が決めたなら、それがいちばん'],['sys','',`${fmtMoney(v)}を現金で受け取った`]]}},
-    {label:'今は決めない',sub:'いったん預金にしておく。使い道は、あとからいつでも決められる',run(){s.money+=v;fin('later');return[['me','thinking','……もう少し、考えてから決めたいな'],['mom','h','それでいいのよ。急ぐことじゃないから'],['sys','',`${fmtMoney(v)}を預金に入れておいた（所持金）`]]}}]};
+    {label:save?'このお金で運用を始める':'そのまま運用を続ける',sub:save?'投資信託にする（大人のNISAで、運用益は非課税）':'投資信託のまま、大人のNISAで運用を続ける',run(){if(save)invBuy('fund',v);else knMove(v,p);fin('keep');return[['me','determined',save?'せっかくだから、ここから育ててみるよ':'このまま、育ててみるよ'],['sys','',`${fmtMoney(v)}を投資信託で運用する（資産運用の画面で確認できる）`]]}},
+    {label:'進学や自己投資に使う',sub:'現金で受け取る。大学に進むなら、奨学金を借りる額が減る',run(){s.money+=v;s.flags.knEdu=v;if(!save)knCash(v,p);fin('edu');return[['me','determined','勉強とか、自分を育てることに使いたい'],['sys','',`${fmtMoney(v)}を現金で受け取った。大学に進む場合は、学費にあてて奨学金を減らせる`]]}},
+    {label:'やりたい挑戦に使う',sub:'現金で受け取る。何に使うかは、これからの自分しだい',run(){s.money+=v;if(!save)knCash(v,p);fin('chal');return[['me','excited','やってみたいことがあるんだ。そのために使いたい'],['mom','h','うん。{n}が決めたなら、それがいちばん'],['sys','',`${fmtMoney(v)}を現金で受け取った`]]}},
+    {label:'今は決めない',sub:'いったん預金にしておく。使い道は、あとからいつでも決められる',run(){s.money+=v;if(!save)knCash(v,p);fin('later');return[['me','thinking','……もう少し、考えてから決めたいな'],['mom','h','それでいいのよ。急ぐことじゃないから'],['sys','',`${fmtMoney(v)}を預金に入れておいた（所持金）`]]}}]};
   if(save)return[{bg:'home'},['nar','','18歳の春。'],['mom','h','{n}、約束どおり、これを渡すね。18年間、毎月1万円ずつ貯めてきたお金'],
     ['sys','',`【将来のための貯金】受け取った額 ${fmtMoney(v)}（預金・学資保険なので、元本のまま）`],
     ['sys','','もし同じ元本をこどもNISAで運用していたら、平均的な相場なら約338万円になっていた計算。ただし相場しだいで、元本を下回ることもある。預金は増えないかわりに、減ることもない。'],
@@ -3209,6 +3240,10 @@ function knGetLines(){const K=s.kn;if(K.k==='none'){K.done=1;return[]}
     g>=0?['mom','h',`お母さんたちが出したのは${fmtMoney(p)}。残りは、時間が増やしてくれた分よ`]:['mom','n','ちょうど相場が悪いときに当たっちゃったね。……でも、ここからどうするかは{n}が決めていいの'],
     ['sys','','移った元本は、大人のNISAの生涯の非課税枠（1,800万円）の一部として数えられる。'],
     {fn:()=>hl(`こどもNISA（${fmtMoney(v)}）を受け取った`)},['mom','n','このお金、どう使うかは{n}が決めていいのよ'],ch]}
+/* こどもNISA → 大人のNISA：運用を続けるなら、評価額ごと大人のNISAへ。使った元本は生涯枠1,800万円に含まれる（年間枠は使わない） */
+function knMove(v,p){nisaInit();s.inv.fund+=v;s.nv.fund+=v;s.nb.fund+=p;s.nisa.used+=p}
+/* 現金で受け取る（＝移行してすぐ売る）：元本ぶんの生涯枠は、売った翌年に戻る。運用益は非課税 */
+function knCash(v,p){nisaInit();s.nisa.used+=p;s.nisa.back+=p;s.taxSaved+=Math.max(0,v-p)*KN_TAX}
 /* 大学の学費：進学・自己投資を選んだお金があれば、奨学金の前にあてる */
 function knEduUse(){const u=Math.max(0,Math.min(400,s.flags.knEdu||0,Math.floor(s.money)));s.flags.knEdu=0;if(u){s.money-=u;s.flags.knEduUsed=u}return u}
 function marketYear(c){
@@ -3228,17 +3263,17 @@ function marketYear(c){
   if(s.inv.stock>0){const z=rnd();if(z<.02){r.stock=1.5+rnd()*2.5;special='bagger'}else if(z<.04){r.stock=-.85;special='bankrupt'}}
   r.stock=Math.max(-.9,r.stock);r.fund=Math.max(-.5,r.fund);r.bond=Math.max(-.05,r.bond);r.hdiv=Math.max(-.45,r.hdiv);
   s.inv.hdiv=s.inv.hdiv||0;const div=Math.round(s.inv.hdiv*(regime==='crash'?DIV_Y*.7:DIV_Y)*(1-DIV_TAX)*10)/10;
-  const hdHeld=(s.inv.hdiv||0)>0;let gain=0;for(const k in r){const g=s.inv[k]*r[k];s.inv[k]+=g;gain+=g}
+  const hdHeld=(s.inv.hdiv||0)>0;let gain=0;nisaInit();for(const k in r){const g=s.inv[k]*r[k];s.inv[k]+=g;gain+=g;if(k in s.nv)s.nv[k]=Math.min(s.inv[k],Math.max(0,s.nv[k]*(1+r[k])))}
   /* 不動産の値動き：物件ごとに動き、表示用には評価額で加重した%（値動きの合計÷年初の評価額の合計）を記録する */
   let pv0=0,pg=0;for(const pr of(s.props||[])){const g=pr.value*((r.fund-.05)*.3+.005+gauss()*.03);pv0+=pr.value;pg+=g;pr.value+=g;gain+=g}
   for(const d of(s.durables||[])){const V=VAL[d.id]||{drift:-(d.dep||.05),mk:0,vol:0};d.value=Math.max(0,d.value*(1+Math.max(-.5,V.drift+V.mk*(r.fund-.05)+V.vol*gauss())))}
   s.invProfit+=gain;s.lastRet=r;s.afterCrash=regime==='crash';
   const addInc=(v,k)=>{if(v<=0)return;s.money+=v;c.inc=(c.inc||0)+v;c.bal=(c.bal||0)+v;c.tInc=(c.tInc||0)+v;c.tBal=(c.tBal||0)+v;c[k]=(c[k]||0)+v};
   if(div>0){addInc(div,'div');c.logs.push(`高配当株の配当金 ${fmtMoney(div)}を受け取った（税引後${regime==='crash'?'・不況で減配':''}）`)}
-  if(s.wd&&s.wd.m!=='none'&&s.inv.fund>0){const w=Math.round(Math.min(s.inv.fund,wdAmt(s.wd,s.inv.fund))*10)/10;if(w>0){s.inv.fund-=w;addInc(w,'wd');c.logs.push(`投資信託を取り崩した：${fmtMoney(w)}（${wdTxt(s.wd)}）`)}
+  if(s.wd&&s.wd.m!=='none'&&s.inv.fund>0){const w=Math.round(Math.min(s.inv.fund,wdAmt(s.wd,s.inv.fund))*10)/10;if(w>0){const R=invSell('fund',w);addInc(R.cash,'wd');c.logs.push(`投資信託を取り崩した：${fmtMoney(w)}（${wdTxt(s.wd)}）`)}
     if(s.wd.m==='period'){s.wd.left=(s.wd.left??s.wd.v)-1;if(s.wd.left<=0||s.inv.fund<1){c.logs.push('投資信託の取り崩しが終わった');s.wd={m:'none'}}}}
   if(s.autoKeep>0&&s.money>s.autoKeep+10){const amt=Math.round(s.money-s.autoKeep),T0=invTotal();const w=T0>0?{stock:s.inv.stock/T0,fund:s.inv.fund/T0,bond:s.inv.bond/T0,hdiv:(s.inv.hdiv||0)/T0}:{stock:0,fund:1,bond:0,hdiv:0};
-    for(const k in w)s.inv[k]+=amt*w[k];s.money-=amt;c.autoInv=(c.autoInv||0)+amt}
+    for(const k in w)invBuy(k,amt*w[k]);s.money-=amt;c.autoInv=(c.autoInv||0)+amt}
   s.invHist.push({age:s.age,cash:Math.round(s.money),inv:Math.round(invTotal())});
   if(tot>0)(c.mkYears=c.mkYears||[]).push({r:{...r},gain,prop:pv0>0?pg/pv0:null,hd:hdHeld});
   return{regime,special,gain,tot,r};
@@ -3279,9 +3314,16 @@ function creditHTML(){
    <div class="cbar"><i style="width:${pct}%;background:${pct>=90?'#D9553A':pct>=60?'#E2A33A':'#24997A'}"></i></div><small class="note">返済枠の使用率 ${pct}%</small>
    <table class="credt"><tr><th>ローンの種類</th><th>借りられる額</th><th>買える価格の目安</th></tr>${rows}</table>
    <p class="note" style="margin:0">買える価格の目安＝「借りられる額＋頭金」と「所持金で払える頭金」の小さいほう。お金が足りないときのカードローン（金利15%）は、あと ${fmtMoney(Math.floor(creditLeft()))} まで自動で借りられる。</p></div>`}
+/* 投資画面：NISA枠の使用状況 */
+function draftNisa(D){let room=nisaRoom();const o={};for(const k of['fund','hdiv','stock']){const d=Math.max(0,D[k]||0),n=Math.min(d,room);o[k]=n;room-=n}o.bond=0;return o}
+function sellNote(k,amt){return''}
+function nisaHTML(D){nisaInit();const N=s.nisa,yr=Math.round(N.yr),used=Math.round(N.used),dn=Object.values(draftNisa(D)).reduce((a,x)=>a+x,0),pc=v=>Math.min(100,Math.round(v));
+  return`<div class="sec nisasec"><h4>NISA（非課税）の枠</h4><dl class="kv"><dt>今年</dt><dd><b>${fmtMoney(yr)}</b> / ${fmtMoney(NISA_Y)}${dn>0?` <span style="color:var(--coral2)">→ ${fmtMoney(Math.round(yr+dn))}</span>`:''}</dd><dt>生涯</dt><dd><b>${fmtMoney(used)}</b> / ${fmtMoney(NISA_L)}${dn>0?` <span style="color:var(--coral2)">→ ${fmtMoney(Math.round(used+dn))}</span>`:''}${N.back>=.5?`<small>（売った分 ${fmtMoney(Math.round(N.back))} は来年に戻る）</small>`:''}</dd></dl>
+   <div class="cbar"><i style="width:${pc(used/NISA_L*100)}%;background:#24997A"></i></div>
+   <p class="note" style="margin:0">投資信託・個別株・高配当株を買うと、枠が残っている分は自動でNISAで買い、超えた分は課税口座に入る。NISAの値上がり益・配当は非課税。売ると、売った分の元本ぶんの生涯枠が翌年に戻る。債券はNISAの対象外。枠を使うかどうかは自由で、使わなくても損になる仕組みはない。${s.kn&&s.kn.use==='keep'&&s.kn.k==='nisa'?'こどもNISAから移った元本も、生涯枠に含まれる。':''}</p></div>`}
 function coverCash(c){
   if(s.money>=0||invTotal()<=0)return;
-  let need=-s.money;for(const k of['bond','fund','hdiv','stock']){const v=Math.min(need,s.inv[k]||0);s.inv[k]-=v;s.money+=v;need-=v;if(need<=0)break}
+  let need=-s.money;for(const k of['bond','fund','hdiv','stock']){const v=Math.min(need,s.inv[k]||0);const R=invSell(k,v);s.money+=R.cash;need-=R.cash;if(need<=0)break}
   c.logs.push('現金が足りなくなり、運用資産を取り崩した');
 }
 function marketLines(mk){
@@ -3383,7 +3425,7 @@ function migrate(){
   if(s.workY==null)s.workY=(s.finHist||[]).filter(r=>r.age>=18&&r.age<65&&r.age<s.age&&(r.inc||0)>0).length;
   /* 伝説の師匠：記録を始める前のセーブは、人生のハイライトから弟子入りした年齢と才能を復元する */
   if(!s.flags.master){const h=(s.highlights||[]).find(x=>/^伝説の師匠に弟子入り/.test(x.t||''));if(h){const nm=(h.t.match(/（(.+)）/)||[])[1],k=Object.keys(TAL).find(x=>TAL[x]===nm)||s.flags.masterTal;if(k)s.flags.master={tal:k,age:h.age}}}
-if(!s.ped)s.ped='normal';if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false};if(!s.kn&&s.fam){if(s.age>=18)s.kn={k:'none',m:0,p:0,v:0,done:1,old:1};else{s.kn=knDraw(s.fam.id);const A=s.age;for(let a=0;a<A;a++){s.age=a;knYear()}s.age=A}}}
+if(!s.ped)s.ped='normal';if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};nisaInit();s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false};if(!s.kn&&s.fam){if(s.age>=18)s.kn={k:'none',m:0,p:0,v:0,done:1,old:1};else{s.kn=knDraw(s.fam.id);const A=s.age;for(let a=0;a<A;a++){s.age=a;knYear()}s.age=A}}}
 function toHome(){newTurn();save();renderAll();
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -4361,8 +4403,9 @@ function renderSheet(){
     body=fireHTML()+`<div class="sec"><h4>資産の配分（アセットアロケーション）</h4><div class="pies"><div>${pieSVG(now)}<span class="note">いま</span></div>${dirty?`<div class="parr">→</div><div>${pieSVG(aft)}<span class="note" style="color:var(--coral2)">確定後</span></div>`:''}</div>
       <div class="plg">${PIE.filter(x=>aft[x.k]>0||now[x.k]>0).map(x=>`<span><i style="background:${x.c}"></i>${x.n} ${fmtMoney(Math.round(aft[x.k]))}（${pctOf(aft,x.k)}%）</span>`).join('')}</div>
       <p class="note" style="margin:0">ここで決めた売買と自動投資の設定は「確定」を押すまで反映されません。値上がり・値下がりは毎年の終わりに運用資産の中で反映され、現金は増えません。</p></div>
-     ${Object.keys(INV).map(k2=>{const I=INV[k2],lr=s.lastRet?s.lastRet[k2]:null,cur=s.inv[k2],d=D[k2];return`<div class="invc ${d?'chg':''}"><div class="invh"><b>${I.name}</b><span class="risk r${I.risk}">リスク ${'■'.repeat(I.risk)}${'□'.repeat(3-I.risk)}</span></div><small>${I.desc}</small><small>${I.exp}${lr!=null?`　昨年 <b style="color:${lr>=0?'#24997A':'#D9553A'}">${pct(lr)}</b>`:''}</small>
-       <div class="invrow"><span class="amt">${fmtMoney(Math.round(cur))}${d?` <b class="nv">${d>0?'+':''}${fmtMoney(Math.round(d))}</b>`:''}</span></div>
+     ${nisaHTML(D)}
+     ${Object.keys(INV).map(k2=>{const I=INV[k2],lr=s.lastRet?s.lastRet[k2]:null,cur=s.inv[k2],d=D[k2],NA=draftNisa(D);return`<div class="invc ${d?'chg':''}"><div class="invh"><b>${I.name}</b><span class="risk r${I.risk}">リスク ${'■'.repeat(I.risk)}${'□'.repeat(3-I.risk)}</span></div><small>${I.desc}</small><small>${I.exp}${lr!=null?`　昨年 <b style="color:${lr>=0?'#24997A':'#D9553A'}">${pct(lr)}</b>`:''}</small>
+       <div class="invrow"><span class="amt">${fmtMoney(Math.round(cur))}${d?` <b class="nv">${d>0?'+':''}${fmtMoney(Math.round(d))}</b>`:''}</span>${s.nv&&s.nv[k2]>=.5?`<span class="nisab">NISA ${fmtMoney(Math.round(s.nv[k2]))}</span>`:''}</div>${d>0?`<small class="note">${k2==='bond'?'債券はNISAの対象外：全額を課税口座で買う':NA[k2]>=d-1e-6?'全額をNISA枠で買う':NA[k2]>0?`うち${fmtMoney(Math.round(NA[k2]))}をNISA枠で、残り${fmtMoney(Math.round(d-NA[k2]))}を課税口座で買う`:'NISA枠が残っていないので、課税口座で買う'}</small>`:''}${d<0?sellNote(k2,-d):''}
        <div class="btns">${[-1000,-100,-10].map(v=>`<button class="mini sub" data-id="${k2}" data-v="${v}" ${cur+d+v<-1e-6?'disabled':''}>${v}万</button>`).join('')}${[10,100,1000].map(v=>`<button class="mini" data-id="${k2}" data-v="${v}" ${cashAfter<v?'disabled':''}>+${v}万</button>`).join('')}<button class="mini sell" data-iall="${k2}" ${cur+d>0?'':'disabled'}>全部売る</button></div></div>`}).join('')}
      <div class="sec"><h4>不動産投資</h4><p class="note" style="margin:0">家賃収入が毎年入り、物件の価格は景気に合わせて上下する。空室が出る年もある。ローンを使えば頭金20%で買える（年収の35%まで返済可能）。</p>
       ${(s.props||[]).map((pr,i)=>`<div class="skrow"><div><b>${pr.name}</b> <span class="note">評価額 ${fmtMoney(Math.round(pr.value))}</span><small>家賃収入 年${fmtMoney(Math.round(pr.value*pr.yld))}${pr.loan&&(s.loans||[]).find(l=>l.id===pr.loan)?`・ローン残 ${fmtMoney(Math.round(s.loans.find(l=>l.id===pr.loan).bal))}`:''}</small></div><button class="mini sell" data-psell="${i}">売却</button></div>`).join('')}
@@ -4400,7 +4443,7 @@ function renderSheet(){
     sh.querySelectorAll('[data-wdm]').forEach(b=>b.onclick=()=>{const m=b.dataset.wdm;UI.wdDraft={m,v:m==='fixed'?120:m==='rate'?4:m==='period'?20:undefined};if(s.wd&&s.wd.m===m)UI.wdDraft={...s.wd};renderSheet()});
     sh.querySelectorAll('[data-wdv]').forEach(b=>b.onclick=()=>{UI.wdDraft={...UI.wdDraft,v:+b.dataset.wdv};renderSheet()});
     $('ireset').onclick=()=>{UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;renderSheet()};
-    $('iok').onclick=()=>{const sum=Object.values(D).reduce((a,x)=>a+x,0);if(s.money-sum<0)return;s.money-=sum;for(const k2 in D)s.inv[k2]=Math.max(0,s.inv[k2]+D[k2]);if(!s.flags.invStart&&sum>0){s.flags.invStart=1;hl('資産運用を始めた')}const akc=UI.akDraft!=null&&UI.akDraft!==s.autoKeep;s.autoKeep=UI.akDraft??s.autoKeep;const wdc=wdDirty;if(wdc){s.wd=wdD.m==='none'?{m:'none'}:{m:wdD.m,v:wdD.v,left:wdD.m==='period'?wdD.v:undefined};if(s.wd.m!=='none')hl('投資信託の取り崩しを始めた')}UI.wdDraft=null;spawnFx({t:Object.values(D).some(v=>v)?'売買を確定！':akc?'自動投資の設定を変更！':wdc?'取り崩しの設定を変更！':'確定！'});UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;save();renderSheet();renderAll()};
+    $('iok').onclick=()=>{const sum=Object.values(D).reduce((a,x)=>a+x,0);if(s.money-sum<0)return;let tx=0;for(const k2 in D)if(D[k2]<0){const R=invSell(k2,-D[k2]);s.money+=R.cash;tx+=R.tax}for(const k2 of['fund','hdiv','stock','bond'])if(D[k2]>0){s.money-=D[k2];invBuy(k2,D[k2])}if(tx>=.05)UI.taxFx=tx;if(!s.flags.invStart&&sum>0){s.flags.invStart=1;hl('資産運用を始めた')}const akc=UI.akDraft!=null&&UI.akDraft!==s.autoKeep;s.autoKeep=UI.akDraft??s.autoKeep;const wdc=wdDirty;if(wdc){s.wd=wdD.m==='none'?{m:'none'}:{m:wdD.m,v:wdD.v,left:wdD.m==='period'?wdD.v:undefined};if(s.wd.m!=='none')hl('投資信託の取り崩しを始めた')}UI.wdDraft=null;spawnFx({t:Object.values(D).some(v=>v)?(UI.taxFx?`売買を確定！（税金 −${fmtMoney(Math.round(UI.taxFx*10)/10)}）`:'売買を確定！'):akc?'自動投資の設定を変更！':wdc?'取り崩しの設定を変更！':'確定！'});UI.taxFx=0;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;save();renderSheet();renderAll()};
     $('shclose').onclick=()=>{if(dirty&&!UI.iwarned){UI.iwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、変更を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.idraft=null;UI.akDraft=null;UI.wdDraft=null;closeSheet()};
     return;
   }else if(k==='slots'){
