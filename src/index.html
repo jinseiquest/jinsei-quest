@@ -1572,7 +1572,7 @@ const EVENTS=[
    {label:'自分で介護する',sub:'元気・やる気↓',run(c){s.genki=Math.max(0,s.genki-30);yaruki(-1);c.h-=1;return[['mom','h','……ありがとう。あなたが子どもで、よかった']]}},
    {label:'施設にお願いする',sub:'-300万',run(c){s.money-=300;c.h-=.5;return[['mom','h','いいのよ。あなたはあなたの人生を生きて']]}}]},
  {id:'inherit',once:1,w:0,cond:()=>s.age>=45&&s.age<=70,lines:()=>[['nar','','母さんが、静かに息を引き取った。'],['me','s','……母さん。ありがとう'],['nar','',s.fam.inherit?`遺産${fmtMoney(s.fam.inherit)}を相続した。`:'古いアルバムだけが残った。']],run(c){s.money+=s.fam.inherit;c.h-=3;yaruki(-1);s.flags.momGone=1;hl('母を見送った')}},
- {id:'grand',once:1,w:2,cond:()=>s.kids.length&&s.age-s.kids[0]>=25,text:'孫が生まれた！',run(c){s.flags.grand=1;c.h+=4;yaruki(2);hl('孫が誕生')},re:()=>['h','おじいちゃん……いや、まだ早いって！']},
+ {id:'grand',once:1,w:2,cond:()=>s.kids.length&&s.age-s.kids[0]>=25,text:'孫が生まれた！',run(c){s.flags.grand=1;s.flags.grandAge=s.age;c.h+=4;yaruki(2);hl('孫が誕生')},re:()=>['h','おじいちゃん……いや、まだ早いって！']},
  {id:'divorce',w:2,cond:()=>s.partner&&s.partner.st===2&&s.bond<15,text:'すれ違いが続き、離婚することになった。',run(c){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;if(s.money>0){const lost=s.money*.4;s.money-=lost;c.logs.push(`財産分与で、現金が${fmtMoney(Math.round(lost))}減った（現金の4割）`)}c.h-=has('positive')?2.5:5;yaruki(-2);hl('離婚した')},re:()=>['s','……どこで間違えたんだろう']},
  {id:'shuraba',w:()=>(s.lovers||[]).length>=2&&s.age-(s.flags.shuAt||-9)>=3?1.2:0,cond:()=>(s.lovers||[]).length>=2&&s.age-(s.flags.shuAt||-9)>=3,lines:()=>{const[a,b]=s.lovers;s.flags.shuAt=s.age;return[{bg:'city_night'},['nar','',`${a.name}とのデート中、ばったり${b.name}と鉢合わせしてしまった。`],[b.id,'surprised','……え？ なんで、ふたりで……'],[a.id,'angry','ねえ。この人、だれ？'],['me','surprised','（ま、まずい……修羅場だ……！）']]},
    choices:()=>{const[a,b]=s.lovers;const pickOne=(k,x)=>({label:`${k.name}を選ぶ`,sub:`${x.name}とは終わる`,run(c){dropLover(x.id);c.h-=1;stress(5);return[[x.id,'angry','……最低。二度と連絡しないで'],[k.id,'embarrassed','……わたしを選んでくれるんだね'],['sys','',`${x.name}は去っていった`]]}});
@@ -1735,7 +1735,7 @@ const EVENTS=[
    {label:'参加する',sub:'経験点 知+10 心+5',run(c){s.pts.m+=10;s.pts.c+=5;c.h+=1;return[['nar','','孫とビデオ通話ができるようになった！']]}},
    {label:'やめておく',run(){return[]}}]},
  {id:'elder_art',w:()=>s.stats.sense>=55?.8:.2,cond:()=>s.age>=62,text:'地域の作品展に、趣味の作品を出してみた。',run(c){if(s.stats.sense>=55){c.h+=3;hl('作品展で入賞');c.logs.push('見事、入賞！')}else{c.h+=.5;c.logs.push('入賞は逃したけど、たくさんの人に見てもらえた')}}},
- {id:'grand_visit',w:()=>s.flags.grand?1.5:0,cond:()=>s.age>=55,text:'孫が遊びに来た。「おじいちゃん、あそぼー！」',choices:[
+ {id:'grand_visit',w:()=>s.flags.grand?1.5:0,cond:()=>s.age>=55&&gAge()>=3&&gAge()<=12,text:'孫が遊びに来た。「おじいちゃん、あそぼー！」',choices:[
    {label:'全力で遊ぶ',sub:'元気-20・しあわせ↑',run(c){s.genki=Math.max(0,s.genki-20);c.h+=3;return[['me','excited','よーし、何して遊ぶ？']]}},
    {label:'お小遣いをあげる',sub:'-3万',run(c){s.money-=3;c.h+=1.5;return[['nar','','孫はにっこり笑って、ありがとうと言った。']]}}]},
  {id:'couple_trip',w:()=>s.partner&&s.partner.st===2&&s.retired?1:0,cond:()=>s.age>=60,lines:()=>s.partner.id?[[s.partner.id,'happy','ねえ{n}、ふたりで旅行に行かない？ 若いころみたいに']]:[['nar','','「ねえ、ふたりで旅行に行かない？」とパートナーに誘われた。']],choices:[
@@ -1804,10 +1804,10 @@ const EVENTS=[
  {id:'hospitalize',w:()=>s.health<45?1.2:.3,cond:()=>s.age>=70,text:'転んで足を骨折し、入院することになった。',run(c){s.health-=8;s.money-=30;s.genki=Math.max(0,s.genki-30);c.h-=2;c.logs.push('健康-8・入院費30万円。体力があるほど転びにくい')}},
  {id:'golden',once:1,w:3,cond:()=>s.partner&&s.partner.st===2&&s.partner.marriedAt!=null&&s.age-s.partner.marriedAt>=50,lines:()=>[['nar','',`結婚50年、金婚式を迎えた。`],...(s.partner.id?[[s.partner.id,'happy','50年、あっという間だったね']]:[]),['me','happy','これからも、よろしくな']],run(c){c.h+=5;s.bond=clamp(s.bond+(20),0,100);hl('金婚式を迎えた');c.logs.push('家族の絆 +20')}},
  {id:'silver',once:1,w:3,cond:()=>s.partner&&s.partner.st===2&&s.partner.marriedAt!=null&&s.age-s.partner.marriedAt>=25&&s.age-s.partner.marriedAt<30,text:'結婚25年、銀婚式を迎えた。',run(c){c.h+=3;s.bond=clamp(s.bond+(10),0,100);hl('銀婚式を迎えた');c.logs.push('家族の絆 +10')}},
- {id:'grand_sports',w:()=>s.flags.grand?1:0,cond:()=>s.age>=58,text:'孫の運動会に招待された。',choices:[
+ {id:'grand_sports',w:()=>s.flags.grand?1:0,cond:()=>s.age>=58&&gAge()>=5&&gAge()<=14,text:'孫の運動会に招待された。',choices:[
    {label:'親子リレーに出る',sub:'体力しだい',run(c){if(s.stats.body>=40){c.h+=3;return[['nar','','まさかの1位！ 孫が飛び跳ねて喜んだ。']]}s.health-=4;c.h+=1;return[['nar','','途中で足がもつれたけど、孫は大笑いしていた。']]}},
    {label:'写真係に徹する',run(c){c.h+=2;return[]}}]},
- {id:'teach_grand',w:()=>s.flags.grand?.8:0,cond:()=>s.age>=60,text:'孫に「勉強おしえて！」と頼まれた。',run(c){if(s.stats.mind>=45){c.h+=2.5;c.logs.push('わかりやすいと大好評。「おじいちゃん、すごい！」')}else{c.h+=.5;c.logs.push('最近の問題は難しくて、一緒に悩んでしまった')}}},
+ {id:'teach_grand',w:()=>s.flags.grand?.8:0,cond:()=>s.age>=60&&gAge()>=7&&gAge()<=17,text:'孫に「勉強おしえて！」と頼まれた。',run(c){if(s.stats.mind>=45){c.h+=2.5;c.logs.push('わかりやすいと大好評。「おじいちゃん、すごい！」')}else{c.h+=.5;c.logs.push('最近の問題は難しくて、一緒に悩んでしまった')}}},
  {id:'obkai',w:.6,cond:()=>s.age>=63&&s.job,text:()=>`昔の職場のOB会に招かれた。`,run(c){c.h+=1.5;s.pts.c+=5;c.logs.push('経験点 心+5')},re:()=>['happy','みんな、すっかり年を取ったなあ']},
  {id:'jibunshi',once:1,w:.7,cond:()=>s.age>=66,text:'自分の人生を一冊の本にまとめる「自分史」づくりに挑戦した。',run(c){c.h+=2;s.pts.s+=10;hl('自分史を書き上げた');c.logs.push('経験点 感+10')},re:()=>['relieved','いろんなことがあったな']},
  {id:'danshari',once:1,w:.7,cond:()=>s.age>=64,text:'家の中を断捨離することにした。',choices:[
@@ -1846,6 +1846,26 @@ EVENTS.push({id:'midlife_follow',w:0,cond:()=>false,lines:()=>{const m=s.flags.m
     else if(m.t==='biz'){s.sideInc=(s.sideInc||0)+40;c.logs.push('副業の収入 年+40万円・心の経験点+20')}
     else c.logs.push('感の経験点+20')}
   else{c.h+=1.5;s.pts[k]+=5;stress(-5);c.logs.push(`${{sports:'ランニング',study:'学び直し',music:'楽器',art:'絵',people:'地域の活動',biz:'副業'}[m.t]}が、いい趣味になった（${PL[k]}の経験点+5・ストレス少し↓）`)}}});
+/* =================================================================
+   老後：子ども・孫の「その後」（長生きしたからこそ見られる場面）。孫の年齢は gAge()（孫が生まれたときの自分の年齢から数える）
+================================================================= */
+const gAge=()=>s.flags.grand?s.age-(s.flags.grandAge??s.age):-1;
+const kidAge=()=>s.kids.length?s.age-s.kids[0]:-1;
+const gp=()=>'おじいちゃん';
+EVENTS.push(
+ {id:'grand_teen',w:()=>gAge()>=13&&gAge()<=19?1:0,cond:()=>gAge()>=13&&gAge()<=19,lines:()=>pick([
+   [['nar','','高校生になった孫が、ふらりと遊びに来た。'],['nar','',`「${gp()}、進路のことで、ちょっと話きいてくれる？」`],['me','relieved','おお、なんでも聞くぞ。……お茶でも入れようか'],['nar','','孫は、ぽつりぽつりと将来の夢を話してくれた。']],
+   [['nar','','孫の部活の試合を、こっそり見に行った。'],['nar','','最後まで食らいつく背中が、思っていたよりずっと大きかった。'],['me','relieved','（……大きくなったなあ）']],
+   [['nar','','孫から、たどたどしいメッセージが届いた。'],['nar','',`「${gp()}、今度スマホの使い方おしえるね。ついでにお昼ごはん食べたい」`],['me','h','ははっ、ちゃっかりしてるな']]]),run(c){c.h+=1.5;yaruki(1)}},
+ {id:'grand_adult',once:1,w:2,cond:()=>gAge()>=20&&gAge()<=24,lines:()=>[['nar','','孫が、晴れ着姿で報告に来た。今日は成人式だという。'],['nar','',`「${gp()}、いままでありがとう。これからは、わたしも大人の仲間入りです」`],['me','relieved','……あの小さかった子が、なあ'],['nar','','写真を一枚、いっしょに撮った。']],run(c){c.h+=3;yaruki(1);hl('孫の成人を見届けた')}},
+ {id:'grand_wed',once:1,w:2,cond:()=>gAge()>=25&&gAge()<=36,lines:()=>[{bg:'wedding'},['nar','','孫の結婚式に招かれた。'],['nar','',`「${gp()}に、どうしても見てほしかったんだ」`],['me','relieved','……長生きは、してみるもんだなあ'],['nar','','ふたりが並んで歩くのを、いちばん前の席で見送った。']],run(c){c.h+=3.5;yaruki(1);s.flags.gWed=s.age;hl('孫の結婚式に出た')}},
+ {id:'hi_mago',once:1,w:2,cond:()=>gAge()>=27&&(s.flags.gWed!=null?s.age-s.flags.gWed>=1:gAge()>=30),lines:()=>[['nar','','孫から、ひ孫が生まれたと知らせが届いた。'],['nar','','写真の中の小さな手が、こちらに向かってのびていた。'],['me','excited','ひ孫……！ この年になって、また新しい家族に会えるなんて']],run(c){c.h+=4;yaruki(2);s.flags.hiMago=s.age;hl('ひ孫が誕生')}},
+ {id:'hi_mago_visit',w:()=>s.flags.hiMago!=null&&s.age-s.flags.hiMago>=3?1:0,cond:()=>s.flags.hiMago!=null&&s.age-s.flags.hiMago>=3,lines:()=>[['nar','','ひ孫が遊びに来た。'],['nar','',`「${gp()}、あそぼー！」`],['me','h',pick(['よしよし、何して遊ぶ？ ……ゆっくりな遊びで頼むよ','おお、来たか。お菓子、とっておいたぞ'])],['nar','','小さな手に引っぱられて、縁側まで歩いた。']],run(c){c.h+=2;s.genki=Math.max(0,s.genki-10)}},
+ {id:'kid_retire',once:1,w:2,cond:()=>kidAge()>=60&&!s.flags.custodyLost,lines:()=>[['nar','','子どもが、定年退職したと報告に来た。'],['nar','','子ども「長いあいだ、よく働いたよ。……自分が定年なんて、なんだか不思議な感じだね」'],['me','relieved','おつかれさま。……本当に、よくがんばったな'],['nar','','白髪まじりになった子どもと、ふたりでお茶を飲んだ。']],run(c){c.h+=3;hl('子どもの定年退職を見届けた')}},
+ {id:'kid_care',w:()=>kidAge()>=50&&s.age>=78&&!s.flags.custodyLost?1:0,cond:()=>kidAge()>=50&&s.age>=78&&!s.flags.custodyLost,lines:()=>pick([
+   [['nar','','子どもが、様子を見に来てくれた。'],['nar','','子ども「ちゃんと食べてる？ 冷蔵庫、ちょっと見せて」'],['me','h','……昔は、こっちが言うセリフだったんだがなあ']],
+   [['nar','','子どもと、近所の店で昼ごはんを食べた。'],['nar','','子ども「最近、昔の話を聞くのが楽しいんだ。もっと聞かせてよ」'],['me','relieved','そうか。じゃあ、とっておきの話をしようか']],
+   [['nar','','子どもから電話がかかってきた。用事はとくにないらしい。'],['nar','','子ども「声、聞きたくなっただけ」'],['me','relieved','……そうか。ありがとな']]]),run(c){c.h+=1.5;stress(-4)}});
 /* =================================================================
    老後：思い出・回想（主に80歳以降。繰り返し起きる。直近に出た場面は避ける）
    亡くなった配偶者（s.flags.lateSp）・仲間（MEM）・母・人生のハイライト（年表）から場面を作る。報酬は控えめで、読むこと自体が報酬
@@ -3168,6 +3188,8 @@ function yearSummary(mk){
   return[['me',L[0],L[1]]];
 }
 function migrate(){
+  /* 孫が生まれた年齢：記録を始める前のセーブは、ハイライト「孫が誕生」から（なければ最初の子が28歳のころと見なす） */
+  if(s.flags&&s.flags.grand&&s.flags.grandAge==null){const h=(s.highlights||[]).find(x=>x&&x.t==='孫が誕生');s.flags.grandAge=h?h.age:(s.kids&&s.kids.length?s.kids[0]+28:s.age)}
   /* 亡くなった配偶者：記録を始める前のセーブは、ハイライト「〇〇を見送った」（父・母以外）から名前を復元する */
   if(s.flags&&s.flags.widowed&&!s.flags.lateSp){const h=[...(s.highlights||[])].reverse().find(x=>x&&/^(.+)を見送った$/.test(x.t||'')&&!/^(母|父)を/.test(x.t));if(h){const nm=h.t.replace(/を見送った$/,''),id=Object.keys(PEOPLE).find(k=>PEOPLE[k].name===nm)||Object.keys(MOBS).find(k=>MOBS[k].name===nm)||null;s.flags.lateSp={name:nm,id,at:h.age,mAt:null}}}
   /* スカウト：分野を記録する前のセーブは、ハイライトと今の才能から分野を見積もる（わからなければ記録しない） */
