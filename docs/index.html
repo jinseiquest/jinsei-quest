@@ -1570,7 +1570,9 @@ const EVENTS=[
    {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);c.logs.push(`起業家になった。商才は ${stars(T('biz'))}`);hl('友人と起業した');return[['me','determined','よし……やってやる！']]}},
    {label:'断る',run(c){expose('biz',.5);return[]}}]},
  {id:'midlife',once:1,cond:()=>s.age>=38&&s.age<=55,lines:()=>[['me','n','（このままの人生で、いいんだろうか……）']],choices:[
-   {label:'新しいことを始める',sub:'未知の才能に出会えるかも',run(c){const u=unexplored();const t=u.length?pick(u):pick(Object.keys(TAL));s.exp[t]+=2.5;c.logs.push(`始めてみた「${TAL[t]}」の世界。才能は ${stars(T(t))}`);c.h+=T(t)>=4?3:0;if(T(t)>=4){hl(`遅咲きの「${TAL[t]}」の才能`);yaruki(2)}return[]}},
+   {label:'新しいことを始める',sub:'未知の才能に出会えるかも',run(c){const u=unexplored();const t=u.length?pick(u):pick(Object.keys(TAL));s.exp[t]+=2.5;const M=MIDSTART[t];
+     s.flags.midstart={t,age:s.age};c.logs.push(`${M.log}（「${TAL[t]}」の才能は ${stars(T(t))}）`);c.h+=T(t)>=4?3:.5;if(T(t)>=4){hl(`遅咲きの「${TAL[t]}」の才能`);yaruki(2)}
+     return[['nar','',M.start],['me',T(t)>=4?'excited':'h',T(t)>=4?M.good:M.soso]]}},
    {label:'今の暮らしを大切にする',run(c){c.h+=1;return[['me','h','……うん。今がいちばんだ']]}}]},
  {id:'care',once:1,w:.8,cond:()=>s.age>=45&&s.age<=62&&!s.flags.momGone,lines:()=>[['mom','s','ごめんね、{n}……最近、体が思うように動かなくて'],['me','s','母さん……']],choices:[
    {label:'自分で介護する',sub:'元気・やる気↓',run(c){s.genki=Math.max(0,s.genki-30);yaruki(-1);c.h-=1;return[['mom','h','……ありがとう。あなたが子どもで、よかった']]}},
@@ -1824,8 +1826,35 @@ const EVENTS=[
    {label:'65歳からもらう',run(c){return[]}},
    {label:'70歳まで遅らせる',sub:'年金額 +40%（長生きするほど得）',run(c){s.flags.pensionLate=1;return[['sys','','引退後の年金額が4割増えた']]}}]},
  {id:'loss',w:.8,cond:()=>s.age>=70,text:'古い友人の訃報が届いた。',run(c){c.h-=2;yaruki(-1)},re:()=>['s','……そうか']}];
+/* 中年期に「新しいことを始める」で始めた活動（才能分野ごと）と、3〜6年後の続き（才能★4以上は成果、★3以下は「いい趣味になった」） */
+const MIDSTART={
+ sports:{log:'市民マラソンに挑戦し始めた',start:'思い切って、市民マラソンの練習を始めた。最初は3キロで息が上がった。',good:'……あれ、走るの、けっこう楽しいぞ！',soso:'まあ、健康のためだと思って、のんびり続けよう',
+   okL:['nar','','{y}年走り続けて、ついにフルマラソンのスタートラインに立った。'],ok:'……完走した！ 42.195キロ、自分の足で！',okH:'市民マラソンを完走',ngL:['nar','','タイムは相変わらずだけど、週末のランニングはすっかり習慣になった。走る仲間とのおしゃべりが楽しみだ。'],ng:'速くはないけど、走ったあとのごはんがうまいんだよな'},
+ study:{log:'通信制の大学で学び直しを始めた',start:'仕事や家のことの合間に、通信制の大学で学び直しを始めた。久しぶりの教科書は、思ったより新鮮だった。',good:'……学ぶって、こんなに面白かったっけ',soso:'若いころみたいには覚えられないな……でも、ゆっくりやろう',
+   okL:['nar','','{y}年かけて、レポートと試験を積み重ねてきた。'],ok:'卒業証書だ……！ この年で、もう一度「卒業」できるなんて',okH:'学び直しの大学を卒業',ngL:['nar','','単位はなかなか揃わないけど、本を読む時間が増えて、世の中の見え方が少し変わった。'],ng:'テストの点より、知らなかったことを知るのが楽しいんだ'},
+ music:{log:'楽器を習い始めた',start:'ずっと気になっていた楽器を、教室で習い始めた。最初の音は、ちょっと間の抜けた音だった。',good:'……指が、勝手に動く。これ、向いてるかも！',soso:'指がもつれる……でも、1曲弾けるようになりたいな',
+   okL:['nar','','{y}年練習を続けて、教室の発表会でソロを任された。'],ok:'客席から大きな拍手……！ 弾き切れた！',okH:'楽器の発表会でソロを弾いた',ngL:['nar','','上達はゆっくりだけど、休みの日に好きな曲を弾くのが、いちばんの息抜きになった。'],ng:'下手でも、自分のための音楽っていいもんだ'},
+ art:{log:'絵画教室に通い始めた',start:'近所の絵画教室に通い始めた。真っ白なキャンバスの前で、少しだけ胸が高鳴った。',good:'……色を重ねるのが、楽しくて止まらない！',soso:'思ったようには描けないな……でも、描いている時間は好きだ',
+   okL:['nar','','{y}年描き続けた絵を、思い切って公募展に出してみた。'],ok:'入選の通知だ……！ 自分の絵が、美術館に飾られるなんて',okH:'絵が公募展に入選',ngL:['nar','','賞とは縁がないけど、教室の仲間と描いた絵を見せ合うのが、毎週の楽しみになった。'],ng:'部屋に自分の絵を飾ると、ちょっと誇らしい気分になる'},
+ people:{log:'地域のボランティア活動に参加し始めた',start:'町内の清掃や子ども食堂など、地域のボランティア活動に参加し始めた。はじめは知らない顔ばかりだった。',good:'……みんなの「ありがとう」が、こんなにうれしいなんて',soso:'人づきあいは得意じゃないけど、できることから手伝おう',
+   okL:['nar','','{y}年活動を続けるうちに、地域のまとめ役を頼まれるようになった。'],ok:'「あなたがいてくれて助かる」か……。こういうの、悪くないな',okH:'地域のまとめ役として頼られる',ngL:['nar','','目立つ役はしていないけど、道で会うと声をかけてくれる顔なじみが、ずいぶん増えた。'],ng:'知り合いが増えると、この町が前より好きになるな'},
+ biz:{log:'小さな副業を始めた',start:'得意なことを活かして、小さな副業を始めてみた。最初の売上は、ほんの数千円だった。',good:'……売れた！ 自分で稼ぐって、ワクワクするな',soso:'なかなか売れないな……まあ、勉強だと思ってやってみよう',
+   okL:['nar','','{y}年コツコツ続けてきた副業に、リピーターがつき始めた。'],ok:'副業が軌道に乗った……！ 本業とは別の、もうひとつの収入だ',okH:'副業が軌道に乗った',ngL:['nar','','大きな稼ぎにはならなかったけど、お客さんとのやりとりから、たくさんのことを教わった。'],ng:'お金より、自分の名前で仕事をした経験が宝物だ'}};
+const MIDGAIN={sports:'b',study:'m',music:'s',art:'s',people:'c',biz:'c'};
+function midFollowEv(){const m=s.flags.midstart;if(!m||m.done||!MIDSTART[m.t]||s.bedridden)return null;const d=s.age-m.age;if(d<3||(d<6&&rnd()>=.45))return null;m.done=1;return EVENTS.find(e=>e.id==='midlife_follow')}
+EVENTS.push({id:'midlife_follow',w:0,cond:()=>false,lines:()=>{const m=s.flags.midstart,M=MIDSTART[m.t],y=Math.max(1,s.age-m.age),ok=T(m.t)>=4;m.ok=ok;
+  return[ok?['nar','',M.okL[2].replace('{y}',y)]:['nar','',M.ngL[2]],['me',ok?'excited':'h',ok?M.ok:M.ng]]},
+ run(c){const m=s.flags.midstart,M=MIDSTART[m.t],k=MIDGAIN[m.t];
+  if(m.ok){c.h+=4;yaruki(2);s.pts[k]+=20;hl(M.okH);
+    if(m.t==='sports'){s.health=Math.min(100,s.health+5);c.logs.push('体の経験点+20・健康+5')}
+    else if(m.t==='study'){s.pts.m+=10;c.logs.push('知の経験点+30')}
+    else if(m.t==='people'){s.stats.social+=3;c.logs.push('心の経験点+20・社交+3')}
+    else if(m.t==='biz'){s.sideInc=(s.sideInc||0)+40;c.logs.push('副業の収入 年+40万円・心の経験点+20')}
+    else c.logs.push('感の経験点+20')}
+  else{c.h+=1.5;s.pts[k]+=5;stress(-5);c.logs.push(`${{sports:'ランニング',study:'学び直し',music:'楽器',art:'絵',people:'地域の活動',biz:'副業'}[m.t]}が、いい趣味になった（${PL[k]}の経験点+5・ストレス少し↓）`)}}});
 function rollEvent(){
   {const tr=stressTrap();if(tr)return tr}
+  {const mf=midFollowEv();if(mf)return mf}
   if(rnd()>(s.age>=65?.72:s.age>=40?.58:.45))return null;
   const pool=EVENTS.filter(e=>!(e.once&&s.flags['ev_'+e.id])&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
   if(!pool.length)return null;
