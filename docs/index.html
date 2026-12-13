@@ -369,6 +369,8 @@ button{font:inherit;color:inherit}
 .cutin.evt .cband{padding:8px 0;animation-duration:1.1s}.cutin.evt b{font-size:22px}
 @keyframes cutin{0%{transform:translateX(110%) rotate(-6deg)}18%{transform:translateX(0) rotate(-6deg)}78%{transform:translateX(0) rotate(-6deg);opacity:1}100%{transform:translateX(-110%) rotate(-6deg);opacity:0}}
 .tgls{display:flex;gap:4px}
+.mutebt.tmute{all:unset;position:absolute;top:10px;right:10px;z-index:5;cursor:pointer;width:44px;height:44px;border-radius:50%;background:#000a;border:2px solid #fffc;display:grid;place-items:center;font-size:22px;box-shadow:0 2px 8px #0006}.mutebt.tmute.muted{background:#5a2a2acc}
+.sndb.mutebt{font-size:12px;line-height:1}.sndb.mutebt.muted{background:#7a3a3a;text-decoration:none;opacity:1}
 .sndb.on{background:var(--mint2);border-color:#fff;opacity:1}
 .sndb:not(.on){opacity:.55;text-decoration:line-through}
 .sndb{all:unset;cursor:pointer;font-family:var(--disp);font-size:10px;background:#0003;border:1px solid #fff6;border-radius:999px;padding:2px 7px;min-width:14px;text-align:center}
@@ -2237,7 +2239,7 @@ function questStart(r,qid){const q=QUESTS.find(x=>x.id===qid);if(!q||!r)return;
     ['sys','','5つの場面で、どう動くかを選ぼう。道は「人の力」「知恵」「行動力」の3つ。その人の能力・仕事・特殊能力・生き方に合った道ほど、うまくいきやすい。'],...qTurn(0)]},questDone)}
 function questDone(){const r=QS&&QS.r,res=QS&&QS.result;QS=null;s=null;carry={h:0,logs:[],_fl:0};ctx=null;TK=null;
   UI={mode:'title',sheet:null,fast:UI.fast};renderAll();UI.qrec=r;UI.qres=res;openSheet('quest')}
-function questHud(){const Q=QS.q;return`<div class="qhud"><div><b>📜 人生クエスト</b><span>${esc(Q.name)}</span></div><div class="qhr"><small>${esc(QS.r.name)}・${esc(QS.r.job||'—')}</small><em>場面 ${Math.max(1,QS.turn)}／${Q.turns.length}</em></div></div>`}
+function questHud(){const Q=QS.q;return`<div class="qhud"><div><b>📜 人生クエスト</b><span>${esc(Q.name)}</span></div><div class="qhr"><small>${esc(QS.r.name)}・${esc(QS.r.job||'—')}</small><em>場面 ${Math.max(1,QS.turn)}／${Q.turns.length}</em></div>${muteBtn('sndb on')}</div>`}
 function questSheetHTML(){const r=UI.qrec,d=dexLoad(),q=d.quests||{},R=UI.qres;
   const pick1=r?`<div class="mehead"><span class="mebig">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><div><b class="mename">${esc(r.name)}</b><div class="note">享年${r.age}・${esc(r.job||'—')}・${r.rank}ランク</div>${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${Object.keys(STAT).map(k=>`${STAT[k]}${(r.stats||{})[k]||0}`).join('・')}</div></div></div>`:'';
   return`<div class="shd"><span>人生クエスト</span></div><div class="sbody">
@@ -3590,15 +3592,25 @@ function judgeNext(){
    サウンド（BGM・SE は音声ファイル。読み込めないときは Web Audio の合成音）
 ================================================================= */
 const SND={on:true,ctx:null,track:null,step:0,next:0,timer:null};
-try{SND.on=localStorage.getItem('jq-sound')!=='off'}catch(e){}
+
 /* 音量（端末ごとの設定。セーブデータには入れない）。bgm・se は 0〜1 の倍率で、1＝もとの音量。
    BGMは曲ごとの基本音量 BGM_VOL × 倍率、SEは個別の SE_VOL のあとにSE用のゲイン（倍率）を通す */
-const VOL={bgm:1,se:1};
-try{const v=JSON.parse(localStorage.getItem('jq-vol')||'{}');for(const k in VOL)if(typeof v[k]==='number'&&isFinite(v[k]))VOL[k]=Math.max(0,Math.min(1,v[k]))}catch(e){}
-function setVol(k,v){VOL[k]=Math.max(0,Math.min(1,v));try{localStorage.setItem('jq-vol',JSON.stringify(VOL))}catch(e){}
+/* mute＝ミュート（スライダーの値とは別のフラグ）。ミュート中は全体の出力を0にするだけで、BGMは裏で進み、解除するとすぐ元の音量に戻る。
+   以前の「♪ オン／オフ」（jq-sound）でオフにしていた端末は、はじめはミュートとして引き継ぐ */
+const VOL={bgm:1,se:1,mute:false};
+try{const v=JSON.parse(localStorage.getItem('jq-vol')||'{}');for(const k of['bgm','se'])if(typeof v[k]==='number'&&isFinite(v[k]))VOL[k]=Math.max(0,Math.min(1,v[k]));VOL.mute=typeof v.mute==='boolean'?v.mute:localStorage.getItem('jq-sound')==='off'}catch(e){}
+const volSave=()=>{try{localStorage.setItem('jq-vol',JSON.stringify(VOL))}catch(e){}};
+const outGain=()=>VOL.mute?0:.55;
+function muteBtn(cls=''){return`<button class="mutebt ${cls} ${VOL.mute?'muted':''}" data-mute="1" aria-pressed="${VOL.mute}" aria-label="${VOL.mute?'ミュート中（タップで音を出す）':'音を消す（ミュート）'}" title="${VOL.mute?'ミュート解除':'ミュート'}">${VOL.mute?'🔇':'🔊'}</button>`}
+function toggleMute(){VOL.mute=!VOL.mute;volSave();if(SND.out)SND.out.gain.value=outGain();if(SND.bg)for(const a of SND.bg.els)bgmApply(a);
+  if(!VOL.mute){actx();bgm(stageBgm());resumeBgm()}
+  document.querySelectorAll('[data-mute]').forEach(b=>{b.outerHTML=muteBtn([...b.classList].filter(c=>c!=='mutebt'&&c!=='muted').join(' '))});
+  document.querySelectorAll('.volmute').forEach(e=>e.hidden=!VOL.mute)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-mute]');if(b){e.preventDefault();e.stopPropagation();toggleMute();if(!VOL.mute)se('click')}},true);
+function setVol(k,v){VOL[k]=Math.max(0,Math.min(1,v));volSave();
   if(k==='se'&&SND.seOut)SND.seOut.gain.value=VOL.se;
   if(k==='bgm'){if(SND.mOut)SND.mOut.gain.value=VOL.bgm;if(SND.bg)for(const a of SND.bg.els)bgmApply(a)}}
-function actx(){if(!SND.on)return null;try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;SND.ctx=new A();SND.out=SND.ctx.createGain();SND.out.gain.value=.55;SND.out.connect(SND.ctx.destination);SND.seOut=SND.ctx.createGain();SND.seOut.gain.value=VOL.se;SND.seOut.connect(SND.out);SND.mOut=SND.ctx.createGain();SND.mOut.gain.value=VOL.bgm;SND.mOut.connect(SND.out);fetchSE();decodeSE(SND.ctx)}if(SND.ctx.state!=='running')SND.ctx.resume().catch(()=>{});return SND.ctx}catch(e){return null}}
+function actx(){if(!SND.on)return null;try{if(!SND.ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;SND.ctx=new A();SND.out=SND.ctx.createGain();SND.out.gain.value=outGain();SND.out.connect(SND.ctx.destination);SND.seOut=SND.ctx.createGain();SND.seOut.gain.value=VOL.se;SND.seOut.connect(SND.out);SND.mOut=SND.ctx.createGain();SND.mOut.gain.value=VOL.bgm;SND.mOut.connect(SND.out);fetchSE();decodeSE(SND.ctx)}if(SND.ctx.state!=='running')SND.ctx.resume().catch(()=>{});return SND.ctx}catch(e){return null}}
 const hz=n=>440*Math.pow(2,(n-69)/12);
 function tone(n,t0,d,type,v,dest){const c=SND.ctx;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=hz(n);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(dest||SND.seOut);o.start(t0);o.stop(t0+d+.02)}
 const SE={love:[[79,.12,'triangle',.07,0],[83,.12,'triangle',.07,.12],[86,.12,'triangle',.07,.24],[91,.4,'triangle',.08,.36],[86,.4,'sine',.04,.36]],sel:[[88,.035,'square',.045,0],[95,.07,'square',.045,.035]],up:[[84,.03,'square',.045,0],[91,.06,'square',.045,.03]],down:[[79,.04,'square',.035,0],[72,.06,'square',.035,.04]],
@@ -3617,7 +3629,7 @@ const SE_RAW={},SEB={};
 function fetchSE(){for(const k in SE_VOL){if(SE_RAW[k])continue;SE_RAW[k]=fetch(`assets/audio/se_${k}.mp3`).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).catch(()=>null)}}
 function decodeSE(c){for(const k in SE_RAW)SE_RAW[k].then(b=>{if(!b||SEB[k]||SND.ctx!==c)return;c.decodeAudioData(b.slice(0),buf=>{SEB[k]=buf},()=>{})})}
 if(SND.on)fetchSE();
-function se(name,sh=0){const c=actx();if(!c)return;const B=SEB[name];
+function se(name,sh=0){if(VOL.mute)return;const c=actx();if(!c)return;const B=SEB[name];
   if(B){const src=c.createBufferSource(),g=c.createGain();src.buffer=B;src.playbackRate.value=Math.pow(2,sh/12);g.gain.value=SE_VOL[name];src.connect(g);g.connect(SND.seOut);src.start(c.currentTime+.005);return}
   if(!SE[name])return;const t0=c.currentTime+.01,x=FANFARE[name]?1:2;for(const[n,d,ty,v,dt]of SE[name])tone(n+sh,t0+(dt||0),d,ty,v*x)}
 /* 特殊能力の取得ファンファーレ（合成音）。skill＝ふつうの特殊能力、gold＝超特殊能力・隠し特殊能力 */
@@ -3661,7 +3673,7 @@ let BGM_VOLOK=null;
 function bgmVolOK(){if(BGM_VOLOK===null){try{const a=new Audio();a.volume=.5;BGM_VOLOK=Math.abs(a.volume-.5)<.01}catch(e){BGM_VOLOK=false}}return BGM_VOLOK}
 /* フェードは 0〜1 の係数 a._g を動かし、実際の音量は「係数 × 曲の基本音量（a._v）× 音量設定」。
    フェード中に音量設定を変えても、フェードはそのまま続き、新しい音量に向かう */
-function bgmApply(a){const v=Math.max(0,Math.min(1,(a._g??1)*(a._v??1)));if(a._gn){a._gn.gain.value=v;return}try{a.volume=Math.max(0,Math.min(1,v*VOL.bgm))}catch(e){}}
+function bgmApply(a){const v=Math.max(0,Math.min(1,(a._g??1)*(a._v??1)));if(a._gn){a._gn.gain.value=v;return}try{a.volume=VOL.mute?0:Math.max(0,Math.min(1,v*VOL.bgm))}catch(e){}a.muted=VOL.mute}
 /* Audio 要素の音量を変えられない環境（iPhone の Safari など）では、BGMを Web Audio に通して鳴らす
    （要素 → 曲ごとのゲイン（係数×基本音量）→ 音楽用ゲイン SND.mOut（音量設定）→ 全体）。これで音量設定とフェードが効く。
    Web Audio の準備（actx）は最初のタップで行うので、BGMもタップ後に始まる今の流れのまま。
@@ -3698,10 +3710,9 @@ function bgm(name){if(SND.track===name){resumeBgm();return}SND.track=name;clearI
       const m=Tr.mel[st];if(m)tone(m,SND.next,dur*1.6,Tr.lead,Tr.lv,SND.mOut);
       SND.next+=dur;SND.step++}},60)}
 function stageBgm(){if(!s)return'title';if(s.dead)return'end';const st=stage(),a=s.age;if(st==='elder'||a>=65)return'calm';if(st==='child')return'child';if(st==='teen'||st==='univ'||st==='ronin')return'student';return a<35?'young':a<50?'home':'veteran'}
-function volHTML(){return`<div class="sec volsec"><h4>音量</h4>${[['bgm','BGM'],['se','効果音（SE）']].map(([k,n])=>`<label class="volrow"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${Math.round(VOL[k]*100)}" data-vol="${k}" aria-label="${n}の音量"><b>${Math.round(VOL[k]*100)}%</b></label>`).join('')}<p class="note" style="margin:0">この端末に保存されます（セーブデータとは別）。タイトル画面とステータス画面のどちらから変えても同じ設定です。${SND.on?'':'<br>いまはサウンドがオフです（♪ボタンでオン）。'}</p></div>`}
+function volHTML(){return`<div class="sec volsec"><h4>音量</h4>${[['bgm','BGM'],['se','効果音（SE）']].map(([k,n])=>`<label class="volrow"><span>${n}</span><input type="range" min="0" max="100" step="5" value="${Math.round(VOL[k]*100)}" data-vol="${k}" aria-label="${n}の音量"><b>${Math.round(VOL[k]*100)}%</b></label>`).join('')}<p class="note" style="margin:0">この端末に保存されます（セーブデータとは別）。タイトル画面とステータス画面のどちらから変えても同じ設定です。<span class="volmute" ${VOL.mute?'':'hidden'}><br><b>いまはミュート中です</b>（🔇ボタンをタップすると、この音量に戻ります）。</span></p></div>`}
 function bindVol(root){root.querySelectorAll('[data-vol]').forEach(r=>{const k=r.dataset.vol,lb=r.nextElementSibling;r.oninput=()=>{setVol(k,r.value/100);lb.textContent=r.value+'%'};if(k==='se')r.onchange=()=>se('ok')})}
-function toggleSound(){SND.on=!SND.on;try{localStorage.setItem('jq-sound',SND.on?'on':'off')}catch(e){}if(!SND.on){clearInterval(SND.timer);SND.timer=null;SND.track=null;stopFileBgm();if(SND.ctx)SND.ctx.suspend()}else{actx();bgm(stageBgm())}renderAll()}
-document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();if(SND.bg&&!SND.bg.wa&&BGM_FILES[SND.bg.name]&&bgmWA(BGM_FILES[SND.bg.name].src))SND.track=null;bgm(stageBgm())}else resumeBgm();if(b&&!b.closest('#sndbtn')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dlg');if(!SND.ctx&&SND.on){actx();if(SND.bg&&!SND.bg.wa&&BGM_FILES[SND.bg.name]&&bgmWA(BGM_FILES[SND.bg.name].src))SND.track=null;bgm(stageBgm())}else resumeBgm();if(b&&!b.closest('[data-mute]')){const r=seFor(b);if(Array.isArray(r))se(r[0],r[1]);else if(r)se(r)}},true);
 
 /* =================================================================
    effects
@@ -3763,11 +3774,11 @@ function renderAll(){
   const M=MOOD[s.yaruki+2];
   $('hud').hidden=false;
   $('hud').innerHTML=`<div class="hudl"><div class="badge"><b>${s.age}<small>歳</small></b><span>　</span></div><button class="helpb" id="s-help">あそびかた</button></div>
-   <div class="hudr"><div class="hudtop"><span class="stg">${STAGE_NAME[stage()]}</span><span class="tgls"><button class="sndb ${SND.on?'on':''}" id="sndbtn" aria-label="サウンド ${SND.on?'オン':'オフ'}" title="サウンド">♪</button><button class="sndb ${UI.fast?'on':''}" id="fastbtn" aria-label="会話の早送り ${UI.fast?'オン':'オフ'}" title="会話の早送り">▶▶</button><button class="sndb" id="slotbtn" aria-label="セーブ・ロード" title="セーブ・ロード（手動セーブ枠）">💾</button></span><span class="pt"><small>しあわせ</small><b>${s.happy.toLocaleString()}</b></span></div>
+   <div class="hudr"><div class="hudtop"><span class="stg">${STAGE_NAME[stage()]}</span><span class="tgls">${muteBtn('sndb on')}<button class="sndb ${UI.fast?'on':''}" id="fastbtn" aria-label="会話の早送り ${UI.fast?'オン':'オフ'}" title="会話の早送り">▶▶</button><button class="sndb" id="slotbtn" aria-label="セーブ・ロード" title="セーブ・ロード（手動セーブ枠）">💾</button></span><span class="pt"><small>しあわせ</small><b>${s.happy.toLocaleString()}</b></span></div>
     <div class="grow"><span class="glbl">元気</span><div class="gauge"><u style="width:${s.genki}%;background:${gaugeCol(s.genki)}"></u></div><span class="gnum">${Math.round(s.genki)}</span>${s.genki<25?'<span class="warn hi">危険</span>':s.genki<50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><span class="glbl">ストレス</span><div class="gauge"><u style="width:${s.stress||0}%;background:${gaugeCol(100-(s.stress||0))}"></u></div><span class="gnum">${Math.round(s.stress||0)}</span>${(s.stress||0)>=70?'<span class="warn hi">危険</span>':(s.stress||0)>=50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span><button class="money" style="margin-left:auto" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span>年収 ${fmtMoney(estIncome())}・</span>${assetIncome()>0?`<span>資産収入 ${fmtMoney(assetIncome())}・</span>`:''}<span>支出 ${fmtMoney(estCost())}</span><br><span>所持金 <b>${fmtMoney(Math.round(s.money))}</b>・</span><span>純資産 ${fmtMoney(Math.round(assets()))}</span>${loanTotal()>0?`<small>借入 ${fmtMoney(Math.round(loanTotal()))}</small>`:''}${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足の見込み</small>`:''})()}`}</button></div></div>`;
-  if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>openSheet('slots');if($('s-help'))$('s-help').onclick=startCoach;if($('sndbtn'))$('sndbtn').onclick=toggleSound;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
+  if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>openSheet('slots');if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
   renderScene();renderPanel();renderSheet();
 }
 function tpUpdate(el,id,ex,cls){
@@ -4233,7 +4244,7 @@ function renderTitle(){
   if(!cloudStarted){cloudStarted=1;setTimeout(cloudInit,0)}
   $('hud').hidden=true;$('panel').innerHTML='';
   const sc=$('scene');sc.dataset.mode='title';sc.dataset.bg='';
-  sc.innerHTML=`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
+  sc.innerHTML=muteBtn('tmute')+`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
   const sv=loadSave();
   $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="8" value="ハル"></div>
