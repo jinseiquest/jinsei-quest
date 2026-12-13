@@ -3018,6 +3018,8 @@ function transitions(pending,mk,pa){
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
     {judge:{title:`${s.club.name}の大会`,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
     okL:()=>[['me','excited','やった……！ 上位入賞だ！']],ngL:()=>[['me','s','……終わった'],['nar','','悔しさと一緒に、仲間と過ごした日々が胸に残った。']]}})}
+  if(s.kn&&!s.kn.done&&!s.kn.told&&s.kn.k!=='none'&&a>=12&&a<18)L.push(...knTellLines());
+  if(s.kn&&!s.kn.done&&a>=18)L.push(...knGetLines());
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
   if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...startGift('grad'),...jobLines('就職先を選ぼう'))}
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)L.push(['nar','','体が、思うように動かなくなってきた。'],['me','s','……そろそろ、潮時か'],{fn:()=>hl('アスリートを引退')},...jobLines('セカンドキャリアを選ぼう',j=>!j.dream));
@@ -3177,6 +3179,38 @@ function knYear(){const K=s.kn;if(!K||K.done||K.k==='none'||s.age>=18)return;
   if(K.k==='save'){K.p+=add;K.v+=add;return}
   const M=fundYear();s.afterCrash=M.regime==='crash';K.v=Math.max(0,K.v*(1+M.fund)+add*(1+M.fund/2));K.p+=add}
 const knMon=m=>m<1?`${m*10}千円`:`${m}万円`;
+/* 12歳：親から「実は積み立てていた」と知らされる（制度上、12歳から教育費などに引き出せるようになる年齢に合わせた演出）。積み立てていない家では何も起きない */
+function knTellLines(){const K=s.kn,p=Math.round(K.p),v=Math.round(K.v),d=v-p;K.told=s.age;
+  if(K.k==='save')return[{bg:'home'},['mom','n','{n}、ちょっと座って。話しておきたいことがあるの'],['mom','h','じつはね、{n}が生まれたときから、将来のために毎月1万円ずつ貯めてるの。銀行の積立と、学資保険でね'],['me','surprised','え、ぼくのために……？'],
+    ['sys','',`【将来のための貯金】これまでに貯めた額 ${fmtMoney(p)}（預金・学資保険なので、元本のまま。増えも減りもしない）`],['mom','h','18歳になったら、{n}に渡すからね。何に使うかは、そのとき{n}が決めればいいの'],['me','h','……ありがとう']];
+  return[{bg:'home'},['mom','n','{n}、ちょっと座って。話しておきたいことがあるの'],['mom','h','じつはね、{n}が生まれたときから、毎月少しずつ積み立ててたの。「こどもNISA」っていう、子どものための口座で'],['me','surprised','え、ぼくの口座……？'],
+    ['mom','h',`毎月${knMon(K.m)}ずつ。投資信託で運用してるから、増えたり減ったりするんだけどね`],
+    ['sys','',`【こどもNISA】親が積み立てた元本 ${fmtMoney(p)}・いまの評価額 ${fmtMoney(v)}（${d>=0?'運用で +'+fmtMoney(d):'いまは '+fmtMoney(-d)+' の元本割れ'}）${K.p>=KN_CAP?'。非課税の上限（元本600万円）に達したので、積立はもう止まっている':''}`],
+    ...(d<0?[['mom','n','今はちょっと値下がりしてるけど、長い目で見ればいいんだって。あわてないのがコツなの']]:[]),
+    ['mom','n','12歳からは、学費なんかに使うこともできるんだけど……できれば、18歳まで置いておこうと思うの'],
+    ['sys','','18歳になると、大人のNISAに移って、{n}のものになる。それまでは、親が積立と運用を続けてくれる。'],['me','h','……ありがとう']]}
+/* 18歳：大人のNISAへ移行して受け取る。内訳は「親が出した元本／運用で増えた分／制度のおかげで払わずに済んだ税金」。
+   使い道はどれを選んでも正解（幸福度などの直接のボーナスはつけない） */
+function knGetLines(){const K=s.kn;if(K.k==='none'){K.done=1;return[]}
+  const v=Math.round(K.v),p=Math.round(K.p),g=v-p,save=K.k==='save',tax=g>0?Math.round(g*KN_TAX):0,fin=u=>{K.done=1;K.got=v;K.use=u};   /* 選んだときに確定（途中で閉じても、次に開いたときにもう一度出る） */
+  const ch={choice:[
+    {label:save?'このお金で運用を始める':'そのまま運用を続ける',sub:save?'投資信託にする（大人のNISAで、運用益は非課税）':'投資信託のまま、大人のNISAで運用を続ける',run(){s.inv.fund+=v;fin('keep');return[['me','determined',save?'せっかくだから、ここから育ててみるよ':'このまま、育ててみるよ'],['sys','',`${fmtMoney(v)}を投資信託で運用する（資産運用の画面で確認できる）`]]}},
+    {label:'進学や自己投資に使う',sub:'現金で受け取る。大学に進むなら、奨学金を借りる額が減る',run(){s.money+=v;s.flags.knEdu=v;fin('edu');return[['me','determined','勉強とか、自分を育てることに使いたい'],['sys','',`${fmtMoney(v)}を現金で受け取った。大学に進む場合は、学費にあてて奨学金を減らせる`]]}},
+    {label:'やりたい挑戦に使う',sub:'現金で受け取る。何に使うかは、これからの自分しだい',run(){s.money+=v;fin('chal');return[['me','excited','やってみたいことがあるんだ。そのために使いたい'],['mom','h','うん。{n}が決めたなら、それがいちばん'],['sys','',`${fmtMoney(v)}を現金で受け取った`]]}},
+    {label:'今は決めない',sub:'いったん預金にしておく。使い道は、あとからいつでも決められる',run(){s.money+=v;fin('later');return[['me','thinking','……もう少し、考えてから決めたいな'],['mom','h','それでいいのよ。急ぐことじゃないから'],['sys','',`${fmtMoney(v)}を預金に入れておいた（所持金）`]]}}]};
+  if(save)return[{bg:'home'},['nar','','18歳の春。'],['mom','h','{n}、約束どおり、これを渡すね。18年間、毎月1万円ずつ貯めてきたお金'],
+    ['sys','',`【将来のための貯金】受け取った額 ${fmtMoney(v)}（預金・学資保険なので、元本のまま）`],
+    ['sys','','もし同じ元本をこどもNISAで運用していたら、平均的な相場なら約338万円になっていた計算。ただし相場しだいで、元本を下回ることもある。預金は増えないかわりに、減ることもない。'],
+    ['me','h','……18年分か。ありがとう'],{fn:()=>hl(`親が貯めてくれた${fmtMoney(v)}を受け取った`)},['mom','n','どう使うかは、{n}が決めていいのよ'],ch];
+  return[{bg:'home'},['nar','','18歳になる年の1月。'],['mom','h','{n}、こどもNISAが、今日から{n}自身のNISAに変わったのよ'],
+    {fn:()=>cutin('こどもNISA → 大人のNISAへ',`受け取った額 ${fmtMoney(v)}`,'evt')},
+    ['sys','',`【こどもNISA → 大人のNISAへ移行】受け取った額 ${fmtMoney(v)}`],
+    ['sys','',`内訳：①親が出した元本 ${fmtMoney(p)}　②運用で${g>=0?'増えた分 +'+fmtMoney(g):'減った分 −'+fmtMoney(-g)}　③そのうち、制度のおかげで払わずに済んだ税金 ${g>0?'約'+fmtMoney(tax)+'（運用益×20.315%の目安）':'なし（運用益がないため）'}`],
+    g>=0?['mom','h',`お母さんたちが出したのは${fmtMoney(p)}。残りは、時間が増やしてくれた分よ`]:['mom','n','ちょうど相場が悪いときに当たっちゃったね。……でも、ここからどうするかは{n}が決めていいの'],
+    ['sys','','移った元本は、大人のNISAの生涯の非課税枠（1,800万円）の一部として数えられる。'],
+    {fn:()=>hl(`こどもNISA（${fmtMoney(v)}）を受け取った`)},['mom','n','このお金、どう使うかは{n}が決めていいのよ'],ch]}
+/* 大学の学費：進学・自己投資を選んだお金があれば、奨学金の前にあてる */
+function knEduUse(){const u=Math.max(0,Math.min(400,s.flags.knEdu||0,Math.floor(s.money)));s.flags.knEdu=0;if(u){s.money-=u;s.flags.knEduUsed=u}return u}
 function marketYear(c){
   if(s.age<18||!s.inv)return null;s.props=s.props||[];
   const tot=invTotal()+propTotal(),M=fundYear(),regime=M.regime;
@@ -3745,8 +3779,8 @@ function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',st:'mind',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
-    ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay)addLoan('奨学金',400,.005,20,s.age+4);c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl(s.flags.univHow||'大学に合格')},ng(c){c.h-=2;yaruki(-2)},
-    okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
+    ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay){const u=knEduUse();if(u<400)addLoan('奨学金',400-u,.005,20,s.age+4)}c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl(s.flags.univHow||'大学に合格')},ng(c){c.h-=2;yaruki(-2)},
+    okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':s.flags.knEduUsed>=400?'（学費400万円は、18歳で受け取ったお金から払った。奨学金は借りずにすんだ）':s.flags.knEduUsed?`（学費400万円のうち${s.flags.knEduUsed}万円を、18歳で受け取ったお金から払い、残り${400-s.flags.knEduUsed}万円を奨学金で借りた）`:'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
     ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
   if(s.edu==='ronin')return[{clear:1},{bg:'exam'},['nar','','2度目の受験の日がやってきた。'],exam];
   const rec=[];
@@ -4276,7 +4310,7 @@ function renderSheet(){
     sh.innerHTML=head('仲間')+`<div class="sbody">${body}<p class="note" style="margin:0">顔を出している仲間と一緒にがんばると、評価が上がってイベントが進む。</p></div>`;
   }else if(k==='tal'){
     body=`<div class="sec"><h4>才能（経験するとわかる）</h4><div class="tal">${Object.keys(TAL).map(t=>{const l=tlevel(t);return`<div class="${l}"><b>${TAL[t]}</b>${l==='known'?`<span class="stars">${stars(T(t))}</span>`:l==='hint'?hintText(t):'？？？'}</div>`}).join('')}</div></div>
-     <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>教育方針</dt><dd>${PED[s.ped||'normal'].name}</dd>${s.age>=13?`<dt>中学</dt><dd>${s.mid==='private'?'私立の中高一貫校':s.mid==='public'?'公立の中高一貫校':'地元の公立中学'}</dd>`:s.juku?'<dt>塾</dt><dd>中学受験の塾に通っている</dd>':''}${s.hs?`<dt>高校</dt><dd>${HS_NAME[s.hs]}</dd>`:''}${s.flags.univHow?`<dt>大学</dt><dd>${s.flags.univHow.replace('で大学に合格','')}で入学</dd>`:''}<dt>暮らし</dt><dd>${lifeTag()}</dd><dt>立場</dt><dd>${s.edu==='univ_in'?'大学生':s.edu==='ronin'?'浪人生':s.retired?`引退（元${s.job.name}）`:s.job?`${s.job.name}${s.job.dream?'':` Lv${s.career}`}`:s.age<18?'学生':'無職'}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
+     <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>教育方針</dt><dd>${PED[s.ped||'normal'].name}</dd>${s.kn&&s.kn.told&&!s.kn.done?`<dt>${s.kn.k==='save'?'将来のための貯金':'こどもNISA'}</dt><dd>${s.kn.k==='save'?`親が毎月1万円を貯金中（${fmtMoney(Math.round(s.kn.p))}）`:`親が毎月${knMon(s.kn.m)}を積立中${s.kn.p>=KN_CAP?'（上限に達して停止）':''}・評価額 ${fmtMoney(Math.round(s.kn.v))}`}・18歳で受け取る</dd>`:''}${s.age>=13?`<dt>中学</dt><dd>${s.mid==='private'?'私立の中高一貫校':s.mid==='public'?'公立の中高一貫校':'地元の公立中学'}</dd>`:s.juku?'<dt>塾</dt><dd>中学受験の塾に通っている</dd>':''}${s.hs?`<dt>高校</dt><dd>${HS_NAME[s.hs]}</dd>`:''}${s.flags.univHow?`<dt>大学</dt><dd>${s.flags.univHow.replace('で大学に合格','')}で入学</dd>`:''}<dt>暮らし</dt><dd>${lifeTag()}</dd><dt>立場</dt><dd>${s.edu==='univ_in'?'大学生':s.edu==='ronin'?'浪人生':s.retired?`引退（元${s.job.name}）`:s.job?`${s.job.name}${s.job.dream?'':` Lv${s.career}`}`:s.age<18?'学生':'無職'}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
     sh.innerHTML=head('才能とプロフィール')+`<div class="sbody">${body}</div>`;
   }else if(k==='les'&&!s.fam.slots){
     sh.innerHTML=head('習い事')+`<div class="sbody"><div class="sec"><h4>習い事に通えない</h4><p class="note" style="margin:0">家計が苦しく、習い事に通うお金がない。裕福な家ほど、いろいろな習い事で自分の才能を試せる。</p><p class="note" style="margin:0">そのぶん、遊びや出来事の中から自分の得意を見つけよう。お小遣いをためて「買い物」で道具を買うこともできる。</p></div></div>`;
