@@ -2475,7 +2475,9 @@ function goalEndText(){const k=goalOf();if(!k)return null;const t=goalTier(k),P=
   const L=[fill(GOAL_END[k][k==='free'?2:t])];
   if(k==='fire'&&!s.flags.fired&&(s.flags.fireMax||0)>=100)L.push('一時は、FIREに手が届いたこともあった。そのあと支出がふくらんで遠のいたけれど、あのときの手応えは本物だった。');
   const other=Object.keys(GOALS).filter(x=>x!==k&&x!=='free'&&goalTier(x)>=3);
-  if(other.length)L.push(`そして気づけば、「${GOALS[pick(other)].n}」という目標も、いつのまにかかなえていた。`);
+  /* 一度でも選んだ目標なら「目標もかなえていた」。選んだことのない目標は、目標とは呼ばずに事実として語る */
+  if(other.length){const chosen=new Set((s.goalHist||[]).map(x=>x[1])),oc=other.filter(x=>chosen.has(x)),o=pick(oc.length?oc:other);
+    L.push(chosen.has(o)?`そして気づけば、「${GOALS[o].n}」という目標も、いつのまにかかなえていた。`:({fire:'そして、働かなくても暮らせるだけの備えも、いつのまにかできていた。',family:'そして、家族と過ごす時間も、ちゃんと持てていた。',work:'そして、仕事でも、確かな実績を残していた。',health:'そして、体を大事にしてきた日々が、長い人生につながっていた。',passion:'そして気づけば、好きなことも、とことん極めていた。'})[o]||`そして気づけば、「${GOALS[o].n}」と呼べるような人生にもなっていた。`)}
   const H=s.goalHist||[];if(H.length>1)L.push(`途中で、目指す場所を変えた（${H.map(x=>GOALS[x[1]]?GOALS[x[1]].s:'').join(' → ')}）。行き先を変えることも、その人生の答えのひとつだった。`);
   L.push(k==='free'?'行きたいところへ、行きたいように。それで十分だった。':t>=2?'行きたい人生を、ちゃんと生きた。それで十分だった。':'たどり着いた場所が、目指した場所と違っても。歩いてきた道は、まぎれもなく{n}の人生だった。'.replace('{n}',s.name));
   return{k,t,L}}
