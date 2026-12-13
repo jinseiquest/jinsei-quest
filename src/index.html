@@ -2721,7 +2721,9 @@ function endTurn(){
   const H=finishLog(c,startAge);
   if(s.age>=18)s.lastYear={inc:Math.round((c.tInc||0)/Y),cost:Math.round((c.tCost||0)/Y),bal:Math.round((c.tBal||0)/Y),gain:Math.round((c.tGain||0)/Y),hit:!!c.hit,age:s.age,years:Y,job:Math.round((c.tJob||0)/Y),biz:Math.round((c.tBiz||0)/Y),sp:Math.round((c.tSp||0)/Y),himo:Math.round((c.tHimo||0)/Y),div:Math.round((c.div||0)/Y),wd:Math.round((c.wd||0)/Y),totBal:c.tBal||0,totGain:c.tGain||0};
   if(c.mkYears&&c.mkYears.length){const M=c.mkYears,g=M.reduce((a,x)=>a+x.gain,0);
-    c.logs.push(M.length>1?`運用成績（${M.length}年間）${M.map((x,i)=>`${i+1}年目 株${pct(x.r.stock)} 投信${pct(x.r.fund)} 債券${pct(x.r.bond)}`).join('／')}　合計 ${g>=0?'+':''}${fmtMoney(Math.round(g))}`:`運用成績 株${pct(M[0].r.stock)} 投信${pct(M[0].r.fund)} 債券${pct(M[0].r.bond)}（${g>=0?'+':''}${fmtMoney(Math.round(g))}）`)}
+    /* 合計に含まれるものはすべて%で見せる（高配当株・不動産は持っている年だけ） */
+    const mkRow=x=>`株${pct(x.r.stock)} 投信${pct(x.r.fund)} 債券${pct(x.r.bond)}${x.hd?` 高配当${pct(x.r.hdiv)}`:''}${x.prop!=null?` 不動産${pct(x.prop)}`:''}`;
+    c.logs.push(M.length>1?`運用成績（${M.length}年間）${M.map((x,i)=>`${i+1}年目 ${mkRow(x)}`).join('／')}　合計 ${g>=0?'+':''}${fmtMoney(Math.round(g))}`:`運用成績 ${mkRow(M[0])}（${g>=0?'+':''}${fmtMoney(Math.round(g))}）`)}
   if(c.autoInv)c.logs.push(`自動投資：余った現金 ${fmtMoney(Math.round(c.autoInv))} を今の配分で運用に回した`);
   const yearMsgs=c.logs.slice(c._fl||0);s.autoRepLast=c.autoRep||null;
   ctx=null;
@@ -2956,8 +2958,9 @@ function marketYear(c){
   if(s.inv.stock>0){const z=rnd();if(z<.02){r.stock=1.5+rnd()*2.5;special='bagger'}else if(z<.04){r.stock=-.85;special='bankrupt'}}
   r.stock=Math.max(-.9,r.stock);r.fund=Math.max(-.5,r.fund);r.bond=Math.max(-.05,r.bond);r.hdiv=Math.max(-.45,r.hdiv);
   s.inv.hdiv=s.inv.hdiv||0;const div=Math.round(s.inv.hdiv*(regime==='crash'?DIV_Y*.7:DIV_Y)*(1-DIV_TAX)*10)/10;
-  let gain=0;for(const k in r){const g=s.inv[k]*r[k];s.inv[k]+=g;gain+=g}
-  for(const pr of(s.props||[])){const g=pr.value*((r.fund-.05)*.3+.005+gauss()*.03);pr.value+=g;gain+=g}
+  const hdHeld=(s.inv.hdiv||0)>0;let gain=0;for(const k in r){const g=s.inv[k]*r[k];s.inv[k]+=g;gain+=g}
+  /* 不動産の値動き：物件ごとに動き、表示用には評価額で加重した%（値動きの合計÷年初の評価額の合計）を記録する */
+  let pv0=0,pg=0;for(const pr of(s.props||[])){const g=pr.value*((r.fund-.05)*.3+.005+gauss()*.03);pv0+=pr.value;pg+=g;pr.value+=g;gain+=g}
   for(const d of(s.durables||[])){const V=VAL[d.id]||{drift:-(d.dep||.05),mk:0,vol:0};d.value=Math.max(0,d.value*(1+Math.max(-.5,V.drift+V.mk*(r.fund-.05)+V.vol*gauss())))}
   s.invProfit+=gain;s.lastRet=r;s.afterCrash=regime==='crash';
   const addInc=(v,k)=>{if(v<=0)return;s.money+=v;c.inc=(c.inc||0)+v;c.bal=(c.bal||0)+v;c.tInc=(c.tInc||0)+v;c.tBal=(c.tBal||0)+v;c[k]=(c[k]||0)+v};
@@ -2967,7 +2970,7 @@ function marketYear(c){
   if(s.autoKeep>0&&s.money>s.autoKeep+10){const amt=Math.round(s.money-s.autoKeep),T0=invTotal();const w=T0>0?{stock:s.inv.stock/T0,fund:s.inv.fund/T0,bond:s.inv.bond/T0,hdiv:(s.inv.hdiv||0)/T0}:{stock:0,fund:1,bond:0,hdiv:0};
     for(const k in w)s.inv[k]+=amt*w[k];s.money-=amt;c.autoInv=(c.autoInv||0)+amt}
   s.invHist.push({age:s.age,cash:Math.round(s.money),inv:Math.round(invTotal())});
-  if(tot>0)(c.mkYears=c.mkYears||[]).push({r:{...r},gain});
+  if(tot>0)(c.mkYears=c.mkYears||[]).push({r:{...r},gain,prop:pv0>0?pg/pv0:null,hd:hdHeld});
   return{regime,special,gain,tot,r};
 }
 /* 年末の現金の見込み（自動で借りる前に知らせる）。収入・配当・取り崩し − 支出・サブスク を、このターンの年数ぶん */
