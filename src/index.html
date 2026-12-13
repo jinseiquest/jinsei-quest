@@ -2005,24 +2005,25 @@ const KOTSU_TIP={mood:'まず自分が笑うこと。場の空気は、それだ
   strong:'体は使うほど応えてくれる。毎日、少しずつでいい',sensitive:'きれいなものを見たら、立ち止まる。それだけでいいんだ'};
 const skIdByName=nm=>Object.keys(SKILLS).find(k=>SKILLS[k].name===nm);
 function pastTeach(r){return[...new Set((r.skills||[]).map(skIdByName))].filter(k=>k&&!s.skills[k]&&!SKILLS[k].gold&&!SKILLS[k].hidden&&(s.kotsu[k]||0)<3)}
-function pastAdvice(r){const L=[];
+function pastAdvice(r){const L=[],hm=pastHl(r);if(hm)L.push(['past','thinking',`むかしね、${hm.age}歳のころ、${hm.t}。……なつかしいなあ`]);
   if(r.goal)L.push(['past','thinking',`わたしはね、「${r.goal}」って決めて生きてきたんだ。${r.goalT>=2?'……うん、行きたいところには、ちゃんと行けたと思う':'思ったところには届かなかったけど、それも悪くなかったよ'}`]);
   const lb=(r.labels||[])[0];if(lb)L.push(['past','h',`まわりからは「${lb}」なんて言われてたっけ。ふふ`]);
   L.push(['past','normal',(r.debt||0)>0?'お金はね、借りるより先に、使いかたを考えること。わたしは、それでずいぶん苦労した':!r.partner?'大事な人には、ちゃんと気持ちを伝えるんだよ。わたしには、それができなかったから':(r.age||0)<65?'体を大事にね。元気があれば、たいていのことはやり直せる':'あせらなくていい。人生は、思っているより長くて、思っているより短いから']);
   return L}
 function pastKotsuChoice(r,role){const T=pastTeach(r).sort(()=>rnd()-.5).slice(0,2);
+  if(!T.length)return{fn:()=>TK.lines.splice(TK.i,0,{fn:()=>{yaruki(1);cur().h+=1;hl(`前の人生の「${r.name}」に、人生の話を聞いた`)}},...pastAdvice(r),['sys','','やる気 +1'],...pastEnd(r))};
   return{choice:[...T.map(k=>({label:`「${SKILLS[k].name}」のコツを教わる`,sub:`${SKILLS[k].desc}（この特殊能力のコツLv+1：能力アップで覚えるのに必要な経験点が減る）`,run(c){kotsu(k,1);hl(`前の人生の「${r.name}」から「${SKILLS[k].name}」のコツを教わった`);
       return[['past','happy',`「${SKILLS[k].name}」かい？ いいよ。……${KOTSU_TIP[k]||'コツさえつかめば、誰でも身につくよ。わたしもそうだった'}`],['me','determined','（……不思議と、すっと頭に入ってくる）'],...pastEnd(r)]}})),
     {label:'人生の話を聞く',sub:`${role}の生き方から、アドバイスをもらう（やる気+1）`,run(c){yaruki(1);c.h+=1;hl(`前の人生の「${r.name}」に、人生の話を聞いた`);return[...pastAdvice(r),...pastEnd(r)]}}]}}
 EVENTS.push(
- {id:'past_senpai',once:1,w:1,cond:()=>s.age>=18&&s.age<=45&&(working()||s.edu==='univ_in')&&pastOK()&&pastPool().some(r=>pastTeach(r).length),lines:()=>{const r=pastStart('me_middle',x=>pastTeach(x).length),wk=working();
+ {id:'past_senpai',once:1,w:1,cond:()=>s.age>=18&&s.age<=45&&(working()||s.edu==='univ_in')&&pastOK(),lines:()=>{const r=pastStart('me_middle',x=>pastTeach(x).length),wk=working();
    return[{bg:pastBg(wk?'office':'school')},['nar','',wk?'職場に、少し年上の先輩がいる。仕事の教え方が、やけにうまい。':'大学のOB訪問で、ひとりの先輩と会うことになった。'],['sys','',`先輩：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
     ['past','h',wk?`困ったことがあったら、なんでも聞いてね。わたしは${r.name}。……あれ、どこかで会ったっけ？`:`はじめまして、${r.name}です。……ふふ、なんだか初めて会った気がしないね`],
-    ['past','normal','せっかくだし、わたしにできることなら教えるよ。何が知りたい？'],pastKotsuChoice(r,'先輩')]},run(){}},
- {id:'past_mentor',once:1,w:1,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK()&&pastPool().some(r=>pastTeach(r).length),lines:()=>{const r=pastStart('me_elder',x=>pastTeach(x).length);
+    ['past','normal',pastTeach(r).length?'せっかくだし、わたしにできることなら教えるよ。何が知りたい？':'教えられるような特技はないけど……せっかくだし、少し話そうか'],pastKotsuChoice(r,'先輩')]},run(){}},
+ {id:'past_mentor',once:1,w:1,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK(),lines:()=>{const r=pastStart('me_elder',x=>pastTeach(x).length);
    return[{bg:pastBg('lecture')},['nar','','ふらりと入ったカルチャー教室。教えていたのは、穏やかな目をしたお年寄りだった。'],['sys','',`先生：${r.name}さん（もと${pastJob(r)}）`],...pastSame(r),
     ['past','h','おや、新しい生徒さんだね。……ふむ。きみの顔、どこかで見たことがある気がするよ'],
-    ['past','normal','長く生きてきて、身につけたことがいくつかある。よかったら、ひとつ持っていきなさい'],pastKotsuChoice(r,'師匠')]},run(){}});
+    ['past','normal',pastTeach(r).length?'長く生きてきて、身につけたことがいくつかある。よかったら、ひとつ持っていきなさい':'教えられる技は持っていないけれど……長く生きた者の話なら、聞かせてあげられるよ'],pastKotsuChoice(r,'師匠')]},run(){}});
 /* =================================================================
    人生クエスト：人生アルバムの記録（育てたキャラ）で挑む、5場面の短い物語。
    元の人生には影響しない番外編。判定は記録に残った能力・職業・特殊能力・生き方ラベルで行う。
@@ -2362,8 +2363,9 @@ function goalProg(k){k=k||goalOf();const P=s.partner,mar=!!(P&&P.st===2),kids=s.
       tip:s.age<18?'人と仲良くなる力（社交）が、出会いの土台になる':mar?'デート・家族サービスで絆を深めよう':'仲間との関係を深めたり、婚活をしたりしてみよう'}}
   if(k==='work'){const J=s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&s.age>=18?s.job:null;
     if(!J){const m=s.stats[goalMaxStat()];return{pct:r(m*.15),rows:[['仕事','まだ就いていない']],tip:'仕事に必要な能力を伸ばそう。就職すると、役職で進み具合が出る'}}
-    const lv=J.dream?Math.min(3,s.career)/3:s.career/5;
-    return{pct:r(20+lv*80),rows:[['職業',J.name],['役職',J.dream?`Lv${s.career}／3`:`Lv${s.career}／5`]],tip:J.dream?'夢の仕事。ヒットを重ねると上を目指せる':isFreeter()?'正社員になると、役職を上げていける':'仕事の能力を伸ばし、昇進試験に備えよう'}}
+    const lv=J.dream?Math.min(3,s.career)/3:s.career/5,wy=s.workY||0,yr=['働いた年数',`${wy}年`];
+    if(isFreeter())return{pct:r(Math.min(40,20+Math.min(20,wy))),rows:[['職業',J.name],yr],tip:'働き続けることでも、少しずつ進む（1年で+1%・最大40%）。正社員になると、役職で大きく伸びる'};
+    return{pct:r(20+lv*80),rows:[['職業',J.name],['役職',J.dream?`Lv${s.career}／3`:`Lv${s.career}／5`],yr],tip:J.dream?'夢の仕事。ヒットを重ねると上を目指せる':'仕事の能力を伸ばし、昇進試験に備えよう'}}
   if(k==='health')return{pct:r(Math.min(1,s.age/85)*60+s.health*.4),rows:[['健康',`${Math.round(s.health)}（${letter(s.health)}）`],['年齢',`${s.age}歳（目安は85歳）`]],
     tip:s.health<50?'健康が落ちている。休む・通院・ストレスを減らすことを考えよう':'元気を保ち、ストレスをためすぎないことが長生きの近道'};
   if(k==='passion'){const t=goalMaxStat(),n=Object.keys(s.skills).length,bt=bestKnown();
@@ -2655,6 +2657,7 @@ function yearlyTick(c){
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
     const m=marketYear(c);if(m){c.tGain=(c.tGain||0)+m.gain;if(!c.mk||m.regime==='crash'||m.special)c.mk=m}coverCash(c);
     if(s.age>=18&&working()){try{const fp=fireProj().pct;if(fp>(s.flags.fireMax||0))s.flags.fireMax=fp}catch(e){}}
+    if(working())s.workY=(s.workY||0)+1;
     if(s.age>=18){(s.finHist=s.finHist||[]).push({age:s.age,inc:Math.round(c.inc||0),cost:Math.round((c.inc||0)-(c.bal||0)),net:Math.round(assets())});if(s.finHist.length>130)s.finHist.shift()}
     himoYear(c);affairYear(c);
     if(isFreeter()){s.career=0;s.cprog=0}else if(s.job&&!s.job.dream&&!s.retired){s.cprog=Math.max(0,s.cprog+regionOf().prom);while(s.cprog>=3&&s.career<5){s.cprog-=3;s.career++;c.logs.push(`昇進した！（役職Lv${s.career}）`);c.h+=1;yaruki(1)}}
@@ -3073,6 +3076,8 @@ function yearSummary(mk){
   return[['me',L[0],L[1]]];
 }
 function migrate(){
+  /* 働いた年数：記録を始める前のセーブは、収入のあった18〜64歳の年数から見積もる */
+  if(s.workY==null)s.workY=(s.finHist||[]).filter(r=>r.age>=18&&r.age<65&&r.age<s.age&&(r.inc||0)>0).length;
   /* 伝説の師匠：記録を始める前のセーブは、人生のハイライトから弟子入りした年齢と才能を復元する */
   if(!s.flags.master){const h=(s.highlights||[]).find(x=>/^伝説の師匠に弟子入り/.test(x.t||''));if(h){const nm=(h.t.match(/（(.+)）/)||[])[1],k=Object.keys(TAL).find(x=>TAL[x]===nm)||s.flags.masterTal;if(k)s.flags.master={tal:k,age:h.age}}}
 if(!s.ped)s.ped='normal';if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
