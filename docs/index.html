@@ -1352,22 +1352,24 @@ function gainOf(o,withChar){
 /* 長いあいだ会っていない昔の仲間（結婚相手・恋人・亡くなった人・縁が切れた人は除く） */
 /* 大人になってからの仲間イベントの条件 */
 /* 独身に戻ったあと（離婚・死別・別れ）、まだ付き合ったことのない女性キャラと恋人になれる */
+/* 告白を断った相手も、断ってから SL_GAP 年たてば再婚の告白の対象に戻る（再婚の告白を断ったときの間隔と同じ6年）。浮気・通常の告白は戻らない */
+const SL_GAP=6;
 const SL_LINES={
  hinata:()=>[{bg:'city_night'},['nar','','ひなたと、久しぶりにふたりで飲みに行った。'],['hinata','worried','ねえ{n}。……ひとりになって、さみしくない？'],['hinata','embarrassed','あたしさ、ずっと言えなかったことがあるんだ。……{n}のこと、ずっと好きだったよ']],
  chihiro:()=>[{bg:'city_night'},['nar','','同窓会の帰り道、千尋と並んで歩いた。'],['chihiro','normal','{n}くん、いまはひとりなんだってね'],['chihiro','embarrassed','……わたしもなの。だから、ってわけじゃないけど……もう少し、一緒にいたいな']],
  aoi:()=>[{bg:'cafe'},['aoi','thinking','{n}、最近ちゃんとごはん食べてる？'],['aoi','embarrassed','……よかったら、これからはわたしが一緒に食べてあげてもいいよ。毎日でも']],
  nanase:()=>[{bg:'cafe'},['nanase','normal','{n}くん、ひとりの暮らしには慣れた？'],['nanase','embarrassed','わたしね……人生の後半の計画を、あなたと一緒に立ててみたいの']]};
-const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!c||!c.met||c.gone||c.dead||c.ev<60||c.declined!=null)return false;if(marOf(id).st==='married')return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
+const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!c||!c.met||c.gone||c.dead||c.ev<60||(c.declined!=null&&s.age-c.declined<SL_GAP))return false;if(marOf(id).st==='married')return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
   if(s.age-(s.flags['sl_'+id]??-99)<6)return false;if(id==='hinata')return!!s.flags.ev_hinata_love||s.age>34;if(LOVE[id])return c.step>=3;return true});
 /* 仲間画面の目安：次のイベントまであと評価いくつか。結婚相手になりうる人は告白・再婚のチャンスも示す */
-function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=Math.round(c.ev),cand=c.declined==null&&!!(LOVE[id]||SL_LINES[id]||id==='hinata');if(!cand&&PEOPLE[id].ages&&s.age>PEOPLE[id].ages[1])return'';
+function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=Math.round(c.ev),cand=c.declined==null?!!(LOVE[id]||SL_LINES[id]||id==='hinata'):!!SL_LINES[id];if(!cand&&PEOPLE[id].ages&&s.age>PEOPLE[id].ages[1])return'';
   if(c.step<3){const t=[30,60,90][c.step],what=LOVE[id]&&c.step===2&&c.declined==null?'告白のチャンス':'次のイベント';
     if(c.loveWait&&s.age<c.loveWait)return`${c.loveWait}歳になると${what}`;return ev>=t?`次に会うと${what}が起きる`:`${what}まで あと評価${t-ev}（${ev}/${t}）`}
   if(!cand)return'イベントはすべて見た';
   if(MAR_IDS.includes(id)&&marOf(id).st==='married'&&!s.partner&&s.flags.wasMarried)return'いまは既婚のため、再婚の相手にはならない';
   if(secondLove().includes(id))return'♥ 会いに行くと告白のチャンス';
   if(id==='hinata'&&hinataLoveOK()&&!s.flags.ev_hinata_love&&!s.partner)return'♥ 告白イベントが起きることがある（34歳まで）';
-  if(!s.partner&&s.flags.wasMarried&&SL_LINES[id]&&s.age<=75){if(ev<60)return`♥ 再婚のチャンスまで あと評価${60-ev}（${ev}/60）`;const w=s.flags['sl_'+id];if(w!=null&&s.age-w<6)return`♥ ${w+6}歳になると、また告白のチャンス`}
+  if(!s.partner&&s.flags.wasMarried&&SL_LINES[id]&&s.age<=75){if(c.declined!=null&&s.age-c.declined<SL_GAP)return`♥ ${c.declined+SL_GAP}歳になると、再婚のチャンス`;if(ev<60)return`♥ 再婚のチャンスまで あと評価${60-ev}（${ev}/60）`;const w=s.flags['sl_'+id];if(w!=null&&s.age-w<6)return`♥ ${w+6}歳になると、また告白のチャンス`}
   return'イベントはすべて見た'}
 const lateOK=(id,a,st=3)=>{const c=s.cs[id];return!!(c&&c.met&&!c.gone&&!c.dead&&c.step>=st&&s.age>=a&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id))};
 const oldFriends=()=>NAKAMA.filter(id=>{const c=s.cs[id];return c&&c.met&&!c.gone&&!c.dead&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id)&&s.age-(c.seen||0)>=15});
