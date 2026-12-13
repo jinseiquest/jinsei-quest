@@ -2721,7 +2721,8 @@ function yearlyTick(c){
     autoBuyTick(c);
     agingStats(c);
     for(const k in(s.buyN||{}))s.buyN[k]*=.7;for(const k in(s.ptN||{}))s.ptN[k]*=.7;
-    if(s.ill){const I=s.ill;
+    /* 発見の場面（pendingIll）をまだ見せていない病気は進めない（完治・悪化・健康減少は、見つかった次のターンから） */
+    if(s.ill&&!s.pendingIll){const I=s.ill;
       if(I.treated>0&&rnd()<.35+.15*I.treated+(I.early?.2:0)-(I.serious&&!I.early?.1:0)||I.treated===0&&rnd()<.08){c.logs.push(`${I.name}が完治した！ 医師「よくがんばりましたね」`);hl(`${I.name}が完治`);c.h+=3;yaruki(2);s.ill=null;s.flags.cured=1}
       else if(I.treated>0){s.health-=2;I.untreated=0;c.logs.push(`${I.name}の治療中。通院を続けていて、少しずつ良くなっている`)}
       else{s.health-=7;I.untreated=1;c.logs.push(`通院していないせいか、${I.name}が悪化している……（健康 -7）。「病院」で治療しよう`);yaruki(-1)}
@@ -2793,6 +2794,7 @@ function transitions(pending,mk,pa){
     if(ok.length)L.push(['me','h',yrs>1?`この${yrs}年も、これを続けたぞ！`:pick(['今年もこれを買ったぞ！','今年もちゃんと続けられたな！'])],['sys','',`【毎年の購入・サブスク${yrs>1?`（${yrs}年分・1年に1回ずつ）`:''}】`+ok.map(r=>`${r.name}（${r.joy?`しあわせ 計+${r.joy}pt`:r.pts&&Object.keys(r.pts).length?`経験点 ${Object.entries(r.pts).map(([k,v])=>PL[k]+'+'+v).join('・')}${/経験点/.test(r.desc)&&Object.values(r.pts).reduce((a,v)=>a+v,0)<((r.desc.match(/\+(\d+)/g)||[]).reduce((a,x)=>a+ +x.slice(1),0))*r.n?'（慣れで効き目ダウン）':''}`:r.desc.replace(/^毎年 ?/,'')}）`).join('、')+'　※代金は年間支出に含まれています']);
     const ms=A.filter(r=>r.miss);if(ms.length)L.push(['sys','',`お金が足りず買えなかった：${ms.map(r=>r.name).join('、')}`])}
   const scn=!!(s.pendingScandal&&s.partner);if(scn){s.pendingScandal=0;stress(25);L.push(...scandalLines())}else s.pendingScandal=0;
+  if(s.pendingIll&&!(s.ill&&s.ill.name===s.pendingIll.name))s.pendingIll=null;   /* 念のため：病気がもうない・別の病気なら、発見の場面は出さない */
   if(s.pendingIll){const P=s.pendingIll;s.pendingIll=null;stress(12);L.push({bg:'hospital_room'},['nar','',P.dock?`人間ドックで、${P.name}が見つかった。`:`体調不良で受診したところ、${P.name}が見つかった。`],['me','worried','……そんな'],
     ['doctor',P.dock?'happy':'worried',P.dock?'早く見つかって本当によかった。きちんと治療すれば、治る可能性は高いですよ':'少し進行しています。今日から、しっかり治療していきましょう'],['sys','','【病気】「病院」で通院を続けると治りやすい。放っておくと命にかかわる。'],{fn:()=>hl(`${P.name}が見つかった`)})}
   if(s.partner&&s.partner.since==null)s.partner.since=s.age;
