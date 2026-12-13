@@ -1572,7 +1572,7 @@ const EVENTS=[
  {id:'care',once:1,w:.8,cond:()=>s.age>=45&&s.age<=62&&!s.flags.momGone,lines:()=>[['mom','s','ごめんね、{n}……最近、体が思うように動かなくて'],['me','s','母さん……']],choices:[
    {label:'自分で介護する',sub:'元気・やる気↓',run(c){s.genki=Math.max(0,s.genki-30);yaruki(-1);c.h-=1;return[['mom','h','……ありがとう。あなたが子どもで、よかった']]}},
    {label:'施設にお願いする',sub:'-300万',run(c){s.money-=300;c.h-=.5;return[['mom','h','いいのよ。あなたはあなたの人生を生きて']]}}]},
- {id:'inherit',once:1,w:0,cond:()=>s.age>=45&&s.age<=70,lines:()=>[['nar','','母さんが、静かに息を引き取った。'],['me','s','……母さん。ありがとう'],['nar','',s.fam.inherit?`遺産${fmtMoney(s.fam.inherit)}を相続した。`:'古いアルバムだけが残った。']],run(c){s.money+=s.fam.inherit;c.h-=3;yaruki(-1);s.flags.momGone=1;hl('母を見送った')}},
+ {id:'inherit',once:1,w:0,cond:()=>s.age>=45&&s.age<=70,lines:()=>[['nar','','母さんが、静かに息を引き取った。'],['me','s','……母さん。ありがとう'],['nar','',s.fam.inherit?`遺産${fmtMoney(s.fam.inherit)}を相続した。`:'古いアルバムだけが残った。']],run(c){s.money+=s.fam.inherit;s.flags.inhGot=(s.flags.inhGot||0)+s.fam.inherit;c.h-=3;yaruki(-1);s.flags.momGone=1;hl('母を見送った')}},
  {id:'grand',once:1,w:2,cond:()=>s.kids.length&&s.age-s.kids[0]>=25,text:'孫が生まれた！',run(c){s.flags.grand=1;s.flags.grandAge=s.age;c.h+=4;yaruki(2);hl('孫が誕生')},re:()=>['h','おじいちゃん……いや、まだ早いって！']},
  {id:'divorce',w:2,cond:()=>s.partner&&s.partner.st===2&&s.bond<15,text:'すれ違いが続き、離婚することになった。',run(c){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;if(s.money>0){const lost=s.money*.4;s.money-=lost;c.logs.push(`財産分与で、現金が${fmtMoney(Math.round(lost))}減った（現金の4割）`)}c.h-=has('positive')?2.5:5;yaruki(-2);hl('離婚した')},re:()=>['s','……どこで間違えたんだろう']},
  {id:'shuraba',w:()=>(s.lovers||[]).length>=2&&s.age-(s.flags.shuAt||-9)>=3?1.2:0,cond:()=>(s.lovers||[]).length>=2&&s.age-(s.flags.shuAt||-9)>=3,lines:()=>{const[a,b]=s.lovers;s.flags.shuAt=s.age;return[{bg:'city_night'},['nar','',`${a.name}とのデート中、ばったり${b.name}と鉢合わせしてしまった。`],[b.id,'surprised','……え？ なんで、ふたりで……'],[a.id,'angry','ねえ。この人、だれ？'],['me','surprised','（ま、まずい……修羅場だ……！）']]},
@@ -2629,7 +2629,8 @@ function newLife(name,opt={}){
   s.exp[clue]=1;hl(`${fam.name}に生まれる`);setDeathAges();
   if(CH){s.challenge=CH.id;if(CH.noInvest)s.flags.noInvest=1}
   if(rnd()<.2){const id=pick(Object.keys(BIRTHS));s.birth=id;BIRTHS[id].apply();hl(`「${BIRTHS[id].name}」として生まれる`);dexAdd('births',id)}
-  for(let a=0;a<6;a++){ctx={h:1,logs:[]};const H=Math.round(turnH(ctx));s.happy+=H;s.yearly.push({age:a,h:H});s.age++}
+  s.kn=knDraw(fam.id);   /* こどもNISA：開始時には見せない（12歳で知らされる） */
+  for(let a=0;a<6;a++){ctx={h:1,logs:[]};const H=Math.round(turnH(ctx));s.happy+=H;s.yearly.push({age:a,h:H});knYear();s.age++}
   ctx=null;
   s.log.unshift({age:'0〜5歳',h:s.yearly.reduce((a,b)=>a+b.h,0),lines:[`${fam.name}・${warm.name}（教育方針：${PED[ped].name}）に生まれた。`]});
   const L=[{bg:'home'},['nar','',`${s.pref.n}（${s.pref.t}）の${fam.name}に、ひとりの赤ちゃんが生まれた。`],['mom','h','生まれてきてくれて、ありがとう。あなたの名前は……{n}よ'],
@@ -2857,6 +2858,7 @@ function stressYear(c){
   else if(v>=70)c.logs.push('ストレスがかなりたまっている……。「休む」「遊ぶ」や趣味で発散しよう');
 }
 function yearlyTick(c){
+    knYear();if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets());   /* 18歳時点の資産（結果画面の「資産の歩み」用） */
     if(s.juku&&s.age<13){stress(s.ped==='strict'?6:3)}
     marTick(c);
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
@@ -3133,13 +3135,36 @@ function estIncome(){
 const estCost=()=>Math.round(baseCost()+loanPays());
 const pct=r=>(r>=0?'+':'')+Math.round(r*100)+'%';
 const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+/* 相場の1年（暴落7%・好景気9%・ふだんは平均+5%±12%。暴落の翌年は戻りやすい）。大人の運用とこどもNISAで同じ波を使う */
+function fundYear(){const q=rnd();let regime='normal';if(s.afterCrash){if(q<.4)regime='boom'}else if(q<.07)regime='crash';else if(q<.16)regime='boom';
+  return{regime,fund:regime==='crash'?-.2-rnd()*.12:regime==='boom'?.18+rnd()*.12:.05+gauss()*.12}}
+/* =================================================================
+   こどもNISA（2027年開始の制度をもとにしたゲーム内ルール。Phase 1＝受け取る側のみ）
+   ・0〜17歳の子ども名義・つみたて投資枠のみ。年60万円まで、元本600万円に達したら積立停止
+   ・積立額（月0円／5千円／1万円／2万円／3万円／5万円）は「家庭の経済状況 × 親の投資スタンス」の抽選。
+     経済力と1:1にはしない（厳しい家でも少額積む家、裕福でも投資しない家がある）。全体で0円が半分弱・月5万円は数%
+   ・別枠：こどもNISA口座はなく、預金・学資保険で月1万円相当を貯める家庭（増えも減りもしない）
+   ・運用は大人と同じ相場の波（fundYear）。0〜5歳は生まれたときに内部で計算する
+   ・開始時には見せない（12歳で親から知らされ、18歳で大人のNISAへ移行）。幸福度・総合評価・称号には直接つなげない
+================================================================= */
+const KN_CAP=600,KN_TAX=.20315;
+const KN_STANCE={poor:[50,12,38],normal:[36,14,50],rich:[27,12,61],elite:[28,8,64]};   /* 親のスタンス：投資しない／預金で準備／こどもNISAで積み立てる */
+const KN_AMT=[.5,1,2,3,5],KN_AMT_W={poor:[55,30,10,5,0],normal:[30,40,17,8,5],rich:[10,30,25,18,17],elite:[3,15,24,20,38]};   /* 積み立てる家の月額（万円） */
+function knDraw(fid){const S=KN_STANCE[fid]||KN_STANCE.normal,k=wpick([{v:'none',w:S[0]},{v:'save',w:S[1]},{v:'nisa',w:S[2]}]).v;
+  if(k==='none')return{k,m:0,p:0,v:0};if(k==='save')return{k,m:1,p:0,v:0};
+  const W=KN_AMT_W[fid]||KN_AMT_W.normal;return{k,m:wpick(KN_AMT.map((v,i)=>({v,w:W[i]}))).v,p:0,v:0}}
+/* 1年分の積立と運用（s.age＝その年の年齢。0〜17歳の18年間） */
+function knYear(){const K=s.kn;if(!K||K.done||K.k==='none'||s.age>=18)return;
+  const add=Math.min(K.m*12,Math.max(0,KN_CAP-K.p));
+  if(K.k==='save'){K.p+=add;K.v+=add;return}
+  const M=fundYear();s.afterCrash=M.regime==='crash';K.v=Math.max(0,K.v*(1+M.fund)+add*(1+M.fund/2));K.p+=add}
+const knMon=m=>m<1?`${m*10}千円`:`${m}万円`;
 function marketYear(c){
   if(s.age<18||!s.inv)return null;s.props=s.props||[];
-  const tot=invTotal()+propTotal();let regime='normal';const q=rnd();
-  if(s.afterCrash){if(q<.4)regime='boom'}else if(q<.07)regime='crash';else if(q<.16)regime='boom';
+  const tot=invTotal()+propTotal(),M=fundYear(),regime=M.regime;
   const r={};
   /* 投資信託＝市場全体。個別株＝市場の動き×1.2＋その会社だけの事情。債券は市場と逆に少し動く */
-  if(regime==='crash')r.fund=-.2-rnd()*.12;else if(regime==='boom')r.fund=.18+rnd()*.12;else r.fund=.05+gauss()*.12;
+  r.fund=M.fund;
   r.stock=.07+1.2*(r.fund-.05)+gauss()*.15;
   r.bond=.015+gauss()*.01-(r.fund-.05)*.05;
   r.hdiv=.02+.8*(r.fund-.05)+gauss()*.06;
@@ -3306,7 +3331,7 @@ function migrate(){
   if(s.workY==null)s.workY=(s.finHist||[]).filter(r=>r.age>=18&&r.age<65&&r.age<s.age&&(r.inc||0)>0).length;
   /* 伝説の師匠：記録を始める前のセーブは、人生のハイライトから弟子入りした年齢と才能を復元する */
   if(!s.flags.master){const h=(s.highlights||[]).find(x=>/^伝説の師匠に弟子入り/.test(x.t||''));if(h){const nm=(h.t.match(/（(.+)）/)||[])[1],k=Object.keys(TAL).find(x=>TAL[x]===nm)||s.flags.masterTal;if(k)s.flags.master={tal:k,age:h.age}}}
-if(!s.ped)s.ped='normal';if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false}}
+if(!s.ped)s.ped='normal';if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false};if(!s.kn&&s.fam){if(s.age>=18)s.kn={k:'none',m:0,p:0,v:0,done:1,old:1};else{s.kn=knDraw(s.fam.id);const A=s.age;for(let a=0;a<A;a++){s.age=a;knYear()}s.age=A}}}
 function toHome(){newTurn();save();renderAll();
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -3698,7 +3723,7 @@ function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost
   if(kind==='univ'){v=Math.round(tot*.1);s.flags.startRest=tot-v;msg=`入学祝い ${fmtMoney(v)}をもらった（残りの${fmtMoney(tot-v)}は、大学を卒業して社会に出るときに渡してくれる）`}
   else if(kind==='grad'){v=s.flags.startRest||0;s.flags.startRest=0;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
   else{v=tot;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
-  if(!v)return[];return[{fn:()=>{s.money+=v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
+  if(!v)return[];return[{fn:()=>{s.money+=v;if(s.flags.a18!=null)s.flags.giftLate=(s.flags.giftLate||0)+v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',st:'mind',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
@@ -4456,6 +4481,11 @@ function renderTitle(){
 }
 
 /* ending */
+/* 結果画面「資産の歩み」：18歳で引き継いだ額／成人後に自分で増やした純増／成人後の運用益（相続は別に表示） */
+function assetWalkHTML(){if(!s||s.age<19)return'';const F=s.finHist||[];let a18=s.flags.a18;if(a18==null){const f=F.find(x=>x.age===18);if(!f)return'';a18=f.net}
+  const got=a18+(s.flags.giftLate||0),inh=s.flags.inhGot||0,gain=Math.round(s.invProfit||0),net=Math.round(assets()),self=net-got-inh-gain,K=s.kn,sg=v=>(v>=0?'+':'')+fmtMoney(Math.round(v));
+  return`<div class="sec"><h4>資産の歩み</h4><dl class="kv"><dt>18歳で引き継いだ額</dt><dd>${fmtMoney(Math.round(got))}</dd><dt>成人後に自分で増やした純増</dt><dd>${sg(self)}</dd><dt>成人後の運用益</dt><dd>${sg(gain)}</dd>${inh?`<dt>相続</dt><dd>${fmtMoney(inh)}</dd>`:''}<dt>最終資産</dt><dd>${fmtMoney(net)}</dd></dl>
+   <p class="note" style="margin:0">「18歳で引き継いだ額」は、18歳のときの資産（お小遣いの貯金${K&&K.got?`・${K.k==='save'?'親が貯めてくれたお金':'こどもNISA'} ${fmtMoney(Math.round(K.got))}`:''}など）と、そのあと親から受け取った支度金。「自分で増やした純増」は、働いて稼いだお金から暮らしや買い物に使ったお金を引いた結果（運用益と相続は除く）。運用益には不動産の値動きも含む。</p></div>`}
 function endGame(){
   s.dead=true;
   bgm('end');
@@ -4538,6 +4568,7 @@ function resultHTML(){
    <div class="sec"><h4>年ごとのしあわせ</h4>${lifeChartSVG('happy')}</div>
    <div class="sec"><h4>資産・年収・支出の推移</h4>${lifeChartSVG('money')}</div>
    <div class="sec"><h4>人生年表</h4><div class="tl">${s.highlights.map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div></div>
+   ${assetWalkHTML()}
    <div class="sec"><dl class="kv"><dt>最終資産</dt><dd>${fmtMoney(assets())}</dd><dt>所持金</dt><dd>${fmtMoney(Math.round(s.money))}</dd><dt>借金</dt><dd>${loanTotal()>0?fmtMoney(Math.round(loanTotal())):'なし'}</dd><dt>運用損益</dt><dd>${s.invProfit>=0?'+':''}${fmtMoney(Math.round(s.invProfit))}</dd><dt>最後の職業</dt><dd>${s.job?s.job.name:'—'}</dd><dt>生まれ</dt><dd>${s.fam.name}</dd></dl></div>
    <button class="big" id="shimgr" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">結果を画像でシェア</button>
    <button class="big" id="questr" style="background:#6B4FA8;box-shadow:0 4px 0 #4A3478">📜 この人で人生クエストに挑む</button>
