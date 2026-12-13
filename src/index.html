@@ -345,6 +345,7 @@ button{font:inherit;color:inherit}
 .cutin.love .cband{background:linear-gradient(90deg,#FF6F9C,#FFB0C9,#FF6F9C)}
 .cutin.bad .cband{background:linear-gradient(90deg,#3A2E4A,#6B5FC7,#3A2E4A)}
 .cutin.sad .cband{background:linear-gradient(90deg,#3E4A5A,#7C8AA0,#3E4A5A)}
+.cutin small.cl{font-size:13px;margin-top:4px;padding:0 18%;line-height:1.35}.cutin.multi b{font-size:26px}
 .cutin.evt .cband{padding:8px 0;animation-duration:1.1s}.cutin.evt b{font-size:22px}
 @keyframes cutin{0%{transform:translateX(110%) rotate(-6deg)}18%{transform:translateX(0) rotate(-6deg)}78%{transform:translateX(0) rotate(-6deg);opacity:1}100%{transform:translateX(-110%) rotate(-6deg);opacity:0}}
 .tgls{display:flex;gap:4px}
@@ -3659,7 +3660,16 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest('button,.dl
 const CUT={space:['宇宙へ、出発！','一生に一度の大冒険'],cruise:['豪華客船の旅へ！','海の上のぜいたくな時間'],worldtrip:['世界一周の旅へ！','見たことのない景色を求めて'],overseas:['海外旅行へ！',''],
   house_city:['夢のマイホーム！','都会の一等地に'],house_sub:['夢のマイホーム！','郊外の庭付き一戸建て'],house_local:['夢のマイホーム！','広々とした一戸建て'],house_rural:['夢のマイホーム！','自然に囲まれた家'],
   tower:['タワマン生活スタート！','夜景が見える部屋'],villa:['別荘を手に入れた！','海の見えるテラス'],luxcar:['高級車を手に入れた！',''],car:['マイカーを手に入れた！',''],painting:['名画を手に入れた！',''],watch:['高級腕時計！',''],mba:['MBA取得へ！','学び直しの挑戦'],fund_found:['奨学金基金を設立！','未来へのバトン'],famtrip:['家族旅行へ！',''],oyakoko:['親孝行の旅へ！','']};
-function cutin(main,sub,kind){const g=$('game');if(!g)return;const d=document.createElement('div');d.className='cutin '+(kind||'');d.innerHTML=`<div class="cband"><b>${esc(main)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div>`;g.appendChild(d);se(kind==='bad'?'bad':'win');setTimeout(()=>d.remove(),reduced?900:1900)}
+function cutin(main,sub,kind,o={}){const g=$('game');if(!g)return null;const d=document.createElement('div');d.className='cutin '+(kind||'');const ms=o.ms?(reduced?Math.round(o.ms*.5):o.ms):(reduced?900:1900);
+  d.innerHTML=`<div class="cband"${o.ms?` style="animation-duration:${ms}ms"`:''}><b>${esc(main)}</b>${sub?`<small>${esc(sub)}</small>`:''}${(o.lines||[]).map(x=>`<small class="cl">${esc(x)}</small>`).join('')}</div>`;g.appendChild(d);se(kind==='bad'?'bad':'win');setTimeout(()=>d.remove(),ms);return d}
+/* 特別な買い物のカットイン。同じ確定操作で（またはカットインの表示中に続けて）複数買ったときは、1枚の「まとめカットイン」にする */
+const PCUT={items:[],el:null,t:null,q:0};
+function buyCut(id,price){const it=ITEMS.find(x=>x.id===id);PCUT.items.push({id,price:price||0,name:it?it.name:id});if(PCUT.q)return;PCUT.q=1;setTimeout(()=>{PCUT.q=0;showBuyCut()},0)}
+function showBuyCut(){const I=PCUT.items;if(!I.length)return;if(PCUT.el)PCUT.el.remove();clearTimeout(PCUT.t);let ms;
+  if(I.length===1){PCUT.el=cutin(...CUT[I[0].id]);ms=reduced?900:1900}
+  else{const S=[...I].sort((a,b)=>b.price-a.price),tot=S.reduce((a,x)=>a+x.price,0);ms=2800;
+    PCUT.el=cutin(`${S[0].name}を手に入れた！`,'',`multi`,{ms,lines:[`＋${S.slice(1).map(x=>x.name).join('、')}`,`合計 ${fmtMoney(Math.round(tot))}`]});if(reduced)ms=1400}
+  PCUT.t=setTimeout(()=>{PCUT.el=null;PCUT.items=[]},ms)}
 function fxHead(t,g){/* シートを開いているときは、本文に重ならないよう見出しバーの右側に出す */
   const sh=document.querySelector('.sheet:not([hidden]) .shd');if(!sh)return false;
   const game=$('game').getBoundingClientRect(),r=sh.getBoundingClientRect();
@@ -3998,12 +4008,12 @@ function renderSheet(){
     if($('dsok'))$('dsok').onclick=()=>{const r=sellDurable(UI.dsell);UI.dsell=null;se('coin');if(r)spawnFx({t:`売却 ${r.pl>=0?'+':''}${fmtMoney(r.pl)}`});save();renderSheet();renderAll()};
     sh.querySelectorAll('[data-auto]').forEach(b=>b.onclick=()=>{const id=b.dataset.auto,on=autoOn(id);if(!on&&freeYearD()<(FREE[id]||0))return;UI.autoD=UI.autoD||{};UI.autoD[id]=!on;if(UI.autoD[id]===!!(s.autoBuy&&s.autoBuy[id]))delete UI.autoD[id];UI.cwarned=0;renderSheet()});
     sh.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{const id=b.dataset.sub,on=subOn(id);if(!on&&freeYearD()<(FREE[id]||0))return;UI.subD=UI.subD||{};UI.subD[id]=!on;if(UI.subD[id]===!!(s.subs&&s.subs[id]))delete UI.subD[id];UI.cwarned=0;renderSheet()});
-    sh.querySelectorAll('[data-lbuy]').forEach(b=>b.onclick=()=>{const it=ITEMS.find(x=>x.id===b.dataset.lbuy),pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;if(s.money<down||!canBorrow(annuity(pr-down,L.rate,L.years)))return;s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])cutin(...CUT[it.id]);addDurable(it,pr,lid);if(it.joy)joy(it.id,it.joy);se('coin');spawnFx({t:`${it.name}を手に入れた！`});save();renderSheet();renderAll()});
+    sh.querySelectorAll('[data-lbuy]').forEach(b=>b.onclick=()=>{const it=ITEMS.find(x=>x.id===b.dataset.lbuy),pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;if(s.money<down||!canBorrow(annuity(pr-down,L.rate,L.years)))return;s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])buyCut(it.id,pr);addDurable(it,pr,lid);if(it.joy)joy(it.id,it.joy);se('coin');spawnFx({t:`${it.name}を手に入れた！`});save();renderSheet();renderAll()});
     sh.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const id=b.dataset.buy;UI.cwarned=0;if(CART[id])delete CART[id];else CART[id]=1;renderSheet()});
     $('creset').onclick=()=>{UI.cart={};UI.autoD=null;UI.subD=null;renderSheet()};
     $('cbuy').onclick=()=>{const ids=Object.keys(CART).filter(id=>CART[id]);let joyT=0;const got=[],ptGot={};
       for(const id of ids){const it=ITEMS.find(x=>x.id===id),pr=priceOf(it);if(s.bought[id]||s.money-pr<-creditLeft()||(it.loan&&s.money<pr)||freeLeft()<(FREE[id]||0))continue;
-        s.money-=pr;s.freeLeft-=FREE[id]||0;s.bought[id]=1;if(it.once){s.flags['own_'+id]=1;hl(`${it.name}を手に入れた`)}usePts(it);for(const k in(it._got||{}))ptGot[k]=(ptGot[k]||0)+it._got[k];it._got=null;if(CUT[id])cutin(...CUT[id]);addDurable(it,pr);joyT+=it.joy?joy(id,it.joy):0;got.push(it.name)}
+        s.money-=pr;s.freeLeft-=FREE[id]||0;s.bought[id]=1;if(it.once){s.flags['own_'+id]=1;hl(`${it.name}を手に入れた`)}usePts(it);for(const k in(it._got||{}))ptGot[k]=(ptGot[k]||0)+it._got[k];it._got=null;if(CUT[id])buyCut(id,pr);addDurable(it,pr);joyT+=it.joy?joy(id,it.joy):0;got.push(it.name)}
       const nD=applyDrafts();UI.cart={};se('coin');if(nD&&!got.length)spawnFx({t:'設定を確定した'});if(got.length)spawnFx({t:joyT?`しあわせ +${joyT}`:Object.keys(ptGot).length?`経験点 ${Object.entries(ptGot).map(([k,v])=>PL[k]+'+'+v).join(' ')}`:`${got.length}点 購入！`});save();renderSheet();renderAll()};
     $('shclose').onclick=()=>{if((Object.keys(UI.cart||{}).length||draftDiff().length)&&!UI.cwarned){UI.cwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、選んだ物や「毎年」・サブスクの変更を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.cart={};UI.autoD=null;UI.subD=null;closeSheet()};
     return;
