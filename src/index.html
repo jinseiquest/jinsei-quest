@@ -130,6 +130,11 @@ button{font:inherit;color:inherit}
 .pl.dim{filter:brightness(.55) saturate(.6)}
 .pl.talking{animation:hop .35s ease-out}
 @keyframes hop{30%{transform:translateY(-4%)}}
+.goalb{position:absolute;left:10px;top:10px;display:flex;align-items:center;gap:6px;max-width:calc(100% - 172px);background:#FFF8EAf0;border:3px solid #fff;border-radius:999px;padding:4px 10px;box-shadow:0 3px 0 #0003;font:inherit;font-size:12px;font-weight:900;color:var(--ink);cursor:pointer;z-index:2}
+.goalb span{white-space:nowrap}.goalb i{display:block;width:54px;height:8px;border-radius:99px;background:#E8DCC4;overflow:hidden;flex:none}.goalb i u{display:block;height:100%;background:linear-gradient(90deg,#F2A93B,#E8664F)}.goalb b{font-size:12px;color:var(--coral2);white-space:nowrap}.goalb b.fr{font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.goalb.set{background:#FFD34E;animation:gpulse 1.6s ease-in-out infinite}@keyframes gpulse{50%{transform:scale(1.05)}}
+.goalbar{position:relative;height:18px;border-radius:99px;background:#EFE4CF;overflow:hidden;margin:4px 0 8px}.goalbar u{display:block;height:100%;background:linear-gradient(90deg,#F2A93B,#E8664F)}.goalbar b{position:absolute;right:8px;top:0;font-size:12px;line-height:18px}
+.goalres{background:#FFF6E0;border:2px solid #F2C46B;border-radius:14px;padding:10px 12px}.goalres p{font-size:14px;line-height:1.7}
 .statov{position:absolute;right:10px;top:10px;background:#FFF8EAf0;border:3px solid #fff;border-radius:16px;padding:8px 10px 6px;box-shadow:0 4px 0 #0003;min-width:132px}
 .statov h3{margin:0 0 4px;font-family:var(--disp);font-weight:400;font-size:13px;display:flex;justify-content:space-between;gap:6px;align-items:center}
 .statov h3 small{font-family:var(--body);font-size:10px;color:var(--muted);font-weight:700}
@@ -2070,6 +2075,86 @@ const CHALLENGES=[
  {id:'free_happy',name:'自由人のしあわせ',desc:'一度も正社員にならずに、しあわせ6000pt',goal:()=>!s.flags.hadJob&&s.happy>=6000},
  {id:'big_family',name:'大家族の大黒柱',desc:'子ども3人を育て、配偶者と一緒に最期を迎える',goal:()=>s.kids.length>=3&&!!(s.partner&&s.partner.st===2)&&!s.flags.custodyLost}];
 const chalOf=()=>s&&s.challenge?CHALLENGES.find(c=>c.id===s.challenge):null;
+/* ===== 人生の目標：この人生で目指すことを、プレイヤーが選ぶ（いつでも変えられる。点数や優劣はつけない） ===== */
+const GOALS={
+ fire:{n:'FIREを目指す',s:'FIRE',ic:'💰',d:'お金を育てて、働かなくても暮らせる自由を手に入れる'},
+ family:{n:'家族との人生',s:'家族',ic:'🏡',d:'大切な人と家族になり、いっしょに過ごす時間を大事にする'},
+ work:{n:'仕事を極める',s:'仕事',ic:'💼',d:'仕事で上を目指し、その道のプロとして認められる'},
+ health:{n:'健やかに長生き',s:'長生き',ic:'🌿',d:'体を大事にして、元気なまま長く生きる'},
+ passion:{n:'好きなことを極める',s:'好きなこと',ic:'🎨',d:'自分の才能を見つけて、とことん伸ばす'},
+ free:{n:'成り行きに任せる',s:'成り行き',ic:'🍃',d:'目標は決めずに、その時々の流れを楽しむ'}};
+const goalOf=()=>s&&s.goal&&GOALS[s.goal]?s.goal:null;
+function setGoal(k){const old=goalOf();if(old===k)return;s.goal=k;(s.goalHist=s.goalHist||[]).push([s.age,k]);
+  hl(old?`人生の目標を「${GOALS[old].n}」から「${GOALS[k].n}」に変えた`:`人生の目標を「${GOALS[k].n}」に決めた`)}
+function goalChoice(after,keep){return{choice:[...(keep?[{label:`このまま「${GOALS[keep].n}」を目指す`,sub:'目標は変えない',run(){return[['me','determined','（……うん。このまま行こう）']]}}]:[]),
+  ...Object.keys(GOALS).filter(k=>k!==keep).map(k=>({label:`${GOALS[k].ic} ${GOALS[k].n}`,sub:GOALS[k].d,run(){setGoal(k);return after(k)}}))]}}
+const fireHave=()=>Math.round(invTotal()+Math.max(0,s.money)+propTotal());
+function goalFirePct(){try{const n=fireNeed();return n>0?Math.max(0,Math.min(100,Math.floor(fireHave()/n*100))):0}catch(e){return 0}}
+const goalMaxStat=()=>Object.keys(STAT).reduce((a,b)=>s.stats[a]>=s.stats[b]?a:b);
+/* いまの進み具合。pct=null のときはバーを出さない */
+function goalProg(k){k=k||goalOf();const P=s.partner,mar=!!(P&&P.st===2),kids=s.kids.length,r=x=>Math.round(clamp(x,0,100));
+  if(k==='fire'){
+    if(s.flags.fired)return{pct:100,rows:[['FIRE',`${s.flags.firedAge}歳で達成`]],tip:'FIREを達成した。ここからの時間は、まるごと自分のもの'};
+    if(working()){const F=fireProj();return{pct:F.pct,rows:[['FIRE達成率',`${F.pct}%`],['目安の資産',fmtMoney(F.need)],['いまの資産',fmtMoney(F.have)],['届く見込み',F.pct>=100?'届いている':F.age?`${F.age}歳ごろ`:'いまのペースでは届かない']],tip:F.pct>=100?'目安に届いた。「仕事」からFIREを選べる':'収入を増やし、支出を抑え、資産運用でお金を育てよう'}}
+    if(s.retired)return{pct:null,rows:[['仕事','引退した（FIREではない）']],tip:'FIREとは別の形で、仕事を終えた'};
+    return{pct:null,rows:[['FIRE達成率','社会人になって働き始めると表示']],tip:'働き始めると表示。まずは学んで、働く準備をしよう'}}
+  if(k==='family'){const fr=NAKAMA.filter(id=>s.cs[id].step>=3).length;
+    return{pct:r((mar?40:P?15:0)+Math.min(kids,3)*10+(mar?s.bond*.3:0)+(s.age<18?Math.min(15,fr*5):0)),
+      rows:[['パートナー',mar?'結婚している':P?'交際中':'まだ'],['子ども',kids?`${kids}人`:'まだ'],...(mar?[['家族の絆',Math.round(s.bond)]]:[]),...(s.age<18?[['親しい仲間',`${fr}人`]]:[])],
+      tip:s.age<18?'人と仲良くなる力（社交）が、出会いの土台になる':mar?'デート・家族サービスで絆を深めよう':'仲間との関係を深めたり、婚活をしたりしてみよう'}}
+  if(k==='work'){const J=s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&s.age>=18?s.job:null;
+    if(!J){const m=s.stats[goalMaxStat()];return{pct:r(m*.15),rows:[['仕事','まだ就いていない']],tip:'仕事に必要な能力を伸ばそう。就職すると、役職で進み具合が出る'}}
+    const lv=J.dream?Math.min(3,s.career)/3:s.career/5;
+    return{pct:r(20+lv*80),rows:[['職業',J.name],['役職',J.dream?`Lv${s.career}／3`:`Lv${s.career}／5`]],tip:J.dream?'夢の仕事。ヒットを重ねると上を目指せる':isFreeter()?'正社員になると、役職を上げていける':'仕事の能力を伸ばし、昇進試験に備えよう'}}
+  if(k==='health')return{pct:r(Math.min(1,s.age/85)*60+s.health*.4),rows:[['健康',`${Math.round(s.health)}（${letter(s.health)}）`],['年齢',`${s.age}歳（目安は85歳）`]],
+    tip:s.health<50?'健康が落ちている。休む・通院・ストレスを減らすことを考えよう':'元気を保ち、ストレスをためすぎないことが長生きの近道'};
+  if(k==='passion'){const t=goalMaxStat(),n=Object.keys(s.skills).length,bt=bestKnown();
+    return{pct:r(s.stats[t]*.75+n*2.5),rows:[['いちばんの能力',`${STAT[t]} ${Math.round(s.stats[t])}`],['特殊能力',`${n}個`],...(bt?[['わかっている才能',`${TAL[bt]} ${stars(T(bt))}`]]:[])],tip:'才能のある分野を見つけて、能力アップを集中させよう'}}
+  const y=(s.yearly||[]).slice(-1)[0],h=y?y.h:0;
+  return{pct:null,rows:[['いまの暮らし',lifeTag()]],tip:h>=110?'最近は、毎日がけっこう楽しい':h>=80?'流れにまかせて、のんびりやっている':h>=50?'いろいろあるけれど、なんとかやっている':'最近は、ちょっと流れが悪い。ひと休みしてもいい'}}
+function goalChip(){const k=goalOf();if(!k)return`<button class="goalb set" id="goalb" onclick="openSheet('goal')">🎯 人生の目標を決める</button>`;
+  const G=GOALS[k],P=goalProg(k);
+  return`<button class="goalb" id="goalb" onclick="openSheet('goal')" aria-label="人生の目標：${G.n}"><span>${G.ic} ${G.s}</span>${P.pct!=null?`<i><u style="width:${P.pct}%"></u></i><b>${P.pct}%</b>`:`<b class="fr">${esc(P.tip.slice(0,12))}${P.tip.length>12?'…':''}</b>`}</button>`}
+function goalSheetHTML(){const k=goalOf(),P=k?goalProg(k):null,H=(s.goalHist||[]);
+  return`<div class="shd"><span>人生の目標</span></div><div class="sbody">
+   ${k?`<div class="sec goalsec"><h4>${GOALS[k].ic} ${GOALS[k].n}</h4><p class="note" style="margin:0 0 6px">${GOALS[k].d}</p>
+     ${P.pct!=null?`<div class="goalbar"><u style="width:${P.pct}%"></u><b>${P.pct}%</b></div>`:''}
+     <dl class="kv">${P.rows.map(([a,b])=>`<dt>${a}</dt><dd>${esc(String(b))}</dd>`).join('')}</dl><p class="note" style="margin:6px 0 0">💡 ${P.tip}</p></div>`:'<p class="note">まだ目標が決まっていない。下から選ぼう。</p>'}
+   <p class="note" style="margin:0">目標は<b>いつでも変えられる</b>。変えても損はなく、変えたことは人生の年表に残る。点数がつくものではなく、人生の終わりに「目指した人生」としてふりかえる。</p>
+   ${Object.keys(GOALS).filter(x=>x!==k).map(x=>`<div class="skrow"><div><b>${GOALS[x].ic} ${GOALS[x].n}</b><small>${GOALS[x].d}</small></div><button class="mini" data-goal="${x}">${k?'変える':'決める'}</button></div>`).join('')}
+   ${H.length>1?`<div class="sec"><h4>これまでの目標</h4><div class="tl">${H.map(([a,g])=>`<div><b>${a}歳</b><span>${GOALS[g]?GOALS[g].n:''}</span></div>`).join('')}</div></div>`:''}
+  </div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`}
+/* 人生の節目（30歳・60歳）に、目標を見直す機会 */
+function goalReview(a){const k=goalOf(),P=goalProg(k);s.flags.grAge=a;
+  return[{bg:homeBg()},['sys','',`― 人生の節目：${a}歳 ―`],['me','thinking',`（${a}歳か……。「${GOALS[k].n}」を目指してきたけど、ここまでどうだっただろう）`],
+    ['sys','',`【人生の目標】${GOALS[k].ic} ${GOALS[k].n}${P.pct!=null?`（いま ${P.pct}%）`:''}　💡 ${P.tip}`],
+    goalChoice(g=>[['me','determined',`（これからは「${GOALS[g].n}」を目指してみよう）`],['sys','',`人生の目標を「${GOALS[g].n}」に変えた。変えたことは、人生の年表に残る。`]],k)]}
+/* 人生の終わりのふりかえり。点数ではなく、文章で */
+function goalTier(k){const P=s.partner,mar=!!(P&&P.st===2),kids=s.kids.length,m=s.stats[goalMaxStat()],golds=Object.keys(s.skills).filter(x=>SKILLS[x].gold).length;
+  if(k==='fire'){if(s.flags.fired)return 3;const p=goalFirePct();return p>=70?2:p>=35?1:0}
+  if(k==='family')return mar&&kids&&s.bond>=50?3:mar||kids?2:(s.flags.everDated||(s.lovers||[]).length||NAKAMA.some(id=>s.cs[id].step>=3))?1:0;
+  if(k==='work')return s.flags.maxCareer||(s.job&&s.job.dream&&s.career>=3)?3:s.career>=3?2:s.job?1:0;
+  if(k==='health')return s.age>=90?3:s.age>=80?2:s.age>=65?1:0;
+  if(k==='passion')return m>=90||golds>=2?3:m>=75?2:m>=55?1:0;
+  return 2}
+const GOAL_END={
+ fire:['お金は、思うようには貯まらなかった。それでも、そのお金はいつも、その時々を生きるために使われていた。','FIREには届かなかった。けれど、お金と向き合ってきた日々は、最後まで暮らしを支えてくれた。','FIREまで、あと少しのところまで来ていた。お金を育てる力は、たしかに身についていた。','{fa}歳で、働かなくても暮らせる自由を手に入れた。そこから先の時間は、まるごと自分のものだった。'],
+ family:['家族を持つことは、かなわなかった。それでも、{n}を大切に思う人は、ちゃんといた。','たくさんの人と出会い、心を通わせた。家族の形にはならなくても、そのつながりは本物だった。','{fam}。思い描いた形とは少し違っても、帰る場所がそこにあった。','{fam}。いちばん近くに、いちばん大切な人たちがいた。'],
+ work:['仕事で上を目指す道は、思うようには開けなかった。それでも、働いて生きてきた日々は誇っていい。','{job}として、こつこつと働き続けた。肩書きよりも、積み重ねた時間が{n}の仕事だった。','{job}として、職場で頼られる存在になった。その道のプロに、あと一歩のところまで来ていた。','{job}として、その道を極めた。{n}の仕事は、たくさんの人の記憶に残った。'],
+ health:['長く生きることは、かなわなかった。それでも、{age}年分の毎日を、精いっぱい生きた。','{age}歳まで生きた。体をいたわった日々は、きっと無駄ではなかった。','{age}歳まで、元気に生きた。体を大事にしてきたことが、長い人生をくれた。','{age}歳。長い長い人生を、最後まで自分の足で歩いた。'],
+ passion:['好きなことを極めるまでには、届かなかった。それでも、好きだと思えるものがあった人生だった。','好きなことに、ちゃんと時間を使ってきた。その手ざわりは、最後まで{n}の中に残っていた。','「{st}」を、とことん伸ばした。好きなことが、{n}の人生の軸になっていた。','「{st}」を極めた。好きなことをやり抜いた人生は、まぶしいほどだった。'],
+ free:['','','あらかじめ決めた目標はなかった。流れのままに{age}年を生きて、いちばんしあわせだったのは{best}歳のころだった。','']};
+function goalEndText(){const k=goalOf();if(!k)return null;const t=goalTier(k),P=s.partner,mar=!!(P&&P.st===2),kids=s.kids.length;
+  const by=(s.yearly||[]).reduce((a,b)=>!a||b.h>a.h?b:a,null);
+  const fam=mar&&kids?`${pname()||'パートナー'}と、子ども${kids}人`:mar?`${pname()||'パートナー'}と、ふたりの人生`:kids?`子ども${kids}人との暮らし`:'家族',
+    job=s.job?s.job.name:'働く人';
+  const fill=x=>x.replace(/\{fa\}/g,s.flags.firedAge??'').replace(/\{fam\}/g,fam).replace(/\{job\}/g,job).replace(/\{age\}/g,s.age).replace(/\{st\}/g,STAT[goalMaxStat()]).replace(/\{best\}/g,by?by.age:s.age).replace(/\{n\}/g,s.name);
+  const L=[fill(GOAL_END[k][k==='free'?2:t])];
+  const other=Object.keys(GOALS).filter(x=>x!==k&&x!=='free'&&goalTier(x)>=3);
+  if(other.length)L.push(`そして気づけば、「${GOALS[pick(other)].n}」という目標も、いつのまにかかなえていた。`);
+  const H=s.goalHist||[];if(H.length>1)L.push(`途中で、目指す場所を変えた（${H.map(x=>GOALS[x[1]]?GOALS[x[1]].s:'').join(' → ')}）。行き先を変えることも、その人生の答えのひとつだった。`);
+  L.push(k==='free'?'行きたいところへ、行きたいように。それで十分だった。':t>=2?'行きたい人生を、ちゃんと生きた。それで十分だった。':'たどり着いた場所が、目指した場所と違っても。歩いてきた道は、まぎれもなく{n}の人生だった。'.replace('{n}',s.name));
+  return{k,t,L}}
 function newLife(name,opt={}){
   const CH=opt.challenge?CHALLENGES.find(c=>c.id===opt.challenge):null;
   const fam=CH&&CH.fam?FAM.find(f=>f.id===CH.fam):wpick(FAM),warm=wpick(WARM),pw=PED_W[fam.id]||PED_W.normal,ped=wpick([{v:'strict',w:pw[0]},{v:'normal',w:pw[1]},{v:'free',w:pw[2]}]).v;
@@ -2104,6 +2189,8 @@ function newLife(name,opt={}){
   if(fam.slots===0)L.push(['mom','s','うちは習い事は難しいけど……外でいっぱい遊んでおいで'],['me','h','うん！']);
   else L.push(['mom','h',`習い事、何かやってみたいものはある？ ${fam.slots>1?'いくつでもいいのよ':'ひとつ選んでごらん'}`]);
   for(const k in bad)L.push(['sys','',`生まれつきの性格：「${BAD[k].name}」（${BAD[k].desc}）`]);
+  L.push(['sys','','【プレイヤーへ】この人生で、どんな生き方を目指しますか？ 目標はあとからいつでも変えられます（点数や優劣はつきません）'],
+    goalChoice(g=>[['sys','',`この人生の目標：${GOALS[g].ic}「${GOALS[g].n}」。ホーム画面の左上で、進み具合をいつでも確認・変更できる`]]));
   L.push(['sys','','― 子ども時代 ―'],...introLines());
   talk({bg:'home',lines:L},toHome);
 }
@@ -2447,6 +2534,7 @@ function transitions(pending,mk,pa){
     okL:()=>[['sys','',`昇進試験に合格！（役職Lv${s.career}）`]].concat(active('kiryu')?[['kiryu','excited','やるじゃねえか、{n}']]:[]),ngL:()=>[['me','s','……また来年だな']]}});
   if(hit(x=>x===65)&&s.job&&!s.retired)L.push(['sys','','― 老後編？ ―'],['me','n','定年の年を迎えた。……さて、どうするか'],{choice:[{label:'引退する',sub:'自由な老後へ',run(){retire();return[['me','h','長い間、おつかれさまでした……自分']]}},{label:'生涯現役',sub:'75歳まで働き続ける',run(){return[['me','a','まだまだ現役だ！']]}}]});
   if(a>=75&&!s.retired&&s.job){s.flags.work75=1;retire();L.push(['sys','','75歳で引退した。'])}
+  if(goalOf()&&!s.dead&&hit(x=>x===30||x===60)){const ga=hit(x=>x===60)?60:30;if(s.flags.grAge!==ga)L.push(...goalReview(ga))}
   L.push(...introLines());
   if(!L.length)return toHome();
   L.push({flush:1});
@@ -2857,7 +2945,7 @@ async function recLink(r){const code=await MIG.encRec(r),base=location.origin+lo
 function albumRec(){return{name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
-    talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:s.highlights.slice(-14),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name)}}
+    talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:s.highlights.slice(-14),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),goal:goalOf()?GOALS[goalOf()].n:'',goalT:goalOf()?goalTier(goalOf()):null,goalHist:(s.goalHist||[]).map(x=>GOALS[x[1]]?GOALS[x[1]].s:'')}}
 const RCOLS={S:'#E2A33A',A:'#E8664F',B:'#F08A3C',C:'#24997A',D:'#4F8FD9',E:'#5B6FC2',F:'#7B5BC2',G:'#7A6A5C'};
 function loadImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
 async function recImage(r){
@@ -3378,7 +3466,7 @@ function renderScene(){
     return;
   }
   sc.dataset.mode='home';sc.dataset.bg='';
-  preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>
+  preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}
    <div class="statov"><h3>${esc(s.name)}<small>${s.job&&!s.retired&&s.edu!=='univ_in'?esc(s.job.name):STAGE_NAME[stage()]}</small></h3>
    ${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="sr"><span>${STAT[k]}</span><span class="ltr l${L}">${L}</span><em>${Math.round(v)}</em></div>`}).join('')}
    <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>
@@ -3515,7 +3603,7 @@ function drawCoach(){
 }
 window.addEventListener('resize',()=>{if(UI.coach!=null)drawCoach()});
 const TUT=[
- ['このゲームの目的','死ぬまでに積み上げた「しあわせポイント」の合計で人生が評価されます。お金はしあわせのための道具。いつ人生が終わるかはわかりません。'],
+ ['このゲームの目的','あなたが選んだ<b>「人生の目標」</b>に向かって、行きたい人生を生きることが目的です。目標と進み具合はホーム画面の左上でいつでも確認でき、途中で変えることもできます。<br>あわせて、死ぬまでに積み上げた「しあわせポイント」でも人生が評価されます。お金はしあわせのための道具。いつ人生が終わるかはわかりません。'],
  ['1ターンの流れ','下の大きなボタンから、そのターンにすることを1つ選びます。<br><b>がんばる</b>：経験点がたまる（元気が減る）<br><b>休む</b>：元気が回復<br><b>遊ぶ</b>：やる気としあわせが上がる<br><b>病院</b>：健康が回復<br>元気が少ないとケガをしやすいので、こまめに休もう。'],
  ['ストレスに注意','勉強・仕事・失敗・つらい出来事で<b>ストレス</b>がたまります。<br>60を超えると心や体をこわしやすくなり、能力や健康が下がります。<br>65を超えると判断力が鈍り、浮気の誘いや怪しい儲け話・詐欺に<b>選ぶ間もなくハマってしまう</b>ことも。限界まで続けると、持病・寝たきり・過労死など取り返しのつかないことも。<br><b>休む・遊ぶ・趣味・家族</b>で発散しよう。<br>社会人は「仕事」ボタンから転職や<b>FIRE（早期リタイア）</b>もできます。'],
  ['自由時間と家族','旅行や習い事には、お金だけでなく<b>自由時間</b>が必要です。仕事が忙しいほど自由時間は少なくなります。<br>家族と過ごす時間が少ないと<b>家族の絆</b>が下がり、しあわせが減って、離婚につながることも。'],
@@ -3551,6 +3639,7 @@ function renderSheet(){
       ${CHALLENGES.map(c=>`<div class="skrow ${d[c.id]?'chg':''}"><div><b>${esc(c.name)}${d[c.id]?' <span style="color:var(--mint2)">✓ 達成済み</span>':''}</b><small>${esc(c.desc)}</small></div><button class="mini" data-ch="${c.id}">挑戦する</button></div>`).join('')}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
     sh.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const nm=(($('nm')&&$('nm').value)||'ハル').trim().slice(0,8);UI.sheet=null;renderSheet();document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(nm,{challenge:b.dataset.ch})});
     $('shclose').onclick=closeSheet;return}
+  if(k==='goal'){sh.innerHTML=goalSheetHTML();sh.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{setGoal(b.dataset.goal);se('ok');save();renderSheet();renderScene()});$('shclose').onclick=closeSheet;return}
   if(k==='dex'){const d=dexLoad(),tab=UI.dexTab||'titles';
 
     const EVS=[...EVENTS.map(e=>e.id),...TRAPS.map(e=>e.id),...NAKAMA.flatMap(id=>[1,2,3].map(n=>'c_'+id+'_'+n)),...Object.keys(REGRET).map(id=>'rg_'+id)],SKO=SK_OPEN(),SKH=Object.keys(SKILLS).filter(k=>SKILLS[k].hidden);
@@ -3893,6 +3982,7 @@ function resultHTML(){
   const missed=Object.keys(TAL).filter(k=>tlevel(k)!=='known'&&T(k)>=4);
   return`<div class="shd"><span>人生の記録</span></div><div class="sbody"><img class="rlogo" src="assets/title/title_logo.webp" alt="じんせいクエスト">
    <div class="rank"><div class="R l${R}">${R}</div><div><div class="note">${esc(s.name)}・享年${s.age}・${s.cause}</div><div class="sc">${tot.toLocaleString()}pt</div><div style="font-family:var(--disp);font-size:17px">${title}</div>${s.newBest?'<div class="note" style="color:var(--mint2)">最高記録を更新！</div>':`<div class="note">最高記録 ${best.toLocaleString()}pt</div>`}</div></div><div class="btns" style="justify-content:center"><button class="mini" id="shimgr2">📷 結果を画像でシェア</button></div>
+   ${(G=>G?`<div class="sec goalres"><h4>目指した人生：${GOALS[G.k].ic} ${GOALS[G.k].n}</h4>${G.L.map((x,i)=>`<p style="margin:${i?6:0}px 0 0">${esc(x)}</p>`).join('')}</div>`:'')(goalEndText())}
    ${chalOf()?`<div class="sec chalres ${s.chalDone?'ok':''}"><h4>チャレンジ：${esc(chalOf().name)}</h4><b style="font-family:var(--disp);font-size:22px;color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成！':'失敗……'}</b><p class="note" style="margin:0">${esc(chalOf().desc)}</p></div>`:''}
    <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は全${TITLES.length}種類。タイトル画面の「図鑑」で確認できる。</p></div>
    <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.round(v)}</span></div>`}).join('')}
