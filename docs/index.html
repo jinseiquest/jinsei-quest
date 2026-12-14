@@ -3467,10 +3467,28 @@ function planPrompt(){
   if(!s||s.dead||UI.coach!=null||s.planAge===s.age||s.age<7)return false;
   s.planAge=s.age;if(!planOn())return false;
   if(s.age<18&&s.money<1)return false;
-  const sig=planSig(),same=s.planSig===sig;s.planSig=sig;
-  if(same){showTip('今年の見直し','前年と同じで進めました。買い物・資産運用・習い事などは、下のメニューからいつでも見直せます');return false}
-  UI.planOpen={done:{}};planMenu();return true;
+  const prev=s.planSig,sig=planSig(),same=prev===sig;s.planSig=sig;
+  /* 変化のない年は無言で進める。その人生で初めてのときだけ、しくみを1回案内する */
+  if(same){if(!s.flags.planQuiet){s.flags.planQuiet=1;showTip('今年の見直し','前年と同じで進めました。状況が変わらない年は、今後はこのまま自動で進みます。買い物・資産運用・習い事などの見直しは、下のメニューからいつでもできます')}return false}
+  UI.planOpen={done:{},why:planWhy(prev,sig)};planMenu();return true;
 }
+/* 見直しメニューが開いた理由（planSig の変化から判別する。1行にまとめる） */
+function planWhy(prev,sig){if(!prev)return'今年の計画を立てましょう';const a=prev.split('|'),b=sig.split('|'),R=[],ch=i=>a[i]!==b[i];
+  if(ch(0)&&b[0]==='1')R.push('大人になりました');
+  if(ch(11)){const x=+a[11],y=+b[11];R.push(y===2?'結婚しました':y===1&&x===0?'恋人ができました':x===2?'パートナーとの暮らしが変わりました':'恋人と別れました')}
+  if(ch(12))R.push(+b[12]>+a[12]?'子どもが生まれました':'家族の形が変わりました');
+  if(ch(4))R.push(b[4]==='1'?'引退しました':'仕事に復帰しました');
+  if(ch(5)&&b[5]==='1')R.push('FIREしました');
+  if(ch(6))R.push(b[6]==='1'?'ヒモ生活が始まりました':'ヒモ生活が終わりました');
+  if(ch(3)&&!ch(4)&&!ch(5))R.push(!a[3]?`働き始めました（${b[3]}）`:!b[3]?'仕事を辞めました':`転職しました（${b[3]}）`);
+  if(ch(7))R.push(b[7]==='univ_in'?'大学生になりました':b[7]==='ronin'?'浪人することになりました':a[7]==='univ_in'?'大学を卒業しました':'進路が変わりました');
+  if(ch(10))R.push(b[10]==='1'?'お金の見通しが厳しくなりました':'お金が足りなくなる心配がなくなりました');
+  if(ch(9)&&b[9]==='1')R.push('新しい買い物が買えるようになりました');
+  if(ch(2)&&b[2]==='1'&&!ch(0))R.push('資産運用ができるようになりました');
+  if(ch(1))R.push(+b[1]>0?'習い事を選べるようになりました':'習い事の時期が終わりました');
+  if(ch(13))R.push(b[13]==='1'?'自動投資を始めました':'自動投資をやめました');
+  if(ch(8)&&!R.length)R.push(`「${STAGE_NAME[stage()]||'新しい時期'}」の時期になりました`);
+  return R.length?R.slice(0,2).join('・')+'。計画を見直しましょう':'状況が変わりました。計画を見直しましょう'}
 function planMenu(){
   const P=UI.planOpen;if(!P||!s||s.dead)return;const adult=s.age>=18;
   const all=[{k:'shop',ask:adult?'買い物や旅行':'お小遣いの使いみち',label:adult?'買い物・旅行をする':'お小遣いで買い物する',sub:(()=>{const rd=adult&&Math.abs(s.money)<100&&Math.abs(s.money-Math.round(s.money))>.001;return`${adult?'所持金':'お小遣い'} ${rd?`約${fmtMoney(Math.round(s.money))}（万円未満は四捨五入。正確には ${fmtMoney(s.money)}）`:fmtMoney(adult?Math.round(s.money):s.money)}${adult?`・${freeTxt()}`:''}`})()}];
@@ -3486,7 +3504,7 @@ function planMenu(){
     .concat(left.map(x=>({label:x.label,sub:x.sub,run(){UI.planNext=x.k;return[]}})));
   UI.planNext=null;
   const dw=first?deficitWarn():null;
-  talk({bg:homeBg(),lines:[...(dw&&dw.lv===2?[['sys','',`⚠ ${dw.t}。${dw.tip}`]]:[]),['me','thinking',msg],{choice:ch}]},()=>{renderAll();const a=UI.planNext;UI.planNext=null;
+  talk({bg:homeBg(),lines:[...(first&&P.why?[['sys','',`【見直しのきっかけ】${P.why}`]]:[]),...(dw&&dw.lv===2?[['sys','',`⚠ ${dw.t}。${dw.tip}`]]:[]),['me','thinking',msg],{choice:ch}]},()=>{renderAll();const a=UI.planNext;UI.planNext=null;
     if(!a){UI.planOpen=null;coachCheck();return}
     P.done[a]=1;if(a==='job'){carry._fl=carry.logs.length;talk({bg:s.retired?homeBg():'office',lines:jobMenu()},()=>{toHome();if(UI.planOpen&&s&&!s.dead)planMenu()});return}
     if(a==='sub'){UI.shopFocus='sub';openSheet('shop')}else openSheet(a)});
