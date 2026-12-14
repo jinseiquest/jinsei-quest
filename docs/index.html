@@ -1385,8 +1385,8 @@ function baseOptions(){
          O('clinic','病院','clinic',null,{},0,{clinic:1}));
   return L;
 }
-/* 社会人の時期に恋人がいれば「遊ぶ」が「デート」、結婚しているか子どもがいれば「家族サービス」になる（老後・寝たきりは「家族と過ごす」） */
-function playMode(){if(!s||stage()!=='adult'||s.bedridden)return null;if(s.partner)return s.partner.st===2?'fam':'date';return s.kids.length?'fam':null}
+/* 大学時代・社会人の時期に恋人がいれば「遊ぶ」が「デート」（大学時代は学生デートで費用が安い）、結婚しているか子どもがいれば「家族サービス」になる（老後・寝たきりは「家族と過ごす」） */
+function playMode(){if(!s||s.bedridden)return null;const g=stage();if(g==='univ')return s.partner&&s.partner.st!==2?'date':null;if(g!=='adult')return null;if(s.partner)return s.partner.st===2?'fam':'date';return s.kids.length?'fam':null}
 const PLAY_BOND=12;
 const TAG_ICON={study:['学','#4F8FD9'],sports:['体','#F0662A'],art:['絵','#A57CE0'],people:['友','#2FA44C'],lesson:['習','#E8336F'],club:['部','#F08A24'],
   biz:['¥','#D99A12'],hobby:['趣','#7B5BC2'],work:['仕','#3A4A63'],gym:['筋','#E0392B'],family:['家','#FF6F9C'],walk:['歩','#3FA96B'],community:['地','#1F92B8']};
@@ -2839,9 +2839,9 @@ function act(o){
   const L=[{bg},['me',fl[0],fl[1]]];
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
-  else if(o.play&&o.pmode){const fam=o.pmode==='fam';s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=10;s.yrTags.family=1;
+  else if(o.play&&o.pmode){const fam=o.pmode==='fam',stu=!fam&&stage()==='univ',cost=stu?3:10;s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
     c.h+=fam?(2+s.kids.length*.4)*(has('h_today')?1.2:1):2;s.bond=clamp(s.bond+PLAY_BOND,0,100);
-    L.push({fx:{t:'絆 UP!'}},['sys','',`${fam?'家族と楽しい時間を過ごした！':'楽しいデートだった！'}　元気 +15・ストレス -16・家族の絆 +${PLAY_BOND}　（${fam?'お出かけ':'デート'}の費用 -10万円）`])}
+    L.push({fx:{t:'絆 UP!'}},['sys','',`${fam?'家族と楽しい時間を過ごした！':stu?pick(['映画を観て、カフェでおしゃべりした。楽しいデートだった！','カラオケで歌いまくった。楽しいデートだった！','学食でランチして、キャンパスを散歩した。楽しいデートだった！','カフェで課題を一緒に片づけて、夜はファミレスへ。楽しいデートだった！']):'楽しいデートだった！'}　元気 +15・ストレス -16・家族の絆 +${PLAY_BOND}　（${fam?'お出かけ':stu?'学生デート':'デート'}の費用 -${cost}万円）`])}
   else if(o.play){s.genki=clamp(s.genki+15,0,100);yaruki(1);c.h+=1.6;stress(-16);if(s.age>=18)s.money-=10;L.push({fx:{t:'やる気 UP!'}},['sys','',`やる気が上がった！　元気 +15・ストレス -16${s.age>=18?'　（遊んだ費用 -10万円）':''}`])}
   else if(o.clinic){s.health=clamp(s.health+12,0,100);s.genki=clamp(s.genki+20,0,100);stress(-8);if(s.ill&&s.ill.mental)stress(-10);if(s.age>=18)s.money-=20;c.h-=.3;
     if(s.ill){s.ill.treated++;s.ill.visits++;L.push(['nar','',`${s.ill.name}の通院日。`],['doctor','happy',pick(['数値は少しずつ良くなっています。この調子で続けましょう','薬が効いていますね。無理はしないでください','焦らず、ゆっくり治していきましょう'])],['me','relieved','（ちゃんと通っていれば、きっと治る……）'])}
@@ -4308,7 +4308,7 @@ const HINTS=[
  {id:'job',when:()=>working(),sel:'#s-job',t:'仕事',x:'社会人になった！ <b>仕事</b>から転職や引っ越しができる。<br>忙しい仕事ほど収入は多いけど、ストレスがたまり、自由時間も減るよ。'},
  {id:'span2',when:()=>s.age>=23,sel:'.hud .badge',t:'1ターン2年',x:'23歳からは、1ターンで<b>2年</b>進むよ。'},
  {id:'konkatsu',when:()=>s.age>=23&&s.age<=60&&!s.partner&&working(),sel:'#b-train',t:'婚活',x:'結婚相手をさがすなら、<b>がんばる</b>の中の<b>婚活</b>へ。恋人ができると<b>遊ぶ</b>が<b>デート</b>に変わり、デートを重ねると結婚につながるよ。'},
- {id:'date',when:()=>playMode()==='date',sel:'#b-play',t:'デート',x:'恋人ができたので、<b>遊ぶ</b>が<b>デート</b>に変わったよ。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。'},
+ {id:'date',when:()=>playMode()==='date',sel:'#b-play',t:'デート',x:'恋人ができたので、<b>遊ぶ</b>が<b>デート</b>に変わったよ。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。<br>大学生のうちは映画やカフェの<b>学生デート</b>なので、費用は3万円で済むよ。'},
  {id:'famsv',when:()=>playMode()==='fam',sel:'#b-play',t:'家族サービス',x:'家族ができたので、<b>遊ぶ</b>が<b>家族サービス</b>に変わったよ。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。'},
  {id:'fire',when:()=>working()&&s.age>=25&&invTotal()>=300,sel:'#s-job',t:'FIRE（早期リタイア）',x:'資産が育ってきた。運用資産の取り崩しで暮らせるようになったら、<b>仕事</b>から<b>FIRE</b>（早期リタイア）もできるよ。目安は資産運用の画面で確認できる。'},
  {id:'span3',when:()=>s.age>=60,sel:'.hud .badge',t:'1ターン3年',x:'60歳からは、1ターンで<b>3年</b>進むよ。'}];
