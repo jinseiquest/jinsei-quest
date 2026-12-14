@@ -1324,6 +1324,16 @@ function stage(){
   if(s.age<13)return'child';if(s.edu==='univ_in')return'univ';if(s.edu==='ronin')return'ronin';
   if(s.age<18)return'teen';if(s.retired&&(s.age>=60||!(s.fire||s.bedridden)))return'elder';return'adult';
 }
+/* 学生結婚：在学中（大学・浪人）に結婚すると、配偶者の収入はバイト程度（0〜50万円）。
+   主人公が社会人になるときに、ふつうの収入レンジで決め直す（s.flags.stuMar） */
+const SP_INC=[0,150,250,350,500],SP_INC_STU=[0,0,20,30,50];
+const isStudent=()=>s.edu==='univ_in'||s.edu==='ronin';
+function stuMarLines(){const mom=!s.flags.momGone;return[['nar','','学生同士の結婚。大きな式は挙げずに、二人で役所へ婚姻届を出しに行った。'],
+  ...(mom?[['mom','worried','学生のうちに結婚！？ ……まったく、びっくりさせるんだから'],['mom','h','でも、あなたたちが決めたことなら応援するよ。二人で力を合わせてね']]:[['nar','','家族に報告すると、驚きながらも祝福してくれた。']]),
+  ['me','h','（式は、二人で働きはじめてから、いつかちゃんと挙げよう）'],['sys','','学生のあいだ、{p}の収入はアルバイト程度。生活は少し苦しくなるけれど、二人なら大丈夫']]}
+/* 社会人になるとき：学生結婚だった配偶者の収入を、ふつうの範囲で決め直す */
+function stuMarEnd(){if(!s.flags.stuMar)return null;s.flags.stuMar=0;if(!(s.partner&&s.partner.st===2))return null;s.pIncome=pick(SP_INC);
+  return s.pIncome?`{p}も新しい働き方が決まった（配偶者の収入：年${fmtMoney(s.pIncome)}）`:`{p}は、しばらく家庭を支えることに（配偶者の収入：なし）`}
 const STAGE_NAME={child:'子ども時代',teen:'中高生',ronin:'浪人生',univ:'大学生',adult:'社会人',elder:'老後'};
 const span=()=>!s||s.age<23?1:s.age<60?2:3;   // 1ターンの年数
 const fill=t=>t.replace(/\{n\}/g,s?s.name:'').replace(/\{p\}/g,s?pname():'');
@@ -1598,7 +1608,8 @@ const EVENTS=[
    {label:'会ってみる',sub:'うまくいけば交際へ',run(c){const mb=pickMob(),nm=MOBS[mb].name;if(rnd()<.5+s.stats.social/300){s.partner=mobPartner(mb);c.h+=2;hl(`お見合いで${nm}さんと出会った`);return[['nar','',`${nm}さんは、穏やかで笑顔のすてきな人だった。`],[mb,'happy',`はじめまして、${nm}です。……また、お会いできたらうれしいです`],...coupleLines(mb)]}return[[mb,'worried','今日はありがとうございました。……ごめんなさい、ご縁がなかったみたいです'],['nar','','とても良い人だったけれど、ご縁はなかった。'],['me','normal','……まあ、こういうこともあるさ']]}},
    {label:'今はいいかな',run(c){return!s.flags.momGone?[['mom','sad','そう……あなたの人生だものね']]:[]}}]},
  {id:'proposal',w:()=>s.partner&&s.partner.second?8:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
-   {label:'プロポーズする',run(c){s.partner.st=2;if(s.partner.id&&MAR_IDS.includes(s.partner.id))marSet(s.partner.id,'married',null,true,1);s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);cutin('結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=pick([0,150,250,350,500]);c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した`);
+   {label:'プロポーズする',run(c){s.partner.st=2;if(s.partner.id&&MAR_IDS.includes(s.partner.id))marSet(s.partner.id,'married',null,true,1);s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);const stu=isStudent();cutin(stu?'学生結婚！':'結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=stu?pick(SP_INC_STU):pick(SP_INC);if(stu)s.flags.stuMar=1;c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した${stu?'（学生結婚）':''}`);
+     if(stu)return[...(s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします']]:[]),...stuMarLines()];
      return s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします'],{bg:'wedding'},['nar','','そして、春の日。二人は家族や友人に囲まれて式を挙げた。']]:[{bg:'wedding'},['nar','','二人は結婚した。']]}},
    {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
  {id:'baby',w:1.6,cond:()=>s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4,lines:()=>s.partner.id?[[s.partner.id,'n','ねえ{n}。……子どものこと、どう思う？']]:[['nar','','パートナーと子どもについて話し合った。']],choices:[
@@ -2750,6 +2761,7 @@ function turnH(c){
 }
 function economy(c){
   if(s.age<18)return;
+  if(s.flags.stuMar&&!isStudent()){const m=stuMarEnd();if(m)c.logs.push(fill(m))}
   let inc=0;
   if(s.edu==='univ_in')inc=SHIOKURI[s.fam.id];else if(s.edu==='ronin')inc=0;else if(s.retired)inc=s.fire&&s.age<65?0:s.pension;else if(s.job)inc=jobIncome(c);
   const iJob=inc;let iBiz=s.sideInc||0;
@@ -3068,7 +3080,7 @@ function transitions(pending,mk,pa){
   if(s.kn&&!s.kn.done&&a>=18)L.push(...knGetLines());
   {const t=SHOP_TIERS.filter(x=>a>=x).pop();if(t&&(s.flags.shopTier||0)<t){s.flags.shopTier=t;const nw=ELDER_ITEMS.filter(it=>it.minAge===t&&(!it.cond||it.cond()));if(nw.length){s.flags.shopNew=1;L.push(['sys','',`【買い物】${t}歳から買えるものが増えた：${nw.map(it=>it.name).join('・')}`])}}}
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
-  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...startGift('grad'),...jobLines('就職先を選ぼう'))}
+  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';const mar=s.partner&&s.partner.st===2,sm=stuMarEnd();L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...(mar?[['me','n','（{p}との暮らしを支えるためにも、しっかりした仕事を見つけないとな）']]:[]),...(sm?[['sys','',sm]]:[]),...startGift('grad'),...jobLines('就職先を選ぼう'))}
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)L.push(['nar','','体が、思うように動かなくなってきた。'],['me','s','……そろそろ、潮時か'],{fn:()=>hl('アスリートを引退')},...jobLines('セカンドキャリアを選ぼう',j=>!j.dream));
   if(s.job&&!s.job.dream&&!isFreeter()&&!s.retired&&hit(x=>x>=30&&x<=55&&x%5===0)&&s.career<5)L.push({clear:1},{bg:'office'},['nar','','昇進試験の日がやってきた。'],
     {judge:{title:'昇進試験',st:mainStat(),val:()=>s.stats[mainStat()]+s.career*4,need:60+s.career*8,ok(c){s.career++;c.h+=2;yaruki(1)},ng(){yaruki(-1)},
@@ -3207,7 +3219,7 @@ function costRows(){
   if(s.age<18)return[];const P=[];
   P.push(['生活費（食費・光熱費など）',s.edu==='univ_in'?100:s.edu==='ronin'?0:130]);
   const rt=rentTier();if(rt)P.push([`家賃（${RENT[rt].n}・月${AREAS[areaOf()].rent[rt-1]}万円）`,rentYear(rt),1]);
-  if(s.partner&&s.partner.st===2)P.push([`配偶者の分${spT()==='saver'?'（倹約家）':spT()==='spender'?'（浪費家）':''}`,spT()==='saver'?50:spT()==='spender'?120:70]);
+  if(s.partner&&s.partner.st===2){const sm=s.flags.stuMar&&isStudent(),v=spT()==='saver'?50:spT()==='spender'?120:70;P.push([`配偶者の分${spT()==='saver'?'（倹約家）':spT()==='spender'?'（浪費家）':''}${sm?'（学生の二人暮らし）':''}`,sm?Math.round(v*.6):v])}
   if(kidsCost())P.push(['子育て',kidsCost()]);
   if(s.chronic)P.push(['持病の通院・薬代',15,1]);if(s.bedridden)P.push(['療養・介護の費用',40,1]);
   if((s.lovers||[]).length)P.push(['浮気相手との交際費',(s.lovers||[]).length*60]);
@@ -3890,7 +3902,7 @@ function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost
   if(kind==='univ'){v=Math.round(tot*.1);s.flags.startRest=tot-v;msg=`入学祝い ${fmtMoney(v)}をもらった（残りの${fmtMoney(tot-v)}は、大学を卒業して社会に出るときに渡してくれる）`}
   else if(kind==='grad'){v=s.flags.startRest||0;s.flags.startRest=0;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
   else{v=tot;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
-  if(!v)return[];return[{fn:()=>{s.money+=v;if(s.flags.a18!=null)s.flags.giftLate=(s.flags.giftLate||0)+v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
+  if(!v)return[];return[{fn:()=>{s.money+=v;if(s.flags.a18!=null)s.flags.giftLate=(s.flags.giftLate||0)+v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':s.partner&&s.partner.st===2?'これ、少しだけど二人の新しい生活の足しにして。{p}さんと仲良くね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',st:'mind',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
