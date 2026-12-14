@@ -2185,8 +2185,12 @@ PEOPLE.past={name:'？？？',role:'どこかで会った人',col:'#5B7FB5',ages
 let PAST_CUR=null;
 const pastKey=r=>(r.date||0)+':'+r.name;
 function pastPool(){if(!s)return[];const met=s.pastMet||[];return loadAlbum().filter(r=>r&&r.name&&r.score!=null&&!met.includes(pastKey(r)))}
-const pastOK=()=>(s.pastMet||[]).length<3&&s.flags.pastAge!==s.age&&pastPool().length>0;
-function pastStart(v,f){const P0=pastPool(),P1=f?P0.filter(f):P0,r=pick(P1.length?P1:P0);PAST_CUR=r;(s.pastMet=s.pastMet||[]).push(pastKey(r));s.flags.pastAge=s.age;s.pastV=v;PEOPLE.past.name=r.name+'さん';return r}
+/* 出会う頻度：1つの人生で最大2回・前回から15年以上あける・年齢帯（〜29歳／30〜59歳／60歳〜）ごとに1回まで
+   （登場した年齢は s.flags.pastAges。古いセーブは最後の年齢 s.flags.pastAge だけで補う） */
+const PAST_MAX=2,PAST_GAP=15,pastBand=a=>a<30?0:a<60?1:2;
+const pastAges=()=>s.flags.pastAges||(s.flags.pastAge!=null?[s.flags.pastAge]:[]);
+const pastOK=()=>{const A=pastAges(),last=A.length?Math.max(...A):null;return(s.pastMet||[]).length<PAST_MAX&&(last==null||s.age-last>=PAST_GAP)&&!A.some(a=>pastBand(a)===pastBand(s.age))&&pastPool().length>0};
+function pastStart(v,f){const P0=pastPool(),P1=f?P0.filter(f):P0,r=pick(P1.length?P1:P0);PAST_CUR=r;(s.pastMet=s.pastMet||[]).push(pastKey(r));s.flags.pastAges=[...pastAges(),s.age];s.flags.pastAge=s.age;s.pastV=v;PEOPLE.past.name=r.name+'さん';return r}
 const pastJob=r=>r.job&&r.job!=='—'?r.job:'いろいろな仕事';
 const pastGood=r=>['S','A','B'].includes(r.rank);
 function pastHl(r){const H=(r.hl||[]).filter(h=>h&&h.t&&!/亡くな|訃報|見送/.test(h.t));return H.length?pick(H):null}
@@ -2197,13 +2201,13 @@ function pastEnd(r){return[['me','thinking','（……なんだろう。はじ�
 function pastGift(c,r,big){const k=pastBest(r),pk=KP[k];c.h+=big?3:2;yaruki(1);s.pts[pk]=(s.pts[pk]||0)+(big?18:12);hl(`前の人生の「${r.name}」に出会った`)}
 const pastBg=b=>BGFILES.has(b)?b:homeBg();
 EVENTS.push(
- {id:'past_star',once:1,w:1.2,cond:()=>s.age>=12&&s.age<=75&&pastOK()&&pastPool().some(pastGood),lines:()=>{const r=pastStart('me_middle',pastGood),h=pastHl(r);
+ {id:'past_star',once:1,w:.35,cond:()=>s.age>=12&&s.age<=75&&pastOK()&&pastPool().some(pastGood),lines:()=>{const r=pastStart('me_middle',pastGood),h=pastHl(r);
    return[{bg:pastBg('city_night')},['nar','','駅前の大型ビジョンに、ある人のインタビューが映っていた。足を止める人が多い。'],['sys','',`「しあわせな生き方」特集：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
     ['past','happy',`わたしの人生ですか？ ……そうですね、ひとことで言うなら「${RTITLE[r.rank]}」でした`],
     ...(h?[['past','normal',`${h.age}歳のころ、${h.t}。あのときのことは、今でもよく思い出します`]]:[]),
     ['past','excited',r.partner?`支えてくれた${r.partner}${r.kids?'と子どもたち':''}のおかげです。ひとりじゃ、ここまで来られなかった`:'好きなことを、好きなだけやってきました。それだけです'],
     ['past','h','若い人たちへ？ 「しあわせは、毎日の中にある」。それだけ伝えたいですね'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},0)}},
- {id:'past_lecture',once:1,w:1.2,cond:()=>s.age>=16&&s.age<=70&&pastOK(),lines:()=>{const r=pastStart('me_elder');const h=pastHl(r),bst=STAT[pastBest(r)],good=pastGood(r);
+ {id:'past_lecture',once:1,w:.35,cond:()=>s.age>=16&&s.age<=70&&pastOK(),lines:()=>{const r=pastStart('me_elder');const h=pastHl(r),bst=STAT[pastBest(r)],good=pastGood(r);
    return[{bg:pastBg('lecture')},['nar','','市民ホールの講演会「人生の先輩に学ぶ」に参加した。'],['sys','',`講師：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
     ['past','normal',`みなさん、こんにちは。${r.name}です。${r.fam?`${r.fam}に生まれて、`:''}${pastJob(r)}として生きてきました`],
     ...(h?[['past','thinking',`いちばん心に残っているのは、${h.age}歳のとき。${h.t}`]]:[]),
@@ -2211,7 +2215,7 @@ EVENTS.push(
         :['past','worried',`正直に言うと、うまくいかないことばかりでした。${(r.debt||0)>0?'お金で苦労したこともあります。':''}でも、だからこそ伝えたいんです`],
     ['past','determined',good?'失敗をこわがらずに、いろいろやってみてください。人生は、思っているより長くて、思っているより短い':'無理をしすぎないこと。そして、そばにいる人を大切にすること。それだけで、人生はずいぶん変わります'],
     ['nar','','講演のあと、なぜか足が勝手に講師のもとへ向かっていた。'],['past','surprised','おや……。きみとは、どこかで会ったことがあるような'],['past','h','……ふふ、気のせいかな。がんばってね'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},1)}},
- {id:'past_neighbor',once:1,w:1.2,cond:()=>s.age>=6&&s.age<=45&&pastOK(),lines:()=>{const r=pastStart('me_elder');const good=pastGood(r),h=pastHl(r);
+ {id:'past_neighbor',once:1,w:.35,cond:()=>s.age>=6&&s.age<=45&&pastOK(),lines:()=>{const r=pastStart('me_elder');const good=pastGood(r),h=pastHl(r);
    const adv=(r.debt||0)>0?'お金はね、借りるより先に、使いかたを考えるんだよ。わたしはそれで、ずいぶん苦労した':!r.partner?'大事な人には、ちゃんと気持ちを伝えるんだよ。わたしは、それができなかったから':good?'毎日を楽しむことだよ。楽しんだもん勝ちさ':'体を大事にな。元気があれば、たいていのことはやり直せる';
    return[{bg:homeBg()},['nar','','となりの家に、お年寄りが引っ越してきた。'],['past','happy',`はじめまして。${r.name}といいます。これからよろしくね`],...pastSame(r),
     ['me','h',s.age<13?'よろしくおねがいします！':'よろしくお願いします'],
@@ -2219,7 +2223,7 @@ EVENTS.push(
     ...(h?[['past','thinking',`むかしね、${h.age}歳のころ、${h.t}。なつかしいなあ`]]:[]),
     ['past',good?'happy':'worried',`わたしは${pastJob(r)}として生きてきた。${good?'いい人生だったと思うよ':'後悔も、たくさんあるけどね'}`],
     ['past','normal',adv],['past','h','……不思議だね。きみを見ていると、若いころの自分を思い出すよ'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},0)}},
- {id:'past_news',once:1,w:1.2,cond:()=>s.age>=15&&pastOK(),lines:()=>{const r=pastStart('me_middle');const t=(r.titles||[])[0],good=pastGood(r);
+ {id:'past_news',once:1,w:.35,cond:()=>s.age>=15&&pastOK(),lines:()=>{const r=pastStart('me_middle');const t=(r.titles||[])[0],good=pastGood(r);
    return[{bg:homeBg()},['nar','',`${s.age>=40?'朝刊':'ネットのニュース'}に、ある人の記事が載っていた。`],
     ['sys','',`【${good?'この人に聞く':'人生いろいろ'}】${r.name}さん（${pastJob(r)}）${t?`──「${t}」と呼ばれた人`:''}`],...pastSame(r),
     ['nar','',`${r.name}さんは${r.fam||'ふつうの家'}に生まれ、${pastJob(r)}として生きた。${r.partner?`${r.partner}と結婚し、`:''}${r.kids?`子ども${r.kids}人を育てた。`:''}${(r.net||0)>=5000?'大きな財産を築いたが、':''}記事の最後は、こう結ばれていた。`],
@@ -2285,11 +2289,11 @@ function pastKotsuChoice(r,role){const T=pastTeach(r).sort(()=>rnd()-.5).slice(0
       return[['past','happy',`「${SKILLS[k].name}」かい？ いいよ。……${KOTSU_TIP[k]||'コツさえつかめば、誰でも身につくよ。わたしもそうだった'}`],['me','determined','（……不思議と、すっと頭に入ってくる）'],...pastEnd(r)]}})),
     {label:'人生の話を聞く',sub:`${role}の生き方から、アドバイスをもらう（やる気+1）`,run(c){yaruki(1);c.h+=1;hl(`前の人生の「${r.name}」に、人生の話を聞いた`);return[...pastAdvice(r),...pastEnd(r)]}}]}}
 EVENTS.push(
- {id:'past_senpai',once:1,w:1,cond:()=>s.age>=18&&s.age<=45&&(working()||s.edu==='univ_in')&&pastOK(),lines:()=>{const r=pastStart('me_middle',x=>pastTeach(x).length),wk=working();
+ {id:'past_senpai',once:1,w:.3,cond:()=>s.age>=18&&s.age<=45&&(working()||s.edu==='univ_in')&&pastOK(),lines:()=>{const r=pastStart('me_middle',x=>pastTeach(x).length),wk=working();
    return[{bg:pastBg(wk?'office':'school')},['nar','',wk?'職場に、少し年上の先輩がいる。仕事の教え方が、やけにうまい。':'大学のOB訪問で、ひとりの先輩と会うことになった。'],['sys','',`先輩：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
     ['past','h',wk?`困ったことがあったら、なんでも聞いてね。わたしは${r.name}。……あれ、どこかで会ったっけ？`:`はじめまして、${r.name}です。……ふふ、なんだか初めて会った気がしないね`],
     ['past','normal',pastTeach(r).length?'せっかくだし、わたしにできることなら教えるよ。何が知りたい？':'教えられるような特技はないけど……せっかくだし、少し話そうか'],pastKotsuChoice(r,'先輩')]},run(){}},
- {id:'past_mentor',once:1,w:1,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK(),lines:()=>{const r=pastStart('me_elder',x=>pastTeach(x).length);
+ {id:'past_mentor',once:1,w:.3,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK(),lines:()=>{const r=pastStart('me_elder',x=>pastTeach(x).length);
    return[{bg:pastBg('lecture')},['nar','','ふらりと入ったカルチャー教室。教えていたのは、穏やかな目をしたお年寄りだった。'],['sys','',`先生：${r.name}さん（もと${pastJob(r)}）`],...pastSame(r),
     ['past','h','おや、新しい生徒さんだね。……ふむ。きみの顔、どこかで見たことがある気がするよ'],
     ['past','normal',pastTeach(r).length?'長く生きてきて、身につけたことがいくつかある。よかったら、ひとつ持っていきなさい':'教えられる技は持っていないけれど……長く生きた者の話なら、聞かせてあげられるよ'],pastKotsuChoice(r,'師匠')]},run(){}});
