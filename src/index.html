@@ -3166,9 +3166,12 @@ function incomeHTML(){
 ================================================================= */
 const NISA_Y=360,NISA_L=1800,NISA_K=['stock','fund','hdiv'];
 function nisaInit(){if(!s)return;s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};
-  if(!s.bs){s.bs={stock:s.inv.stock||0,fund:s.inv.fund||0,bond:s.inv.bond||0,hdiv:s.inv.hdiv||0}}   /* 以前からの保有は課税口座に。簿価＝いまの評価額（移行で資産は減らない） */
+  if(!s.bs){s.bs={stock:s.inv.stock||0,fund:s.inv.fund||0,bond:s.inv.bond||0,hdiv:s.inv.hdiv||0};s.bsLeg={...s.bs}}   /* 以前からの保有は課税口座に。簿価＝いまの評価額（移行で資産は減らない）。その分を s.bsLeg に覚えておく */
   if(!s.nv)s.nv={stock:0,fund:0,hdiv:0};if(!s.nb)s.nb={stock:0,fund:0,hdiv:0};
-  if(!s.nisa)s.nisa={used:0,yr:0,yrAge:s.age,back:0};s.taxPaid=s.taxPaid||0;s.taxSaved=s.taxSaved||0;
+  if(!s.nisa)s.nisa={used:0,yr:0,yrAge:s.age,back:0};
+  /* s.bsLeg がない（すでにNISAへ移行済みの）セーブ：NISAを一度も使っていなければ、いまの簿価は移行時の評価額とみなす */
+  if(!s.bsLeg)s.bsLeg=s.nisa.used===0&&!Object.values(s.nb).some(v=>v>0)?{...s.bs}:{};
+  if(s.divTot==null){s.divTot=0;if((s.inv.hdiv||0)>0)s.divTotLate=1}   /* 受け取った配当の累計（記録を始める前から高配当株を持っていたら、その旨を表示） */s.taxPaid=s.taxPaid||0;s.taxSaved=s.taxSaved||0;
   const N=s.nisa;if(N.yrAge!==s.age){N.yr=0;N.yrAge=s.age;if(N.back){N.used=Math.max(0,N.used-N.back);N.back=0}}}   /* 年が変わったら年間枠をリセットし、売った分の生涯枠を戻す */
 function nisaRoom(){nisaInit();const N=s.nisa;return Math.max(0,Math.min(NISA_Y-N.yr,NISA_L-N.used))}
 /* 買う：NISA枠の範囲はNISAで、超えた分は課税口座で。NISAで買った額を返す */
@@ -3180,7 +3183,7 @@ function invSell(k,amt,dry){nisaInit();const tot=s.inv[k]||0;amt=Math.min(amt,to
   const f=amt/tot,nv=NISA_K.includes(k)?Math.min(s.nv[k],tot):0,tv=tot-nv,nvS=nv*f,nbS=(NISA_K.includes(k)?s.nb[k]:0)*f,tvS=tv*f,bsS=(s.bs[k]||0)*f;
   const gain=tvS-bsS,tax=Math.max(0,gain)*sellTaxRate(),R={cash:amt-tax,tax,gain,nisa:nvS,nGain:nvS-nbS};
   if(dry)return R;
-  s.inv[k]=Math.max(0,tot-amt);s.bs[k]=Math.max(0,(s.bs[k]||0)-bsS);
+  s.inv[k]=Math.max(0,tot-amt);s.bs[k]=Math.max(0,(s.bs[k]||0)-bsS);if(s.bsLeg&&s.bsLeg[k])s.bsLeg[k]=s.inv[k]<1e-6?0:s.bsLeg[k]*(1-f);
   if(NISA_K.includes(k)){s.nv[k]=Math.max(0,s.nv[k]-nvS);s.nb[k]=Math.max(0,s.nb[k]-nbS);s.nisa.back+=nbS;s.taxSaved+=Math.max(0,nvS-nbS)*sellTaxRate()}
   s.taxPaid+=tax;return R}
 /* 課税口座の売却益にかかる税金（20.315%）。損益通算・損失の繰越・確定申告は省略。NISAの分は非課税 */
@@ -3359,7 +3362,7 @@ function marketYear(c){
   for(const d of(s.durables||[])){const V=VAL[d.id]||{drift:-(d.dep||.05),mk:0,vol:0};d.value=Math.max(0,d.value*(1+Math.max(-.5,V.drift+V.mk*(r.fund-.05)+V.vol*gauss())))}
   s.invProfit+=gain;s.lastRet=r;s.afterCrash=regime==='crash';
   const addInc=(v,k)=>{if(v<=0)return;s.money+=v;c.inc=(c.inc||0)+v;c.bal=(c.bal||0)+v;c.tInc=(c.tInc||0)+v;c.tBal=(c.tBal||0)+v;c[k]=(c[k]||0)+v};
-  if(div>0){addInc(div,'div');c.logs.push(`高配当株の配当金 ${fmtMoney(div)}を受け取った（${DV.saved>0&&DV.tax>0?'課税口座の分は税引後・NISAの分は非課税':DV.saved>0?'NISAなので非課税':'税引後'}${regime==='crash'?'・不況で減配':''}）`)}
+  if(div>0){addInc(div,'div');nisaInit();s.divTot+=div;c.logs.push(`高配当株の配当金 ${fmtMoney(div)}を受け取った（${DV.saved>0&&DV.tax>0?'課税口座の分は税引後・NISAの分は非課税':DV.saved>0?'NISAなので非課税':'税引後'}${regime==='crash'?'・不況で減配':''}）`)}
   if(s.wd&&s.wd.m!=='none'&&s.inv.fund>0){const w=Math.round(Math.min(s.inv.fund,wdAmt(s.wd,s.inv.fund))*10)/10;if(w>0){const R=invSell('fund',w);addInc(R.cash,'wd');c.logs.push(`投資信託を取り崩した：${fmtMoney(w)}（${wdTxt(s.wd)}）`);if(R.tax>=.05)c.logs.push(`税金 −${fmtTax(R.tax)}（課税口座の売却益にかかる約20%。手取り ${fmtTax(R.cash)}）`)}
     if(s.wd.m==='period'){s.wd.left=(s.wd.left??s.wd.v)-1;if(s.wd.left<=0||s.inv.fund<1){c.logs.push('投資信託の取り崩しが終わった');s.wd={m:'none'}}}}
   if(s.autoKeep>0&&s.money>s.autoKeep+10){const amt=Math.round(s.money-s.autoKeep),T0=invTotal();const w=T0>0?{stock:s.inv.stock/T0,fund:s.inv.fund/T0,bond:s.inv.bond/T0,hdiv:(s.inv.hdiv||0)/T0}:{stock:0,fund:1,bond:0,hdiv:0};
@@ -3408,6 +3411,12 @@ function creditHTML(){
 function draftNisa(D){let room=nisaRoom();const o={};for(const k of['fund','hdiv','stock']){const d=Math.max(0,D[k]||0),n=Math.min(d,room);o[k]=n;room-=n}o.bond=0;return o}
 function sellNote(k,amt){const R=invSell(k,amt,1);return`<small class="note">売却の見込み：手取り ${fmtTax(R.cash)}${R.tax>=.05?`（<b style="color:#D9553A">税金 −${fmtTax(R.tax)}</b>：課税口座の売却益×20.315%）`:R.gain<0?'（課税口座の分は値下がりしているので、税金はかからない）':''}${R.nisa>=.5?`・うちNISAの分 ${fmtTax(R.nisa)}は非課税`:''}</small>`}
 const draftTax=D=>Object.keys(D).reduce((a,k)=>a+(D[k]<0?invSell(k,-D[k],1).tax:0),0);
+/* 取得元本（NISA分＋課税分の簿価）と評価損益（＝評価額−取得元本。買ってからの損益） */
+const costBasis=k=>{nisaInit();return(NISA_K.includes(k)?s.nb[k]||0:0)+(s.bs[k]||0)};
+const plTxt=(v,b)=>{const r=b>0?v/b:0,sg=v>=-.05?'+':'−';return`<b style="color:${v>=-.05?'#24997A':'#D9553A'}">${sg}${fmtMoney(Math.round(Math.abs(v)))}${b>0?`（${sg}${Math.abs(r*100).toFixed(1)}%）`:''}</b>`};
+function plSumHTML(){nisaInit();const K=Object.keys(INV),val=K.reduce((a,k)=>a+(s.inv[k]||0),0),bas=K.reduce((a,k)=>a+costBasis(k),0);if(val<.05&&bas<.05)return'';
+  const leg=K.some(k=>(s.bsLeg[k]||0)>.05&&(s.inv[k]||0)>.05);
+  return`<dl class="kv" style="margin:6px 0 0"><dt>運用資産の評価額</dt><dd>${fmtMoney(Math.round(val))}</dd><dt>取得元本</dt><dd>${fmtMoney(Math.round(bas))}</dd><dt>評価損益<small style="display:block;font-size:10px;font-weight:400;color:var(--muted)">買ってからの損益（売るまでは確定しない）</small></dt><dd>${plTxt(val-bas,bas)}</dd></dl>${leg?'<p class="note" style="margin:2px 0 0;font-size:10px;text-align:right">※取得元本の一部は、記録を始めた時点の評価額から計算しています</p>':''}`}
 function nisaHTML(D){nisaInit();const N=s.nisa,yr=Math.round(N.yr),used=Math.round(N.used),dn=Object.values(draftNisa(D)).reduce((a,x)=>a+x,0),pc=v=>Math.min(100,Math.round(v));
   return`<div class="sec nisasec"><h4>NISA（非課税）の枠</h4><dl class="kv"><dt>今年</dt><dd><b>${fmtMoney(yr)}</b> / ${fmtMoney(NISA_Y)}${dn>0?` <span style="color:var(--coral2)">→ ${fmtMoney(Math.round(yr+dn))}</span>`:''}</dd><dt>生涯</dt><dd><b>${fmtMoney(used)}</b> / ${fmtMoney(NISA_L)}${dn>0?` <span style="color:var(--coral2)">→ ${fmtMoney(Math.round(used+dn))}</span>`:''}${N.back>=.5?`<small>（売った分 ${fmtMoney(Math.round(N.back))} は来年に戻る）</small>`:''}</dd></dl>
    <div class="cbar"><i style="width:${pc(used/NISA_L*100)}%;background:#24997A"></i></div>
@@ -3426,7 +3435,7 @@ function marketLines(mk){
   const L=[],met=nanaseOK();
   if(mk.regime==='crash'){L.push({banner:'NEWS'},{bg:'town'},['nar','','ニュース「世界的な株価の大暴落です！」']);
     if(s.inv.stock+s.inv.fund>0)L.push(['me','o','俺の資産が……！ どうしよう……'],...(met?[['nanase','determined','落ち着いて。こういうときこそ、慌てて売らないのが大事よ']]:[]),{choice:[
-      {label:'怖いから全部売る',sub:'下がった値段で売るので、損が確定する',run(){const v=s.inv.stock+s.inv.fund;s.money+=v;s.inv.stock=0;s.inv.fund=0;return[['nar','','株と投資信託をすべて売った。損失が確定した……'],...(met?[['nanase','worried','下がったときに売ると、損が確定しちゃうの。次は、じっと待つのも手よ']]:[])]}},
+      {label:'怖いから全部売る',sub:'下がった値段で売るので、損が確定する',run(){for(const k of['stock','fund']){const R=invSell(k,s.inv[k]||0);s.money+=R.cash}return[['nar','','株と投資信託をすべて売った。損失が確定した……'],...(met?[['nanase','worried','下がったときに売ると、損が確定しちゃうの。次は、じっと待つのも手よ']]:[])]}},
       {label:'じっと持ち続ける',sub:'回復を信じて待つ',run(){return met?[['nanase','confident','いい判断。市場は歴史的に、時間をかけて回復してきたの']]:[['me','n','……信じて待とう']]}}]})}
   if(mk.regime==='boom')L.push(['sys','','ニュース：好景気で株価が大きく上昇！']);
   if(mk.special==='bagger')L.push({banner:'NEWS'},['nar','','持っていた株の会社が、新製品で大ヒット！'],['me','excited','株価が何倍にも……！'],{fn:()=>hl('持ち株が大化けした')});
@@ -4547,9 +4556,10 @@ function renderSheet(){
     const imsg=UI.invMsg;   /* 確定で実行できなかった物件の理由。次の操作で消える */
     body=(imsg?`<p class="upwarn">${imsg}</p>`:'')+fireHTML()+`<div class="sec"><h4>資産の配分（アセットアロケーション）</h4><div class="pies"><div>${pieSVG(now)}<span class="note">いま</span></div>${dirty?`<div class="parr">→</div><div>${pieSVG(aft)}<span class="note" style="color:var(--coral2)">確定後</span></div>`:''}</div>
       <div class="plg">${PIE.filter(x=>aft[x.k]>0||now[x.k]>0).map(x=>`<span><i style="background:${x.c}"></i>${x.n} ${fmtMoney(Math.round(aft[x.k]))}（${pctOf(aft,x.k)}%）</span>`).join('')}</div>
+      ${plSumHTML()}
       <p class="note" style="margin:0">ここで決めた売買（不動産の購入・売却も）と自動投資の設定は「確定」を押すまで反映されません。値上がり・値下がりは毎年の終わりに運用資産の中で反映され、現金は増えません。</p></div>
      ${nisaHTML(D)}
-     ${Object.keys(INV).map(k2=>{const I=INV[k2],lr=s.lastRet?s.lastRet[k2]:null,cur=s.inv[k2],d=D[k2],NA=draftNisa(D);return`<div class="invc ${d?'chg':''}"><div class="invh"><b>${I.name}</b><span class="risk r${I.risk}">リスク ${'■'.repeat(I.risk)}${'□'.repeat(3-I.risk)}</span></div><small>${I.desc}</small><small>${I.exp}${lr!=null?`　昨年 <b style="color:${lr>=0?'#24997A':'#D9553A'}">${pct(lr)}</b>`:''}</small>
+     ${Object.keys(INV).map(k2=>{const I=INV[k2],lr=s.lastRet?s.lastRet[k2]:null,cur=s.inv[k2],d=D[k2],NA=draftNisa(D);return`<div class="invc ${d?'chg':''}"><div class="invh"><b>${I.name}</b><span class="risk r${I.risk}">リスク ${'■'.repeat(I.risk)}${'□'.repeat(3-I.risk)}</span></div><small>${I.desc}</small><small>${I.exp}${lr!=null?`　昨年 <b style="color:${lr>=0?'#24997A':'#D9553A'}">${pct(lr)}</b>`:''}</small>${(()=>{const b=costBasis(k2);if(cur<.05&&b<.05&&!(k2==='hdiv'&&s.divTot>0))return'';return`<small>取得元本 ${fmtMoney(Math.round(b))}・買ってからの損益 ${plTxt(cur-b,b)}${k2==='hdiv'&&s.divTot>0?`<br>受け取った配当の累計 <b style="color:#24997A">+${fmtMoney(Math.round(s.divTot))}</b>${s.divTotLate?'（記録を始めてから）':''}（現金で受け取り済み。損益には含まない）`:''}</small>`})()}
        <div class="invrow"><span class="amt">${fmtMoney(Math.round(cur))}${d?` <b class="nv">${d>0?'+':''}${fmtMoney(Math.round(d))}</b>`:''}</span>${s.nv&&s.nv[k2]>=.5?`<span class="nisab">NISA ${fmtMoney(Math.round(s.nv[k2]))}</span>`:''}</div>${d>0?`<small class="note">${k2==='bond'?'債券はNISAの対象外：全額を課税口座で買う':NA[k2]>=d-1e-6?'全額をNISA枠で買う':NA[k2]>0?`うち${fmtMoney(Math.round(NA[k2]))}をNISA枠で、残り${fmtMoney(Math.round(d-NA[k2]))}を課税口座で買う`:'NISA枠が残っていないので、課税口座で買う'}</small>`:''}${d<0?sellNote(k2,-d):''}
        <div class="btns">${[-1000,-100,-10].map(v=>`<button class="mini sub" data-id="${k2}" data-v="${v}" ${cur+d+v<-1e-6?'disabled':''}>${v}万</button>`).join('')}${[10,100,1000].map(v=>`<button class="mini" data-id="${k2}" data-v="${v}" ${cashAfter<v?'disabled':''}>+${v}万</button>`).join('')}<button class="mini sell" data-iall="${k2}" ${cur+d>0?'':'disabled'}>全部売る</button></div></div>`}).join('')}
      <div class="sec"><h4>不動産投資</h4><p class="note" style="margin:0">家賃収入が毎年入り、物件の価格は景気に合わせて上下する。空室が出る年もある。ローンを使えば頭金20%で買える（年収の35%まで返済可能）。</p>
