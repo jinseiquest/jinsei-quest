@@ -551,6 +551,9 @@ body{font-family:var(--body);font-weight:400}
 .kkb{margin-top:4px}
 .kkst{display:inline-block;font-weight:700;font-size:13px}.kkst.plus{color:#1F8A6D}.kkst.plan{color:#2E6F8C}.kkst.short{color:#D9553A}
 .kkcap{display:block;font-size:10px;color:var(--muted);margin:3px 0 2px}
+.kkeq{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;font-size:11px;font-variant-numeric:tabular-nums;line-height:1.4}.kkeq span{white-space:nowrap}
+.kkr b{font-size:13px;font-weight:700}.kkr.plus b{color:#1F8A6D}.kkr.plan b{color:#2E6F8C}.kkr.short b{color:#D9553A}
+.kktag{margin-left:4px;font-size:9.5px;font-weight:700;padding:0 4px;border-radius:99px;vertical-align:1px}.kkr.plan .kktag{color:#2E6F8C;background:#E3EEF3}.kkr.short .kktag{color:#D9553A;background:#FBE3DC}
 .cvw{border:1px solid var(--cline);border-radius:var(--r-c);background:#FFFEFA;padding:10px 12px 12px;margin:4px 0 8px}
 .cvtab{display:flex;gap:6px;margin-bottom:8px}.cvtab button{all:unset;cursor:pointer;flex:1;text-align:center;padding:6px 0;border-radius:var(--r-b);border:1px solid var(--cline);font-size:12px;font-weight:600;color:var(--muted)}.cvtab button.on{background:var(--hud);border-color:var(--hud);color:#fff}.cvtab button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 .cvw[data-side="o"] .cvu,.cvw[data-side="u"] .cvo{display:none}
@@ -566,8 +569,10 @@ body{font-family:var(--body);font-weight:400}
 .kkleg{display:flex;flex-wrap:wrap;gap:1px 8px;margin-top:3px;font-size:10px;color:var(--muted)}.kkleg span{white-space:nowrap}.kkleg span.x{color:#D9553A;font-weight:700}
 .kkleg em{font-style:normal}.kkleg .sn{display:none}
 .ovcol.t1 .kkcap{display:none}.ovcol.t1 .kkleg .ln{display:none}.ovcol.t1 .kkleg .sn{display:inline}.ovcol.t1 .kkleg{gap:0 6px}
-.ovcol.t2 .statov{padding:6px 10px 4px}.ovcol.t2 .sr{padding:0}.ovcol.t2 .kakei{padding:5px 10px 5px}.ovcol.t2 .kkaux{margin-top:3px;padding-top:3px}.ovcol.t2 .kkst{font-size:12px}
+.ovcol.t2 .statov{padding:6px 10px 4px}.ovcol.t2 .sr{padding:0}.ovcol.t2 .kakei{padding:5px 10px 5px}.ovcol.t2 .kkaux{margin-top:3px;padding-top:3px}.ovcol.t2 .kkst{font-size:12px}.ovcol.t2 .kkr b{font-size:12px}
+.ovcol.t2 .kkeq{line-height:1.25}
 .ovcol.t3 .kkleg{display:none}
+.ovcol.t4 .kkbar{display:none}.ovcol.t4 .kkaux{margin-top:2px;padding-top:2px}.ovcol.t4 .kakei{padding:4px 10px 4px}.ovcol.t4 .kkb{margin-top:2px}
 .kkleg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:3px;vertical-align:0}
 .kkaux{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;padding-top:4px;border-top:1px solid var(--cline);font-size:10.5px}.kkaux b{font-size:12px}
 .goalb{background:#FFFDF7f2;border:1px solid #fff;box-shadow:var(--sh-p)}
@@ -3542,7 +3547,7 @@ function kakeiData(){
   return{C,A,W,bal,D,st,seg,aux}}
 /* 画面が低いと場面の下にはみ出すので、はみ出す分だけ段階的に詰める */
 function kakeiFit(sc){const o=sc&&sc.querySelector('.ovcol');if(!o||!o.querySelector('.kakei'))return;const over=()=>o.getBoundingClientRect().bottom>sc.getBoundingClientRect().bottom-6;
-  for(const c of['t1','t2','t3']){if(!over())break;o.classList.add(c)}}
+  for(const c of['t1','t2','t3','t4']){if(!over())break;o.classList.add(c)}}
 function kakeiFold(){try{return localStorage.getItem('jq-kakei')==='0'}catch(e){return false}}
 function kakeiToggle(){const f=!kakeiFold();try{localStorage.setItem('jq-kakei',f?'0':'1')}catch(e){}renderScene()}
 const KK_SEG=[['w','働いた収入','#2E8C86','働く'],['a','資産収入','#E0A93B','資産'],['d','取り崩し','#8A7FD0','取崩'],['x','不足','#D9553A','不足']];
@@ -3553,8 +3558,12 @@ function kakeiHTML(){
   const bar=K.seg?`<div class="kkbar" role="img" aria-label="支出のまかない方：${KK_SEG.filter(([k])=>K.seg[k]>0).map(([k,n])=>`${n}${pc(K.seg[k])}%`).join('、')}">${KK_SEG.map(([k,,c])=>K.seg[k]>0?`<u style="width:${K.seg[k]/K.C*100}%;background:${c}"></u>`:'').join('')}</div>
     <div class="kkleg">${KK_SEG.filter(([k])=>K.seg[k]>0).map(([k,n,c,sn])=>`<span${k==='x'?' class="x"':''}><i style="background:${c}"></i><em class="ln">${n}</em><em class="sn">${sn}</em> ${pc(K.seg[k])}%</span>`).join('')}</div>`:'';
   const av=K.aux.v==null?'—':`${K.aux.v<0?'−':''}${Math.abs(K.aux.v).toFixed(1)}%`;
+  /* 式の1行：収入（働いた収入＋資産収入）− 支出 ＝ 収支。状態は右端の数字の色と、計画どおり／不足のときだけ小さな札で示す（黒字は「+」と緑で足りるので札なし）。
+     計画どおりのマイナスは赤にしない（取り崩しでまかなう予定どおりのため） */
+  const fm=v=>fmtMoney(v).replace(/([万億])円$/,'$1'),sgn=K.bal>0?'+':K.bal<0?'−':'±';
+  const eq=`<div class="kkeq" aria-label="収入 ${fm(K.W+K.A)}、支出 ${fm(K.C)}、収支 ${sgn}${fm(Math.abs(K.bal))}${K.st==='plan'?'（計画どおり）':K.st==='short'?'（不足）':''}"><span>収入 ${fm(K.W+K.A)}</span><span>− 支出 ${fm(K.C)}</span><span class="kkr ${K.st}">＝ <b>${sgn}${fm(Math.abs(K.bal))}</b>${K.st==='plan'?'<small class="kktag">計画どおり</small>':K.st==='short'?'<small class="kktag">⚠ 不足</small>':''}</span></div>`;
   return`<div class="kakei${f?' fold':''}${K.st==='short'?' bad':''}"><button class="kkh" onclick="kakeiToggle()" aria-expanded="${!f}"><span>今年の家計</span>${f?lab:''}<i>${f?'▸':'▾'}</i></button>
-   ${f?'':`<div class="kkb">${lab}<small class="kkcap">支出 ${fmtMoney(K.C)} のまかない方</small>${bar}<div class="kkaux" title="${K.aux.h}"><span>${K.aux.n}</span><b>${av}</b></div></div>`}</div>`}
+   ${f?'':`<div class="kkb">${eq}<small class="kkcap">支出のまかない方</small>${bar}<div class="kkaux" title="${K.aux.h}"><span>${K.aux.n}</span><b>${av}</b></div></div>`}</div>`}
 const balHTML=(v,dark)=>`<b style="color:${v>=0?(dark?'#7FE3B0':'#24997A'):(dark?'#FFB4A6':'#D9553A')}">${v>=0?'+':'−'}${fmtMoney(Math.abs(v))}</b>`;
 function estIncome(){
   if(s.age<18)return 0;let v=0;
