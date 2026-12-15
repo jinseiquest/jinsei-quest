@@ -1157,6 +1157,15 @@ function cvIn(j){const prev=((s.cv&&s.cv.j)||[]).map(e=>e.co).filter(Boolean),wt
   if(j.id==='astronaut')return{t:'宇宙飛行士候補として採用'};
   if(j.id==='pro_investor')return{t:'個人投資家として独立'};
   return{t:`${j.name}として活動を始める`}}
+/* 入学・入社の場面で名前を決め、その場で見せる（履歴書・年表と同じ名前になる） */
+function univName(){const cv=s.cv=s.cv||{j:[]};if(!cv.u)cv.u={n:pick(NAMES.univ),a:s.age};return cv.u.n}
+function jobCo(j){const x=cvIn(j);s.jobCo={id:j.id,co:x.co,t:x.t};return x}
+/* 年表・会話用の言い方：「○○株式会社 入社（営業職）」→「○○株式会社に入社（営業職）」。会社や学校の名前がない職業は '' */
+const coHl=x=>x&&x.co?x.t.replace(/ (入社|入職|入所|入庁|入団|教諭として採用|研究員として採用)/,'に$1'):'';
+/* 就職・転職の場面：住むエリアが決まったあとに名前を決め、年表とログに残してから一言で見せる */
+function jobCoLines(j,sm,sc){const x=jobCo(j),t=coHl(x),c=cur();if(t)hl(t);else if(j.dream&&!sc)hl(`${j.name}の道へ`);
+  if(c)c.logs.push(x.co?`${x.co}で、${j.name}として働き始めた。`:sm?`別の会社で、${j.name}として働き始めた。`:`${j.name}として働き始めた。`);
+  if(t)TK.lines.splice(TK.i,0,['sys','',`― ${t} ―`])}
 function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
   if(why==='fire')return'早期退職（FIRE）';if(why==='ill')return'病気療養のため退職';
   if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return'経営から退く';if(id==='politician')return'議員を退任';if(id==='freeter')return'アルバイトを辞める';
@@ -1177,12 +1186,11 @@ function cvTick(){
   if((s.edu==='univ_in'||s.edu==='univ')&&!cv.u)cv.u={n:pick(NAMES.univ),a:F.univEnd?F.univEnd-4:s.age};
   const curId=s.job&&!s.retired&&!isStudent()?s.job.id:null,lastId=last&&last.k==='in'?last.id:null;
   /* 同じ職種で別の会社に移ったとき（s.jobNew）も、退職→入社として残す。リストラ（laidOff）は「会社都合により退職」 */
-  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.laidOff?'layoff':'quit')});if(curId){const x=cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t})}delete s.jobNew;delete F.laidOff}
+  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t})}delete s.jobNew;delete F.laidOff}delete s.jobCo;
   const U=s.ura=s.ura||{},inc=k=>{const u=U[k]=U[k]||{n:0,a0:s.age};u.n++;u.a1=s.age},T=s.yrTags||{};
   for(const k of['walk','outside','read','community','hobby','konkatsu','baito','venture','circle','cafe'])if(T[k])inc(k);
   if(T.family&&!T.secret)inc('family');if(T.hobby_sp)inc('hobby_sp');else if(T.gym)inc('gym');
   for(const k in T)if(/^l_/.test(k))inc(k);
-  for(const id in(s.subs||{}))if(s.subs[id])inc('sub_'+id);
   if(s.age>=18&&!isStudent()&&!s.job&&!s.retired&&!s.himo)inc('nojob');
   if(s.himo)inc('himo');if(s.ill||s.bedridden)inc('ill');if(s.edu==='ronin')inc('ronin');
   for(const[f,k]of[['pet','petAt'],['momGone','momGoneAt'],['car','carAt'],['luxcar','carAt']])if(F[f]&&F[k]==null)F[k]=s.age;
@@ -1202,7 +1210,8 @@ function cvData(){
   if(F.univHow==='スポーツ推薦で大学に合格')aff.push('大学の体育会');else if(cv.u&&s.ura&&s.ura.circle&&s.ura.circle.a0<30)aff.push('大学のサークル');
   if(F.circle!=null)aff.push('地域のサークル');
   const U=s.ura||{},ur=[];
-  for(const k in U){const u=U[k];const n=URA[k]||(k.startsWith('l_')?'習い事：'+((LESSONS.find(l=>'l_'+l.id===k)||{}).name||''):k.startsWith('sub_')?((ITEMS.find(it=>'sub_'+it.id===k)||{}).name||'')+'（サブスク）':'');
+  /* サブスク（継続購入）の記録は台帳のようになるので載せない（古いセーブに残っている sub_ も飛ばす） */
+  for(const k in U){const u=U[k];const n=URA[k]||(k.startsWith('l_')?'習い事：'+((LESSONS.find(l=>'l_'+l.id===k)||{}).name||''):'');
     if(!n||/：$|^（/.test(n)||u.n<(k==='ronin'?1:2))continue;ur.push([u.a0,u.a1,n,u.n])}
   if(s.club&&s.club.id==='none'&&A>=13)ur.push([13,Math.min(A,18),'帰宅部',Math.min(A,18)-12]);
   if((s.kids||[]).length){const a0=s.kids[0],a1=Math.min(A,Math.max(...s.kids)+18);if(a1>a0)ur.push([a0,a1,'子育て',a1-a0])}
@@ -1213,11 +1222,13 @@ function cvData(){
   const PRI=['子育て','親の介護','結婚生活','療養','充電期間','養ってもらった日々','浪人','ペットとの暮らし'],sc=r=>(PRI.includes(r[2])?1000:0)+r[3];
   const top=ur.sort((a,b)=>sc(b)-sc(a)).slice(0,8).sort((a,b)=>a[0]-b[0]);
   return{age:A,ed,wk,working:!!J.length&&J[J.length-1].k==='in',lic,aff,ura:top,mig:!!cv.mig}}
-function cvHTML(d){if(!d||!d.ed)return'';const row=(a,t)=>`<tr><td class="ca">${a!=null?a+'歳':''}</td><td>${esc(t)}</td></tr>`,hd=t=>`<tr class="cvsec"><td></td><td>${t}</td></tr>`;
+const CV_URA_MIN=2;   /* 裏履歴書は、載せる項目がこれより少ない人生ではタブごと出さない */
+function cvHTML(d){if(!d||!d.ed)return'';const uraL=(d.ura||[]).filter(r=>!/（サブスク）$/.test(r[2]));const row=(a,t)=>`<tr><td class="ca">${a!=null?a+'歳':''}</td><td>${esc(t)}</td></tr>`,hd=t=>`<tr class="cvsec"><td></td><td>${t}</td></tr>`;
   const om=`<table class="cvt"><thead><tr><th>年齢</th><th>学歴・職歴</th></tr></thead><tbody>${hd('学歴')}${d.ed.map(r=>row(r[0],r[1])).join('')||row(null,'—')}${d.age>=15||d.wk.length?hd('職歴')+(d.wk.length?d.wk.map(r=>row(r[0],r[1])).join(''):row(null,'なし'))+(d.working?row(null,'現在に至る'):''):''}<tr><td></td><td class="cend">以上</td></tr></tbody></table>
    <table class="cvt"><thead><tr><th>年齢</th><th>免許・資格</th></tr></thead><tbody>${d.lic.length?d.lic.map(r=>row(r[0],r[1])).join(''):row(null,'特になし')}</tbody></table>
    ${d.aff.length?`<table class="cvt"><thead><tr><th>所属（部活・サークルなど）</th></tr></thead><tbody>${d.aff.map(t=>`<tr><td>${esc(t)}</td></tr>`).join('')}</tbody></table>`:''}${d.mig?'<p class="note" style="margin:0">記録を始める前の職歴は、一部だけ載せています。</p>':''}`;
-  const ur=`<p class="cvlead">本物の履歴書には載らない、もうひとつの経歴。</p><table class="cvt"><thead><tr><th>年齢</th><th>経歴</th></tr></thead><tbody>${(d.ura||[]).length?d.ura.map(r=>`<tr><td class="ca">${r[0]===r[1]?r[0]+'歳':r[0]+'〜'+r[1]+'歳'}</td><td>${esc(r[2])}（${r[3]<r[1]-r[0]?'通算':''}${r[3]}年）</td></tr>`).join(''):'<tr><td></td><td>まだ、これといった記録はない。</td></tr>'}</tbody></table>`;
+  const ur=`<p class="cvlead">本物の履歴書には載らない、もうひとつの経歴。</p><table class="cvt"><thead><tr><th>年齢</th><th>経歴</th></tr></thead><tbody>${uraL.length?uraL.map(r=>`<tr><td class="ca">${r[0]===r[1]?r[0]+'歳':r[0]+'〜'+r[1]+'歳'}</td><td>${esc(r[2])}（${r[3]<r[1]-r[0]?'通算':''}${r[3]}年）</td></tr>`).join(''):'<tr><td></td><td>まだ、これといった記録はない。</td></tr>'}</tbody></table>`;
+  if(uraL.length<CV_URA_MIN)return`<div class="cvw" data-side="o"><div class="cvo"><h5 class="cvh">履　歴　書</h5>${om}</div></div>`;
   return`<div class="cvw" data-side="o"><div class="cvtab" role="tablist"><button type="button" class="on" role="tab" aria-selected="true" onclick="cvFlip(this,'o')">履歴書</button><button type="button" role="tab" aria-selected="false" onclick="cvFlip(this,'u')">裏履歴書</button></div><div class="cvo"><h5 class="cvh">履　歴　書</h5>${om}</div><div class="cvu"><h5 class="cvh">裏　履　歴　書</h5>${ur}</div></div>`}
 function cvFlip(b,side){const w=b.closest('.cvw');w.dataset.side=side;w.querySelectorAll('.cvtab button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',on)})}
 /* 古いセーブ：街を抽選し、職歴は今の職業（と引退）だけを、働いた年数から逆算して1行にする */
@@ -1952,7 +1963,7 @@ const EVENTS=[
    {label:'きっぱり断る',run(c){c.h+=.3;return[['kamo','worried','ちぇっ、{e:angry}ノリが悪いなあ']]}}]},
  {id:'layoff',w:.35,cond:()=>s.job&&!s.retired&&!s.job.dream&&!['civil','freeter'].includes(s.job.id),text:'会社の業績が悪化し、リストラされた。',run(c){c.h-=has('positive')?1.5:3;yaruki(-2);s.career=Math.max(0,s.career-1);s.flags.laidOff=1;c.afterLines=jobLines('次の仕事を探そう',null,false,true)},re:()=>['s','明日から、どうしよう……']},
  {id:'startup',once:1,w:.5,cond:()=>s.age>=24&&s.age<=50&&s.job&&s.job.id!=='founder'&&!s.retired,text:'学生時代の友人から「一緒に起業しないか」と誘われた。',choices:[
-   {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);c.logs.push(`起業家になった。商才は ${stars(T('biz'))}`);hl('友人と起業した');return[['me','determined','よし……やってやる！']]}},
+   {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);const x=jobCo(s.job);c.logs.push(`${x.co}を設立し、起業家になった。商才は ${stars(T('biz'))}`);hl(`友人と${x.co}を起業した`);return[['me','determined','よし……やってやる！']]}},
    {label:'断る',run(c){expose('biz',.5);return[]}}]},
  {id:'midlife',once:1,cond:()=>s.age>=38&&s.age<=55,lines:()=>[['me','n','（このままの人生で、いいんだろうか……）']],choices:[
    {label:'新しいことを始める',sub:'未知の才能に出会えるかも',run(c){const u=unexplored();const t=u.length?pick(u):pick(Object.keys(TAL));s.exp[t]+=2.5;const M=MIDSTART[t];
@@ -1993,7 +2004,7 @@ const EVENTS=[
    {label:'親身に話を聞く',sub:'元気-10・経験点 心+12',run(c){s.genki=Math.max(0,s.genki-10);s.pts.c+=12;c.h+=1;return[['nar','','後輩は「話を聞いてもらえて、救われました」と頭を下げた。']]}},
    {label:'忙しいからと断る',run(c){c.h-=.5;return[['me','worried','（……悪いことしたかな）']]}}]},
  {id:'headhunt',once:1,w:.5,cond:()=>s.age>=33&&s.age<=55&&s.job&&!s.job.dream&&!s.retired&&s.career>=2,text:'ヘッドハンターから「うちに来ませんか」と連絡がきた。',choices:[
-   {label:'話に乗って転職する',sub:'役職+1・ストレス↑',run(c){s.career=Math.min(5,s.career+1);s.genki=Math.max(0,s.genki-15);hl('ヘッドハンティングで転職');return[['sys','',`好条件で転職した（役職Lv${s.career}・元気-15）`]]}},
+   {label:'話に乗って転職する',sub:'役職+1・ストレス↑',run(c){s.career=Math.min(5,s.career+1);s.genki=Math.max(0,s.genki-15);s.jobNew=1;const x=jobCo(s.job);hl(x.co?`ヘッドハンティングで${x.co}に転職`:'ヘッドハンティングで転職');return[['sys','',`${x.co?x.co+'に':''}好条件で転職した（役職Lv${s.career}・元気-15）`]]}},
    {label:'今の職場に残る',run(c){c.h+=.5;return[['me','confident','ここでやり残したことがあるんだ']]}}]},
  {id:'solotrip',w:.5,cond:()=>s.age>=30&&s.money>=30,text:'ふと、ひとりで旅に出たくなった。',choices:[
    {label:'思い切って出かける',sub:'-20万・感性の経験点 +12',run(c){s.money-=20;s.pts.s+=12;c.h+=2;yaruki(1);return[['nar','','知らない町の景色が、心を軽くしてくれた。']]}},
@@ -2069,7 +2080,7 @@ const EVENTS=[
    choices:[{label:'挑戦する',sub:'年収1.6倍・役職+1・ストレスと忙しさも大きくなる',run(c){s.flags.globalCo=1;s.career=Math.min(5,s.career+1);stress(15);c.h+=3;hl('世界的企業にスカウトされた');if(!has('g_star')&&rnd()<.35)return learnGold('g_star','新しい職場で、あなたは一気に注目の的になった');return[['me','determined','やってやる……！']]}},
      {label:'今の職場に残る',sub:'仲間と家族の時間を大切にする',run(c){c.h+=1;s.bond=clamp(s.bond+(5),0,100);return[['me','h','ありがたい話だけど……ここが、俺の居場所だ']]}}]},
  {id:'rare_angel',rare:1,once:1,w:.08,cond:()=>s.age>=25&&s.age<=50&&!s.retired&&(T('biz')>=3||(s.job&&s.job.id==='founder')),lines:()=>[{bg:'meeting'},['nar','','とある交流会で、有名なエンジェル投資家が声をかけてきた。'],['angel','smug','君のアイデア、面白いね。本気でやるなら、3億円出資しよう'],['me','surprised','さ、3億……！？']],
-   choices:[{label:'出資を受けて起業する',sub:'起業家に。大成功しやすくなるが、失敗のリスクも',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.flags.angel=1;s.flags.globalCo=0;stress(12);c.h+=3;hl('大口出資を受けて起業した');return[['me','determined','人生を賭けて、やってみる！'],['sys','','職業が「起業家」になった。大成功の確率が上がっている']]}},
+   choices:[{label:'出資を受けて起業する',sub:'起業家に。大成功しやすくなるが、失敗のリスクも',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.flags.angel=1;s.flags.globalCo=0;stress(12);c.h+=3;const x=jobCo(s.job);hl(`大口出資を受けて${x.co}を起業した`);return[['me','determined','人生を賭けて、やってみる！'],['sys','',`${x.co}を設立し、職業が「起業家」になった。大成功の確率が上がっている`]]}},
      {label:'今回は見送る',run(){return[['angel','normal','そうか。気が変わったら、いつでも連絡してくれ']]}}]},
  {id:'rare_invent',rare:1,once:1,w:.08,cond:()=>s.age>=20&&s.age<=65&&(s.stats.mind>=75||s.stats.sense>=75),lines:()=>[{bg:s.stats.mind>=s.stats.sense?'lecture':'studio'},['nar','','ある夜、ふとした思いつきから、画期的なアイデアがひらめいた。'],['me','excited','これ……もしかして、世界を変えるんじゃないか！？'],['nar','','特許を出願すると、すぐに大企業から問い合わせが殺到した。']],
    choices:[{label:'特許を持ち続ける',sub:'毎年ライセンス料が入る（事業収入）',run(c){const v=ri(15,40)*10;s.sideInc=(s.sideInc||0)+v;c.h+=3;hl('画期的な発明で特許を取得');return[['sys','',`これから毎年、約${fmtMoney(v)}のライセンス料が入る`]]}},
@@ -3371,30 +3382,30 @@ function transitions(pending,mk,pa){
         {label:'地元の中学に行く',sub:'いつも通り、のびのび過ごす',run(c){c.h+=.5;return[['me','h','みんなと同じ中学に行きたいな'],['mom','h',P==='free'?'うん、それがいいと思う':'そっか。じゃあ、そうしよう']]}}]})}
   if(hit(x=>x===12)&&s.juku&&!s.flags.midExam){s.flags.midExam=1;const pub=s.juku==='public',need=pub?58:52;
     L.push({clear:1},{bg:'exam'},['nar','',`小学6年の冬。${pub?'公立中高一貫校の適性検査':'中学受験'}の日がやってきた。`],{judge:{title:pub?'中高一貫校の適性検査':'中学受験',st:'mind',val:()=>s.stats.mind,need,
-      ok(c){s.mid=pub?'public':'private';s.juku=null;s.flags.topSchool=1;if(!pub)s.flags.privCost={normal:9999,rich:150,elite:300}[s.fam.id]||0;c.h+=2;yaruki(2);hl(pub?'公立中高一貫校に合格':'私立中高一貫校に合格')},
+      ok(c){s.mid=pub?'public':'private';s.juku=null;s.flags.topSchool=1;if(!pub)s.flags.privCost={normal:9999,rich:150,elite:300}[s.fam.id]||0;c.h+=2;yaruki(2);hl(`${schoolNames().jh}に合格`)},
       ng(c){s.juku=null;c.h-=2;yaruki(-1);if(s.ped==='strict'){stress(15);s.flags.pedSad=1}},
-      okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','excited','やったね！ ずっとがんばってたもんね'],['sys','',pub?'中高一貫校に進学する。高校受験はなく、そのまま進学校に進める。':`私立の中高一貫校に進学する。高校受験はなく、そのまま進学校に進める。${s.fam.id==='normal'?'（学費が家計にのしかかり、お小遣いが減る。社会に出るときの支度金もなくなる）':'（学費のぶん、お小遣いが少し減る）'}`]],
-      ngL:()=>s.ped==='strict'?[['me','s','……番号、なかった'],['mom','s','……あんなに塾に行かせたのに'],['me','sad','（……ごめんなさい）'],['sys','','地元の公立中学に進む。お母さんとのあいだに、少し気まずい空気が流れた……（ストレス +15）'],['sys','','高校受験で、進学校を目指すこともできる。']]
-        :[['me','s','……ダメだった'],['mom','h','よくがんばったよ。地元の中学にも、楽しいことはたくさんあるからね'],['sys','','地元の公立中学に進む。高校受験で、進学校を目指すこともできる。']]}})}
+      okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','excited','やったね！ ずっとがんばってたもんね'],['sys','',pub?`${schoolNames().jh}（中高一貫校）に進学する。高校受験はなく、そのまま進学校に進める。`:`${schoolNames().jh}（私立の中高一貫校）に進学する。高校受験はなく、そのまま進学校に進める。${s.fam.id==='normal'?'（学費が家計にのしかかり、お小遣いが減る。社会に出るときの支度金もなくなる）':'（学費のぶん、お小遣いが少し減る）'}`]],
+      ngL:()=>s.ped==='strict'?[['me','s','……番号、なかった'],['mom','s','……あんなに塾に行かせたのに'],['me','sad','（……ごめんなさい）'],['sys','',`地元の${schoolNames().jh}に進む。お母さんとのあいだに、少し気まずい空気が流れた……（ストレス +15）`],['sys','','高校受験で、進学校を目指すこともできる。']]
+        :[['me','s','……ダメだった'],['mom','h','よくがんばったよ。地元の中学にも、楽しいことはたくさんあるからね'],['sys','',`地元の${schoolNames().jh}に進む。高校受験で、進学校を目指すこともできる。`]]}})}
   /* ---- 中学最後の大会（運動部）→ スポーツ推薦の話 ---- */
   if(hit(x=>x===15)&&s.club&&s.club.t==='sports'&&!s.flags.midMeet){s.flags.midMeet=1;
     L.push({bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],{judge:{title:'中学最後の大会',st:'body',val:()=>s.stats.body,need:50,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
       okL:()=>[['me','excited','やった……！ 入賞だ！'],['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？'],...(s.mid?[['sys','','中高一貫校から、外部のスポーツ強豪校へ進むこともできる。']]:[])],
       ngL:()=>[['me','s','……負けた'],['nar','','それでも、仲間と走り抜けた夏は、ずっと忘れないだろう。']]}})}
-  if(first&&a===13)L.push(['sys','','― 中高生編 ―'],{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
+  if(first&&a===13)L.push(['sys','','― 中高生編 ―'],['sys','',`${schoolNames().jh}に入学した。`],{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
   if(hit(x=>x===16)&&!s.hs){
     const examL=[{clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',st:'mind',val:()=>s.stats.mind,need:55,
-      ok(c){s.hs='top';s.flags.topSchool=1;c.h+=2;yaruki(2);hl('進学校に合格')},ng(c){s.hs='normal';c.h-=1;yaruki(-1)},
-      okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね'],['sys','','― 進学校に進学 ―　勉強がはかどり、大学受験で有利になる']],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ'],['sys','','― 普通の高校に進学 ―　知力がそこそこあれば、大学の指定校推薦をねらえる']]}}];
-    const sportsC={label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){s.hs='sports';s.flags.topSchool=0;s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);hl('スポーツ推薦で強豪校に進学');return[['me','determined','全国を目指すぞ！'],['sys','','― スポーツ強豪校に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も']]}};
+      ok(c){s.hs='top';s.flags.topSchool=1;c.h+=2;yaruki(2);hl(`${schoolNames().hs}に合格`)},ng(c){s.hs='normal';c.h-=1;yaruki(-1);hl(`${schoolNames().hs}に進学`)},
+      okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね'],['sys','',`― ${schoolNames().hs}（進学校）に進学 ―　勉強がはかどり、大学受験で有利になる`]],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ'],['sys','',`― ${schoolNames().hs}に進学 ―　知力がそこそこあれば、大学の指定校推薦をねらえる`]]}}];
+    const sportsC={label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){s.hs='sports';s.flags.topSchool=0;s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);const n=schoolNames().hs;hl(`スポーツ推薦で${n}に進学`);return[['me','determined','全国を目指すぞ！'],['sys','',`― ${n}（スポーツ強豪校）に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も`]]}};
     if(s.mid&&s.flags.sportsRec)L.push({bg:'home'},['mom','n','強豪校から推薦の話が来てるんだって？ 一貫校の高等部にそのまま上がることもできるけど……{n}はどうしたい？'],{choice:[sportsC,
-      {label:'そのまま高等部へ（進学校）',sub:'受験なしで進学校に。部活も続けられる',run(c){s.hs='top';s.flags.topSchool=1;return[['me','h','このまま高等部に上がるよ'],['sys','','― 進学校（中高一貫校の高等部）に進学 ―　部活の大会で入賞すれば、大学のスポーツ推薦もねらえる']]}}]});
-    else if(s.mid){s.hs='top';s.flags.topSchool=1;L.push(['nar','','中高一貫校なので、高校受験はない。そのまま高等部に進んだ。'],['sys','','― 進学校（中高一貫校の高等部）に進学 ―'])}
+      {label:'そのまま高等部へ（進学校）',sub:'受験なしで進学校に。部活も続けられる',run(c){s.hs='top';s.flags.topSchool=1;const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','このまま高等部に上がるよ'],['sys','',`― ${n}（中高一貫校の高等部）に進学 ―　部活の大会で入賞すれば、大学のスポーツ推薦もねらえる`]]}}]});
+    else if(s.mid){s.hs='top';s.flags.topSchool=1;const n=schoolNames().hs;L.push(['nar','','中高一貫校なので、高校受験はない。そのまま高等部に進んだ。'],{fn:()=>hl(`${n}に進学`)},['sys','',`― ${n}（中高一貫校の高等部）に進学 ―`])}
     else if(s.flags.sportsRec)L.push({bg:'home'},['mom','n','スポーツ推薦の話、どうするの？ {n}の好きにしていいのよ'],{choice:[
       sportsC,
       {label:'受験で進学校を目指す',sub:`知力${Math.round(s.stats.mind)}で判定（必要55）`,run(){return[['me','determined','勉強でも勝負してみたい'],...examL]}},
-      {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';return[['me','h','近所の高校で、のんびりやるよ'],['sys','','― 普通の高校に進学 ―']]}}]});
+      {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','近所の高校で、のんびりやるよ'],['sys','',`― ${n}に進学 ―`]]}}]});
     else L.push(...examL)}
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
     {judge:{title:`${s.club.name}の大会`,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
@@ -3403,7 +3414,7 @@ function transitions(pending,mk,pa){
   if(s.kn&&!s.kn.done&&a>=18)L.push(...knGetLines());
   {const t=SHOP_TIERS.filter(x=>a>=x).pop();if(t&&(s.flags.shopTier||0)<t){s.flags.shopTier=t;const nw=ELDER_ITEMS.filter(it=>it.minAge===t&&(!it.cond||it.cond()));if(nw.length){s.flags.shopNew=1;L.push(['sys','',`【買い物】${t}歳から買えるものが増えた：${nw.map(it=>it.name).join('・')}`])}}}
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
-  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';const mar=s.partner&&s.partner.st===2,sm=stuMarEnd();L.push(['sys','','― 社会人編 ―'],['me','h','大学を卒業した！ さあ、就職活動だ'],...(mar?[['me','n','（{p}との暮らしを支えるためにも、しっかりした仕事を見つけないとな）']]:[]),...(sm?[['sys','',sm]]:[]),...startGift('grad'),...jobLines('就職先を選ぼう'))}
+  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd){s.edu='univ';const mar=s.partner&&s.partner.st===2,sm=stuMarEnd();L.push(['sys','','― 社会人編 ―'],{fn:()=>hl(`${univName()}を卒業`)},['me','h',`${univName()}を卒業した！ さあ、就職活動だ`],...(mar?[['me','n','（{p}との暮らしを支えるためにも、しっかりした仕事を見つけないとな）']]:[]),...(sm?[['sys','',sm]]:[]),...startGift('grad'),...jobLines('就職先を選ぼう'))}
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)L.push(['nar','','体が、思うように動かなくなってきた。'],['me','s','……そろそろ、潮時か'],{fn:()=>hl('アスリートを引退')},...jobLines('セカンドキャリアを選ぼう',j=>!j.dream));
   if(s.job&&!s.job.dream&&!isFreeter()&&!s.retired&&hit(x=>x>=30&&x<=55&&x%5===0)&&s.career<5)L.push({clear:1},{bg:'office'},['nar','','昇進試験の日がやってきた。'],
     {judge:{title:'昇進試験',st:mainStat(),val:()=>s.stats[mainStat()]+s.career*4,need:60+s.career*8,ok(c){s.career++;c.h+=2;yaruki(1)},ng(){yaruki(-1)},
@@ -4290,7 +4301,7 @@ function jobLines(title,filter,change,lost){
   const same=j=>!!(s.job&&j.id===s.job.id),list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&(!same(j)||lost));
   return[['sys','',title],{choice:list.map(j=>{const ok=meets(j),req=Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'');
     const sm=same(j);return{label:`${j.hidden?'【隠し職業】':''}${j.name}${sm?'（別の会社）':''}（${j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`}）`,sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
-      run(c){s.flags.globalCo=0;if(sm)s.jobNew=1;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;c.logs.push(sm?`別の会社で、${j.name}として働き始めた。`:`${j.name}として働き始めた。`);const sc=scoutFor(j);if(j.dream&&!sc)hl(`${j.name}の道へ`);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
+      run(c){s.flags.globalCo=0;if(sm)s.jobNew=1;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;const sc=scoutFor(j);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),{fn:()=>jobCoLines(j,sm,sc)},...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
 }
 /* 親からの支度金（家庭によって 0〜1000万円）。就職・夢なら高校卒業時に全額。
    大学に進むなら、学費と仕送りを親が出してくれるので入学時は1割（入学祝い）、残りは大学卒業時に渡す */
@@ -4302,8 +4313,8 @@ function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',st:'mind',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
-    ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay){const u=knEduUse();if(u<400)addLoan('奨学金',400-u,.005,20,s.age+4)}c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl(s.flags.univHow||'大学に合格')},ng(c){c.h-=2;yaruki(-2)},
-    okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':s.flags.knEduUsed>=400?'（学費400万円は、18歳で受け取ったお金から払った。奨学金は借りずにすんだ）':s.flags.knEduUsed?`（学費400万円のうち${s.flags.knEduUsed}万円を、18歳で受け取ったお金から払い、残り${400-s.flags.knEduUsed}万円を奨学金で借りた）`:'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
+    ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay){const u=knEduUse();if(u<400)addLoan('奨学金',400-u,.005,20,s.age+4)}c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl((s.flags.univHow||'大学に合格').replace('大学',univName()))},ng(c){c.h-=2;yaruki(-2)},
+    okL:()=>[['me','excited','あった……！ 合格だ！'],['sys','',`${univName()}に合格した！`],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':s.flags.knEduUsed>=400?'（学費400万円は、18歳で受け取ったお金から払った。奨学金は借りずにすんだ）':s.flags.knEduUsed?`（学費400万円のうち${s.flags.knEduUsed}万円を、18歳で受け取ったお金から払い、残り${400-s.flags.knEduUsed}万円を奨学金で借りた）`:'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
     ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
   if(s.edu==='ronin')return[{clear:1},{bg:'exam'},['nar','','2度目の受験の日がやってきた。'],exam];
   const rec=[];
@@ -4311,7 +4322,7 @@ function pathLines(){
     return[['me','determined','大学でも、競技を続けたい！'],{clear:1},{bg:'gym'},{judge:{title:'スポーツ推薦の選考',st:'body',val:()=>s.stats.body,need:60,ok(c){exam.judge.ok(c)},ng(c){s.flags.univHow=null;c.h-=1},okL:()=>[['nar','','監督「ぜひ、うちで力を貸してくれ」'],...exam.judge.okL()],
       ngL:()=>[['me','s','……推薦は、見送りか'],{choice:[{label:'一般受験で大学を受ける',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[{clear:1},{bg:'exam'},exam]}},{label:'就職する',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}]}]}}]}});
   if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力の経験点+15）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
-  return[{bg:'home'},['mom','n','卒業おめでとう。……この先、どうするか決めた？'],{choice:[
+  return[{bg:'home'},['mom','n',`${hsShort()||'高校'}の卒業、おめでとう。……この先、どうするか決めた？`],{choice:[
     ...rec,
     {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・合格すると知力の経験点+15`,run(){return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
     {label:'就職する',sub:'すぐに働き始める',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
