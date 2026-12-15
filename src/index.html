@@ -537,11 +537,11 @@ body{font-family:var(--body);font-weight:400}
 .kkh>span{flex:1 1 auto;white-space:nowrap}.kkh i{font-style:normal;font-size:10px;color:var(--muted)}.kkh .kkst{font-family:var(--body);font-size:11px}
 .kkh:focus-visible{outline:2px solid var(--coral);outline-offset:2px;border-radius:6px}
 .kkb{margin-top:4px}
-.kkst{display:inline-block;font-weight:700;font-size:13px}.kkst.plus{color:#1F8A6D}.kkst.plan{color:#2E6F8C}.kkst.short{color:#D9553A}
+.kkst{display:inline-block;font-weight:700;font-size:13px}.kkst.plus{color:#1F8A6D}.kkst.plan{color:#6B5FC0}.kkst.short{color:#D9553A}
 .kkcap{display:block;font-size:10px;color:var(--muted);margin:3px 0 2px}
 .kkeq{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 4px;font-size:11px;font-variant-numeric:tabular-nums;line-height:1.4}.kkeq span{white-space:nowrap}
-.kkr b{font-size:13px;font-weight:700}.kkr.plus b{color:#1F8A6D}.kkr.plan b{color:#2E6F8C}.kkr.short b{color:#D9553A}
-.kktag{margin-left:4px;font-size:9.5px;font-weight:700;padding:0 4px;border-radius:99px;vertical-align:1px}.kkr.plan .kktag{color:#2E6F8C;background:#E3EEF3}.kkr.short .kktag{color:#D9553A;background:#FBE3DC}
+.kkr b{font-size:13px;font-weight:700}.kkr.plus b{color:#1F8A6D}.kkr.plan b{color:#6B5FC0}.kkr.short b{color:#D9553A}
+.kktag{margin-left:4px;font-size:9.5px;font-weight:700;padding:0 4px;border-radius:99px;vertical-align:1px}.kkr.plan .kktag{color:#6B5FC0;background:#ECE9F8}.kkr.short .kktag{color:#D9553A;background:#FBE3DC}
 .cvw{border:1px solid var(--cline);border-radius:var(--r-c);background:#FFFEFA;padding:10px 12px 12px;margin:4px 0 8px}
 .cvtab{display:flex;gap:6px;margin-bottom:8px}.cvtab button{all:unset;cursor:pointer;flex:1;text-align:center;padding:6px 0;border-radius:var(--r-b);border:1px solid var(--cline);font-size:12px;font-weight:600;color:var(--muted)}.cvtab button.on{background:var(--hud);border-color:var(--hud);color:#fff}.cvtab button:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
 .cvw[data-side="o"] .cvu,.cvw[data-side="u"] .cvo{display:none}
@@ -3549,15 +3549,15 @@ function kakeiToggle(){const f=!kakeiFold();try{localStorage.setItem('jq-kakei',
 const KK_SEG=[['w','働いた収入','#2E8C86','働く'],['a','資産収入','#E0A93B','資産'],['d','取り崩し','#8A7FD0','取崩'],['x','不足','#D9553A','不足']];
 function kakeiHTML(){
   const K=kakeiData();if(!K)return'';const f=kakeiFold();
-  const lab=K.st==='plus'?`<b class="kkst plus">黒字 +${fmtMoney(K.bal)}</b>`:K.st==='plan'?`<b class="kkst plan">計画どおり</b>`:`<b class="kkst short">⚠ 不足</b>`;
+  const lab=K.st==='plus'?`<b class="kkst plus">黒字 +${fmtMoney(K.bal)}</b>`:K.st==='plan'?`<b class="kkst plan">取崩で補填</b>`:`<b class="kkst short">⚠ 不足</b>`;
   const pc=v=>Math.round(v/K.C*100);
   const bar=K.seg?`<div class="kkbar" role="img" aria-label="支出のまかない方：${KK_SEG.filter(([k])=>K.seg[k]>0).map(([k,n])=>`${n}${pc(K.seg[k])}%`).join('、')}">${KK_SEG.map(([k,,c])=>K.seg[k]>0?`<u style="width:${K.seg[k]/K.C*100}%;background:${c}"></u>`:'').join('')}</div>
     <div class="kkleg">${KK_SEG.filter(([k])=>K.seg[k]>0).map(([k,n,c,sn])=>`<span${k==='x'?' class="x"':''}><i style="background:${c}"></i><em class="ln">${n}</em><em class="sn">${sn}</em> ${pc(K.seg[k])}%</span>`).join('')}</div>`:'';
   const av=K.aux.v==null?'—':`${K.aux.v<0?'−':''}${Math.abs(K.aux.v).toFixed(1)}%`;
   /* 式の1行：収入（働いた収入＋資産収入）− 支出 ＝ 収支。状態は右端の数字の色と、計画どおり／不足のときだけ小さな札で示す（黒字は「+」と緑で足りるので札なし）。
-     計画どおりのマイナスは赤にしない（取り崩しでまかなう予定どおりのため） */
+     計画どおり（取り崩しで埋まる）年のマイナスは赤にせず、バーの「取り崩し」と同じ紫系の色にする（赤は不足の年だけ） */
   const fm=v=>fmtMoney(v).replace(/([万億])円$/,'$1'),sgn=K.bal>0?'+':K.bal<0?'−':'±';
-  const eq=`<div class="kkeq" aria-label="収入 ${fm(K.W+K.A)}、支出 ${fm(K.C)}、収支 ${sgn}${fm(Math.abs(K.bal))}${K.st==='plan'?'（計画どおり）':K.st==='short'?'（不足）':''}"><span>収入 ${fm(K.W+K.A)}</span><span>− 支出 ${fm(K.C)}</span><span class="kkr ${K.st}">＝ <b>${sgn}${fm(Math.abs(K.bal))}</b>${K.st==='plan'?'<small class="kktag">計画どおり</small>':K.st==='short'?'<small class="kktag">⚠ 不足</small>':''}</span></div>`;
+  const eq=`<div class="kkeq" aria-label="収入 ${fm(K.W+K.A)}、支出 ${fm(K.C)}、収支 ${sgn}${fm(Math.abs(K.bal))}${K.st==='plan'?'（取り崩しで補填・計画どおり）':K.st==='short'?'（不足）':''}"><span>収入 ${fm(K.W+K.A)}</span><span>− 支出 ${fm(K.C)}</span><span class="kkr ${K.st}">＝ <b>${sgn}${fm(Math.abs(K.bal))}</b>${K.st==='plan'?'<small class="kktag">取崩で補填</small>':K.st==='short'?'<small class="kktag">⚠ 不足</small>':''}</span></div>`;
   return`<div class="kakei${f?' fold':''}${K.st==='short'?' bad':''}"><button class="kkh" onclick="kakeiToggle()" aria-expanded="${!f}"><span>今年の家計</span>${f?lab:''}<i>${f?'▸':'▾'}</i></button>
    ${f?'':`<div class="kkb">${eq}<small class="kkcap">支出のまかない方</small>${bar}<div class="kkaux" title="${K.aux.h}"><span>${K.aux.n}</span><b>${av}</b></div></div>`}</div>`}
 const balHTML=(v,dark)=>`<b style="color:${v>=0?(dark?'#7FE3B0':'#24997A'):(dark?'#FFB4A6':'#D9553A')}">${v>=0?'+':'−'}${fmtMoney(Math.abs(v))}</b>`;
