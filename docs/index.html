@@ -885,10 +885,11 @@ const ITEMS=[
  {id:'car',loan:'car',cat:'大きな買い物',name:'車',price:300,minAge:18,once:1,desc:'毎年しあわせ +3pt（維持費 年25万）',use(){s.flags.car=1}},
  {id:'watch',cat:'大きな買い物',name:'高級腕時計',price:500,minAge:25,once:1,joy:30,desc:'しあわせ（一度きり）',use(){}},
  {id:'luxcar',loan:'luxcar',cat:'大きな買い物',name:'高級車',price:1500,minAge:25,once:1,desc:'毎年しあわせ +5pt（維持費 年80万）',use(){s.flags.luxcar=1}},
- {id:'house_city',loan:'house',cat:'マイホーム',name:'マイホーム（都会）',price:10000,minAge:25,once:1,cond:()=>!s.flags.house,desc:'毎年しあわせ +12pt（維持費 年60万）・通勤がラク',use(){s.flags.house=1;s.homeType='city'}},
- {id:'house_sub',loan:'house',cat:'マイホーム',name:'マイホーム（郊外）',price:7500,minAge:25,once:1,cond:()=>!s.flags.house,desc:'毎年しあわせ +11pt（維持費 年45万）',use(){s.flags.house=1;s.homeType='sub'}},
- {id:'house_local',loan:'house',cat:'マイホーム',name:'マイホーム（地方都市）',price:5000,minAge:25,once:1,cond:()=>!s.flags.house,desc:'毎年しあわせ +10pt（維持費 年35万）',use(){s.flags.house=1;s.homeType='local'}},
- {id:'house_rural',loan:'house',cat:'マイホーム',name:'マイホーム（田舎）',price:3000,minAge:25,once:1,cond:()=>!s.flags.house,desc:'毎年しあわせ +9pt（維持費 年25万）・自然が豊か',use(){s.flags.house=1;s.homeType='rural'}},
+/* マイホームは年齢ではなく「働き始めたら」買い物リストに出る（学生・浪人生は出ない）。買えるかは頭金とローン審査で決まる */
+ {id:'house_city',loan:'house',cat:'マイホーム',name:'マイホーム（都会）',price:10000,once:1,cond:()=>!s.flags.house&&workedOK(),desc:'毎年しあわせ +12pt（維持費 年60万）・通勤がラク',use(){s.flags.house=1;s.homeType='city'}},
+ {id:'house_sub',loan:'house',cat:'マイホーム',name:'マイホーム（郊外）',price:7500,once:1,cond:()=>!s.flags.house&&workedOK(),desc:'毎年しあわせ +11pt（維持費 年45万）',use(){s.flags.house=1;s.homeType='sub'}},
+ {id:'house_local',loan:'house',cat:'マイホーム',name:'マイホーム（地方都市）',price:5000,once:1,cond:()=>!s.flags.house&&workedOK(),desc:'毎年しあわせ +10pt（維持費 年35万）',use(){s.flags.house=1;s.homeType='local'}},
+ {id:'house_rural',loan:'house',cat:'マイホーム',name:'マイホーム（田舎）',price:3000,once:1,cond:()=>!s.flags.house&&workedOK(),desc:'毎年しあわせ +9pt（維持費 年25万）・自然が豊か',use(){s.flags.house=1;s.homeType='rural'}},
  {id:'villa',loan:'villa',cat:'大きな買い物',name:'別荘',price:8000,minAge:30,once:1,desc:'毎年しあわせ +12pt（維持費 年200万）',use(){s.flags.villa=1}},
  ...ELDER_ITEMS,
  {id:'tower',loan:'tower',cat:'大きな買い物',name:'タワーマンション',price:20000,minAge:30,once:1,desc:'毎年しあわせ +15pt（維持費 年300万）',use(){s.flags.tower=1}}];
@@ -1623,6 +1624,7 @@ function stage(){
    主人公が社会人になるときに、ふつうの収入レンジで決め直す（s.flags.stuMar） */
 const SP_INC=[0,150,250,350,500],SP_INC_STU=[0,0,20,30,50];
 const isStudent=()=>s.edu==='univ_in'||s.edu==='ronin';
+const workedOK=()=>!!(s&&s.job)&&!isStudent();
 function stuMarLines(){const mom=!s.flags.momGone;return[['nar','','学生同士の結婚。大きな式は挙げずに、二人で役所へ婚姻届を出しに行った。'],
   ...(mom?[['mom','worried','学生のうちに結婚！？ ……まったく、びっくりさせるんだから'],['mom','h','でも、あなたたちが決めたことなら応援するよ。二人で力を合わせてね']]:[['nar','','家族に報告すると、驚きながらも祝福してくれた。']]),
   ['me','h','（式は、二人で働きはじめてから、いつかちゃんと挙げよう）'],['sys','','学生のあいだ、{p}の収入はアルバイト程度。生活は少し苦しくなるけれど、二人なら大丈夫']]}
@@ -3230,7 +3232,7 @@ function yearlyTick(c){
     if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+(has('h_today')?1.5:0)+(has('h_time')?1:0)+freePerYear()/30+(spT()==='supporter'?1:spT()==='moody'?-1.5:0);if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;s.bond=clamp(s.bond+bd,0,100);if(s.bond<25&&rnd()<.3)c.logs.push('家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
     borrowDeficit(c);
     if(s.money<-1000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
-    {const can=ITEMS.filter(it=>it.once&&!s.flags['own_'+it.id]&&!s.flags['rem_'+it.id]&&priceOf(it)>=300&&s.age>=(it.minAge||0)&&s.money>=priceOf(it));
+    {const can=ITEMS.filter(it=>it.once&&!s.flags['own_'+it.id]&&!s.flags['rem_'+it.id]&&priceOf(it)>=300&&s.age>=(it.minAge||0)&&(!it.cond||it.cond())&&s.money>=priceOf(it));
      if(can.length){can.forEach(it=>s.flags['rem_'+it.id]=1);const top=can[can.length-1];s.flags.shopNew=1;c.logs.push(`お金がたまってきた。「買い物」で${top.name}（${fmtMoney(priceOf(top))}）${can.length>1?'など':''}が買えるようになったよ`)}}
     if(s.fam.id==='poor'&&assets()>=3000&&!s.flags.riseHl){s.flags.riseHl=1;hl('苦しい家計から、ゆとりある暮らしへ');c.logs.push('生まれた家は貧しかったけれど、今はゆとりある暮らしができている。')}
     if(s.job&&!s.retired&&s.edu!=='univ_in'&&s.job.stress>=4&&rnd()<.3){s.genki=Math.max(0,s.genki-15);c.logs.push('仕事の疲れがたまっている……')}
