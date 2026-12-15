@@ -2984,7 +2984,7 @@ function yearlyTick(c){
     if(s.partner&&s.partner.st===2&&!s.partner.trait&&s.age-(s.partner.marriedAt??s.age-1)>=1){const k=rollTrait(),T0=SP_TRAITS[k];s.partner.trait=k;c.logs.push(`結婚して分かった：${s.partner.name}は「${T0.n}」だった。${T0.d}`);if(T0.good)c.h+=1;else c.h-=.5}
     if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+(has('h_today')?1.5:0)+(has('h_time')?1:0)+freePerYear()/30+(spT()==='supporter'?1:spT()==='moody'?-1.5:0);if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;s.bond=clamp(s.bond+bd,0,100);if(s.bond<25&&rnd()<.3)c.logs.push('家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
     borrowDeficit(c);
-    if(s.money<-3000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
+    if(s.money<-1000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
     {const can=ITEMS.filter(it=>it.once&&!s.flags['own_'+it.id]&&!s.flags['rem_'+it.id]&&priceOf(it)>=300&&s.age>=(it.minAge||0)&&s.money>=priceOf(it));
      if(can.length){can.forEach(it=>s.flags['rem_'+it.id]=1);const top=can[can.length-1];s.flags.shopNew=1;c.logs.push(`お金がたまってきた。「買い物」で${top.name}（${fmtMoney(priceOf(top))}）${can.length>1?'など':''}が買えるようになったよ`)}}
     if(s.fam.id==='poor'&&assets()>=3000&&!s.flags.riseHl){s.flags.riseHl=1;hl('苦しい家計から、ゆとりある暮らしへ');c.logs.push('生まれた家は貧しかったけれど、今はゆとりある暮らしができている。')}
@@ -3405,7 +3405,7 @@ function borrowDeficit(c){
   s.money+=need;c.logs.push(`お金が足りず、カードローンで${fmtMoney(need)}借りた（金利15%${student?'・働き始めてから返済':''}）`);
   L=(s.loans||[]).find(l=>l.name==='カードローン');
   {const first=!s.flags.cardEver;s.flags.cardEver=1;const N=s.cardNote||{amt:0};s.cardNote={amt:N.amt+need,bal:L?L.bal:need,pay:L?L.pay:0,first:N.first||first}}
-  if(L&&L.bal>Math.max(3000,estIncome()*3)){s.loans=s.loans.filter(x=>x!==L);s.flags.saimu=1;s.flags.saimuAt=s.age;c.h-=3;yaruki(-2);c.logs.push(`カードローンが返せなくなり、債務整理をした。信用を失い、${s.age+10}歳になるまでは借金もローンもできない……`);hl('借金で債務整理')}
+  if(L&&L.bal>Math.max(1000,estIncome()*3)){s.loans=s.loans.filter(x=>x!==L);s.flags.saimu=1;s.flags.saimuAt=s.age;c.h-=3;yaruki(-2);c.logs.push(`カードローンが返せなくなり、債務整理をした。信用を失い、${s.age+10}歳になるまでは借金もローンもできない……`);hl('借金で債務整理')}
 }
 /* カードローンで借りられる残り枠。年収があり、返済の合計が年収の35%におさまる範囲だけ（金利15%・5年返済で年に元本の約3割を返す） */
 const creditLeft=()=>{if(s.age<18||noCredit())return 0;const inc=estIncome();if(inc<=0)return 0;const card=((s.loans||[]).find(l=>l.name==='カードローン')||{bal:0}).bal;const room=Math.max(0,inc*.35-loanPays());return Math.max(0,Math.min(Math.max(30,inc*.3),room/.3)-card)};
