@@ -91,6 +91,12 @@ button{font:inherit;color:inherit}
 .moodf{all:unset;box-sizing:border-box;cursor:pointer;width:38px;height:38px;border-radius:50%;background:var(--cream);border:3px solid #fff;overflow:hidden;flex:none;position:relative}
 .moodf svg{width:100%;height:100%}
 .moodl{font-family:var(--disp);font-size:10px;line-height:1.2;white-space:nowrap}
+.hudlife{flex:1 1 0;min-width:0;align-self:stretch;display:flex;align-items:center;justify-content:center;container-type:inline-size;text-align:center;font-size:10.5px;line-height:1.3;opacity:.92;overflow:hidden}
+.hudlife .hl1{white-space:nowrap}.hudlife i{font-style:normal;opacity:.55;margin:0 2px}
+/* 所持金の欄（不足の警告を含む）を優先し、残りの幅で出し分ける。1行に収まらない幅では「立場」と「暮らしぶり」を2行に。さらに狭いときは立場だけ（暮らしぶりは場面下のタグにも出ている） */
+@container (max-width:230px){.hudlife .hl1{white-space:normal;font-size:10px;letter-spacing:-.02em}.hudlife .hl1>span{display:block;white-space:nowrap}.hudlife i{display:none}}
+@container (max-width:77px){.hudlife .hl1>.hllife{display:none}}
+@container (max-width:44px){.hudlife .hl1{display:none}}
 .money{all:unset;cursor:pointer;text-align:right;line-height:1.35;font-size:10.5px;opacity:.9;min-width:0;overflow-wrap:anywhere}
 /* ---- scene ---- */
 .scene{grid-row:2;position:relative;overflow:hidden;min-height:0;background:#24393c}
@@ -438,7 +444,7 @@ body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .pt{display:flex;align-items:baseline;gap:3px;min-width:0}.pt small{font-size:10.5px}.pt b{font-size:18px}
 @media (max-width:350px){.hudtop{flex-wrap:wrap;row-gap:2px}.pt b{font-size:15px!important}.hudtop .sndb{padding:2px 3px}.stg{padding:2px 5px}}
 @media (max-width:400px){.pt b{font-size:16px}.pt small{font-size:0}.pt small::before{content:"♥";font-size:14px;color:#FF8FB0}}
-.money{flex:1 1 auto}.money span{display:inline-block;white-space:nowrap}
+.money{flex:0 0 auto}.money span{display:inline-block;white-space:nowrap}
 .grow{min-width:0}.gauge{min-width:0}.glbl,.gnum{flex:none}.warn.hi{width:auto;max-width:none;margin:0;display:inline-block;flex:none}
 #zoomctl{position:fixed;top:10px;right:12px;z-index:50;display:flex;gap:4px;align-items:center;background:#0008;border-radius:999px;padding:4px 6px 4px 12px;color:#fff;font:700 12px var(--body)}#zoomctl button{all:unset;cursor:pointer;padding:3px 9px;border-radius:999px;color:#fffc}#zoomctl button.on{background:var(--gold);color:#3B2F2A}#zoomctl button:focus-visible{outline:2px solid #FFD34E}
 #bootld.out{opacity:0;pointer-events:none}
@@ -1618,6 +1624,13 @@ function stuMarLines(){const mom=!s.flags.momGone;return[['nar','','学生同士
 /* 社会人になるとき：学生結婚だった配偶者の収入を、ふつうの範囲で決め直す */
 function stuMarEnd(){if(!s.flags.stuMar)return null;s.flags.stuMar=0;if(!(s.partner&&s.partner.st===2))return null;s.pIncome=pick(SP_INC);
   return s.pIncome?`{p}も新しい働き方が決まった（配偶者の収入：年${fmtMoney(s.pIncome)}）`:`{p}は、しばらく家庭を支えることに（配偶者の収入：なし）`}
+/* HUD中央の1行：「いまの立場／暮らしぶり」。暮らしぶりは場面下のタグと同じ lifeTag()（純資産からの一言）を使い、新しい評価軸は作らない */
+function hudRole(){const a=s.age;
+  if(a<6)return'小さな子ども';if(a<13)return'小学生';if(a<16)return'中学生';if(a<18)return'高校生';
+  if(s.edu==='univ_in')return'大学生';if(s.edu==='ronin')return'浪人生';
+  if(s.retired){if(s.bedridden)return'療養中';if(s.fire&&a<65)return'FIRE生活';return a>=65&&s.pension>0?'年金生活':'引退後'}
+  return s.job?s.job.name:'仕事を探し中'}
+function hudLifeHTML(){return`<span class="hudlife" title="いまの立場／暮らしぶり"><span class="hl1"><span class="hlrole">${esc(hudRole())}</span><i>／</i><span class="hllife">${esc(lifeTag())}</span></span></span>`}
 const STAGE_NAME={child:'子ども時代',teen:'中高生',ronin:'浪人生',univ:'大学生',adult:'社会人',elder:'老後'};
 const span=()=>!s||s.age<23?1:s.age<60?2:3;   // 1ターンの年数
 const fill=t=>t.replace(/\{n\}/g,s?s.name:'').replace(/\{p\}/g,s?pname():'');
@@ -4510,7 +4523,7 @@ function renderAll(){
    <div class="hudr"><div class="hudtop"><span class="stg">${STAGE_NAME[stage()]}</span><span class="tgls">${muteBtn('sndb on')}<button class="sndb ${UI.fast?'on':''}" id="fastbtn" aria-label="会話の早送り ${UI.fast?'オン':'オフ'}" title="会話の早送り">▶▶</button><button class="sndb" id="slotbtn" aria-label="セーブ・ロード" title="セーブ・ロード（手動セーブ枠）">💾</button></span><span class="pt"><small>しあわせ</small><b>${s.happy.toLocaleString()}</b></span></div>
     <div class="grow"><span class="glbl">元気</span><div class="gauge"><u style="width:${s.genki}%;background:${gaugeCol(s.genki)}"></u></div><span class="gnum">${Math.round(s.genki)}</span>${s.genki<25?'<span class="warn hi">危険</span>':s.genki<50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><span class="glbl">ストレス</span><div class="gauge"><u style="width:${s.stress||0}%;background:${gaugeCol(100-(s.stress||0))}"></u></div><span class="gnum">${Math.round(s.stress||0)}</span>${(s.stress||0)>=70?'<span class="warn hi">危険</span>':(s.stress||0)>=50?'<span class="warn">注意</span>':''}</div>
-    <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span><button class="money" style="margin-left:auto" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span>所持金 <b>${fmtMoney(Math.round(s.money))}</b></span><br><span>純資産 ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足の見込み</small>`:''})()}`}</button></div></div>`;
+    <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span>${hudLifeHTML()}<button class="money" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span>所持金 <b>${fmtMoney(Math.round(s.money))}</b></span><br><span>純資産 ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足の見込み</small>`:''})()}`}</button></div></div>`;
   if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>openSheet('slots');if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
   renderScene();renderPanel();renderSheet();
 }
