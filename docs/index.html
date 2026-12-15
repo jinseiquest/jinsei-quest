@@ -1288,7 +1288,7 @@ const PEOPLE={
  oomori:{name:'大森先生',role:'担任の先生',col:'#4E9A5A',ages:[6,18],tags:['study','art','lesson']},
  ren:{name:'蓮',role:'ライバル',col:'#2F6FD0',ages:[10,99],tags:['study','club','sports','gym']},
  chihiro:{name:'千尋',role:'気になる人',col:'#E2577F',ages:[13,99],tags:['people','club','play','hobby'],love:1},
- kiryu:{name:'桐生さん',role:'職場の先輩',col:'#6E6A60',ages:[22,52],tags:['work','study'],cond:()=>s.job&&!s.job.dream&&s.job.id!=='freeter'&&!s.retired},
+ kiryu:{name:'桐生さん',role:'職場の先輩',col:'#6E6A60',ages:[18,52],tags:['work','study'],cond:()=>s.job&&!s.job.dream&&s.job.id!=='freeter'&&!s.retired},
  aoi:{name:'葵',role:'趣味仲間',col:'#7B5BC2',ages:[24,99],tags:['hobby','gym','people','play'],love:1},
  gen:{name:'源さん',role:'近所の名人',col:'#4C6E8A',ages:[55,99],tags:['walk','hobby','community']},
  nanase:{name:'七瀬さん',role:'お金の先生',col:'#2E9C8A',ages:[18,95],tags:['study','people','hobby']},
@@ -2992,14 +2992,17 @@ function newLife(name,opt={}){
   L.push(['sys','','― 子ども時代 ―'],...introLines());
   talk({bg:'home',lines:L},toHome);
 }
-function introLines(){
-  const L=[];
-  for(const id of NAKAMA){const P=PEOPLE[id],c=s.cs[id];
-    if(c.met||s.age<P.ages[0]||s.age>P.ages[1]||(P.cond&&!P.cond()))continue;
-    L.push({banner:`${P.name} 登場`,who:id},{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},...INTRO[id],{fn:()=>{c.met=true}},['sys','',`${P.name}（${P.role}）と出会った！`]);
-  }
-  return L;
+/* いまの仕事に就いた年齢（s.jobAt={id,a}）。年ごとの処理で仕事が変わったのを見つけたら記録し直す */
+function jobAtTick(){if(!s.job){s.jobAt=null;return}if(!s.jobAt||s.jobAt.id!==s.job.id)s.jobAt={id:s.job.id,a:s.age}}
+/* 桐生さん（職場の先輩）は「配属初日」に出会う人なので、就職・転職してから最初の数年（次のターンまで）だけ出会える */
+const kiryuFresh=()=>!!(s.jobAt&&s.job&&s.jobAt.id===s.job.id&&s.age-s.jobAt.a<=Math.max(2,span()));
+/* 同じ流れの中で二重に登場しないよう、組み立て済みの登場はメモしておく（保存はしない） */
+const INTRO_Q=new WeakMap();
+function introFor(id){const P=PEOPLE[id],c=s.cs[id];
+  if(c.met||INTRO_Q.get(c)===s.age||s.age<P.ages[0]||s.age>P.ages[1]||(P.cond&&!P.cond())||(id==='kiryu'&&!kiryuFresh()))return[];
+  INTRO_Q.set(c,s.age);return[{banner:`${P.name} 登場`,who:id},{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},...INTRO[id],{fn:()=>{c.met=true}},['sys','',`${P.name}（${P.role}）と出会った！`]];
 }
+function introLines(){return NAKAMA.flatMap(introFor)}
 
 function turnH(c){
   let h=3+(s.health-50)/25+s.yaruki*.8;
@@ -3242,7 +3245,7 @@ function yearlyTick(c){
     if(s.flags.prevAge!=null&&s.age-s.flags.prevAge<=1&&s.health<35&&!s.bedridden)s.health=Math.min(35,s.health+4);   /* 予防医療の効果（小さく） */
     s.health=clamp(s.health,0,100);
     if(s.age<18){const al=allowance();s.money+=al;const why=[s.juku&&s.age<13?'塾に通っているため3割減':'',s.flags.privCost&&s.age<18&&!(s.juku&&s.age<13)?'私立の学費のため3割減':''].filter(Boolean);if(why.length)c.logs.push(`お小遣い ${fmtMoney(al)}（${why.join('・')}）`)}
-    cvTick();trackTitles();
+    jobAtTick();cvTick();trackTitles();
 }
 function endTurn(){
   const c=ctx,Y=span(),pa=s.age,startAge=s.age;
@@ -3809,6 +3812,8 @@ function yearSummary(mk){
 }
 function migrate(){
   try{cvMigrate()}catch(e){}
+  /* 就いた年齢：記録前のセーブは履歴書の入社年齢から（わからなければ、ずっと前から勤めていると見なす＝桐生さんの「配属初日」は起きない） */
+  try{if(s.job&&s.jobAt===undefined){const J=((s.cv&&s.cv.j)||[]).filter(e=>e.k==='in'&&e.id===s.job.id).pop();s.jobAt={id:s.job.id,a:J?J.a:-99}}}catch(e){}
   /* 「いまの気持ち」：旧仕様の「成り行き」は、決めていない状態に。履歴（goalHist）はそのまま移り変わりとして使う */
   try{if(s.goal&&!GOALS[s.goal])s.goal=null;if(s.goalHist&&!Array.isArray(s.goalHist))s.goalHist=[];if(s.flags&&s.flags.grAge!=null)delete s.flags.grAge}catch(e){}
   /* 孫が生まれた年齢：記録を始める前のセーブは、ハイライト「孫が誕生」から（なければ最初の子が28歳のころと見なす） */
@@ -4224,7 +4229,7 @@ function jobLines(title,filter,change){
   const list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&(!s.job||j.id!==s.job.id));
   return[['sys','',title],{choice:list.map(j=>{const ok=meets(j),req=Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'');
     return{label:`${j.hidden?'【隠し職業】':''}${j.name}（${j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`}）`,sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
-      run(c){s.flags.globalCo=0;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;c.logs.push(`${j.name}として働き始めた。`);const sc=scoutFor(j);if(j.dream&&!sc)hl(`${j.name}の道へ`);return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area)]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
+      run(c){s.flags.globalCo=0;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;c.logs.push(`${j.name}として働き始めた。`);const sc=scoutFor(j);if(j.dream&&!sc)hl(`${j.name}の道へ`);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
 }
 /* 親からの支度金（家庭によって 0〜1000万円）。就職・夢なら高校卒業時に全額。
    大学に進むなら、学費と仕送りを親が出してくれるので入学時は1割（入学祝い）、残りは大学卒業時に渡す */
