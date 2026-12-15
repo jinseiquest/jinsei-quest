@@ -523,6 +523,25 @@ body{font-family:var(--body);font-weight:400}
 .dlg .jn{color:#CFE0DC}.dlg .jb i{background:#FFF8EA}.dlg .res.ok{color:#6FE0BC}.dlg .res.ng{color:#FF9C86}.dlg .judge h4{color:#FFF8EA}
 /* --- 浮いているパネル --- */
 .statov{background:#FFFDF7f2;border:1px solid #fff;border-radius:var(--r-p);box-shadow:var(--sh-p)}
+.ovcol{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:stretch;gap:6px;width:max-content;max-width:min(178px,calc(100% - 20px))}
+.ovcol .statov{position:static}
+#scene:has(.kakei) .joyn{max-width:calc(100% - 200px)}
+.kakei{background:#FFFDF7f2;border:1px solid #fff;border-radius:var(--r-p);box-shadow:var(--sh-p);padding:6px 10px 7px;color:var(--ink);font-size:11px;line-height:1.35}
+.kakei.bad{border-color:#F2B8AA}
+.kkh{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;font-family:var(--disp);font-size:12px;font-weight:700}
+.kkh>span{flex:1 1 auto;white-space:nowrap}.kkh i{font-style:normal;font-size:10px;color:var(--muted)}.kkh .kkst{font-family:var(--body);font-size:11px}
+.kkh:focus-visible{outline:2px solid var(--coral);outline-offset:2px;border-radius:6px}
+.kkb{margin-top:4px}
+.kkst{display:inline-block;font-weight:700;font-size:13px}.kkst.plus{color:#1F8A6D}.kkst.plan{color:#2E6F8C}.kkst.short{color:#D9553A}
+.kkcap{display:block;font-size:10px;color:var(--muted);margin:3px 0 2px}
+.kkbar{display:flex;height:9px;border-radius:99px;overflow:hidden;background:#EFE4CF}.kkbar u{display:block;height:100%;flex:none}
+.kkleg{display:flex;flex-wrap:wrap;gap:1px 8px;margin-top:3px;font-size:10px;color:var(--muted)}.kkleg span{white-space:nowrap}.kkleg span.x{color:#D9553A;font-weight:700}
+.kkleg em{font-style:normal}.kkleg .sn{display:none}
+.ovcol.t1 .kkcap{display:none}.ovcol.t1 .kkleg .ln{display:none}.ovcol.t1 .kkleg .sn{display:inline}.ovcol.t1 .kkleg{gap:0 6px}
+.ovcol.t2 .statov{padding:6px 10px 4px}.ovcol.t2 .sr{padding:0}.ovcol.t2 .kakei{padding:5px 10px 5px}.ovcol.t2 .kkaux{margin-top:3px;padding-top:3px}.ovcol.t2 .kkst{font-size:12px}
+.ovcol.t3 .kkleg{display:none}
+.kkleg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:3px;vertical-align:0}
+.kkaux{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;padding-top:4px;border-top:1px solid var(--cline);font-size:10.5px}.kkaux b{font-size:12px}
 .goalb{background:#FFFDF7f2;border:1px solid #fff;box-shadow:var(--sh-p)}
 .banner{background:var(--coral);border:0;box-shadow:var(--sh-p)}
 .sktip,.upres,#coach .cbub{border-width:1.5px;border-radius:var(--r-p);box-shadow:var(--sh-p)}
@@ -3352,6 +3371,29 @@ function dispIncome(){if(!s||s.age<18)return 0;return Math.round(estIncome()-ren
 function assetIncome(){if(!s||s.age<18)return 0;const o=incomeNow();return Math.round(o.div+o.rent)}
 function incomeShow(){if(!s||s.age<18)return 0;const o=incomeNow();return Math.round(o.job+o.side+o.sp+o.himo+o.div+o.rent)}
 function balShow(){if(!s||s.age<18)return 0;return incomeShow()-estCost()}
+/* ホーム画面「今年の家計」カード：収支の定義は balShow() のまま。取り崩しは「収入」ではなく「支出のまかない方」として見せる */
+function kakeiData(){
+  if(!s||s.age<18)return null;const C=estCost(),A=assetIncome(),W=incomeShow()-A,bal=balShow(),D=incomeNow().wd||0,useWd=!!(s.wd&&s.wd.m&&s.wd.m!=='none');
+  const st=bal>0?'plus':bal+D>=0?'plan':'short';
+  let rest=C;const take=v=>{const x=Math.max(0,Math.min(v,rest));rest-=x;return x};
+  const seg=C>0?{w:take(W),a:take(A),d:take(D),x:rest}:null;
+  const aux=useWd?{n:'取り崩し率',v:assets()>0?D/assets()*100:null,h:'今年の取り崩し見込み÷純資産'}:{n:'貯蓄率',v:W+A>0?bal/(W+A)*100:null,h:'収支÷（年収＋資産収入）'};
+  return{C,A,W,bal,D,st,seg,aux}}
+/* 画面が低いと場面の下にはみ出すので、はみ出す分だけ段階的に詰める */
+function kakeiFit(sc){const o=sc&&sc.querySelector('.ovcol');if(!o||!o.querySelector('.kakei'))return;const over=()=>o.getBoundingClientRect().bottom>sc.getBoundingClientRect().bottom-6;
+  for(const c of['t1','t2','t3']){if(!over())break;o.classList.add(c)}}
+function kakeiFold(){try{return localStorage.getItem('jq-kakei')==='0'}catch(e){return false}}
+function kakeiToggle(){const f=!kakeiFold();try{localStorage.setItem('jq-kakei',f?'0':'1')}catch(e){}renderScene()}
+const KK_SEG=[['w','働いた収入','#2E8C86','働く'],['a','資産収入','#E0A93B','資産'],['d','取り崩し','#8A7FD0','取崩'],['x','不足','#D9553A','不足']];
+function kakeiHTML(){
+  const K=kakeiData();if(!K)return'';const f=kakeiFold();
+  const lab=K.st==='plus'?`<b class="kkst plus">黒字 +${fmtMoney(K.bal)}</b>`:K.st==='plan'?`<b class="kkst plan">計画どおり</b>`:`<b class="kkst short">⚠ 不足</b>`;
+  const pc=v=>Math.round(v/K.C*100);
+  const bar=K.seg?`<div class="kkbar" role="img" aria-label="支出のまかない方：${KK_SEG.filter(([k])=>K.seg[k]>0).map(([k,n])=>`${n}${pc(K.seg[k])}%`).join('、')}">${KK_SEG.map(([k,,c])=>K.seg[k]>0?`<u style="width:${K.seg[k]/K.C*100}%;background:${c}"></u>`:'').join('')}</div>
+    <div class="kkleg">${KK_SEG.filter(([k])=>K.seg[k]>0).map(([k,n,c,sn])=>`<span${k==='x'?' class="x"':''}><i style="background:${c}"></i><em class="ln">${n}</em><em class="sn">${sn}</em> ${pc(K.seg[k])}%</span>`).join('')}</div>`:'';
+  const av=K.aux.v==null?'—':`${K.aux.v<0?'−':''}${Math.abs(K.aux.v).toFixed(1)}%`;
+  return`<div class="kakei${f?' fold':''}${K.st==='short'?' bad':''}"><button class="kkh" onclick="kakeiToggle()" aria-expanded="${!f}"><span>今年の家計</span>${f?lab:''}<i>${f?'▸':'▾'}</i></button>
+   ${f?'':`<div class="kkb">${lab}<small class="kkcap">支出 ${fmtMoney(K.C)} のまかない方</small>${bar}<div class="kkaux" title="${K.aux.h}"><span>${K.aux.n}</span><b>${av}</b></div></div>`}</div>`}
 const balHTML=(v,dark)=>`<b style="color:${v>=0?(dark?'#7FE3B0':'#24997A'):(dark?'#FFB4A6':'#D9553A')}">${v>=0?'+':'−'}${fmtMoney(Math.abs(v))}</b>`;
 function estIncome(){
   if(s.age<18)return 0;let v=0;
@@ -4311,7 +4353,7 @@ function renderAll(){
    <div class="hudr"><div class="hudtop"><span class="stg">${STAGE_NAME[stage()]}</span><span class="tgls">${muteBtn('sndb on')}<button class="sndb ${UI.fast?'on':''}" id="fastbtn" aria-label="会話の早送り ${UI.fast?'オン':'オフ'}" title="会話の早送り">▶▶</button><button class="sndb" id="slotbtn" aria-label="セーブ・ロード" title="セーブ・ロード（手動セーブ枠）">💾</button></span><span class="pt"><small>しあわせ</small><b>${s.happy.toLocaleString()}</b></span></div>
     <div class="grow"><span class="glbl">元気</span><div class="gauge"><u style="width:${s.genki}%;background:${gaugeCol(s.genki)}"></u></div><span class="gnum">${Math.round(s.genki)}</span>${s.genki<25?'<span class="warn hi">危険</span>':s.genki<50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><span class="glbl">ストレス</span><div class="gauge"><u style="width:${s.stress||0}%;background:${gaugeCol(100-(s.stress||0))}"></u></div><span class="gnum">${Math.round(s.stress||0)}</span>${(s.stress||0)>=70?'<span class="warn hi">危険</span>':(s.stress||0)>=50?'<span class="warn">注意</span>':''}</div>
-    <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span><button class="money" style="margin-left:auto" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span>年収 ${fmtMoney(dispIncome())}・</span>${assetIncome()>0?`<span>資産収入 ${fmtMoney(assetIncome())}・</span>`:''}<span>支出 ${fmtMoney(estCost())}・</span><span>収支 ${balHTML(balShow(),1)}</span><br><span>所持金 <b>${fmtMoney(Math.round(s.money))}</b>・</span><span>純資産 ${fmtMoney(Math.round(assets()))}</span>${loanTotal()>0?`<small>借入 ${fmtMoney(Math.round(loanTotal()))}</small>`:''}${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足の見込み</small>`:''})()}`}</button></div></div>`;
+    <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span><button class="money" style="margin-left:auto" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span>所持金 <b>${fmtMoney(Math.round(s.money))}</b></span><br><span>純資産 ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足の見込み</small>`:''})()}`}</button></div></div>`;
   if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>openSheet('slots');if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
   renderScene();renderPanel();renderSheet();
 }
@@ -4345,10 +4387,12 @@ function renderScene(){
   }
   sc.dataset.mode='home';sc.dataset.bg='';
   preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${joyNote()}
-   <div class="statov"><h3>${esc(s.name)}<small>${s.job&&!s.retired&&s.edu!=='univ_in'?esc(s.job.name):STAGE_NAME[stage()]}</small></h3>
+   <div class="ovcol"><div class="statov"><h3>${esc(s.name)}<small>${s.job&&!s.retired&&s.edu!=='univ_in'?esc(s.job.name):STAGE_NAME[stage()]}</small></h3>
    ${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="sr"><span>${STAT[k]}</span><span class="ltr l${L}">${L}</span><em>${Math.round(v)}</em></div>`}).join('')}
-   <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>
+   <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>${kakeiHTML()}</div>
    <div class="tag">${s.ill?`<b style="color:#FF9C8A">${s.ill.name}で治療中</b>・`:''}${lifeTag()}・${s.partner?(s.partner.st===2?'既婚':'交際中'):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</div>`);
+  kakeiFit(sc);
+
 }
 function renderPanel(){
   const p=$('panel');
