@@ -578,6 +578,10 @@ body{font-family:var(--body);font-weight:400}
 .cvt td{border:1px solid #CDBB9A;padding:4px 6px;vertical-align:top;line-height:1.5;font-weight:400}
 .cvt td.ca{width:4.6em;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.cvu .cvt td.ca{width:6.6em}
 .cvt tr.cvsec td:last-child{text-align:center;font-weight:600;letter-spacing:.4em}.cvt td.cend{text-align:right}
+.forks{display:grid;gap:8px;margin-bottom:6px}.fork{display:grid;grid-template-columns:3.2em 1fr;gap:6px;align-items:start;background:#fff;border-radius:10px;padding:8px 10px;color:var(--ink)}
+.fork>b{font-size:13px;color:var(--muted);padding-top:1px}.fork p{margin:0}.fork .fc{font-size:14px;font-weight:700;line-height:1.45}
+.fork .fn{margin-top:4px;padding-left:10px;border-left:3px solid #E8DCC4;font-size:13px;line-height:1.5;color:var(--muted)}
+.dname .dpast{margin-left:6px;font-size:11.5px;font-family:var(--body);font-weight:700;opacity:.9;vertical-align:1px}
 .cvlead{margin:0 0 6px;font-size:12.5px;color:var(--muted);text-align:center}
 .csrow{display:block}.csrow .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ivng{margin-top:4px;color:#D9553A;font-weight:700;line-height:1.45}
@@ -1142,6 +1146,24 @@ function schoolNames(){const T0=homeT(),H=s.home,P=prefPre(),topHs=`${T0.city?'�
   return{es:`${T0.n}市立${ds}小学校`,jh:s.mid==='public'?`${topHs}附属中学校`:s.mid==='private'?`${NAMES.priv[H.p]}中学校`:`${T0.n}市立${ds}中学校`,
     hs:s.hs==='top'?(s.mid==='private'?`${NAMES.priv[H.p]}高等学校`:topHs):s.hs==='sports'?`${NAMES.priv[s.mid==='private'?H.p2:H.p]}高等学校`:s.hs==='normal'?`${P}立${T0.norm[H.n]}高等学校`:''}}
 const hsShort=()=>{const T0=homeT();return s.hs==='top'&&!s.mid?T0.topS:s.hs==='normal'?T0.normS[s.home.n]:''};
+/* ===== 人生の分岐点：大きな二択で「選んだ道」と「選ばなかった道の気配」を残す =====
+   どちらが正解だったかの評価や数値は付けない。気配は噂やその後の様子として、断定しすぎない温度で。
+   s.forks=[{a:年齢,k:種類,c:選んだ道,n:選ばなかった道の気配}]。種類ごとに1つ（最初の就職・最初の住まい・転職を思いとどまった、は最初のものを残し、ほかは新しいもので上書き） */
+const FORK_PRI={path:5,marry:5,startup:5,home:4,fire:4,headhunt:4,change:3,job:3,move:3,stay:2,hs:2,mid:1},FORK_FIRST=new Set(['job','home','stay']);
+function fork(k,c,n){if(!s||!c)return;const F=s.forks=s.forks||[],i=F.findIndex(x=>x.k===k),e={a:s.age,k,c,n};if(i<0)F.push(e);else if(!FORK_FIRST.has(k))F[i]=e}
+/* 結果画面に出すのは最大3個：大きな分岐を優先し、なるべく別々の年齢から選んで（18歳の進路・就職・住まいが並ばないように）年齢順に並べる */
+function forkPick(F){const L=(F||[]).filter(f=>f&&f.c).slice().sort((x,y)=>(FORK_PRI[y.k]||0)-(FORK_PRI[x.k]||0)||x.a-y.a),out=[];
+  for(const f of L)if(out.length<3&&!out.some(o=>Math.abs(o.a-f.a)<2))out.push(f);for(const f of L)if(out.length<3&&!out.includes(f))out.push(f);return out.sort((x,y)=>x.a-y.a)}
+const forkHTML=L=>L&&L.length?`<div class="forks">${L.map(f=>`<div class="fork"><b>${f.a}歳</b><div><p class="fc">${esc(f.c)}</p>${f.n?`<p class="fn">${esc(f.n)}</p>`:''}</div></div>`).join('')}</div>`:'';
+const JOB_RUMOR={freeter:'いまも気ままに、いくつかの仕事をかけもちしているらしい',factory:'いまでは工場の若い人たちに、仕事を教える立場らしい',office:'いまでは部署のことなら何でも知っている、頼れる人になったらしい',
+ sales:'いまも街じゅうを飛び回って、お客さんに顔を覚えられているらしい',cook:'いまは小さな店を任されて、常連さんでにぎわっているらしい',care:'いまも病院で、夜勤明けに笑って帰っていくらしい',
+ civil:'いまは市役所の窓口で、街の人の相談に乗っているらしい',teacher:'いまは教壇に立って、昔の自分みたいな生徒に手を焼いているらしい',designer:'いまは街なかで見かけるポスターを、いくつも手がけているらしい',
+ engineer:'いまは新しいサービスを作るチームで、夜遅くまで画面に向かっているらしい',trader:'いまは海外を行き来して、年に何度も空港にいるらしい',lawyer:'いまは小さな事務所で、困っている人の話を聞いているらしい',
+ doctor:'いまは地域の病院で、たくさんの患者さんに頼られているらしい',founder:'いまは小さな会社を立ち上げて、仲間と走り回っているらしい',athlete:'いまも競技を続けて、ときどき新聞に名前が載るらしい',
+ musician:'いまも小さなライブハウスで、歌い続けているらしい',artist:'いまも絵や文章を書き続けて、ときどき個展を開いているらしい',politician:'いまは街頭に立って、街のこれからを語っているらしい',
+ researcher:'いまも研究室にこもって、何かを調べ続けているらしい',astronaut:'いまは宇宙をめざして、厳しい訓練を続けているらしい',star_artist:'いまは遠い国でも名前を知られるようになったらしい',
+ serial:'いまはいくつ目かの会社を立ち上げているらしい',pro_investor:'いまは相場を眺めながら、のんびり暮らしているらしい'};
+const jobRumor=j=>j?`${j.name}の道に進んだ知り合いは、${JOB_RUMOR[j.id]||'いまも元気にやっているらしい'}`:'';
 /* ---- 履歴書：職歴は毎年の終わりに「職業が変わったか・引退したか」を見て記録する（入口が多くても漏れない） ---- */
 const JOB_CO={factory:'mfg',office:'biz',sales:'biz',engineer:'elec',trader:'trade',cook:'food',care:'hosp',doctor:'hosp',lawyer:'law'};
 const CV_LIC={doctor:'医師免許 取得',lawyer:'弁護士登録',teacher:'教員免許状 取得',care:'介護職員初任者研修 修了',cook:'調理師免許 取得'};
@@ -1274,7 +1296,7 @@ function areaInc(j,a){const A=AREAS[a||areaOf()];j=j||(s&&s.job);if(!j)return A.
 /* しあわせへの影響：都会の刺激、郊外の子育て、田舎の自然（若いうちは物足りない） */
 function areaFun(){const A=regionOf(),k=areaOf();let v=A.fun;if(k==='center'&&s.age>=65)v=.2;if(A.kid&&(s.kids||[]).some(b=>s.age-b<18))v+=A.kid;if(k==='rural')v+=s.age<35?-.3:s.age>=55?.6:.3;return v}
 function areaLines(keep){const okA=Object.keys(AREAS).filter(k=>jobOK(s.job&&!s.retired?s.job:null,k));if(keep&&!okA.includes(areaOf()))keep=false;
-  return[['me','thinking','どこに住もうかな……'],{choice:(keep?[{label:'今のエリアのまま',sub:`${AREAS[areaOf()].n}`,run(){return[]}}]:[]).concat(okA.filter(k=>!keep||k!==areaOf()).map(k=>{const A=AREAS[k];return{label:`${A.n}（${A.ex}）`,sub:`${s.job&&!s.retired?`いまの仕事の年収×${areaInc(s.job,k).toFixed(2)}・`:''}家賃 ひとり月${A.rent[0]}万／家族月${A.rent[2]}万　◎${A.pro}　△${A.con}`,run(c){s.area=k;c.logs.push(`${A.n}に住むことにした`);return[['sys','',`${A.n}で暮らすことになった。◎${A.pro}　△${A.con}`]]}}}))}]}
+  return[['me','thinking','どこに住もうかな……'],{choice:(keep?[{label:'今のエリアのまま',sub:`${AREAS[areaOf()].n}`,run(){return[]}}]:[]).concat(okA.filter(k=>!keep||k!==areaOf()).map(k=>{const A=AREAS[k];return{label:`${A.n}（${A.ex}）`,sub:`${s.job&&!s.retired?`いまの仕事の年収×${areaInc(s.job,k).toFixed(2)}・`:''}家賃 ひとり月${A.rent[0]}万／家族月${A.rent[2]}万　◎${A.pro}　△${A.con}`,run(c){s.area=k;if(keep)fork('move',`${A.n}に引っ越した`,'前に住んでいた街の近所の人たちは、いまも変わらず、同じ道を歩いているらしい');else if(s.age>=18)fork('home',stayHome()?'地元の近くで暮らすことにした':`地元を離れて、${A.n}で暮らしはじめた`,stayHome()?pick(['同じころ都会に出た同級生は、いまは小さな出版社をやっているらしい','あのとき街を出た幼なじみは、遠くの港町で、自分の店を開いたらしい']):pick(['地元に残った幼なじみは、いまも実家の近くで、商店街の店を手伝っているらしい','地元に残った同級生は、いまでは街の祭りの世話役をしているらしい']));c.logs.push(`${A.n}に住むことにした`);return[['sys','',`${A.n}で暮らすことになった。◎${A.pro}　△${A.con}`]]}}}))}]}
 const incMul=()=>areaInc()*(has('negotiator')?1.05:1)*(has('g_ace')?1.2:1)*(has('g_deal')?1.15:1)*(has('g_star')?1.1:1)*(s.flags&&s.flags.globalCo?1.6:1);
 const SKILLS={
  mood:{name:'ムードメーカー',desc:'やる気が下がりにくい。人間関係のしあわせ+',cost:{c:40}},
@@ -1949,10 +1971,10 @@ const EVENTS=[
    {label:'会ってみる',sub:'うまくいけば交際へ',run(c){const mb=pickMob(),nm=MOBS[mb].name;if(rnd()<.5+s.stats.social/300){s.partner=mobPartner(mb);c.h+=2;hl(`お見合いで${nm}さんと出会った`);return[['nar','',`${nm}さんは、穏やかで笑顔のすてきな人だった。`],[mb,'happy',`はじめまして、${nm}です。……また、お会いできたらうれしいです`],...coupleLines(mb)]}return[[mb,'worried','今日はありがとうございました。……ごめんなさい、ご縁がなかったみたいです'],['nar','','とても良い人だったけれど、ご縁はなかった。'],['me','normal','……まあ、こういうこともあるさ']]}},
    {label:'今はいいかな',run(c){return!s.flags.momGone?[['mom','sad','そう……あなたの人生だものね']]:[]}}]},
  {id:'proposal',w:()=>s.partner&&s.partner.second?8:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
-   {label:'プロポーズする',run(c){s.partner.st=2;if(s.partner.id&&MAR_IDS.includes(s.partner.id))marSet(s.partner.id,'married',null,true,1);s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);const stu=isStudent();cutin(stu?'学生結婚！':'結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=stu?pick(SP_INC_STU):pick(SP_INC);if(stu)s.flags.stuMar=1;c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した${stu?'（学生結婚）':''}`);
+   {label:'プロポーズする',run(c){fork('marry',`${s.partner.name}と結婚した`,'同じころ、ひとりで生きる道を選んだ友人は、気ままに旅をして暮らしているらしい');s.partner.st=2;if(s.partner.id&&MAR_IDS.includes(s.partner.id))marSet(s.partner.id,'married',null,true,1);s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);const stu=isStudent();cutin(stu?'学生結婚！':'結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;s.pIncome=stu?pick(SP_INC_STU):pick(SP_INC);if(stu)s.flags.stuMar=1;c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した${stu?'（学生結婚）':''}`);
      if(stu)return[...(s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします']]:[]),...stuMarLines()];
      return s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします'],{bg:'wedding'},['nar','','そして、春の日。二人は家族や友人に囲まれて式を挙げた。']]:[{bg:'wedding'},['nar','','二人は結婚した。']]}},
-   {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
+   {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){fork('marry',`${s.partner.name}との結婚を、そのときは選ばなかった`,`${s.partner.name}は、その後、別の街で新しい暮らしを始めたらしい`);const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
  {id:'baby',w:1.6,cond:()=>s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4,lines:()=>s.partner.id?[[s.partner.id,'n','ねえ{n}。……子どものこと、どう思う？']]:[['nar','','パートナーと子どもについて話し合った。']],choices:[
    {label:'子どもを迎えたい',sub:'子育て費用 年90〜200万（年齢で増える）×22年',run(c){if(!s.partner||s.partner.st!==2)return[];s.kids.push(s.age);c.h+=4;cutin('赤ちゃん誕生！','新しい家族がやってきた','love');yaruki(1);hl(s.kids.length===1?'第一子が誕生':`第${s.kids.length}子が誕生`);return[['nar','','新しい家族が生まれた。小さな手が、指をぎゅっと握った。'],['me','h','……ようこそ。生まれてきてくれて、ありがとう']]}},
    {label:'今は考えない',run(){return[]}}]},
@@ -1963,8 +1985,8 @@ const EVENTS=[
    {label:'きっぱり断る',run(c){c.h+=.3;return[['kamo','worried','ちぇっ、{e:angry}ノリが悪いなあ']]}}]},
  {id:'layoff',w:.35,cond:()=>s.job&&!s.retired&&!s.job.dream&&!['civil','freeter'].includes(s.job.id),text:'会社の業績が悪化し、リストラされた。',run(c){c.h-=has('positive')?1.5:3;yaruki(-2);s.career=Math.max(0,s.career-1);s.flags.laidOff=1;c.afterLines=jobLines('次の仕事を探そう',null,false,true)},re:()=>['s','明日から、どうしよう……']},
  {id:'startup',once:1,w:.5,cond:()=>s.age>=24&&s.age<=50&&s.job&&s.job.id!=='founder'&&!s.retired,text:'学生時代の友人から「一緒に起業しないか」と誘われた。',choices:[
-   {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);const x=jobCo(s.job);c.logs.push(`${x.co}を設立し、起業家になった。商才は ${stars(T('biz'))}`);hl(`友人と${x.co}を起業した`);return[['me','determined','よし……やってやる！']]}},
-   {label:'断る',run(c){expose('biz',.5);return[]}}]},
+   {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){fork('startup','友人の誘いに乗って、起業した','あのまま会社に残った同期は、いまは課長になって、相変わらず忙しくしているらしい');s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);const x=jobCo(s.job);c.logs.push(`${x.co}を設立し、起業家になった。商才は ${stars(T('biz'))}`);hl(`友人と${x.co}を起業した`);return[['me','determined','よし……やってやる！']]}},
+   {label:'断る',run(c){expose('biz',.5);fork('startup','友人からの起業の誘いを断った','あのとき誘ってくれた友人の会社は、小さいながらも、まだ続いているらしい');return[]}}]},
  {id:'midlife',once:1,cond:()=>s.age>=38&&s.age<=55,lines:()=>[['me','n','（このままの人生で、いいんだろうか……）']],choices:[
    {label:'新しいことを始める',sub:'未知の才能に出会えるかも',run(c){const u=unexplored();const t=u.length?pick(u):pick(Object.keys(TAL));s.exp[t]+=2.5;const M=MIDSTART[t];
      s.flags.midstart={t,age:s.age};c.logs.push(`${M.log}（「${TAL[t]}」の才能は ${stars(T(t))}）`);c.h+=T(t)>=4?3:.5;if(T(t)>=4){hl(`遅咲きの「${TAL[t]}」の才能`);yaruki(2)}
@@ -2004,8 +2026,8 @@ const EVENTS=[
    {label:'親身に話を聞く',sub:'元気-10・経験点 心+12',run(c){s.genki=Math.max(0,s.genki-10);s.pts.c+=12;c.h+=1;return[['nar','','後輩は「話を聞いてもらえて、救われました」と頭を下げた。']]}},
    {label:'忙しいからと断る',run(c){c.h-=.5;return[['me','worried','（……悪いことしたかな）']]}}]},
  {id:'headhunt',once:1,w:.5,cond:()=>s.age>=33&&s.age<=55&&s.job&&!s.job.dream&&!s.retired&&s.career>=2,text:'ヘッドハンターから「うちに来ませんか」と連絡がきた。',choices:[
-   {label:'話に乗って転職する',sub:'役職+1・ストレス↑',run(c){s.career=Math.min(5,s.career+1);s.genki=Math.max(0,s.genki-15);s.jobNew=1;const x=jobCo(s.job);hl(x.co?`ヘッドハンティングで${x.co}に転職`:'ヘッドハンティングで転職');return[['sys','',`${x.co?x.co+'に':''}好条件で転職した（役職Lv${s.career}・元気-15）`]]}},
-   {label:'今の職場に残る',run(c){c.h+=.5;return[['me','confident','ここでやり残したことがあるんだ']]}}]},
+   {label:'話に乗って転職する',sub:'役職+1・ストレス↑',run(c){fork('headhunt','ヘッドハンティングの誘いに乗って、転職した','あのまま元の職場に残った同期は、いまでは部署をまとめる立場になったらしい');s.career=Math.min(5,s.career+1);s.genki=Math.max(0,s.genki-15);s.jobNew=1;const x=jobCo(s.job);hl(x.co?`ヘッドハンティングで${x.co}に転職`:'ヘッドハンティングで転職');return[['sys','',`${x.co?x.co+'に':''}好条件で転職した（役職Lv${s.career}・元気-15）`]]}},
+   {label:'今の職場に残る',run(c){c.h+=.5;fork('headhunt','ヘッドハンティングの誘いを断って、今の職場に残った','声をかけてきた会社は、その後、ずいぶん大きくなったらしい');return[['me','confident','ここでやり残したことがあるんだ']]}}]},
  {id:'solotrip',w:.5,cond:()=>s.age>=30&&s.money>=30,text:'ふと、ひとりで旅に出たくなった。',choices:[
    {label:'思い切って出かける',sub:'-20万・感性の経験点 +12',run(c){s.money-=20;s.pts.s+=12;c.h+=2;yaruki(1);return[['nar','','知らない町の景色が、心を軽くしてくれた。']]}},
    {label:'またの機会に',run(){return[]}}]},
@@ -2080,8 +2102,8 @@ const EVENTS=[
    choices:[{label:'挑戦する',sub:'年収1.6倍・役職+1・ストレスと忙しさも大きくなる',run(c){s.flags.globalCo=1;s.career=Math.min(5,s.career+1);stress(15);c.h+=3;hl('世界的企業にスカウトされた');if(!has('g_star')&&rnd()<.35)return learnGold('g_star','新しい職場で、あなたは一気に注目の的になった');return[['me','determined','やってやる……！']]}},
      {label:'今の職場に残る',sub:'仲間と家族の時間を大切にする',run(c){c.h+=1;s.bond=clamp(s.bond+(5),0,100);return[['me','h','ありがたい話だけど……ここが、俺の居場所だ']]}}]},
  {id:'rare_angel',rare:1,once:1,w:.08,cond:()=>s.age>=25&&s.age<=50&&!s.retired&&(T('biz')>=3||(s.job&&s.job.id==='founder')),lines:()=>[{bg:'meeting'},['nar','','とある交流会で、有名なエンジェル投資家が声をかけてきた。'],['angel','smug','君のアイデア、面白いね。本気でやるなら、3億円出資しよう'],['me','surprised','さ、3億……！？']],
-   choices:[{label:'出資を受けて起業する',sub:'起業家に。大成功しやすくなるが、失敗のリスクも',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.flags.angel=1;s.flags.globalCo=0;stress(12);c.h+=3;const x=jobCo(s.job);hl(`大口出資を受けて${x.co}を起業した`);return[['me','determined','人生を賭けて、やってみる！'],['sys','',`${x.co}を設立し、職業が「起業家」になった。大成功の確率が上がっている`]]}},
-     {label:'今回は見送る',run(){return[['angel','normal','そうか。気が変わったら、いつでも連絡してくれ']]}}]},
+   choices:[{label:'出資を受けて起業する',sub:'起業家に。大成功しやすくなるが、失敗のリスクも',run(c){fork('startup','投資家の出資を受けて、起業した','あの夜、同じ交流会にいた人たちの多くは、いまも元の仕事を続けているらしい');s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.flags.angel=1;s.flags.globalCo=0;stress(12);c.h+=3;const x=jobCo(s.job);hl(`大口出資を受けて${x.co}を起業した`);return[['me','determined','人生を賭けて、やってみる！'],['sys','',`${x.co}を設立し、職業が「起業家」になった。大成功の確率が上がっている`]]}},
+     {label:'今回は見送る',run(){fork('startup','投資家からの出資の話を見送った','あの投資家は、その後、別の若い人の会社を大きく育てたらしい');return[['angel','normal','そうか。気が変わったら、いつでも連絡してくれ']]}}]},
  {id:'rare_invent',rare:1,once:1,w:.08,cond:()=>s.age>=20&&s.age<=65&&(s.stats.mind>=75||s.stats.sense>=75),lines:()=>[{bg:s.stats.mind>=s.stats.sense?'lecture':'studio'},['nar','','ある夜、ふとした思いつきから、画期的なアイデアがひらめいた。'],['me','excited','これ……もしかして、世界を変えるんじゃないか！？'],['nar','','特許を出願すると、すぐに大企業から問い合わせが殺到した。']],
    choices:[{label:'特許を持ち続ける',sub:'毎年ライセンス料が入る（事業収入）',run(c){const v=ri(15,40)*10;s.sideInc=(s.sideInc||0)+v;c.h+=3;hl('画期的な発明で特許を取得');return[['sys','',`これから毎年、約${fmtMoney(v)}のライセンス料が入る`]]}},
      {label:'権利を売る',sub:'まとまったお金がすぐ入る',run(c){const v=ri(30,80)*100;s.money+=v;c.h+=3;hl(`発明の権利を${fmtMoney(v)}で売却`);return[['sys','',`特許の権利を${fmtMoney(v)}で売った！`]]}}]},
@@ -2536,19 +2558,22 @@ const pastGood=r=>['S','A','B'].includes(r.rank);
 function pastHl(r){const H=(r.hl||[]).filter(h=>h&&h.t&&!/亡くな|訃報|見送/.test(h.t));return H.length?pick(H):null}
 function pastBest(r){const st=r.stats||{};return Object.keys(STAT).sort((a,b)=>(st[b]||0)-(st[a]||0))[0]||'mind'}
 function pastSame(r){return r.name===s.name?[['me','surprised',`（${r.name}……？ 自分と、同じ名前だ）`]]:[]}
+/* 登場の直後に、前の人生の主人公だと分かる一行と、小さなきらめき（重い演出はしない） */
+function pastSign(r){const yrs=(r.age||0);const life=`${r.fam?r.fam.replace(/^.*・/,'')+'に生まれ、':''}${pastJob(r)}として${yrs}歳まで生きた人`;
+  return[{fx:{t:`✦ 前の人生の「${r.name}」`}},['sys','',`✦ 人生アルバムに残る、前の人生の「${r.name}」だ。──${life}。`]]}
 function pastEnd(r){return[['me','thinking','（……なんだろう。はじめて会った気がしない。ずっと前から、知っている人みたいだ）'],
   ['sys','',`【前の人生】人生アルバムの「${r.name}」（享年${r.age}・${r.rank}ランク・${(r.score||0).toLocaleString()}pt）の人生と、すれ違った。`]]}
 function pastGift(c,r,big){const k=pastBest(r),pk=KP[k];c.h+=big?3:2;yaruki(1);s.pts[pk]=(s.pts[pk]||0)+(big?18:12);hl(`前の人生の「${r.name}」に出会った`)}
 const pastBg=b=>BGFILES.has(b)?b:homeBg();
 EVENTS.push(
  {id:'past_star',once:1,w:.35,cond:()=>s.age>=12&&s.age<=75&&pastOK()&&pastPool().some(pastGood),lines:()=>{const r=pastStart('me_middle',pastGood),h=pastHl(r);
-   return[{bg:pastBg('city_night')},['nar','','駅前の大型ビジョンに、ある人のインタビューが映っていた。足を止める人が多い。'],['sys','',`「しあわせな生き方」特集：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
+   return[{bg:pastBg('city_night')},['nar','','駅前の大型ビジョンに、ある人のインタビューが映っていた。足を止める人が多い。'],['sys','',`「しあわせな生き方」特集：${r.name}さん（${pastJob(r)}）`],...pastSame(r),...pastSign(r),
     ['past','happy',`わたしの人生ですか？ ……そうですね、ひとことで言うなら「${RTITLE[r.rank]}」でした`],
     ...(h?[['past','normal',`${h.age}歳のころ、${h.t}。あのときのことは、今でもよく思い出します`]]:[]),
     ['past','excited',r.partner?`支えてくれた${r.partner}${r.kids?'と子どもたち':''}のおかげです。ひとりじゃ、ここまで来られなかった`:'好きなことを、好きなだけやってきました。それだけです'],
     ['past','h','若い人たちへ？ 「しあわせは、毎日の中にある」。それだけ伝えたいですね'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},0)}},
  {id:'past_lecture',once:1,w:.35,cond:()=>s.age>=16&&s.age<=70&&pastOK(),lines:()=>{const r=pastStart('me_elder');const h=pastHl(r),bst=STAT[pastBest(r)],good=pastGood(r);
-   return[{bg:pastBg('lecture')},['nar','','市民ホールの講演会「人生の先輩に学ぶ」に参加した。'],['sys','',`講師：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
+   return[{bg:pastBg('lecture')},['nar','','市民ホールの講演会「人生の先輩に学ぶ」に参加した。'],['sys','',`講師：${r.name}さん（${pastJob(r)}）`],...pastSame(r),...pastSign(r),
     ['past','normal',`みなさん、こんにちは。${r.name}です。${r.fam?`${r.fam}に生まれて、`:''}${pastJob(r)}として生きてきました`],
     ...(h?[['past','thinking',`いちばん心に残っているのは、${h.age}歳のとき。${h.t}`]]:[]),
     good?['past','happy',`振り返ると、${bst}をみがき続けたことが、わたしの財産になりました。毎日少しずつでいいんです`]
@@ -2557,7 +2582,7 @@ EVENTS.push(
     ['nar','','講演のあと、なぜか足が勝手に講師のもとへ向かっていた。'],['past','surprised','おや……。きみとは、どこかで会ったことがあるような'],['past','h','……ふふ、気のせいかな。がんばってね'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},1)}},
  {id:'past_neighbor',once:1,w:.35,cond:()=>s.age>=6&&s.age<=45&&pastOK(),lines:()=>{const r=pastStart('me_elder');const good=pastGood(r),h=pastHl(r);
    const adv=(r.debt||0)>0?'お金はね、借りるより先に、使いかたを考えるんだよ。わたしはそれで、ずいぶん苦労した':!r.partner?'大事な人には、ちゃんと気持ちを伝えるんだよ。わたしは、それができなかったから':good?'毎日を楽しむことだよ。楽しんだもん勝ちさ':'体を大事にな。元気があれば、たいていのことはやり直せる';
-   return[{bg:homeBg()},['nar','','となりの家に、お年寄りが引っ越してきた。'],['past','happy',`はじめまして。${r.name}といいます。これからよろしくね`],...pastSame(r),
+   return[{bg:homeBg()},['nar','','となりの家に、お年寄りが引っ越してきた。'],['past','happy',`はじめまして。${r.name}といいます。これからよろしくね`],...pastSame(r),...pastSign(r),
     ['me','h',s.age<13?'よろしくおねがいします！':'よろしくお願いします'],
     ['nar','','それから、ときどき縁側で話すようになった。'],
     ...(h?[['past','thinking',`むかしね、${h.age}歳のころ、${h.t}。なつかしいなあ`]]:[]),
@@ -2565,7 +2590,7 @@ EVENTS.push(
     ['past','normal',adv],['past','h','……不思議だね。きみを見ていると、若いころの自分を思い出すよ'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},0)}},
  {id:'past_news',once:1,w:.35,cond:()=>s.age>=15&&pastOK(),lines:()=>{const r=pastStart('me_middle');const t=(r.titles||[])[0],good=pastGood(r);
    return[{bg:homeBg()},['nar','',`${s.age>=40?'朝刊':'ネットのニュース'}に、ある人の記事が載っていた。`],
-    ['sys','',`【${good?'この人に聞く':'人生いろいろ'}】${r.name}さん（${pastJob(r)}）${t?`──「${t}」と呼ばれた人`:''}`],...pastSame(r),
+    ['sys','',`【${good?'この人に聞く':'人生いろいろ'}】${r.name}さん（${pastJob(r)}）${t?`──「${t}」と呼ばれた人`:''}`],...pastSame(r),...pastSign(r),
     ['nar','',`${r.name}さんは${r.fam||'ふつうの家'}に生まれ、${pastJob(r)}として生きた。${r.partner?`${r.partner}と結婚し、`:''}${r.kids?`子ども${r.kids}人を育てた。`:''}${(r.net||0)>=5000?'大きな財産を築いたが、':''}記事の最後は、こう結ばれていた。`],
     ['sys','',good?`「しあわせは、毎日の中にありました。${(r.friends||[]).length?`${r.friends[0]}さんたちと過ごした時間が、わたしの宝物です`:'特別なことは、何もしていません'}」`:'「失敗も遠回りもしました。でも、生きてみて、よかったと思っています」'],
     ['me','thinking','……この人の人生、なぜだか自分のことみたいに胸にくる'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},0)}});
@@ -2630,11 +2655,11 @@ function pastKotsuChoice(r,role){const T=pastTeach(r).sort(()=>rnd()-.5).slice(0
     {label:'人生の話を聞く',sub:`${role}の生き方から、アドバイスをもらう（やる気+1）`,run(c){yaruki(1);c.h+=1;hl(`前の人生の「${r.name}」に、人生の話を聞いた`);return[...pastAdvice(r),...pastEnd(r)]}}]}}
 EVENTS.push(
  {id:'past_senpai',once:1,w:.3,cond:()=>s.age>=18&&s.age<=45&&(working()||s.edu==='univ_in')&&pastOK(),lines:()=>{const r=pastStart('me_middle',x=>pastTeach(x).length),wk=working();
-   return[{bg:pastBg(wk?'office':'school')},['nar','',wk?'職場に、少し年上の先輩がいる。仕事の教え方が、やけにうまい。':'大学のOB訪問で、ひとりの先輩と会うことになった。'],['sys','',`先輩：${r.name}さん（${pastJob(r)}）`],...pastSame(r),
+   return[{bg:pastBg(wk?'office':'school')},['nar','',wk?'職場に、少し年上の先輩がいる。仕事の教え方が、やけにうまい。':'大学のOB訪問で、ひとりの先輩と会うことになった。'],['sys','',`先輩：${r.name}さん（${pastJob(r)}）`],...pastSame(r),...pastSign(r),
     ['past','h',wk?`困ったことがあったら、なんでも聞いてね。わたしは${r.name}。……あれ、どこかで会ったっけ？`:`はじめまして、${r.name}です。……ふふ、なんだか初めて会った気がしないね`],
     ['past','normal',pastTeach(r).length?'せっかくだし、わたしにできることなら教えるよ。何が知りたい？':'教えられるような特技はないけど……せっかくだし、少し話そうか'],pastKotsuChoice(r,'先輩')]},run(){}},
  {id:'past_mentor',once:1,w:.3,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK(),lines:()=>{const r=pastStart('me_elder',x=>pastTeach(x).length);
-   return[{bg:pastBg('lecture')},['nar','','ふらりと入ったカルチャー教室。教えていたのは、穏やかな目をしたお年寄りだった。'],['sys','',`先生：${r.name}さん（もと${pastJob(r)}）`],...pastSame(r),
+   return[{bg:pastBg('lecture')},['nar','','ふらりと入ったカルチャー教室。教えていたのは、穏やかな目をしたお年寄りだった。'],['sys','',`先生：${r.name}さん（もと${pastJob(r)}）`],...pastSame(r),...pastSign(r),
     ['past','h','おや、新しい生徒さんだね。……ふむ。きみの顔、どこかで見たことがある気がするよ'],
     ['past','normal',pastTeach(r).length?'長く生きてきて、身につけたことがいくつかある。よかったら、ひとつ持っていきなさい':'教えられる技は持っていないけれど……長く生きた者の話なら、聞かせてあげられるよ'],pastKotsuChoice(r,'師匠')]},run(){}});
 /* =================================================================
@@ -3378,8 +3403,8 @@ function transitions(pending,mk,pa){
       {choice:[{label:'……わかった、がんばる',sub:'やる気が上がる',run(c){s.juku=poor?'public':'private';yaruki(1);hl('中学受験の塾に通い始めた');return[['me','determined','やるからには、合格してやる！'],['sys','','塾に通い始めた。「塾」で勉強できる（知力が伸びやすい）。遊ぶ時間とお小遣いは減る。']]}},
         {label:'やだ！ 遊びたいのに',sub:'ストレスがたまる（受験はなくならない）',run(c){s.juku=poor?'public':'private';stress(10);c.h-=1;hl('中学受験の塾に通わされた');return[['mom','angry','わがまま言わないの！ みんな、がんばってるのよ'],['me','sad','（……ひなたたちと遊びたかったな）'],['sys','','結局、塾に通うことになった。「塾」で勉強できる。遊ぶ時間とお小遣いは減る。']]}}]});
     else if(!poor)L.push({bg:'home'},['mom','n',P==='free'?'ねえ{n}。クラスの子、中学受験する子もいるんだって。{n}はどうしたい？ どっちでもいいのよ':'ねえ{n}。中学受験、してみる？ 塾に通うことになるけど、{n}が決めていいよ'],
-      {choice:[{label:'受験してみる',sub:'塾に通う（知力が伸びやすい・遊びとお小遣いは減る）',run(c){s.juku='private';yaruki(1);hl('中学受験を決めた');return[['me','determined','ぼく、挑戦してみたい！'],['mom','h','わかった。応援するね']]}},
-        {label:'地元の中学に行く',sub:'いつも通り、のびのび過ごす',run(c){c.h+=.5;return[['me','h','みんなと同じ中学に行きたいな'],['mom','h',P==='free'?'うん、それがいいと思う':'そっか。じゃあ、そうしよう']]}}]})}
+      {choice:[{label:'受験してみる',sub:'塾に通う（知力が伸びやすい・遊びとお小遣いは減る）',run(c){fork('mid','中学受験に挑戦すると決めた','地元の中学に進んだ幼なじみたちは、いまもときどき集まっているらしい');s.juku='private';yaruki(1);hl('中学受験を決めた');return[['me','determined','ぼく、挑戦してみたい！'],['mom','h','わかった。応援するね']]}},
+        {label:'地元の中学に行く',sub:'いつも通り、のびのび過ごす',run(c){fork('mid','中学受験はせず、みんなと同じ中学に進んだ','中学受験をした同じクラスの子は、遠くの学校へ電車で通っていたらしい');c.h+=.5;return[['me','h','みんなと同じ中学に行きたいな'],['mom','h',P==='free'?'うん、それがいいと思う':'そっか。じゃあ、そうしよう']]}}]})}
   if(hit(x=>x===12)&&s.juku&&!s.flags.midExam){s.flags.midExam=1;const pub=s.juku==='public',need=pub?58:52;
     L.push({clear:1},{bg:'exam'},['nar','',`小学6年の冬。${pub?'公立中高一貫校の適性検査':'中学受験'}の日がやってきた。`],{judge:{title:pub?'中高一貫校の適性検査':'中学受験',st:'mind',val:()=>s.stats.mind,need,
       ok(c){s.mid=pub?'public':'private';s.juku=null;s.flags.topSchool=1;if(!pub)s.flags.privCost={normal:9999,rich:150,elite:300}[s.fam.id]||0;c.h+=2;yaruki(2);hl(`${schoolNames().jh}に合格`)},
@@ -3398,14 +3423,14 @@ function transitions(pending,mk,pa){
     const examL=[{clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',st:'mind',val:()=>s.stats.mind,need:55,
       ok(c){s.hs='top';s.flags.topSchool=1;c.h+=2;yaruki(2);hl(`${schoolNames().hs}に合格`)},ng(c){s.hs='normal';c.h-=1;yaruki(-1);hl(`${schoolNames().hs}に進学`)},
       okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','h','すごいじゃない！ 今夜はごちそうね'],['sys','',`― ${schoolNames().hs}（進学校）に進学 ―　勉強がはかどり、大学受験で有利になる`]],ngL:()=>[['me','s','……番号、ない'],['mom','determined','大丈夫。どこに行っても、あなたはあなたよ'],['sys','',`― ${schoolNames().hs}に進学 ―　知力がそこそこあれば、大学の指定校推薦をねらえる`]]}}];
-    const sportsC={label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){s.hs='sports';s.flags.topSchool=0;s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);const n=schoolNames().hs;hl(`スポーツ推薦で${n}に進学`);return[['me','determined','全国を目指すぞ！'],['sys','',`― ${n}（スポーツ強豪校）に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も`]]}};
+    const sportsC={label:'スポーツ推薦で強豪校へ',sub:'部活漬けの3年間（体力が伸びやすい・最後の大会で勝ちやすい）',run(c){fork('hs','スポーツ推薦で、強豪校に進んだ','同じ中学から受験で進学校に進んだ子は、いまは教壇に立っているらしい');s.hs='sports';s.flags.topSchool=0;s.club=CLUBS.find(x=>x.id==='sport')||s.club;c.h+=1;yaruki(1);const n=schoolNames().hs;hl(`スポーツ推薦で${n}に進学`);return[['me','determined','全国を目指すぞ！'],['sys','',`― ${n}（スポーツ強豪校）に進学 ―　「強豪校の練習」で体力がぐんと伸びる。最後の大会で入賞すれば、大学のスポーツ推薦も`]]}};
     if(s.mid&&s.flags.sportsRec)L.push({bg:'home'},['mom','n','強豪校から推薦の話が来てるんだって？ 一貫校の高等部にそのまま上がることもできるけど……{n}はどうしたい？'],{choice:[sportsC,
-      {label:'そのまま高等部へ（進学校）',sub:'受験なしで進学校に。部活も続けられる',run(c){s.hs='top';s.flags.topSchool=1;const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','このまま高等部に上がるよ'],['sys','',`― ${n}（中高一貫校の高等部）に進学 ―　部活の大会で入賞すれば、大学のスポーツ推薦もねらえる`]]}}]});
+      {label:'そのまま高等部へ（進学校）',sub:'受験なしで進学校に。部活も続けられる',run(c){fork('hs','推薦を断って、そのまま高等部に上がった','推薦で強豪校に進んだ同じ部の子は、卒業してからも、ずっと競技を続けているらしい');s.hs='top';s.flags.topSchool=1;const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','このまま高等部に上がるよ'],['sys','',`― ${n}（中高一貫校の高等部）に進学 ―　部活の大会で入賞すれば、大学のスポーツ推薦もねらえる`]]}}]});
     else if(s.mid){s.hs='top';s.flags.topSchool=1;const n=schoolNames().hs;L.push(['nar','','中高一貫校なので、高校受験はない。そのまま高等部に進んだ。'],{fn:()=>hl(`${n}に進学`)},['sys','',`― ${n}（中高一貫校の高等部）に進学 ―`])}
     else if(s.flags.sportsRec)L.push({bg:'home'},['mom','n','スポーツ推薦の話、どうするの？ {n}の好きにしていいのよ'],{choice:[
       sportsC,
-      {label:'受験で進学校を目指す',sub:`知力${Math.round(s.stats.mind)}で判定（必要55）`,run(){return[['me','determined','勉強でも勝負してみたい'],...examL]}},
-      {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','近所の高校で、のんびりやるよ'],['sys','',`― ${n}に進学 ―`]]}}]});
+      {label:'受験で進学校を目指す',sub:`知力${Math.round(s.stats.mind)}で判定（必要55）`,run(){fork('hs','スポーツ推薦を断って、受験で進学校をめざした','推薦で強豪校に進んだ同じ部の子は、卒業してからも、ずっと競技を続けているらしい');return[['me','determined','勉強でも勝負してみたい'],...examL]}},
+      {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';fork('hs','推薦を断って、近所の高校でのんびり過ごした','推薦で強豪校に進んだ同じ部の子は、いまはコーチとして子どもたちを教えているらしい');const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','近所の高校で、のんびりやるよ'],['sys','',`― ${n}に進学 ―`]]}}]});
     else L.push(...examL)}
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
     {judge:{title:`${s.club.name}の大会`,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
@@ -4057,6 +4082,7 @@ function albumHTML(){
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
     ${r.ch&&(r.ch.y||[]).length>1?`<div class="achart"><b class="ach">年ごとのしあわせ</b>${lifeChartSVG('happy',r.ch,(fr?'f':'a')+i+'h')}${(r.ch.f||[]).length>1?`<b class="ach">資産・年収・支出の推移</b>${lifeChartSVG('money',r.ch,(fr?'f':'a')+i+'m')}`:''}</div>`:''}
+    ${(r.forks||[]).length?`<div class="ach">人生の分岐点</div>${forkHTML(r.forks)}`:''}
     ${r.cv?`<div class="ach">履歴書</div>${cvHTML(r.cv)}`:''}
     <div class="tl">${mergeQuiet(r.hl).map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
     <div class="btns" style="justify-content:flex-end"><button class="mini qgo" data-quest="${i}">📜 人生クエスト</button>${fr?`<button class="mini" data-shimg="${i}">画像でシェア</button><button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-shimg="${i}">画像でシェア</button><button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
@@ -4066,7 +4092,7 @@ async function recLink(r){const code=await MIG.encRec(r),base=location.origin+lo
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);const res=await fetch(base+'api/rec',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code}),signal:ctl.signal});clearTimeout(tm);if(res.ok){const j=await res.json();if(j&&j.id)return base+'r/'+j.id}}catch(e){}
   return base+'#rec='+code}
 /* 人生の結果を1枚の画像にして、SNSでシェアする（1080×1350・縦長） */
-function albumRec(){return{name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
+function albumRec(){return{forks:forkPick(s.forks),name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:mergeQuiet(s.highlights).slice(-14),cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
@@ -4297,8 +4323,8 @@ function jobMenu(){
       const F=fireParts();return[['nar','',`いまの年間の支出は約${fmtMoney(F.spend)}（子育て・ローン返済・習い事こみ）。${F.sp||F.rent||F.div?`そのうち${[F.sp?`${fmtMoney(F.sp)}は配偶者の収入`:'',F.rent?`${fmtMoney(F.rent)}は家賃収入`:'',F.div?`${fmtMoney(F.div)}は配当金`:''].filter(Boolean).join('、')}でまかなえるので、`:''}自分の資産から出すのは年${fmtMoney(F.own)}。`],['nar','',`FIREの目安は、その25年分の約${fmtMoney(need)}。手元の現金・運用資産・不動産はあわせて${fmtMoney(have)}。`],
         ['sys','',ok?'資産は十分。運用益で暮らしていけそうだ。':'資産が目安に届いていない。辞めると、いずれお金が尽きるかもしれない。'],
         ['sys','','年金は65歳から（働いた年数が短いぶん少なめ）。仕事のストレスはなくなり、自由な時間が増える。'],
-        {choice:[{label:'辞める！',sub:(ok?'自由な人生へ':'資産不足・覚悟して')+(s.partner&&s.partner.st===2?`・${s.partner.name}の同意が必要（家族の絆 ${Math.round(s.bond)}）`:''),run(c){return fireGate(c,c2=>{fireNow();c2.h+=ok?3:1;stress(-35);return[{bg:'seaside'},['me','excited',ok?'今日から、自分の時間を生きるんだ……！':'……やってしまった。でも、もう決めたんだ'],['sys','','仕事を辞めた（FIRE）。収入はなくなり、生活費は現金と運用資産から払う。']]})}},
-          {label:'やっぱり続ける',run(){return[['me','n','……もう少し、がんばってみるか']]}}]}]}},
+        {choice:[{label:'辞める！',sub:(ok?'自由な人生へ':'資産不足・覚悟して')+(s.partner&&s.partner.st===2?`・${s.partner.name}の同意が必要（家族の絆 ${Math.round(s.bond)}）`:''),run(c){return fireGate(c,c2=>{fireNow();fork('fire','仕事を辞めて、自分の時間を生きることにした','同じころまで働き続けた同期は、定年の日に、花束を抱えて会社を出たらしい');c2.h+=ok?3:1;stress(-35);return[{bg:'seaside'},['me','excited',ok?'今日から、自分の時間を生きるんだ……！':'……やってしまった。でも、もう決めたんだ'],['sys','','仕事を辞めた（FIRE）。収入はなくなり、生活費は現金と運用資産から払う。']]})}},
+          {label:'やっぱり続ける',run(){if(!(s.forks||[]).some(f=>f.k==='fire'))fork('fire','早期退職を考えたが、もう少し働くことにした','あのころ早めに仕事を辞めた知り合いは、海の近くでのんびり暮らしているらしい');return[['me','n','……もう少し、がんばってみるか']]}}]}]}},
     ...(sideJob()?[{label:'副業をやめる',sub:`事業収入 年${fmtMoney(sideJob())}がなくなるが、自由時間が年12日増える`,run(c){s.sideInc=Math.max(0,(s.sideInc||0)-s.sideJob);s.sideJob=0;stress(-5);c.logs.push('副業をやめた');return[['me','relieved','副業はやめよう。そのぶん、自分の時間を大切にするんだ'],['sys','','副業をやめた。自由時間が年12日増えた']]}}]:[]),
     ...(heartCount()?[{label:'仕事を辞めてヒモになる',sub:`${heartsList().map(h=>h.name).join('・')}に養ってもらう。社交が高いほど出してもらえる（いま 約${Math.round(himoRate()*100)}%）`,run(c){fireNow();s.himo=1;stress(-30);c.h+=1;hl('仕事を辞めてヒモになった');return[{bg:'apartment'},['me','smug','働くのは、もうやめた。これからは愛に生きる……！'],['sys','','ヒモになった。毎年、恋人や配偶者が生活費を出してくれる（社交が高いほど出してもらえる）。ただし相手の気持ちは少しずつ離れていく。再就職は「仕事」からできる']]}}]:[]),
     {label:'引っ越す',sub:`いまは${regionOf().n}。年収・家賃・生活費が変わる`,run(){return areaLines(true)}},
@@ -4324,7 +4350,7 @@ function jobLines(title,filter,change,lost){
   const same=j=>!!(s.job&&j.id===s.job.id),list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&(!same(j)||lost));
   return[['sys','',title],{choice:list.map(j=>{const ok=meets(j),req=Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'');
     const sm=same(j);return{label:`${j.hidden?'【隠し職業】':''}${j.name}${sm?'（別の会社）':''}（${j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`}）`,sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
-      run(c){s.flags.globalCo=0;if(sm)s.jobNew=1;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;const sc=scoutFor(j);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),{fn:()=>jobCoLines(j,sm,sc)},...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
+      run(c){const alt=list.filter(x=>x!==j&&meets(x));if(alt.length)fork(change||lost?'change':'job',lost?`仕事を失って、${j.name}として出直した`:change?`${j.name}に転職した`:`${j.name}の道を選んだ`,jobRumor(pick(alt)));s.flags.globalCo=0;if(sm)s.jobNew=1;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;const sc=scoutFor(j);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),{fn:()=>jobCoLines(j,sm,sc)},...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){fork('stay','転職を考えたが、今の仕事を続けた','あのころ同じように迷って転職した同期は、新しい職場にもすっかりなじんだらしい');return[]}}]:[])}];
 }
 /* 親からの支度金（家庭によって 0〜1000万円）。就職・夢なら高校卒業時に全額。
    大学に進むなら、学費と仕送りを親が出してくれるので入学時は1割（入学祝い）、残りは大学卒業時に渡す */
@@ -4333,23 +4359,24 @@ function startGift(kind){const tot=Math.max(0,(s.fam.start||0)-(s.flags.privCost
   else if(kind==='grad'){v=s.flags.startRest||0;s.flags.startRest=0;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
   else{v=tot;msg=`親から、社会に出る支度金 ${fmtMoney(v)}をもらった`}
   if(!v)return[];return[{fn:()=>{s.money+=v;if(s.flags.a18!=null)s.flags.giftLate=(s.flags.giftLate||0)+v;const c=cur();if(c)c.logs.push(msg)}},['mom','h',kind==='univ'?'これ、入学のお祝い。大事に使ってね':s.partner&&s.partner.st===2?'これ、少しだけど二人の新しい生活の足しにして。{p}さんと仲良くね':'これ、少しだけど新しい生活の足しにして'],['sys','',msg]]}
+const forkUniv=()=>fork('path','高校を出て、大学をめざした',pick(['高校を出てすぐ働きはじめた同級生は、いまでは職場で頼られる存在になっているらしい','卒業してすぐ働きはじめた友達は、早くに家庭を持って、にぎやかに暮らしているらしい']));
 function pathLines(){
   const dreams=JOBS.filter(j=>j.dream&&!j.hidden&&j.id!=='founder'&&meets(j));
   const exam={judge:{title:'大学受験',st:'mind',val:()=>s.stats.mind+(s.flags.topSchool?10:0)+(s.edu==='ronin'?5:0),need:70,
     ok(c){s.edu='univ_in';s.flags.univEnd=s.age+4;if(!s.fam.univPay){const u=knEduUse();if(u<400)addLoan('奨学金',400-u,.005,20,s.age+4)}c.h+=2;yaruki(2);if(!s.flags.univHow)s.pts.m+=15;hl((s.flags.univHow||'大学に合格').replace('大学',univName()))},ng(c){c.h-=2;yaruki(-2)},
     okL:()=>[['me','excited','あった……！ 合格だ！'],['sys','',`${univName()}に合格した！`],['mom','h','おめでとう！ よくがんばったね'],...startGift('univ'),['sys','',`― 大学生編 ―${s.fam.univPay?'（学費は親が払ってくれる）':s.flags.knEduUsed>=400?'（学費400万円は、18歳で受け取ったお金から払った。奨学金は借りずにすんだ）':s.flags.knEduUsed?`（学費400万円のうち${s.flags.knEduUsed}万円を、18歳で受け取ったお金から払い、残り${400-s.flags.knEduUsed}万円を奨学金で借りた）`:'（学費は奨学金400万円を借りた。返済は卒業後に年約21万円）'}`],['sys','',`一人暮らしの生活費は年100万円。親からの仕送りは年${SHIOKURI[s.fam.id]}万円。${SHIOKURI[s.fam.id]<100?'足りない分は「バイト」で稼ごう。':'仕送りで暮らせるので、勉強やサークルに集中できる。'}`]],
-    ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
+    ngL:()=>{const r=s.edu==='ronin';return[['me','s','……ダメだった'],['mom','n','……これから、どうする？'],{choice:(r?[]:[{label:'浪人してもう一年',sub:'受験勉強に専念する',run(){s.edu='ronin';fork('path','不合格のあと、浪人してもう一年挑んだ','同じ春に働きはじめた同級生は、もう職場の中心にいるらしい');return[['me','determined','来年こそ……！'],['sys','','― 浪人生編 ―']]}}]).concat([{label:'就職する',run(){s.edu=null;fork('path','受験の結果を受けとめて、働きはじめた','浪人してもう一度挑んだ同級生は、次の春、大学に合格したらしい');return[...startGift('job'),...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}])}]}}};
   if(s.edu==='ronin')return[{clear:1},{bg:'exam'},['nar','','2度目の受験の日がやってきた。'],exam];
   const rec=[];
-  if(s.flags.hsWin&&s.club&&s.club.t==='sports')rec.push({label:'スポーツ推薦で大学へ',sub:`体力${Math.round(s.stats.body)}で判定（必要60）・大学でも競技を続ける`,run(){s.flags.univHow='スポーツ推薦で大学に合格';
+  if(s.flags.hsWin&&s.club&&s.club.t==='sports')rec.push({label:'スポーツ推薦で大学へ',sub:`体力${Math.round(s.stats.body)}で判定（必要60）・大学でも競技を続ける`,run(){s.flags.univHow='スポーツ推薦で大学に合格';fork('path','高校を出て、競技を続けるために大学をめざした','競技をやめて働きはじめた同じ部の仲間は、いまは休日に子どもたちのコーチをしているらしい');
     return[['me','determined','大学でも、競技を続けたい！'],{clear:1},{bg:'gym'},{judge:{title:'スポーツ推薦の選考',st:'body',val:()=>s.stats.body,need:60,ok(c){exam.judge.ok(c)},ng(c){s.flags.univHow=null;c.h-=1},okL:()=>[['nar','','監督「ぜひ、うちで力を貸してくれ」'],...exam.judge.okL()],
       ngL:()=>[['me','s','……推薦は、見送りか'],{choice:[{label:'一般受験で大学を受ける',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[{clear:1},{bg:'exam'},exam]}},{label:'就職する',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}]}]}}]}});
-  if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力の経験点+15）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
+  if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力の経験点+15）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';forkUniv();exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
   return[{bg:'home'},['mom','n',`${hsShort()||'高校'}の卒業、おめでとう。……この先、どうするか決めた？`],{choice:[
     ...rec,
-    {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・合格すると知力の経験点+15`,run(){return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
-    {label:'就職する',sub:'すぐに働き始める',run(){return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
-    {label:'夢を追う',sub:dreams.length?(dreams.some(scoutFor)?`プロの世界へ（⭐${dreams.find(scoutFor).name}はスカウトの実績あり）`:'プロの世界へ（収入は才能しだい）'):'体力か感性がまだ足りない',disabled:!dreams.length,run(){return[['me','determined','……俺、夢を追いたいんだ'],['mom','o','夢を……！？'],['mom','surprised','……{e:determined}わかった。あなたの人生だもの、応援するよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('夢を選ぼう',j=>j.dream&&j.id!=='founder')]}}]}];
+    {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・合格すると知力の経験点+15`,run(){forkUniv();return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
+    {label:'就職する',sub:'すぐに働き始める',run(){fork('path','高校を出て、すぐに働きはじめた',pick(['大学に進んだ同級生は、卒業してから遠くの街で暮らしているらしい','同じクラスで大学に進んだ友達は、いまも研究室に残って、何かを調べ続けているらしい']));return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
+    {label:'夢を追う',sub:dreams.length?(dreams.some(scoutFor)?`プロの世界へ（⭐${dreams.find(scoutFor).name}はスカウトの実績あり）`:'プロの世界へ（収入は才能しだい）'):'体力か感性がまだ足りない',disabled:!dreams.length,run(){fork('path','高校を出て、夢を追う道を選んだ','大学に進んだ同級生は、いまは会社勤めをしながら、ときどき昔の話をしているらしい');return[['me','determined','……俺、夢を追いたいんだ'],['mom','o','夢を……！？'],['mom','surprised','……{e:determined}わかった。あなたの人生だもの、応援するよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('夢を選ぼう',j=>j.dream&&j.id!=='founder')]}}]}];
 }
 
 /* =================================================================
@@ -4675,7 +4702,7 @@ function renderPanel(){
     const w=L.w,P=PEOPLE[w],cls=w==='nar'?'nar':w==='sys'?'sys':'';
     const name=w==='me'?s.name:P?(s.partner&&s.partner.id===w?P.name:P.name):'';
     const col=w==='me'?'var(--sky2)':P?P.col:'';
-    p.innerHTML=`<div class="dlg ${cls}" id="dlg" role="button" tabindex="0" aria-label="次へ">${name?`<span class="dname" style="background:${col}">${esc(name)}</span>`:''}<p class="dtext" id="dtext"></p><span class="nextmk" id="nextmk" hidden></span></div>
+    p.innerHTML=`<div class="dlg ${cls}" id="dlg" role="button" tabindex="0" aria-label="次へ">${name?`<span class="dname" style="background:${col}">${esc(name)}${w==='past'&&PAST_CUR?`<small class="dpast">✦ 前の人生</small>`:''}</span>`:''}<p class="dtext" id="dtext"></p><span class="nextmk" id="nextmk" hidden></span></div>
       <div class="sbar"><button class="sbtn ${UI.fast?'on':''}" id="ffbtn">▶▶ 早送り ${UI.fast?'ON':'OFF'}</button><button class="sbtn" id="skipbtn">会話をスキップ</button><button class="sbtn" id="tlogbtn">ログ</button></div>`;
     $('dlg').onclick=advance;
     $('ffbtn').onclick=e=>{e.stopPropagation();UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(_){};const fb=$('fastbtn');if(fb)fb.classList.toggle('on',UI.fast);$('ffbtn').classList.toggle('on',UI.fast);$('ffbtn').textContent=`▶▶ 早送り ${UI.fast?'ON':'OFF'}`;if(UI.fast&&tw.done)finishType()};
@@ -5236,6 +5263,7 @@ function resultHTML(){
    <div class="rank"><div class="R l${R}">${R}</div><div><div class="note">${esc(s.name)}・享年${s.age}・${s.cause}</div><div class="sc">${tot.toLocaleString()}pt</div><div style="font-family:var(--disp);font-size:18.5px">${title}</div>${s.newBest?'<div class="note" style="color:var(--mint2)">最高記録を更新！</div>':`<div class="note">最高記録 ${best.toLocaleString()}pt</div>`}</div></div><div class="btns" style="justify-content:center"><button class="mini" id="shimgr2">📷 結果を画像でシェア</button></div>
    ${(s.lives||[]).length?`<div class="sec"><h4>この人生の生き方</h4>${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。全${LIVES.length}種類を、図鑑の「生き方」で集められる。</p></div>`:''}
    ${kmEndHTML()}
+   ${(L=>L.length?`<div class="sec"><h4>人生の分岐点</h4>${forkHTML(L)}<p class="note" style="margin:0">この人生で選んだ道と、選ばなかった道のその後。どちらにも、それぞれの人生がある。</p></div>`:'')(forkPick(s.forks))}
    ${chalOf()?`<div class="sec chalres ${s.chalDone?'ok':''}"><h4>チャレンジ：${esc(chalOf().name)}</h4><b style="font-family:var(--disp);font-size:24px;color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成！':'失敗……'}</b><p class="note" style="margin:0">${esc(chalOf().desc)}</p></div>`:''}
    <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は全${TITLES.length}種類。タイトル画面の「図鑑」で確認できる。</p></div>
    <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.round(v)}</span></div>`}).join('')}
