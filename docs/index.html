@@ -3004,7 +3004,7 @@ function kmEndHTML(){const T=kmTrail(s.goalHist),L=[];
   if(s.flags.memoir!=null)L.push(`${s.flags.memoir}歳のときに書き残した自分史と家族への手紙は、${s.kids.length?'子どもたちの手に':'大切な人たちの手に'}渡った。`);
   L.push('歩みたい人生を、ちゃんと歩んできた。それで十分だった。');
   return`<div class="sec goalres">${T.length?`<h4>気持ちの移り変わり</h4><div class="tl">${T.map(([a,l])=>`<div><b>${a}歳</b><span>${esc(l)}</span></div>`).join('')}</div>`:''}${L.map((x,i)=>`<p style="margin:${i||T.length?6:0}px 0 0">${esc(x)}</p>`).join('')}</div>`}
-function newLife(name,opt={}){
+function newLife(name,opt={}){name=String(name||'').trim().slice(0,8)||randName();   /* 空欄の人生は作らない */
   const CH=opt.challenge?CHALLENGES.find(c=>c.id===opt.challenge):null;
   const fam=CH&&CH.fam?FAM.find(f=>f.id===CH.fam):wpick(FAM),warm=wpick(WARM),pw=PED_W[fam.id]||PED_W.normal,ped=wpick([{v:'strict',w:pw[0]},{v:'normal',w:pw[1]},{v:'free',w:pw[2]}]).v;
   const talents={};for(const k in TAL)talents[k]=wpick([{v:1,w:20},{v:2,w:30},{v:3,w:30},{v:4,w:15},{v:5,w:5}]).v;
@@ -4015,6 +4015,15 @@ function slotSave(i){const a=loadSlots();a[i]={v:1,s:JSON.parse(JSON.stringify(s
 function slotLoad(i){const d=loadSlots()[i];if(!d)return;document.body.classList.remove('ontitle');$('panel').style.padding='';s=d.s;migrate();carry=d.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';UI.sheet=null;renderSheet();save();renderAll();spawnFx({t:'ロードしました'})}
 function clearSave(){try{localStorage.removeItem('shiawase-save')}catch(e){}cloudPut('save',{cleared:true,ts:Date.now()})}
 setTimeout(()=>{try{retroTitles()}catch(e){}},0);
+/* ===== 主人公の名前の初期値：男女どちらでも使える名前のプールからランダムに入れておく =====
+   登場人物の名前（仲間・恋人候補・ロマンス詐欺の相手など）と、この端末のアルバムにすでにある名前は避ける。避けた結果が空ならプール全体から */
+const NAME_POOL=['ハル','ユウ','ソラ','ヒカル','マコト','ナオ','ミズキ','カオル','ツバサ','アキラ','シノブ','ジュン','レイ','ルイ','ユキ','チアキ','ナツキ','イツキ','ヒロ','トモ','マヒロ','アサヒ','カナタ','ミツキ','サク','ユズ','ノゾミ','ケイ','ミチル','アユム','スズ','イブキ','セナ','ミオ','ヨウ','ユウキ'];
+const NAME_NG=['ひなた','千尋','チヒロ','葵','アオイ','七瀬','ナナセ','美咲','ミサキ','由衣','ユイ','彩花','アヤカ','真央','マオ','桐生','キリュウ','蓮','レン','大森','源','鴨川','リン','エミリー','ジェシカ','ソフィア'];
+const nameKey=t=>String(t||'').trim().replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
+function randName(){let al=[];try{al=loadAlbum().map(r=>r&&r.name)}catch(e){}const ng=new Set([...NAME_NG,...al].filter(Boolean).map(nameKey));
+  const c=NAME_POOL.filter(n=>!ng.has(nameKey(n)));return pick(c.length?c:NAME_POOL)}
+/* 開始時の名前：空欄（空白だけも含む）なら、ここでランダムに決める */
+const startName=()=>{const v=(($('nm')&&$('nm').value)||'').trim().slice(0,8);return v||randName()};
 function loadAlbum(){try{return JSON.parse(localStorage.getItem('shiawase-album')||'[]')}catch(e){return[]}}
 const rankOf=t=>t>=8500?'S':t>=7000?'A':t>=6000?'B':t>=5000?'C':t>=4000?'D':t>=3000?'E':t>=2000?'F':'G';
 const RTITLE={S:'伝説のしあわせ者',A:'しあわせな人生',B:'満ち足りた人生',C:'悪くない人生',D:'ささやかな人生',E:'ほろ苦い人生',F:'波乱の人生',G:'嵐のような人生'};
@@ -4810,7 +4819,7 @@ function renderSheet(){
   if(k==='chal'){const d=dexLoad().challenges||{};
     sh.innerHTML=`<div class="shd"><span>チャレンジ</span></div><div class="sbody"><p class="note" style="margin:0"><b>上級者向けのモード</b>です。ふつうの人生とは別に、お題（目標）つきの人生に挑戦します。生まれる家や使える機能が決まっていることもあります。はじめての人は、タイトル画面の「生まれる」から遊んでください。</p>
       ${CHALLENGES.map(c=>`<div class="skrow ${d[c.id]?'chg':''}"><div><b>${esc(c.name)}${d[c.id]?' <span style="color:var(--mint2)">✓ 達成済み</span>':''}</b><small>${esc(c.desc)}</small></div><button class="mini" data-ch="${c.id}">挑戦する</button></div>`).join('')}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
-    sh.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const nm=(($('nm')&&$('nm').value)||'ハル').trim().slice(0,8);UI.sheet=null;renderSheet();document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(nm,{challenge:b.dataset.ch})});
+    sh.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const nm=startName();UI.sheet=null;renderSheet();document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(nm,{challenge:b.dataset.ch})});
     $('shclose').onclick=closeSheet;return}
   if(k==='quest'){sh.innerHTML=questSheetHTML();sh.querySelectorAll('[data-qgo]').forEach(b=>b.onclick=()=>{se('ok');questStart(UI.qrec,b.dataset.qgo)});$('shclose').onclick=()=>{UI.qres=null;closeSheet()};if($('qalb'))$('qalb').onclick=()=>{UI.qres=null;UI.qrec=null;renderSheet()};sh.querySelectorAll('[data-qpick]').forEach(b=>b.onclick=()=>{const t=b.dataset.qpick[0],i=+b.dataset.qpick.slice(1);UI.qrec=(t==='f'?loadFriends():loadAlbum())[i];renderSheet()});return}
   if(k==='goal'){sh.innerHTML=goalSheetHTML();sh.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{setGoal(b.dataset.goal||null);se('ok');save();renderScene();openSheet('me')});$('shclose').onclick=()=>openSheet('me');return}
@@ -5115,7 +5124,7 @@ function renderTitle(){
   sc.innerHTML=muteBtn('tmute')+`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
   const sv=loadSave();
-  $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="8" value="ハル"></div>
+  $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="8" value="${esc(randName())}"></div>
     ${sv?`<div class="two"><button class="big wide" id="cont" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">つづきから<small>${esc(sv.s.name)}・${sv.s.age}歳</small></button><button class="big wide" id="born">新しく生まれる<small>ふつうの人生</small></button></div>`:`<button class="big wide" id="born">生まれる<small>ふつうの人生をはじめる（はじめての人はこちら）</small></button>`}
     <div class="trow sub3"><button class="sml" id="album">人生アルバム<small>${loadAlbum().length}人</small></button><button class="sml" id="dexb">図鑑<small>集めた記録</small></button><button class="sml ${loadAlbum().length?'hot':'off'}" id="chalb" ${loadAlbum().length?'':'aria-disabled="true" title="人生を1回最後まで終える（亡くなって結果画面まで進む）と遊べるようになります"'}>${loadAlbum().length?'<span aria-hidden="true">🔥</span>':''}チャレンジ<small>${loadAlbum().length?'上級者向け':'🔒 人生を1回終えると解放'}</small></button></div>
     ${loadAlbum().length?'<button class="sml" id="questb" style="width:100%">📜 人生クエスト<small>育てた人で挑む、5場面の短い物語</small></button>':''}
@@ -5128,7 +5137,7 @@ function renderTitle(){
   $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>openSheet('slots');if($('questb'))$('questb').onclick=()=>{UI.qrec=null;UI.qres=null;openSheet('quest')};$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
   $('volb').onclick=()=>openSheet('vol');
   if($('tutoffcb'))$('tutoffcb').onchange=e=>setTutOff(e.target.checked);
-  $('born').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(($('nm').value||'ハル').trim().slice(0,8))};
+  $('born').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(startName())};
 }
 
 /* ending */
