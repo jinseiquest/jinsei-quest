@@ -570,15 +570,15 @@ body{font-family:var(--body);font-weight:400}
 .cvlead{margin:0 0 6px;font-size:12.5px;color:var(--muted);text-align:center}
 .csrow{display:block}.csrow .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .ivng{margin-top:4px;color:#D9553A;font-weight:700;line-height:1.45}
-.kkbar{display:flex;height:9px;border-radius:99px;overflow:hidden;background:#EFE4CF}.kkbar u{display:block;height:100%;flex:none}
+.kkbar{display:flex;height:9px;border-radius:99px;overflow:hidden;background:#EFE4CF}.kkbar u{display:block;height:100%;flex:none}.kkbar u.kkedge{box-shadow:inset 2px 0 0 #fff}
 .kkleg{display:flex;flex-wrap:wrap;gap:1px 8px;margin-top:3px;font-size:11.5px;color:var(--muted)}.kkleg span{white-space:nowrap}.kkleg span.x{color:#D9553A;font-weight:700}
 .kkleg em{font-style:normal}.kkleg .sn{display:none}
-.ovcol.t1 .kkcap{display:none}.ovcol.t1 .kkleg .ln{display:none}.ovcol.t1 .kkleg .sn{display:inline}.ovcol.t1 .kkleg{gap:0 6px}
+.ovcol.t1 .kkleg .ln{display:none}.ovcol.t1 .kkleg .sn{display:inline}.ovcol.t1 .kkleg{gap:0 6px}
 .ovcol.t2 .statov{padding:6px 10px 4px}.ovcol.t2 .sr{padding:0}.ovcol.t2 .kakei{padding:5px 10px 5px}.ovcol.t2 .kkaux{margin-top:3px;padding-top:3px}.ovcol.t2 .kkst{font-size:13.5px}.ovcol.t2 .kkr b{font-size:13.5px}
 .ovcol.t2 .kkeq{line-height:1.25}
 .ovcol.t3 .kkleg{display:none}
 .ovcol.t5 .statov h3{margin-bottom:1px;font-size:13.5px}.ovcol.t5 .sr{font-size:12.5px;line-height:1.15}.ovcol.t5 .sr .ltr{font-size:15px}.ovcol.t5 .sr em{font-size:15px}.ovcol.t5 .statov h3 small{font-size:12.5px}.ovcol.t5 .kkeq{font-size:11.5px}
-.ovcol.t4 .kkbar{display:none}.ovcol.t4 .kkaux{margin-top:2px;padding-top:2px}.ovcol.t4 .kakei{padding:4px 10px 4px}.ovcol.t4 .kkb{margin-top:2px}
+/* バーが2本あるので、見出し（収入の使いみち／支出のまかない方）はバーと一緒に消す */.ovcol.t4 .kkbar,.ovcol.t4 .kkcap{display:none}.ovcol.t4 .kkaux{margin-top:2px;padding-top:2px}.ovcol.t4 .kakei{padding:4px 10px 4px}.ovcol.t4 .kkb{margin-top:2px}
 .kkleg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:3px;vertical-align:0}
 .kkaux{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;padding-top:4px;border-top:1px solid var(--cline);font-size:12px}.kkaux b{font-size:13.5px}
 .goalb{background:#FFFDF7f2;border:1px solid #fff;box-shadow:var(--sh-p)}
@@ -3930,8 +3930,15 @@ function kakeiHTML(){
      計画どおり（取り崩しで埋まる）年のマイナスは赤にせず、バーの「取り崩し」と同じ紫系の色にする（赤は不足の年だけ） */
   const fm=v=>fmtMoney(v).replace(/([万億])円$/,'$1'),sgn=K.bal>0?'+':K.bal<0?'−':'±';
   const eq=`<div class="kkeq" aria-label="収入 ${fm(K.W+K.A)}、支出 ${fm(K.C)}、収支 ${sgn}${fm(Math.abs(K.bal))}${K.st==='plan'?'（取り崩しで補填・計画どおり）':K.st==='short'?'（不足）':''}"><span>収入 ${fm(K.W+K.A)}</span><span>− 支出 ${fm(K.C)}</span><span class="kkr ${K.st}">＝ <b>${sgn}${fm(Math.abs(K.bal))}</b>${K.st==='plan'?'<small class="kktag">取崩で補填</small>':K.st==='short'?'<small class="kktag">⚠ 不足</small>':''}</span></div>`;
+  /* 収入の使いみち：収入の総額を1本のバーにして「支出」と「貯蓄（残り）」で分ける。支出が収入を超える年は、超えた分を右側に足し、
+     下の「支出のまかない方」と同じ色（取り崩しで埋まる分は紫、埋まらない分は赤）にする。バーの全長は収入と支出の大きいほう */
+  const I=K.W+K.A,over=Math.max(0,K.C-I),tot=Math.max(I,K.C),od=Math.min(over,K.seg?K.seg.d:0),ox=over-od;
+  const US=I<=0&&K.C<=0?[]:[['c','支出','#B9A48C','支出',Math.min(K.C,I)],['s','貯蓄','#24997A','貯蓄',Math.max(0,I-K.C)],['d','取り崩し','#8A7FD0','取崩',od],['x','不足','#D9553A','不足',ox]].filter(x=>x[4]>0);
+  const ip=v=>I>0?Math.round(v/I*100):null,ipt=(k,v)=>{const q=ip(v);return q==null?fm(v):(k==='d'||k==='x'?'+':'')+q+'%'};
+  const ubar=US.length?`<small class="kkcap">収入の使いみち</small><div class="kkbar kkin" role="img" aria-label="収入の使いみち：${US.map(x=>`${x[1]}${ipt(x[0],x[4])}`).join('、')}${over>0?'（支出が収入を上回った分は右側）':''}">${US.map(([k,,c,,v],i)=>`<u style="width:${v/tot*100}%;background:${c}"${(k==='d'||k==='x')&&i>0&&US[i-1][0]==='c'?' class="kkedge"':''}></u>`).join('')}</div>
+    <div class="kkleg">${US.map(([k,n,c,sn,v])=>`<span${k==='x'?' class="x"':''}><i style="background:${c}"></i><em class="ln">${n}</em><em class="sn">${sn}</em> ${ipt(k,v)}</span>`).join('')}</div>`:'';
   return`<div class="kakei${f?' fold':''}${K.st==='short'?' bad':''}"><button class="kkh" onclick="kakeiToggle()" aria-expanded="${!f}"><span>今年の家計</span>${f?lab:''}<i>${f?'▸':'▾'}</i></button>
-   ${f?'':`<div class="kkb">${eq}<small class="kkcap">支出のまかない方</small>${bar}<div class="kkaux" title="${K.aux.h}"><span>${K.aux.n}</span><b>${av}</b></div></div>`}</div>`}
+   ${f?'':`<div class="kkb">${eq}${ubar}<small class="kkcap">支出のまかない方</small>${bar}<div class="kkaux" title="${K.aux.h}"><span>${K.aux.n}</span><b>${av}</b></div></div>`}</div>`}
 const balHTML=(v,dark)=>`<b style="color:${v>=0?(dark?'#7FE3B0':'#24997A'):(dark?'#FFB4A6':'#D9553A')}">${v>=0?'+':'−'}${fmtMoney(Math.abs(v))}</b>`;
 function estIncome(){
   if(s.age<18)return 0;let v=0;
