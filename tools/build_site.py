@@ -26,7 +26,7 @@ for vid, v in json.loads(m.group(1)).items():
             continue
         for p in (v.get(kind) or {}).values():
             files.add('assets/chara/' + p)
-for d in ('bg', 'audio', 'title'):
+for d in ('bg', 'audio', 'title', 'shop'):
     for f in os.listdir(os.path.join(ROOT, 'assets', d)):
         files.add(f'assets/{d}/{f}')
 files.add('thumb.jpg')
