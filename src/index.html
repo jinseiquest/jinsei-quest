@@ -92,14 +92,11 @@ button{font:inherit;color:inherit}
 .moodf svg{width:100%;height:100%}
 .moodl{font-family:var(--disp);font-size:13.5px;line-height:1.2;white-space:nowrap}
 .grow:has(.hudlife){gap:6px}
-.hudlife{flex:1 1 0;min-width:0;max-height:42px;align-self:stretch;display:flex;align-items:center;justify-content:center;container-type:inline-size;text-align:center;font-size:13.5px;line-height:1.3;opacity:.95;overflow:hidden}
-.hudlife .hl1{white-space:nowrap}.hudlife i{font-style:normal;opacity:.55;margin:0 2px}
-/* 所持金の欄（不足の警告を含む）を優先し、残りの幅で出し分ける。1行に収まらない幅では「立場」と「暮らしぶり」を2行に。さらに狭いときは立場だけ（暮らしぶりは場面下のタグにも出ている） */
-@container (max-width:230px){.hudlife .hl1{white-space:normal;font-size:13px;line-height:1.2;letter-spacing:-.02em}.hudlife .hl1>span{display:block;white-space:nowrap}.hudlife i{display:none}}
-@container (max-width:100px){.hudlife .hl1>.hllife{white-space:normal}}   /* 暮らしぶりが長いときは途中で折り返す（立場は折り返さない） */
-.hudlife.sq .hlrole{letter-spacing:-.1em}.hudlife.off .hl1{display:none}
-@container (max-width:60px){.hudlife .hl1>.hllife{display:none}}
-@container (max-width:28px){.hudlife .hl1{display:none}}
+.hudlife{flex:1 1 0;min-width:0;max-height:42px;align-self:stretch;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25;opacity:.95;overflow:hidden}
+/* 所属の2行：1行目（所属名）はやや大きく、2行目（業種｜職種・年数）は小さく。どちらも折り返さず、入りきらないときは hudLifeFit() が詰める */
+.hudlife .hl1{display:flex;flex-direction:column;min-width:0;max-width:100%}.hudlife .hl1>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hudlife .hla{font-size:13.5px;font-weight:700}.hudlife .hlb{font-size:12px;opacity:.85}
+.hudlife.sq .hl1>span{letter-spacing:-.06em}.hudlife.sq .hla{font-size:12.5px}.hudlife.sq .hlb{font-size:11.5px}
 .money{all:unset;cursor:pointer;text-align:right;line-height:1.3;font-size:13.5px;opacity:.95;min-width:0;overflow-wrap:anywhere}
 /* ---- scene ---- */
 .scene{grid-row:2;position:relative;overflow:hidden;min-height:0;background:#24393c}
@@ -159,7 +156,7 @@ button{font:inherit;color:inherit}
 .banner{position:absolute;top:10px;left:0;display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--coral2),var(--coral) 60%,#FFA36B);color:#fff;font-family:var(--disp);font-size:15.5px;padding:5px 18px 5px 12px;border-radius:0 999px 999px 0;border:3px solid #fff;border-left:0;box-shadow:0 4px 0 #0004;max-width:92%}
 .banner small{font-size:11.5px;background:#0003;padding:1px 6px;border-radius:6px}
 .joyn{position:absolute;left:10px;bottom:36px;max-width:calc(100% - 20px);background:#FFFDF4e8;color:#5A4632;border:1px dashed #C9A97A;border-radius:10px;padding:3px 9px;font-size:12.5px;font-weight:700;line-height:1.35;pointer-events:none}.joyn b{color:#3FA37A;font-weight:900;margin-right:4px}
-.tag{position:absolute;left:10px;bottom:10px;background:#0007;color:#fff;font-size:12.5px;font-weight:700;padding:2px 10px;border-radius:999px}
+.tag .tagsep{font-style:normal;opacity:.6;margin:0 2px}.tag{position:absolute;left:10px;bottom:10px;background:#0007;color:#fff;font-size:12.5px;font-weight:700;padding:2px 10px;border-radius:999px}
 /* ---- panel ---- */
 .panel{grid-row:3;min-width:0;background:linear-gradient(var(--hud),#133337);padding:12px 12px calc(10px + env(safe-area-inset-bottom,0px));min-height:262px;position:relative;border-top:3px solid var(--frame2);display:grid;gap:10px;align-content:start}
 .cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}
@@ -798,7 +795,7 @@ const JOBS=[
  {id:'musician',name:'ミュージシャン',req:{sense:65},t:'music',base:300,stress:3,dream:1},
  {id:'artist',name:'画家・作家',req:{sense:65},t:'art',base:250,stress:2,dream:1},
  /* 隠し職業：条件を満たしたときだけ転職先に現れる */
- {id:'politician',name:'政治家',req:{social:80},t:'people',base:1200,stress:5,hidden:1,hint:'30歳以上・社交80・人望の才能★4以上',cond:()=>s.age>=30&&s.stats.social>=80&&T('people')>=4},
+ {id:'politician',name:'政治家',req:{social:80},t:'people',base:1200,stress:5,hidden:1,hint:'30歳以上・社交80・人望の才能★4以上（落選したら次の選挙まで4年待つ）',cond:()=>s.age>=30&&s.stats.social>=80&&T('people')>=4&&s.age>=(s.flags.polBack||0)},
  {id:'researcher',name:'研究者',req:{mind:85},t:'study',base:650,stress:3,univ:1,hidden:1,hint:'大卒・知力85・学問の才能★4以上（ノーベル賞のチャンスも）',cond:()=>s.edu==='univ'&&s.stats.mind>=85&&T('study')>=4},
  {id:'astronaut',name:'宇宙飛行士',req:{body:80,mind:80},t:'sports',base:900,stress:4,univ:1,hidden:1,hint:'大卒・体力80・知力80・45歳まで',cond:()=>s.edu==='univ'&&s.stats.body>=80&&s.stats.mind>=80&&s.age<=45},
  {id:'star_artist',name:'世界的アーティスト',req:{sense:88},t:'art',base:1500,stress:3,dream:1,hidden:1,hint:'感性88・芸術か音楽の才能★5',cond:()=>s.stats.sense>=88&&(T('art')>=5||T('music')>=5)},
@@ -1287,7 +1284,7 @@ function jobCoLines(j,sm,sc){s.indJob=null;ensureInd(j,true);const x=jobCo(j),t=
   if(t)TK.lines.splice(TK.i,0,['sys','',`― ${t} ―`])}
 function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
   if(why==='fire')return'早期退職（FIRE）';if(why==='ill')return'病気療養のため退職';
-  if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return'経営から退く';if(id==='politician')return'議員を退任';if(id==='freeter')return'アルバイトを辞める';
+  if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return'経営から退く';if(id==='politician')return why==='lost'?'選挙で落選し、議員を退任':'議員を退任';if(id==='freeter')return'アルバイトを辞める';
   if(why==='retire')return emp?'定年退職':'引退';if(why==='layoff')return emp?'会社都合により退職':'活動に区切りをつける';return emp?'一身上の都合により退職':'活動に区切りをつける'}
 /* ---- 裏履歴書：本物の履歴書には載らない経歴。数値評価はせず「何歳から何年」だけ ---- */
 const URA={walk:'公園の主',outside:'外遊び隊長',read:'読書と学び直し',community:'地域の世話役',hobby_sp:'体を動かす趣味',hobby:'文化系の趣味',konkatsu:'婚活',baito:'アルバイト',venture:'学生起業',circle:'サークル活動',family:'家族と過ごす休日',cafe:'喫茶店のいつもの席（ナポリタン）',nojob:'充電期間',himo:'養ってもらった日々',ill:'療養',ronin:'浪人'};
@@ -1305,7 +1302,7 @@ function cvTick(){
   if((s.edu==='univ_in'||s.edu==='univ')&&!cv.u)cv.u={n:pick(NAMES.univ),a:F.univEnd?F.univEnd-4:s.age};
   const curId=s.job&&!s.retired&&!isStudent()?s.job.id:null,lastId=last&&last.k==='in'?last.id:null;
   /* 同じ職種で別の会社に移ったとき（s.jobNew）も、退職→入社として残す。リストラ（laidOff）は「会社都合により退職」 */
-  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t,...(x.ind?{ind:x.ind}:{}),...(x.cult?{cult:x.cult}:{})})}delete s.jobNew;delete F.laidOff}delete s.jobCo;
+  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.polLost&&lastId==='politician'?'lost':F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t,...(x.ind?{ind:x.ind}:{}),...(x.cult?{cult:x.cult}:{})})}delete s.jobNew;delete F.laidOff;delete F.polLost}delete s.jobCo;
   if((s.yrTags||{}).qualify)s.qualN=(s.qualN||0)+1;   /* 資格の勉強をした年数（転職で通りやすくなる） */
   const U=s.ura=s.ura||{},inc=k=>{const u=U[k]=U[k]||{n:0,a0:s.age};u.n++;u.a1=s.age},T=s.yrTags||{};
   for(const k of['walk','outside','read','community','hobby','konkatsu','baito','venture','circle','cafe'])if(T[k])inc(k);
@@ -1789,17 +1786,45 @@ function stuMarLines(){const mom=!s.flags.momGone;return[['nar','','学生同士
 /* 社会人になるとき：学生結婚だった配偶者の収入を、ふつうの範囲で決め直す */
 function stuMarEnd(){if(!s.flags.stuMar)return null;s.flags.stuMar=0;if(!(s.partner&&s.partner.st===2))return null;s.pIncome=pick(SP_INC);
   return s.pIncome?`{p}も新しい働き方が決まった（配偶者の収入：年${fmtMoney(s.pIncome)}）`:`{p}は、しばらく家庭を支えることに（配偶者の収入：なし）`}
-/* HUD中央の1行：「いまの立場／暮らしぶり」。暮らしぶりは場面下のタグと同じ lifeTag()（純資産からの一言）を使い、新しい評価軸は作らない */
-function hudRole(){const a=s.age;
-  if(a<6)return'小さな子ども';if(a<13)return'小学生';if(a<16)return'中学生';if(a<18)return'高校生';
-  if(s.edu==='univ_in')return'大学生';if(s.edu==='ronin')return'浪人生';
-  if(s.retired){if(s.bedridden)return'療養中';if(s.fire&&a<65)return'FIRE生活';return a>=65&&s.pension>0?'年金生活':'引退後'}
-  return s.job?s.job.name:'仕事を探し中'}
-/* 立場の言葉は1文字ずつ折り返さない。入りきらない幅では字間を詰め、それでも入らなければ中央の表示ごと省く（所持金の欄を優先） */
-function hudLifeFit(){const L=document.querySelector('.hudlife');if(!L)return;L.classList.remove('sq','off');const r=L.querySelector('.hlrole');if(!r)return;
-  const over=()=>r.scrollWidth>L.clientWidth+1;if(over()){L.classList.add('sq');if(over())L.classList.add('off')}}
+/* HUD中央：「所属」の2行。1行目＝所属名（会社・学校）またはいる場所・身分・状態、2行目＝業種｜職種、または立ち位置・経歴・年数。
+   業種名に中黒が入ることがある（IT・Web系）ので、業種と職種の区切りは「｜」。社名で業種が分かる（銀行・証券など）ときは「職種・在籍○年目」。
+   所属がない時期も「何かが欠けた状態」に見えない言葉にする（「無職」は使わない）。暮らしぶりの一言は左下の家族のタグの隣へ */
+const AFF_ROLE={trader:'総合職'};
+const affRole=(id,k)=>{const I=INDS[k],j=JOBS.find(x=>x.id===id);return I&&I.role&&(id==='office'||id==='sales')?I.role:AFF_ROLE[id]||(j?j.name:'')};
+const AFF_OBV=/銀行|信用金庫|証券|商事|物産/;   /* 社名だけで業種が分かる会社（2行目は業種を書かない） */
+/* 職歴の1件を「業種｜職種」に（業種のない職業は職種だけ。議員は「市議会議員」） */
+function affJobTxt(e){if(!e)return'';if(e.id==='politician')return'市議会議員';if(e.id==='founder'||e.id==='serial'){const m=/を設立（(.+)）$/.exec(e.t||'');return m?`${m[1]}の経営`:'会社の経営'}
+  const[k,c]=cvInd(e),r=affRole(e.id,k);return k&&INDS[k]&&k!=='pub'?`${indLabel(k,c)}｜${r}`:r}
+const lastCvIn=()=>{const J=(s.cv&&s.cv.j)||[];for(let i=J.length-1;i>=0;i--)if(J[i].k==='in')return J[i];return null};
+const homeName=()=>`${s.name}家`;
+const UNIV_F={mind:['法学部','経済学部','理工学部'],sense:['文学部','芸術学部'],social:['経済学部','商学部','社会学部'],body:['スポーツ科学部','教育学部']};
+function univFac(){const u=s.cv&&s.cv.u;if(!u)return'';if(!u.f){const st=s.flags.univHow==='スポーツ推薦で大学に合格'?'body':Object.keys(UNIV_F).reduce((a,b)=>s.stats[a]>=s.stats[b]?a:b);u.f=pick(UNIV_F[st])}return u.f}
+function affil(){const a=s.age,F=s.flags||{};
+  if(a<6)return[homeName(),'小さな子ども'];
+  if(a<18){const S=schoolNames();if(a<13)return[S.es,`${Math.min(6,a-5)}年生`];if(a<16)return[S.jh,`${a-12}年生`];return[S.hs||'高校',`${a-15}年生`]}
+  if(s.edu==='univ_in'){const n=s.cv&&s.cv.u?s.cv.u.n:univName(),g=F.univEnd?clamp(a-(F.univEnd-4)+1,1,4):1;return[n,`${univFac()}・${g}年生`]}
+  if(s.edu==='ronin')return[s.fam.id==='poor'?'自宅学習':`${homeT().n}ゼミナール`,`浪人${((s.ura&&s.ura.ronin&&s.ura.ronin.n)||0)+1}年目`];
+  const was=lastCvIn(),wt=affJobTxt(was);
+  if(s.himo){const mar=s.partner&&s.partner.st===2;return mar?[homeName(),'家庭を支える']:['恋人に支えられて',wt?'元 '+wt:'自由な日々']}
+  if(s.retired){const st=s.bedridden?'療養中':s.fire&&a<65?'FIRE生活':a>=65&&s.pension>0?'年金生活':'引退後';return[st,wt?'元 '+wt:'ゆっくり過ごす日々']}
+  if(!s.job)return['求職中',wt?'前職 '+wt:'次の道を探している'];
+  const j=s.job,hire=s.indJob===j.id&&s.indHire!=null?s.indHire:s.jobAt&&s.jobAt.id===j.id?s.jobAt.a:a,yr=Math.max(1,a-hire+1),co=curCo(),e=was&&was.id===j.id?was:null;
+  if(j.id==='founder'||j.id==='serial'){const B=BIZ[s.bizInd];return[co||(B?B.co(s.name):`株式会社${s.name}企画`),B?B.n:'新しい事業']}
+  if(j.id==='politician'){const m=e&&/^(.+市議会)議員に当選/.exec(e.t||'');return[m?m[1]:'市議会',`市議会議員・${Math.floor((yr-1)/4)+1}期目`]}
+  if(j.id==='freeter')return['アルバイト',`フリーター・${yr}年目`];
+  if(j.id==='pro_investor')return['個人投資家',`独立${yr}年目`];
+  if(!co)return[j.name,`${j.dream?'活動':''}${yr}年目`];
+  const k=indOf(),r=affRole(j.id,k);
+  if(k&&INDS[k]&&k!=='pub'&&!AFF_OBV.test(co))return[co,`${indLabel(k,s.cult)}｜${r}`];
+  return[co,`${r}・${j.id==='athlete'?'入団':'在籍'}${yr}年目`]}
+/* 1行に入りきらないときは「株式会社」などを省き、それでも入らなければ字間を詰め、最後は末尾を「…」にする（1文字ずつの折り返しはしない） */
+const affShort=t=>t.replace(/^(株式会社|合同会社)|(株式会社|合同会社)$/g,'');
+function hudLifeFit(){const L=document.querySelector('.hudlife');if(!L)return;L.classList.remove('sq');
+  const R=[...L.querySelectorAll('.hla,.hlb')];R.forEach(r=>{if(r.dataset.full)r.textContent=r.dataset.full});const over=r=>r.scrollWidth>r.clientWidth+1;
+  R.forEach(r=>{if(over(r)){const sh=affShort(r.textContent);if(sh!==r.textContent){r.dataset.full=r.dataset.full||r.textContent;r.textContent=sh}}});
+  if(R.some(over))L.classList.add('sq')}
 addEventListener('resize',()=>{try{hudLifeFit();goalFit(document.getElementById('scene'))}catch(e){}});
-function hudLifeHTML(){return`<span class="hudlife" title="いまの立場／暮らしぶり"><span class="hl1"><span class="hlrole">${esc(hudRole())}</span><i>／</i><span class="hllife">${esc(lifeTag())}</span></span></span>`}
+function hudLifeHTML(){const[a,b]=affil();return`<span class="hudlife" title="${esc(a+'　'+b)}" onclick="openSheet('me')" style="cursor:pointer"><span class="hl1"><span class="hla">${esc(a)}</span><span class="hlb">${esc(b)}</span></span></span>`}
 const STAGE_NAME={child:'子ども時代',teen:'中高生',ronin:'浪人生',univ:'大学生',adult:'社会人',elder:'老後'};
 const span=()=>!s||s.age<23?1:s.age<60?2:3;   // 1ターンの年数
 const fill=t=>t.replace(/\{n\}/g,s?s.name:'').replace(/\{p\}/g,s?pname():'');
@@ -3613,7 +3638,8 @@ function yearlyTick(c){
     if(working()){const jid=s.job.id;
       if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金1億円と名誉を手にした（+1億円）')}
       if(jid==='astronaut'&&!s.flags.spaceflight&&rnd()<.35){s.flags.spaceflight=1;c.h+=15;hl('宇宙飛行士として宇宙へ');c.logs.push('ついに宇宙へ飛び立った。窓の外には、青く光る地球が浮かんでいた')}
-      if(jid==='politician'&&rnd()<.12){if(rnd()<.6){c.h+=3;c.logs.push('選挙に当選した！ 地元のために走り回る日々だ')}else{c.h-=3;stress(10);c.logs.push('選挙に落選してしまった……。次こそは')}}}
+      /* 選挙：当選なら続投。落選したらその場で議員を退く（議員としての収入は止まる）。再出馬は次の選挙（4年後）から。ほかの仕事には就ける */
+      if(jid==='politician'&&rnd()<.12){if(rnd()<.6){c.h+=3;c.logs.push('選挙に当選した！ 地元のために走り回る日々だ')}else{c.h-=3;stress(10);s.flags.polLost=1;s.flags.polBack=s.age+4;s.job=null;s.career=0;s.cprog=0;ensureInd(null);hl('選挙に落選し、議員を退いた');c.logs.push(`選挙に落選し、議員の職を失った……。次の選挙（${s.age+4}歳ごろ）まで、再出馬はできない。それまでは「仕事」から別の仕事を探せる`)}}}
     stressYear(c);for(const k in STAT)s.stats[k]=Math.max(1,s.stats[k]);
     if(s.chronic){s.health-=1}
     if(s.bedridden){s.health-=1.5;s.genki=Math.min(s.genki,70)}
@@ -4282,7 +4308,8 @@ function planMenu(){
   const P=UI.planOpen;if(!P||!s||s.dead)return;const adult=s.age>=18;
   const all=[{k:'shop',ask:adult?'買い物や旅行':'お小遣いの使いみち',label:adult?'買い物・旅行をする':'お小遣いで買い物する',sub:(()=>{const rd=adult&&Math.abs(s.money)<100&&Math.abs(s.money-Math.round(s.money))>.001;return`${adult?'所持金':'お小遣い'} ${rd?`約${fmtMoney(Math.round(s.money))}（万円未満は四捨五入。正確には ${fmtMoney(s.money)}）`:fmtMoney(adult?Math.round(s.money):s.money)}${adult?`・${freeTxt()}`:''}`})()}];
   if(adult&&!s.flags.noInvest)all.push({k:'inv',ask:'資産運用',label:'資産運用を見直す',sub:`運用資産 ${fmtMoney(Math.round(invTotal()))}${s.autoKeep?`・自動投資（現金${fmtMoney(s.autoKeep)}を残す）`:''}`});
-  if(adult&&(working()||(s.retired&&s.job))&&s.edu!=='univ_in'&&s.edu!=='ronin')all.push({k:'job',ask:'仕事',label:s.retired?'これからの暮らしを考える':'仕事のことを考える',sub:s.retired?`${s.himo?'ヒモ生活中':s.fire?'FIRE中':'引退後'}・${s.age<=REHIRE_MAX&&!s.bedridden?'再就職／':''}引っ越し`:`${s.job.name}${s.job.dream?'':`・役職Lv${s.career}`}・ストレス ${Math.round(s.stress||0)}・転職／引っ越し／FIRE`});
+  if(seeking())all.push({k:'job',ask:'仕事',label:'仕事を探す',sub:'求職中・就職先を選ぶ／引っ越し'});
+  else if(adult&&(working()||(s.retired&&s.job))&&s.edu!=='univ_in'&&s.edu!=='ronin')all.push({k:'job',ask:'仕事',label:s.retired?'これからの暮らしを考える':'仕事のことを考える',sub:s.retired?`${s.himo?'ヒモ生活中':s.fire?'FIRE中':'引退後'}・${s.age<=REHIRE_MAX&&!s.bedridden?'再就職／':''}引っ越し`:`${s.job.name}${s.job.dream?'':`・役職Lv${s.career}`}・ストレス ${Math.round(s.stress||0)}・転職／引っ越し／FIRE`});
   if(adult)all.push({k:'sub',ask:'習い事やサブスク',label:'習い事・サブスクを見直す',sub:'大人の習い事・ジム・英会話など'});
   else if(s.age<=15&&s.fam.slots)all.push({k:'les',ask:'習い事',label:'習い事を見直す',sub:s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・'):'まだ選んでいない'});
   const left=all.filter(x=>!P.done[x.k]);
@@ -4622,8 +4649,12 @@ function retiredMenu(){
     {label:'引っ越す',sub:`いまは${regionOf().n}。家賃・生活費・暮らしやすさが変わる`,run(){return areaLines(true)}},
     ...(sideJob()?[{label:'副業をやめる',sub:`事業収入 年${fmtMoney(sideJob())}がなくなる・自由時間 +12日/年`,run(c){s.sideInc=Math.max(0,(s.sideInc||0)-s.sideJob);s.sideJob=0;c.logs.push('副業をやめた');return[['sys','','副業をやめた。自由時間が年12日増えた']]}}]:[]),
     {label:'やっぱりこのまま',run(){return[]}}]},{flush:1}]}
+/* 求職中（政治家の落選のあとなど、仕事を離れている時期）：就職先を選ぶ・引っ越し */
+const seeking=()=>!!(s&&s.age>=18&&!s.job&&!s.retired&&!isStudent()&&!s.himo);
+function seekMenu(){const L=jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder',false,true);
+  return[['me','n','（次の仕事、どうしようか……）'],...L.map(x=>x.choice?{choice:[...x.choice,{label:'いまは探さない',sub:'もう少し、次の道を考える',run(){return[]}}]}:x),{flush:1}]}
 function jobMenu(){
-  if(s.retired)return retiredMenu();
+  if(s.retired)return retiredMenu();if(seeking())return seekMenu();
   const need=fireNeed(),have=Math.round(invTotal()+Math.max(0,s.money)+propTotal()),ok=have>=need;
   return[['me','n','（仕事のこと、どうしようか……）'],{choice:[
     {label:'転職する',sub:'別の仕事を探す',run(){return jobLines('転職先を選ぼう',j=>!j.dream||j.id==='founder',true)}},
@@ -4991,12 +5022,12 @@ function renderScene(){
   }
   sc.dataset.mode='home';sc.dataset.bg='';
   preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${joyNote()}
-   <div class="ovcol"><div class="statov"><h3>${esc(s.name)}<small>${s.job&&!s.retired&&s.edu!=='univ_in'?esc(s.job.name):STAGE_NAME[stage()]}</small></h3>
+   <div class="ovcol"><div class="statov"><h3>${esc(s.name)}</h3>
    ${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="sr"><span>${STAT[k]}</span><span class="ltr l${L}">${L}</span><em>${Math.round(v)}</em></div>`}).join('')}
    <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>${kakeiHTML()}</div>
-   ${(()=>{/* 左下のタグは家族構成（と治療中）だけ。暮らしぶりの一言は上部中央の「立場／暮らしぶり」に一本化。子どものころは「独身」を出さない */
+   ${(()=>{/* 左下のタグ：家族構成（と治療中）／暮らしぶりの一言（例：既婚・子2人／ゆとりある暮らし）。上部中央は「所属」の2行。子どものころは「独身」を出さない */
      const fam=s.partner?(s.partner.st===2?'既婚':'交際中'):s.age>=18?'独身':'',P=[s.ill?`<b style="color:#FF9C8A">${s.ill.name}で治療中</b>`:'',fam+(s.kids.length?`${fam?'・':''}子${s.kids.length}人`:'')].filter(Boolean);
-     return P.length?`<div class="tag">${P.join('・')}</div>`:''})()}`);
+     return`<div class="tag">${P.length?P.join('・')+'<i class="tagsep">／</i>':''}${esc(lifeTag())}</div>`})()}`);
   kakeiFit(sc);goalFit(sc);
 
 }
@@ -5245,7 +5276,7 @@ function renderSheet(){
     sh.innerHTML=head('仲間')+`<div class="sbody">${body}<p class="note" style="margin:0">顔を出している仲間と一緒にがんばると、評価が上がってイベントが進む。</p></div>`;
   }else if(k==='tal'){
     body=`<div class="sec"><h4>才能（経験するとわかる）</h4><div class="tal">${Object.keys(TAL).map(t=>{const l=tlevel(t);return`<div class="${l}"><b>${TAL[t]}</b>${l==='known'?`<span class="stars">${stars(T(t))}</span>`:l==='hint'?hintText(t):'？？？'}</div>`}).join('')}</div></div>
-     <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}${indOf()&&curCo()?`<dt>勤め先</dt><dd>${esc(curCo())}<small style="display:block;opacity:.75">${indLabel(indOf(),s.cult)}（${indTagText()}）</small></dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>教育方針</dt><dd>${PED[s.ped||'normal'].name}</dd>${s.kn&&s.kn.told&&!s.kn.done?`<dt>${s.kn.k==='save'?'将来のための貯金':'こどもNISA'}</dt><dd>${s.kn.k==='save'?`親が毎月1万円を貯金中（${fmtMoney(Math.round(s.kn.p))}）`:`親が毎月${knMon(s.kn.m)}を積立中${s.kn.p>=KN_CAP?'（上限に達して停止）':''}・評価額 ${fmtMoney(Math.round(s.kn.v))}`}・18歳で受け取る</dd>`:''}${s.age>=13?`<dt>中学</dt><dd>${s.mid==='private'?'私立の中高一貫校':s.mid==='public'?'公立の中高一貫校':'地元の公立中学'}</dd>`:s.juku?'<dt>塾</dt><dd>中学受験の塾に通っている</dd>':''}${s.hs?`<dt>高校</dt><dd>${HS_NAME[s.hs]}</dd>`:''}${s.flags.univHow?`<dt>大学</dt><dd>${s.flags.univHow.replace('で大学に合格','')}で入学</dd>`:''}<dt>暮らし</dt><dd>${lifeTag()}</dd><dt>立場</dt><dd>${s.edu==='univ_in'?'大学生':s.edu==='ronin'?'浪人生':s.retired?`引退（元${s.job.name}）`:s.job?`${s.job.name}${s.job.dream?'':` Lv${s.career}`}`:s.age<18?'学生':'無職'}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
+     <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}${indOf()&&curCo()?`<dt>勤め先</dt><dd>${esc(curCo())}<small style="display:block;opacity:.75">${indLabel(indOf(),s.cult)}（${indTagText()}）</small></dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>教育方針</dt><dd>${PED[s.ped||'normal'].name}</dd>${s.kn&&s.kn.told&&!s.kn.done?`<dt>${s.kn.k==='save'?'将来のための貯金':'こどもNISA'}</dt><dd>${s.kn.k==='save'?`親が毎月1万円を貯金中（${fmtMoney(Math.round(s.kn.p))}）`:`親が毎月${knMon(s.kn.m)}を積立中${s.kn.p>=KN_CAP?'（上限に達して停止）':''}・評価額 ${fmtMoney(Math.round(s.kn.v))}`}・18歳で受け取る</dd>`:''}${s.age>=13?`<dt>中学</dt><dd>${s.mid==='private'?'私立の中高一貫校':s.mid==='public'?'公立の中高一貫校':'地元の公立中学'}</dd>`:s.juku?'<dt>塾</dt><dd>中学受験の塾に通っている</dd>':''}${s.hs?`<dt>高校</dt><dd>${HS_NAME[s.hs]}</dd>`:''}${s.flags.univHow?`<dt>大学</dt><dd>${s.flags.univHow.replace('で大学に合格','')}で入学</dd>`:''}<dt>暮らし</dt><dd>${lifeTag()}</dd><dt>所属</dt><dd>${(()=>{const[a,b]=affil();return`${esc(a)}<small style="display:block;opacity:.75">${esc(b)}${working()&&!s.job.dream?`・役職Lv${s.career}`:''}</small>`})()}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
     sh.innerHTML=head('才能とプロフィール')+`<div class="sbody">${body}</div>`;
   }else if(k==='les'&&!s.fam.slots){
     sh.innerHTML=head('習い事')+`<div class="sbody"><div class="sec"><h4>習い事に通えない</h4><p class="note" style="margin:0">家計が苦しく、習い事に通うお金がない。裕福な家ほど、いろいろな習い事で自分の才能を試せる。</p><p class="note" style="margin:0">そのぶん、遊びや出来事の中から自分の得意を見つけよう。お小遣いをためて「買い物」で道具を買うこともできる。</p></div></div>`;
@@ -5403,7 +5434,7 @@ function renderSheet(){
     if(s.kids.length)rel.push(`<div class="rl"><span class="hd"><i class="ph">子</i></span><b>子ども ${s.kids.length}人</b><small>${s.kids.map(b=>{const k=s.age-b,st=kidStage(k);return`${k}歳${st?`（${st[1]}・年${st[2]}万）`:'（独立）'}`}).join('<br>')}</small></div>`);
     if(!s.flags.momGone)rel.push(`<div class="rl"><span class="hd">${portrait('mom','happy',1)}</span><b>母さん</b><small>${s.warm.name}</small></div>`);
     for(const id of NAKAMA.filter(x=>s.cs[x].met&&!(s.partner&&s.partner.id===x))){const c=s.cs[id],h=Math.round(c.ev/20),nx=nextEvTxt(id);rel.push(`<div class="rl"><span class="hd">${portrait(id,'happy',1)}</span><b>${PEOPLE[id].name}${marTag(id)}</b><small><span class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></span> 評価 ${Math.round(c.ev)}${nx?`<br><span class="nxev">${nx}</span>`:''}</small></div>`)}
-    body=`<div class="mehead"><span class="mebig">${portrait('me',moodExpr(),1)}</span><div><b class="mename">${esc(s.name)}</b><div class="note">${s.age}歳・${STAGE_NAME[stage()]}・${s.edu==='univ_in'?'大学生':s.himo&&s.retired&&s.age<65?'ヒモ（養ってもらい中）':s.fire&&s.retired?'FIRE（早期リタイア）':s.bedridden&&s.retired?'療養中':s.retired?'引退':s.job?esc(s.job.name)+(s.job.dream?'':` Lv${s.career}`):s.age<18?'学生':'無職'}</div>${s.birth?`<div class="note" style="color:#B8860B;font-weight:900">特別な生まれ：${BIRTHS[s.birth].name}</div>`:''}${chalOf()?`<div class="note" style="color:var(--coral2);font-weight:900">チャレンジ：${esc(chalOf().desc)}</div>`:''}<div class="note">自由時間：年${freePerYear()}日${s.partner&&s.partner.st===2?`　家族の絆：${Math.round(s.bond)}`:''}</div><div class="note">やる気：${MOOD[s.yaruki+2].n}　元気：${Math.round(s.genki)}　ストレス：${Math.round(s.stress||0)}（${stressTxt(s.stress||0)}）</div></div></div>
+    body=`<div class="mehead"><span class="mebig">${portrait('me',moodExpr(),1)}</span><div><b class="mename">${esc(s.name)}</b><div class="note">${s.age}歳・${STAGE_NAME[stage()]}・${s.edu==='univ_in'?'大学生':s.himo&&s.retired&&s.age<65?'ヒモ（養ってもらい中）':s.fire&&s.retired?'FIRE（早期リタイア）':s.bedridden&&s.retired?'療養中':s.retired?'引退':s.job?esc(s.job.name)+(s.job.dream?'':` Lv${s.career}`):s.age<18?'学生':'求職中'}</div>${s.birth?`<div class="note" style="color:#B8860B;font-weight:900">特別な生まれ：${BIRTHS[s.birth].name}</div>`:''}${chalOf()?`<div class="note" style="color:var(--coral2);font-weight:900">チャレンジ：${esc(chalOf().desc)}</div>`:''}<div class="note">自由時間：年${freePerYear()}日${s.partner&&s.partner.st===2?`　家族の絆：${Math.round(s.bond)}`:''}</div><div class="note">やる気：${MOOD[s.yaruki+2].n}　元気：${Math.round(s.genki)}　ストレス：${Math.round(s.stress||0)}（${stressTxt(s.stress||0)}）</div></div></div>
      ${kmSecHTML()}
      ${lifeChartsHTML()}
      <div class="sec"><h4>能力</h4><div class="mstat">${Object.keys(STAT).map(k2=>{const v=s.stats[k2],L=letter(v);return`<div><span>${STAT[k2]}</span><b class="ltr l${L}">${L}</b><em>${Math.round(v)}</em></div>`}).join('')}</div>
