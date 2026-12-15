@@ -1123,7 +1123,10 @@ function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
 /* ---- 裏履歴書：本物の履歴書には載らない経歴。数値評価はせず「何歳から何年」だけ ---- */
 const URA={walk:'公園の主',outside:'外遊び隊長',read:'読書と学び直し',community:'地域の世話役',gym:'ジム通い',hobby_sp:'体を動かす趣味',hobby:'文化系の趣味',konkatsu:'婚活',baito:'アルバイト',venture:'学生起業',circle:'サークル活動',family:'家族と過ごす休日',cafe:'喫茶店のいつもの席（ナポリタン）',nojob:'充電期間',himo:'養ってもらった日々',ill:'療養',ronin:'浪人'};
 const isQuiet=h=>!!h&&/^特別な出来事はなかった/.test(h.t||'');
-function quietText(){const st=stage();return st==='child'?'特別な出来事はなかった。いつも通りの一年だった。':st==='elder'?pick(['特別な出来事はなかった。おだやかな一年だった。','特別な出来事はなかった。いつも通りの一年だった。']):pick(['特別な出来事はなかった。いつも通りの一年だった。','特別な出来事はなかった。いつもの道を、いつものように歩いた一年だった。','特別な出来事はなかった。それでも、季節はちゃんとめぐった。'])}
+/* 静かな年の文言：同じ段階に複数あるときは、前回の静かな年と違う文を選ぶ（子どもは1種のみ） */
+function quietText(){const st=stage(),C='特別な出来事はなかった。いつも通りの一年だった。';if(st==='child')return C;
+  const L=st==='elder'?['特別な出来事はなかった。おだやかな一年だった。',C]:[C,'特別な出来事はなかった。いつもの道を、いつものように歩いた一年だった。','特別な出来事はなかった。それでも、季節はちゃんとめぐった。'];
+  const q=(s.highlights||[]).filter(isQuiet),prev=q.length?q[q.length-1].t:null,c=L.filter(x=>x!==prev);return pick(c.length?c:L)}
 const QUIET_GAP=5,QUIET_MAX=3;
 /* 年表を見せる・保存するときは、静かな年を最初の1行にまとめる（「（26歳・41歳も）」のように残りの年齢を添える） */
 function mergeQuiet(H){const q=(H||[]).filter(isQuiet);if(q.length<2)return(H||[]).slice();const rest=q.slice(1).map(h=>h.age+'歳').join('・');
@@ -2338,7 +2341,8 @@ const ACQ={
 for(const k in ACQ)EVENTS.push({id:'acq_'+k,banner:'日々のこと',w:()=>{const n=((s.acq||{})[k]||{}).n||0,t=ACQ[k].tag;return(n<5?1:.35)*(t&&s.yrTags&&s.yrTags[t]?2:1)},cond:()=>stage()==='elder'&&!s.bedridden&&(!ACQ[k].need||ACQ[k].need()),
   lines:()=>{s.acq=s.acq||{};const a=s.acq[k]=s.acq[k]||{n:0,...ACQ[k].init()};let L;if(a.n<5)L=ACQ[k].st[a.n](a);else{const M=ACQ[k].more(a),i0=M.map((_,i)=>i).filter(i=>i!==a.m),i=pick(i0);a.m=i;L=M[i]}a.n++;return L},
   run(c){c.h+=.8;stress(-3)}});
-for(const[k,a0,a1,w]of[['c',6,12,4],['t',13,18,4],['a',25,60,3],['e',66,99,5]])EVENTS.push({id:'fest_'+k,once:1,banner:'ふるさとの祭り',w,cond:()=>s.age>=a0&&s.age<=a1&&!s.bedridden,lines:()=>festLines(k),run(c){c.h+=1.2;stress(-4);hl(festHl(k))}});
+/* 老後の祭り(e)は70〜89歳。開始直後は出にくく、年をとるほど出やすくする（70代〜80代のどこかで「ふと」出会う形） */
+for(const[k,a0,a1,w]of[['c',6,12,4],['t',13,18,4],['a',25,60,3],['e',70,89,()=>2+Math.max(0,s.age-70)*.5]])EVENTS.push({id:'fest_'+k,once:1,banner:'ふるさとの祭り',w,cond:()=>s.age>=a0&&s.age<=a1&&!s.bedridden,lines:()=>festLines(k),run(c){c.h+=1.2;stress(-4);hl(festHl(k))}});
 function rollEvent(){
   {const tr=stressTrap();if(tr)return tr}
   {const mf=midFollowEv();if(mf)return mf}
