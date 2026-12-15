@@ -1137,7 +1137,7 @@ function cvIn(j){const prev=((s.cv&&s.cv.j)||[]).map(e=>e.co).filter(Boolean),wt
 function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
   if(why==='fire')return'早期退職（FIRE）';if(why==='ill')return'病気療養のため退職';
   if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return'経営から退く';if(id==='politician')return'議員を退任';if(id==='freeter')return'アルバイトを辞める';
-  if(why==='retire')return emp?'定年退職':'引退';return emp?'一身上の都合により退職':'活動に区切りをつける'}
+  if(why==='retire')return emp?'定年退職':'引退';if(why==='layoff')return emp?'会社都合により退職':'活動に区切りをつける';return emp?'一身上の都合により退職':'活動に区切りをつける'}
 /* ---- 裏履歴書：本物の履歴書には載らない経歴。数値評価はせず「何歳から何年」だけ ---- */
 const URA={walk:'公園の主',outside:'外遊び隊長',read:'読書と学び直し',community:'地域の世話役',gym:'ジム通い',hobby_sp:'体を動かす趣味',hobby:'文化系の趣味',konkatsu:'婚活',baito:'アルバイト',venture:'学生起業',circle:'サークル活動',family:'家族と過ごす休日',cafe:'喫茶店のいつもの席（ナポリタン）',nojob:'充電期間',himo:'養ってもらった日々',ill:'療養',ronin:'浪人'};
 const isQuiet=h=>!!h&&/^特別な出来事はなかった/.test(h.t||'');
@@ -1153,7 +1153,8 @@ function cvTick(){
   if(!s.home)homeInit();const cv=s.cv=s.cv||{j:[]},J=cv.j,last=J[J.length-1],F=s.flags;
   if((s.edu==='univ_in'||s.edu==='univ')&&!cv.u)cv.u={n:pick(NAMES.univ),a:F.univEnd?F.univEnd-4:s.age};
   const curId=s.job&&!s.retired&&!isStudent()?s.job.id:null,lastId=last&&last.k==='in'?last.id:null;
-  if(curId!==lastId){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):'quit')});if(curId){const x=cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t})}}
+  /* 同じ職種で別の会社に移ったとき（s.jobNew）も、退職→入社として残す。リストラ（laidOff）は「会社都合により退職」 */
+  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.laidOff?'layoff':'quit')});if(curId){const x=cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t})}delete s.jobNew;delete F.laidOff}
   const U=s.ura=s.ura||{},inc=k=>{const u=U[k]=U[k]||{n:0,a0:s.age};u.n++;u.a1=s.age},T=s.yrTags||{};
   for(const k of['walk','outside','read','community','hobby','konkatsu','baito','venture','circle','cafe'])if(T[k])inc(k);
   if(T.family&&!T.secret)inc('family');if(T.hobby_sp)inc('hobby_sp');else if(T.gym)inc('gym');
@@ -1914,7 +1915,7 @@ const EVENTS=[
  {id:'kamo',once:1,w:.5,cond:()=>s.age>=25&&s.money>=300,lines:()=>[['kamo','smug','ちょっとちょっと、そこのあなた！ いい話があるんですよぉ'],['kamo','thinking','300万が、1年で4倍。……ここだけの話ですよ？']],choices:[
    {label:'300万円乗る',sub:'危ない橋かもしれない',run(c){s.money-=300;if(rnd()<.3+(T('biz')-3)*.1){s.money+=1200;c.h+=2;hl('怪しい儲け話が大当たり');return[['kamo','excited','ほらね！ 言ったでしょう！'],['nar','','なんと本当に1200万円になった。']]}c.h-=has('positive')?1.5:3;yaruki(-2);return[['nar','','翌月、鴨川は姿を消した。'],['me','s','……やられた'],['sys','','預けた300万円は戻ってこなかった']]}},
    {label:'きっぱり断る',run(c){c.h+=.3;return[['kamo','worried','ちぇっ、{e:angry}ノリが悪いなあ']]}}]},
- {id:'layoff',w:.35,cond:()=>s.job&&!s.retired&&!s.job.dream&&!['civil','freeter'].includes(s.job.id),text:'会社の業績が悪化し、リストラされた。',run(c){c.h-=has('positive')?1.5:3;yaruki(-2);s.career=Math.max(0,s.career-1);c.afterLines=jobLines('次の仕事を探そう')},re:()=>['s','明日から、どうしよう……']},
+ {id:'layoff',w:.35,cond:()=>s.job&&!s.retired&&!s.job.dream&&!['civil','freeter'].includes(s.job.id),text:'会社の業績が悪化し、リストラされた。',run(c){c.h-=has('positive')?1.5:3;yaruki(-2);s.career=Math.max(0,s.career-1);s.flags.laidOff=1;c.afterLines=jobLines('次の仕事を探そう',null,false,true)},re:()=>['s','明日から、どうしよう……']},
  {id:'startup',once:1,w:.5,cond:()=>s.age>=24&&s.age<=50&&s.job&&s.job.id!=='founder'&&!s.retired,text:'学生時代の友人から「一緒に起業しないか」と誘われた。',choices:[
    {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);c.logs.push(`起業家になった。商才は ${stars(T('biz'))}`);hl('友人と起業した');return[['me','determined','よし……やってやる！']]}},
    {label:'断る',run(c){expose('biz',.5);return[]}}]},
@@ -4225,11 +4226,12 @@ function retire(){
 }
 const meets=j=>Object.entries(j.req).every(([k,v])=>s.stats[k]>=v)&&(!j.univ||s.edu==='univ');
 const talentShort=t=>tlevel(t)==='known'?stars(T(t)):tlevel(t)==='hint'?hintText(t):'？？？';
-function jobLines(title,filter,change){
-  const list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&(!s.job||j.id!==s.job.id));
+/* lost=true：リストラなどで仕事を失った場面。今と同じ職種も「（別の会社）」として候補に入れる（自主的な転職では同職種は出さない） */
+function jobLines(title,filter,change,lost){
+  const same=j=>!!(s.job&&j.id===s.job.id),list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&(!same(j)||lost));
   return[['sys','',title],{choice:list.map(j=>{const ok=meets(j),req=Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'');
-    return{label:`${j.hidden?'【隠し職業】':''}${j.name}（${j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`}）`,sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
-      run(c){s.flags.globalCo=0;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;c.logs.push(`${j.name}として働き始めた。`);const sc=scoutFor(j);if(j.dream&&!sc)hl(`${j.name}の道へ`);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
+    const sm=same(j);return{label:`${j.hidden?'【隠し職業】':''}${j.name}${sm?'（別の会社）':''}（${j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`}）`,sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
+      run(c){s.flags.globalCo=0;if(sm)s.jobNew=1;s.job=j;s.career=change?Math.max(0,s.career-2):0;s.cprog=0;c.logs.push(sm?`別の会社で、${j.name}として働き始めた。`:`${j.name}として働き始めた。`);const sc=scoutFor(j);if(j.dream&&!sc)hl(`${j.name}の道へ`);s.jobAt={id:j.id,a:s.age};return[...(sc?scoutLines(j):[]),['me','h',`${j.name}として、がんばるぞ！`],...areaLines(!!change||!!s.area),...introFor('kiryu')]}}}).concat(change?[{label:'やっぱり今の仕事を続ける',run(){return[]}}]:[])}];
 }
 /* 親からの支度金（家庭によって 0〜1000万円）。就職・夢なら高校卒業時に全額。
    大学に進むなら、学費と仕送りを親が出してくれるので入学時は1割（入学祝い）、残りは大学卒業時に渡す */
