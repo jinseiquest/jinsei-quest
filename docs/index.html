@@ -1171,7 +1171,7 @@ function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
   if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return'経営から退く';if(id==='politician')return'議員を退任';if(id==='freeter')return'アルバイトを辞める';
   if(why==='retire')return emp?'定年退職':'引退';if(why==='layoff')return emp?'会社都合により退職':'活動に区切りをつける';return emp?'一身上の都合により退職':'活動に区切りをつける'}
 /* ---- 裏履歴書：本物の履歴書には載らない経歴。数値評価はせず「何歳から何年」だけ ---- */
-const URA={walk:'公園の主',outside:'外遊び隊長',read:'読書と学び直し',community:'地域の世話役',gym:'ジム通い',hobby_sp:'体を動かす趣味',hobby:'文化系の趣味',konkatsu:'婚活',baito:'アルバイト',venture:'学生起業',circle:'サークル活動',family:'家族と過ごす休日',cafe:'喫茶店のいつもの席（ナポリタン）',nojob:'充電期間',himo:'養ってもらった日々',ill:'療養',ronin:'浪人'};
+const URA={walk:'公園の主',outside:'外遊び隊長',read:'読書と学び直し',community:'地域の世話役',hobby_sp:'体を動かす趣味',hobby:'文化系の趣味',konkatsu:'婚活',baito:'アルバイト',venture:'学生起業',circle:'サークル活動',family:'家族と過ごす休日',cafe:'喫茶店のいつもの席（ナポリタン）',nojob:'充電期間',himo:'養ってもらった日々',ill:'療養',ronin:'浪人'};
 const isQuiet=h=>!!h&&/^特別な出来事はなかった/.test(h.t||'');
 /* 静かな年の文言：同じ段階に複数あるときは、前回の静かな年と違う文を選ぶ（子どもは1種のみ） */
 function quietText(){const st=stage(),C='特別な出来事はなかった。いつも通りの一年だった。';if(st==='child')return C;
@@ -1189,7 +1189,7 @@ function cvTick(){
   if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t})}delete s.jobNew;delete F.laidOff}delete s.jobCo;
   const U=s.ura=s.ura||{},inc=k=>{const u=U[k]=U[k]||{n:0,a0:s.age};u.n++;u.a1=s.age},T=s.yrTags||{};
   for(const k of['walk','outside','read','community','hobby','konkatsu','baito','venture','circle','cafe'])if(T[k])inc(k);
-  if(T.family&&!T.secret)inc('family');if(T.hobby_sp)inc('hobby_sp');else if(T.gym)inc('gym');
+  if(T.family&&!T.secret)inc('family');if(T.hobby_sp)inc('hobby_sp');
   for(const k in T)if(/^l_/.test(k))inc(k);
   if(s.age>=18&&!isStudent()&&!s.job&&!s.retired&&!s.himo)inc('nojob');
   if(s.himo)inc('himo');if(s.ill||s.bedridden)inc('ill');if(s.edu==='ronin')inc('ronin');
@@ -1223,7 +1223,7 @@ function cvData(){
   const top=ur.sort((a,b)=>sc(b)-sc(a)).slice(0,8).sort((a,b)=>a[0]-b[0]);
   return{age:A,ed,wk,working:!!J.length&&J[J.length-1].k==='in',lic,aff,ura:top,mig:!!cv.mig}}
 const CV_URA_MIN=2;   /* 裏履歴書は、載せる項目がこれより少ない人生ではタブごと出さない */
-function cvHTML(d){if(!d||!d.ed)return'';const uraL=(d.ura||[]).filter(r=>!/（サブスク）$/.test(r[2]));const row=(a,t)=>`<tr><td class="ca">${a!=null?a+'歳':''}</td><td>${esc(t)}</td></tr>`,hd=t=>`<tr class="cvsec"><td></td><td>${t}</td></tr>`;
+function cvHTML(d){if(!d||!d.ed)return'';const uraL=(d.ura||[]).filter(r=>!/（サブスク）$/.test(r[2])&&r[2]!=='ジム通い');   /* 古い記録に残る行も出さない */const row=(a,t)=>`<tr><td class="ca">${a!=null?a+'歳':''}</td><td>${esc(t)}</td></tr>`,hd=t=>`<tr class="cvsec"><td></td><td>${t}</td></tr>`;
   const om=`<table class="cvt"><thead><tr><th>年齢</th><th>学歴・職歴</th></tr></thead><tbody>${hd('学歴')}${d.ed.map(r=>row(r[0],r[1])).join('')||row(null,'—')}${d.age>=15||d.wk.length?hd('職歴')+(d.wk.length?d.wk.map(r=>row(r[0],r[1])).join(''):row(null,'なし'))+(d.working?row(null,'現在に至る'):''):''}<tr><td></td><td class="cend">以上</td></tr></tbody></table>
    <table class="cvt"><thead><tr><th>年齢</th><th>免許・資格</th></tr></thead><tbody>${d.lic.length?d.lic.map(r=>row(r[0],r[1])).join(''):row(null,'特になし')}</tbody></table>
    ${d.aff.length?`<table class="cvt"><thead><tr><th>所属（部活・サークルなど）</th></tr></thead><tbody>${d.aff.map(t=>`<tr><td>${esc(t)}</td></tr>`).join('')}</tbody></table>`:''}${d.mig?'<p class="note" style="margin:0">記録を始める前の職歴は、一部だけ載せています。</p>':''}`;
@@ -4030,10 +4030,12 @@ const NAME_CORES=[['はる','春','晴'],['ゆう','優','悠','結'],['そら',
 const NAME_NG=['ひなた','日向','ちひろ','千尋','あおい','葵','ななせ','七瀬','みさき','美咲','ゆい','由衣','あやか','彩花','まお','真央','きりゅう','桐生','れん','蓮','おおもり','大森','げん','源','かもがわ','鴨川','りん','エミリー','ジェシカ','ソフィア'];
 const toKata=t=>t.replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
 const NAME_SETS=NAME_CORES.filter(([r])=>!NAME_NG.includes(r)).map(([r,...k])=>[r,toKata(r),...k].filter(n=>!NAME_NG.includes(n)));
-const NAME_POOL=NAME_SETS.flat();
+const NAME_POOL=NAME_SETS.flat(),NAME_KANJI=.2,isKanaName=n=>/^[\u3041-\u3096\u30A1-\u30FAー]+$/.test(n);
 function randName(){let al=[];try{al=loadAlbum().map(r=>r&&String(r.name||'').trim())}catch(e){}const used=new Set(al.filter(Boolean));
-  /* まず読みの核を均等に選び、その中から使える表記を選ぶ（表記の多い核ばかり出ないように） */
-  const sets=NAME_SETS.map(v=>v.filter(n=>!used.has(n))).filter(v=>v.length);return sets.length?pick(pick(sets)):pick(NAME_POOL)}
+  /* まず読みの核を均等に選び、その中から使える表記を選ぶ（表記の多い核ばかり出ないように）。
+     漢字は控えめに：ひらがな・カタカナが残っていれば、漢字が出るのは NAME_KANJI の割合だけ */
+  const sets=NAME_SETS.map(v=>v.filter(n=>!used.has(n))).filter(v=>v.length);if(!sets.length)return pick(NAME_POOL);
+  const v=pick(sets),kana=v.filter(isKanaName),kan=v.filter(n=>!isKanaName(n));return pick(kana.length&&(!kan.length||rnd()>=NAME_KANJI)?kana:kan)}
 /* 開始時の名前：空欄（空白だけも含む）なら、ここでランダムに決める */
 const startName=()=>{const v=(($('nm')&&$('nm').value)||'').trim().slice(0,8);return v||randName()};
 function loadAlbum(){try{return JSON.parse(localStorage.getItem('shiawase-album')||'[]')}catch(e){return[]}}
@@ -5136,7 +5138,7 @@ function renderTitle(){
   sc.innerHTML=muteBtn('tmute')+`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
   const sv=loadSave();
-  $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">あなたの名前</label><input type="text" id="nm" maxlength="8" value="${esc(randName())}"></div>
+  $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">${sv?'新しい人生の名前':'あなたの名前'}</label><input type="text" id="nm" maxlength="8" value="${esc(randName())}"></div>
     ${sv?`<div class="two"><button class="big wide" id="cont" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">つづきから<small>${esc(sv.s.name)}・${sv.s.age}歳</small></button><button class="big wide" id="born">新しく生まれる<small>ふつうの人生</small></button></div>`:`<button class="big wide" id="born">生まれる<small>ふつうの人生をはじめる（はじめての人はこちら）</small></button>`}
     <div class="trow sub3"><button class="sml" id="album">人生アルバム<small>${loadAlbum().length}人</small></button><button class="sml" id="dexb">図鑑<small>集めた記録</small></button><button class="sml ${loadAlbum().length?'hot':'off'}" id="chalb" ${loadAlbum().length?'':'aria-disabled="true" title="人生を1回最後まで終える（亡くなって結果画面まで進む）と遊べるようになります"'}>${loadAlbum().length?'<span aria-hidden="true">🔥</span>':''}チャレンジ<small>${loadAlbum().length?'上級者向け':'🔒 人生を1回終えると解放'}</small></button></div>
     ${loadAlbum().length?'<button class="sml" id="questb" style="width:100%">📜 人生クエスト<small>育てた人で挑む、5場面の短い物語</small></button>':''}
