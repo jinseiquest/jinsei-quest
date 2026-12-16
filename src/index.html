@@ -4768,10 +4768,11 @@ function endTurn(){
   const H=finishLog(c,startAge);
   if(s.age>=18)s.lastYear={inc:Math.round((c.tInc||0)/Y),cost:Math.round((c.tCost||0)/Y),bal:Math.round((c.tBal||0)/Y),gain:Math.round((c.tGain||0)/Y),hit:!!c.hit,age:s.age,years:Y,job:Math.round((c.tJob||0)/Y),biz:Math.round((c.tBiz||0)/Y),rent:Math.round((c.tRent||0)/Y),sp:Math.round((c.tSp||0)/Y),himo:Math.round((c.tHimo||0)/Y),div:Math.round((c.div||0)/Y),wd:Math.round((c.wd||0)/Y),totBal:c.tBal||0,totGain:c.tGain||0};
   if(c.mkYears&&c.mkYears.length){const M=c.mkYears,g=M.reduce((a,x)=>a+x.gain,0);
-    /* 合計に含まれるものはすべて%で見せる（高配当株・不動産は持っている年だけ） */
-    const mkRow=x=>`株${pct(x.r.stock)} 投信${pct(x.r.fund)} 債券${pct(x.r.bond)}${x.hd?` 高配当${pct(x.r.hdiv)}`:''}${x.prop!=null?` 不動産${pct(x.prop)}`:''}`;
-    c.logs.push(M.length>1?`運用成績（${M.length}年間）${M.map((x,i)=>`${i+1}年目 ${mkRow(x)}`).join('／')}　合計 ${g>=0?'+':''}${fmtMoney(Math.round(g))}`:`運用成績 ${mkRow(M[0])}（${g>=0?'+':''}${fmtMoney(Math.round(g))}）`)}
-  if(c.autoInv)c.logs.push(`自動投資：余った現金 ${fmtMoney(Math.round(c.autoInv))} を今の配分で運用に回した`);
+    /* 合計に含まれるもの（その年に持っていた資産）だけを%で見せる。複数年は資産ごとに「→」でつなぐ */
+    const K=[['stock','株',x=>!x.held||x.held.stock],['fund','投信',x=>!x.held||x.held.fund],['bond','債券',x=>!x.held||x.held.bond],['hdiv','高配当',x=>x.hd],['prop','不動産',x=>x.prop!=null]];
+    const parts=K.filter(([,,f])=>M.some(f)).map(([k,n,f])=>`${n}${M.map(x=>f(x)?pct(k==='prop'?x.prop:x.r[k]):'—').join('→')}`);
+    c.logs.push(`運用成績${M.length>1?`（${M.length}年間）`:''} ${g>=0?'+':''}${fmtMoney(Math.round(g))}（${parts.join('・')}）`)}
+  if(c.autoInv)c.logs.push(`自動投資：${fmtMoney(Math.round(c.autoInv))}を運用へ`);
   const yearMsgs=c.logs.slice(c._fl||0);s.autoRepLast=c.autoRep||null;joyTick();
   ctx=null;
   floatPt(H);
@@ -4779,7 +4780,17 @@ function endTurn(){
   s.half=0;s.age++;
   transitions(yearMsgs,mk,startAge);
 }
+/* 資産運用のログ（2026-12-16 短縮）：年ごとの配当・取り崩し・現金不足の売却をターンで1件ずつにまとめる。
+   取り崩し方・税金のしくみ・配当の税の説明は、はじめて出るときだけ（取り崩し方は変えたときにも） */
+function invLogs(c){const L=c.ivl;if(!L)return;c.ivl=null;const F=s.flags,yrs=n=>n>1?`（${n}年分）`:'',tx=(t,cash)=>t>=.5?`税金 −${fmtMoney(Math.round(t))}・手取り ${fmtMoney(Math.round(cash))}`:'';
+  const taxNote=t=>{if(t<.5||F.ivTaxNote)return'';F.ivTaxNote=1;return'。税金は課税口座の売却益にかかる約20%（NISAの分は非課税）'};
+  if(L.dv){const k=!F.ivDivNote?{mix:'課税口座の分は税引後・NISAの分は非課税',nisa:'NISAなので非課税',tax:'税引後'}[L.dvK]:'';F.ivDivNote=1;
+    const note=[k,L.dvCut?'不況で減配':''].filter(Boolean).join('・');c.logs.push(`高配当株の配当金${yrs(L.dvN)}：${fmtMoney(Math.round(L.dv))}${note?`（${note}）`:''}`)}
+  if(L.wd){const t=tx(L.wdT,L.wdC),rule=F.ivWdRule!==L.wdRule?`。取り崩し方は${L.wdRule.replace('：','（')}）`:'';F.ivWdRule=L.wdRule;
+    c.logs.push(`投資信託を取り崩した${yrs(L.wdN)}：${fmtMoney(Math.round(L.wd))}${t?`（${t}）`:''}${rule}${taxNote(L.wdT)}`)}
+  if(L.cv){const t=L.cvT>=.5?`税金 −${fmtMoney(Math.round(L.cvT))}`:'';c.logs.push(`現金が足りず、運用資産を売って補った${yrs(L.cvN)}：手取り ${fmtMoney(Math.round(L.cv))}${t?`（${t}）`:''}${taxNote(L.cvT)}`)}}
 function finishLog(c,startAge){
+  invLogs(c);
   const Y=s.age-startAge+1;
   if(s.flags.scandalUntil>s.age)c.h-=1.5*Y;
   if(c.h<-1)stress(Math.min(15,-c.h*2));
@@ -5208,13 +5219,13 @@ function marketYear(c){
   for(const d of(s.durables||[])){if(HOUSE[d.id]&&d.land!=null){houseYear(d,r.fund);continue}const V=VAL[d.id]||{drift:-(d.dep||.05),mk:0,vol:0};d.value=Math.max(0,d.value*(1+Math.max(-.5,V.drift+V.mk*(r.fund-.05)+V.vol*gauss())))}
   s.invProfit+=gain;s.lastRet=r;s.afterCrash=regime==='crash';
   const addInc=(v,k)=>{if(v<=0)return;s.money+=v;c.inc=(c.inc||0)+v;c.bal=(c.bal||0)+v;c.tInc=(c.tInc||0)+v;c.tBal=(c.tBal||0)+v;c[k]=(c[k]||0)+v};
-  if(div>0){addInc(div,'div');nisaInit();s.divTot+=div;c.logs.push(`高配当株の配当金 ${fmtMoney(div)}を受け取った（${DV.saved>0&&DV.tax>0?'課税口座の分は税引後・NISAの分は非課税':DV.saved>0?'NISAなので非課税':'税引後'}${regime==='crash'?'・不況で減配':''}）`)}
-  if(s.wd&&s.wd.m!=='none'&&s.inv.fund>0){const w=Math.round(Math.min(s.inv.fund,wdAmt(s.wd,s.inv.fund))*10)/10;if(w>0){const R=invSell('fund',w);addInc(R.cash,'wd');c.logs.push(`投資信託を取り崩した：${fmtMoney(w)}（${wdTxt(s.wd)}）`);if(R.tax>=.05)c.logs.push(`税金 −${fmtTax(R.tax)}（課税口座の売却益にかかる約20%。手取り ${fmtTax(R.cash)}）`)}
+  if(div>0){addInc(div,'div');nisaInit();s.divTot+=div;const L=c.ivl=c.ivl||{};L.dv=(L.dv||0)+div;L.dvN=(L.dvN||0)+1;if(regime==='crash')L.dvCut=1;L.dvK=DV.saved>0&&DV.tax>0?'mix':DV.saved>0?'nisa':'tax'}
+  if(s.wd&&s.wd.m!=='none'&&s.inv.fund>0){const w=Math.round(Math.min(s.inv.fund,wdAmt(s.wd,s.inv.fund))*10)/10;if(w>0){const R=invSell('fund',w);addInc(R.cash,'wd');const L=c.ivl=c.ivl||{};L.wd=(L.wd||0)+w;L.wdT=(L.wdT||0)+R.tax;L.wdC=(L.wdC||0)+R.cash;L.wdN=(L.wdN||0)+1;L.wdRule=wdTxt(s.wd)}
     if(s.wd.m==='period'){s.wd.left=(s.wd.left??s.wd.v)-1;if(s.wd.left<=0||s.inv.fund<1){c.logs.push('投資信託の取り崩しが終わった');s.wd={m:'none'}}}}
   if(s.autoKeep>0&&s.money>s.autoKeep+10){const amt=Math.round(s.money-s.autoKeep),T0=invTotal();const w=T0>0?{stock:s.inv.stock/T0,fund:s.inv.fund/T0,bond:s.inv.bond/T0,hdiv:(s.inv.hdiv||0)/T0}:{stock:0,fund:1,bond:0,hdiv:0};
     for(const k in w)invBuy(k,amt*w[k]);s.money-=amt;c.autoInv=(c.autoInv||0)+amt}
   s.invHist.push({age:s.age,cash:Math.round(s.money),inv:Math.round(invTotal())});
-  if(tot>0)(c.mkYears=c.mkYears||[]).push({r:{...r},gain,prop:pv0>0?pg/pv0:null,hd:hdHeld});
+  if(tot>0)(c.mkYears=c.mkYears||[]).push({r:{...r},gain,prop:pv0>0?pg/pv0:null,hd:hdHeld,held:{stock:s.inv.stock>0,fund:s.inv.fund>0,bond:s.inv.bond>0}});
   return{regime,special,gain,tot,r};
 }
 /* 年末の現金の見込み（自動で借りる前に知らせる）。収入・配当・取り崩し − 支出・サブスク を、このターンの年数ぶん */
@@ -5298,7 +5309,7 @@ function sellFor(need,keys=['bond','fund','hdiv','stock']){let got=0,tax=0;for(c
 function coverCash(c){
   if(s.money>=0||invTotal()<=0)return;
   const F=sellFor(-s.money),tx=F.tax;s.money+=F.got;
-  c.logs.push('現金が足りなくなり、運用資産を取り崩した');if(tx>=.05)c.logs.push(`税金 −${fmtTax(tx)}（課税口座の売却益にかかる約20%）`);
+  const L=c.ivl=c.ivl||{};L.cv=(L.cv||0)+F.got;L.cvT=(L.cvT||0)+tx;L.cvN=(L.cvN||0)+1;
 }
 function marketLines(mk){
   if(!mk||mk.tot<=0)return[];
