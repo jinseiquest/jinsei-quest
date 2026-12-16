@@ -6174,7 +6174,7 @@ function renderSheet(){
     body=`<div class="sec"><h4>経験点</h4><div class="ptsrow">${Object.keys(PL).map(p=>`<div><b>${PL[p]}</b>${C.left[p]}${C.spend[p]?`<span class="usep">-${C.spend[p]}</span>`:''}</div>`).join('')}</div>
       <p class="note" style="margin:0">ここで決めた内容は「確定」を押すまで反映されません。</p></div>
      <div class="sec"><h4>能力</h4>${Object.keys(STAT).map(st=>{const pk=KP[st],cur=Math.round(s.stats[st]),nv=cur+D.st[st],c=costAt(st,nv),L=letter(cur),L2=letter(nv),can=C.left[pk]>=c&&nv<statCap(st);
-       return`<div class="uprow ${D.st[st]?'chg':''}"><b>${STAT[st]}</b><span class="ltr l${L}">${L}</span><span class="c">${cur}${D.st[st]?` → <b class="nv">${nv}</b> <span class="ltr l${L2}" style="font-size:15.5px">${L2}</span>`:''}<br>次の+1に ${PL[pk]}${c}　<span class="capn">上限 ${capTxt(st)}</span></span><span class="stp"><button class="mini sub" data-st="${st}" data-n="-1" ${D.st[st]?'':'disabled'}>−</button><button class="mini" data-st="${st}" data-n="1" ${can?'':'disabled'}>+1</button><button class="mini" data-st="${st}" data-n="5" ${can?'':'disabled'}>+5</button></span></div>`}).join('')}
+       return`<div class="uprow ${D.st[st]?'chg':''}"><b>${STAT[st]}</b><span class="ltr l${L}">${L}</span><span class="c">${cur}${D.st[st]?` → <b class="nv">${nv}</b> <span class="ltr l${L2}" style="font-size:15.5px">${L2}</span>`:''}<br>次の+1に ${PL[pk]}${c}　<span class="capn">${capKnown(st)?'上限 '+capTxt(st):'上限 ？？？'}</span></span><span class="stp"><button class="mini sub" data-st="${st}" data-n="-1" ${D.st[st]?'':'disabled'}>−</button><button class="mini" data-st="${st}" data-n="1" ${can?'':'disabled'}>+1</button><button class="mini" data-st="${st}" data-n="5" ${can?'':'disabled'}>+5</button></span></div>`}).join('')}
      <p class="note" style="margin:0">才能がある分野ほど、少ない経験点で伸び、上限も高い（才能★4以上でSに届く）。60を超えると、上げるのに必要な経験点が急に増える。年を取ると能力は少しずつ衰える（運動・勉強・趣味を続けると衰えがゆるやかになる）。</p>${(()=>{const r=agingRates(s.age);const L=Object.keys(r).filter(k=>r[k]).map(k=>`${STAT[k]} -${r[k]}`);return L.length?`<p class="note" style="margin:0;color:var(--coral2)">いまの年齢での衰え（1年あたり）：${L.join('・')}</p>`:''})()}</div>
      <div class="skf" role="group" aria-label="特殊能力の絞り込み">${[['all','すべて'],['not','未取得'],['can','いま取れる'],['got','取得済み']].map(([f,n])=>`<button data-skf="${f}" class="${skF===f?'on':''}" aria-pressed="${skF===f}">${n}</button>`).join('')}<span class="note">取得済み ${Object.keys(s.skills).filter(x=>SKILLS[x]&&!SKILLS[x].hidden).length}／${SK_OPEN().length}</span></div>
      <div class="sec"><h4>特殊能力</h4><p class="note" style="margin:0">コツがなくても取得できる。コツを持っていると安くなる。<b style="color:#B8860B">★ 超特殊能力</b>は、決まった特殊能力を2つ（または1つ）持っていると取得できる。</p>${(()=>{
@@ -6395,6 +6395,9 @@ const canUpgrade=()=>s&&Object.keys(STAT).some(k=>s.stats[k]<statCap(k)&&s.pts[K
 const costAt=(k,v)=>Math.max(1,Math.round((3+v/10)*statTM(k)*(v<60?1:1+((v-60)/10)**2*.35)));
 /* 才能で決まる能力の上限（★1:B ★2:A- ★3:A ★4〜5:S）。ひらめき・天才肌で上限アップ */
 const statCap=k=>{const t=Math.max(...STAT_TAL[k].map(T));return Math.min(100,[74,84,89,100,100][t-1]+(has('g_genius')?10:has('genius')?5:0)+(has('g_awaken')?5:0)+(s.birth==='late'?5:s.birth==='grit'?10:0))};
+/* 上限が分かるのは、その能力を決める才能がすべて判明したとき（または判明した才能だけで★4以上＝上限なしが確定したとき）。
+   未判明のうちに上限を見せると、才能がめくれる前に得意・不得意が分かってしまうため伏せる（2026-12-16） */
+const capKnown=k=>{const L=STAT_TAL[k];return L.every(t=>tlevel(t)==='known')||L.some(t=>tlevel(t)==='known'&&T(t)>=4)};
 const capTxt=k=>{const c=statCap(k);return c>=100?'S（上限なし）':`${letter(c)}（${c}）まで`};
 const newDraft=()=>({st:{body:0,mind:0,sense:0,social:0},sk:[]});
 const draftDirty=D=>!!D&&(Object.values(D.st).some(v=>v)||D.sk.length>0);
