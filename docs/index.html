@@ -6387,7 +6387,11 @@ function renderSheet(){
   if(foot&&!sh.querySelector('.sfoot'))sh.insertAdjacentHTML('beforeend',foot);
   const c=$('shclose');if(c){c.onclick=closeSheet;c.focus({preventScroll:true})}
 }
-const statTM=k=>{const t=Math.max(...STAT_TAL[k].map(T));return[1.5,1.25,1,.8,.65][t-1]};
+/* 能力アップに必要な経験点の倍率。ヒント（「光るものがある？」など）もまだ出ていない才能は★3として扱う（2026-12-16 開発者決定）。
+   必要経験点の見比べで、才能がめくれる前に得意・不得意が分かってしまわないように。表示と実際の消費の両方に効く（costAt を通る）。
+   ヒントが出たあとは、その才能の本当の★を使う */
+const talUp=t=>tlevel(t)==='unknown'?3:T(t);
+const statTM=k=>{const t=Math.max(...STAT_TAL[k].map(talUp));return[1.5,1.25,1,.8,.65][t-1]};
 const statCost=k=>Math.max(1,Math.round((3+s.stats[k]/10)*statTM(k)));
 const skillCost=k=>{const r=SKILLS[k].gold?1:s.kotsu[k]?1-.2*s.kotsu[k]:1.3,o={};for(const p in SKILLS[k].cost)o[p]=Math.round(SKILLS[k].cost[p]*r);return o};
 const canPay=o=>Object.entries(o).every(([p,v])=>s.pts[p]>=v);
