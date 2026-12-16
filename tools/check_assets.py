@@ -6,11 +6,54 @@
 基準:
   bust 512×512・icon 192×192：絵の高さ＝88%、上の余白＝12%、横は中央（許容 ±1%、横の中心は ±3%）
   bg_*.webp：720×960
+  表情ごとの体の大きさ：本体（いちばん大きいかたまり。！や汗のマークを除く）の高さを、同じキャラの normal と比べて 3ポイント以内
+    （normal が同じフォルダになければ src/assets/chara の同名フォルダの normal と比べる）
 """
 import os, sys
 from PIL import Image
 
 TOL, TOL_X = 1.0, 3.0
+TOL_BODY = 3.5   # 3ポイント＋測り方の誤差（256px に縮めて測るため）
+_body_cache = {}
+
+
+def body_h(path):
+    """本体（いちばん大きいかたまり）の高さ（%）。マークや汗などの離れた部品は除く"""
+    if path in _body_cache:
+        return _body_cache[path]
+    N = 256
+    a = Image.open(path).convert('RGBA').split()[3].resize((N, N), Image.NEAREST)
+    px = a.load()
+    on = [[px[x, y] > 128 for x in range(N)] for y in range(N)]
+    seen = [[False] * N for _ in range(N)]
+    best = (0, 0)
+    for y0 in range(N):
+        for x0 in range(N):
+            if not on[y0][x0] or seen[y0][x0]:
+                continue
+            st, cnt, ya, yb = [(x0, y0)], 0, y0, y0
+            seen[y0][x0] = True
+            while st:
+                x, y = st.pop()
+                cnt += 1
+                ya, yb = min(ya, y), max(yb, y)
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < N and 0 <= ny < N and on[ny][nx] and not seen[ny][nx]:
+                        seen[ny][nx] = True
+                        st.append((nx, ny))
+            if cnt > best[0]:
+                best = (cnt, (yb - ya + 1) / N * 100)
+    _body_cache[path] = best[1]
+    return best[1]
+
+
+def normal_of(path):
+    d, f = os.path.split(path)
+    nf = f.split('_')[0] + '_normal' + os.path.splitext(f)[1]
+    for c in (os.path.join(d, nf), os.path.join('src/assets/chara', os.path.basename(d), nf)):
+        if os.path.exists(c):
+            return c
+    return None
 
 
 def bbox(im):
@@ -45,6 +88,12 @@ def check(path):
         ng.append(f'上余白 {tp:.0f}%（基準 12%）')
     if abs(cx - 50) > TOL_X:
         ng.append(f'横の中心 {cx:.0f}%（基準 50%）')
+    if '_normal' not in f:
+        nm = normal_of(path)
+        if nm:
+            bh, nh = body_h(path), body_h(nm)
+            if abs(bh - nh) > TOL_BODY:
+                ng.append(f'本体の高さ {bh:.0f}%（normal {nh:.0f}%）')
     return '・'.join(ng) or None
 
 
