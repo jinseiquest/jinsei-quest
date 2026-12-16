@@ -147,6 +147,9 @@ button{font:inherit;color:inherit}
 .goalres{background:#FFF6E0;border:2px solid #F2C46B;border-radius:14px;padding:10px 12px}.goalres p{font-size:15.5px;line-height:1.7}
 .statov{position:absolute;right:10px;top:10px;background:#FFF8EAf0;border:3px solid #fff;border-radius:16px;padding:8px 10px 6px;box-shadow:0 4px 0 #0003;min-width:132px}
 .statov h3{margin:0 0 4px;font-family:var(--disp);font-weight:400;font-size:14.5px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;align-items:center}
+.statov .saf{margin:-2px 0 4px;padding-bottom:4px;border-bottom:1px dashed #E8DCC4;line-height:1.3;overflow-wrap:anywhere}.statov .saf b{display:block;font-size:12.5px;color:var(--ink)}.statov .saf small{display:block;font-size:11.5px;color:#6E5F55;font-weight:700}
+.ovcol.t5 .saf b{font-size:12px}.ovcol.t5 .saf small{font-size:11px}
+.hudlife.hfree .hla{font-size:15px}.hudlife.hfree .hlb{font-size:11.5px}
 .statov h3 small{font-family:var(--body);font-size:13.5px;color:#6E5F55;font-weight:700;margin-left:auto;text-align:right}
 .sr{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;font-size:13.5px;font-weight:700;padding:1px 0;border-top:1px dashed var(--cream2)}
 .sr:first-of-type{border-top:0}
@@ -1930,7 +1933,11 @@ function hudLifeFit(){const L=document.querySelector('.hudlife');if(!L)return;L.
   R.forEach(r=>{if(over(r)){const sh=affShort(r.textContent);if(sh!==r.textContent){r.dataset.full=r.dataset.full||r.textContent;r.textContent=sh}}});
   if(R.some(over))L.classList.add('sq')}
 addEventListener('resize',()=>{try{hudLifeFit();goalFit(document.getElementById('scene'))}catch(e){}});
-function hudLifeHTML(){const[a,b]=affil();return`<span class="hudlife" title="${esc(a+'　'+b)}" onclick="openSheet('me')" style="cursor:pointer"><span class="hl1"><span class="hla">${esc(a)}</span><span class="hlb">${esc(b)}</span></span></span>`}
+/* 上部中央：年間の自由時間（その年の総量＝freePerYear）。仕事の忙しさ・副業・子育てなどで減っていくのが見えるように。
+   所属・業種・職種は右のステータス欄（名前の下）に一本化した */
+function hudLifeHTML(){const f=freePerYear();return`<span class="hudlife hfree" title="自由時間（1年あたり）：仕事の忙しさ・副業・子育てなどで減る" onclick="openSheet('me')" style="cursor:pointer"><span class="hl1"><span class="hlb">自由時間</span><span class="hla">年${f}日</span></span></span>`}
+/* 右のステータス欄：名前の下に所属名と業種｜職種（折り返して全文を出す。切らない） */
+function statAffHTML(){const[a,b]=affil();return`<div class="saf"><b>${esc(a)}</b>${b?`<small>${esc(b)}</small>`:''}</div>`}
 const STAGE_NAME={child:'子ども時代',teen:'中高生',ronin:'浪人生',univ:'大学生',adult:'社会人',elder:'老後'};
 const span=()=>!s||s.age<23||isStudent()||medOn()?1:s.age<60?2:3;   /* 医学部・国試浪人・研修医のあいだは1年ずつ */   // 1ターンの年数
 const fill=t=>t.replace(/\{n\}/g,s?s.name:'').replace(/\{p\}/g,s?pname():'');
@@ -5373,10 +5380,10 @@ function renderScene(){
   }
   sc.dataset.mode='home';sc.dataset.bg='';
   preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${joyNote()}
-   <div class="ovcol"><div class="statov"><h3>${esc(s.name)}</h3>
+   <div class="ovcol"><div class="statov"><h3>${esc(s.name)}</h3>${statAffHTML()}
    ${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="sr"><span>${STAT[k]}</span><span class="ltr l${L}">${L}</span><em>${Math.round(v)}</em></div>`}).join('')}
    <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>${kakeiHTML()}</div>
-   ${(()=>{/* 左下のタグ：家族構成（と治療中）／暮らしぶりの一言（例：既婚・子2人／ゆとりある暮らし）。上部中央は「所属」の2行。子どものころは「独身」を出さない */
+   ${(()=>{/* 左下のタグ：家族構成（と治療中）／暮らしぶりの一言（例：既婚・子2人／ゆとりある暮らし）。上部中央は年間の自由時間、所属は右のステータス欄。子どものころは「独身」を出さない */
      const fam=s.partner?(s.partner.st===2?'既婚':'交際中'):s.age>=18?'独身':'',P=[s.ill?`<b style="color:#FF9C8A">${s.ill.name}で治療中</b>`:'',fam+(s.kids.length?`${fam?'・':''}子${s.kids.length}人`:'')].filter(Boolean);
      return`<div class="tag">${P.length?P.join('・')+'<i class="tagsep">／</i>':''}${esc(lifeTag())}</div>`})()}`);
   kakeiFit(sc);goalFit(sc);
