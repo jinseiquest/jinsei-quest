@@ -1596,6 +1596,15 @@ Object.assign(PEOPLE,{
  hoshino:{name:'星野先生',role:'演劇・ダンスの先生',desc:'30代。華やかで声が大きい',col:'#E04A7A',lk:{iris:'#8A2A4A',hair:'#8A3A2A',style:'long',cloth:'#E04A7A',skirt:'#2F2A3A',shoes:'#2A2A33',acc:['ribbon'],eyes:'round',blush:1}}});
 for(const k of Object.values(LES_T))Object.assign(PEOPLE[k],{ages:[0,200],tags:[],npc:1,rom:0,teacher:1});
 const LES_T_LINES=[['h','よく来たね。今日もはじめようか'],['n','あせらなくていいよ。ひとつずつね'],['happy','うん、いい感じ！ その調子'],['n','今日はここまで。よくがんばったね']];
+/* 習い事の先生との出会い（その習い事のはじめての場面で1回だけ。s.flags.tIntro_<id>） */
+const LES_T_INTRO={
+ miura:[['nar','','サッカー教室の初日。日焼けしたコーチが、大きな声で迎えてくれた。'],['miura','h','コーチの三浦だ！ ミスしても怒らないぞ。そのかわり、最後まで全力で走ろうな！'],['me','h','はい！']],
+ mizuno:[['nar','','はじめてのスイミング。プールサイドで、ポニーテールのコーチが手をふっていた。'],['mizuno','h','コーチの水野です！ 水がこわくても大丈夫。できるようになるまで、ちゃんとそばにいるからね'],['me','h','よろしくお願いします！']],
+ otowa:[['nar','','ピアノ教室の扉を開けると、静かな音色が聞こえてきた。'],['otowa','h','音羽です。ようこそ。……あせらなくていいのよ。音を楽しむところから始めましょうね'],['me','o','（なんだか、上品な先生だな）']],
+ sakakibara:[['nar','','絵画教室の先生は、ベレー帽にひげの、ちょっと変わった人だった。'],['sakakibara','h','榊原だよ。うまく描こうとしなくていい。好きに描いたもん勝ちさ'],['me','o','（……自由な先生だ）']],
+ kuroki:[['nar','','学習塾の初日。眼鏡の先生が、黒板の前でにやりと笑った。'],['kuroki','n','黒木です。勉強はパズルと同じ。解き方の筋道さえわかれば、けっこう面白いぞ'],['me','o','（理屈っぽいけど……ちょっと面白そう）']],
+ tamai:[['nar','','そろばん教室には、白髪のやさしそうな先生がいた。'],['tamai','h','玉井です。もう何十年も、ここで子どもたちを見てきたのよ。ゆっくりでいいからね'],['me','h','はい！']],
+ hoshino:[['nar','','演劇・ダンス教室に入ると、ひときわ大きな声が響いた。'],['hoshino','h','いらっしゃーい！ 星野です！ ここでは、恥ずかしがった人の負けよ！'],['me','o','（こ、声が大きい……！）']]};
 const lesTeacher=o=>o&&o.tag==='lesson'&&o.id&&o.id.startsWith('l_')?LES_T[o.id.slice(2)]||null:null;
 /* 学校段階ごとの先生（2026-12-16）。中学（13〜15歳）：高橋先生／高校（16〜17歳）：佐伯先生／大学：白川教授。
    習い事の先生と同じく仲間ではない先生役（評価・経験点ボーナスなし）。その段階の勉強（中学は部活も・大学は研究）の場面に出る。
@@ -1615,6 +1624,14 @@ function schTeacher(o){if(!o||!s)return null;const st=stage();
   if(st==='teen'&&(o.id==='study'||(o.id==='club'&&s.age<=15)))return s.age<=15?'takahashi':'saeki';
   if(st==='univ'&&o.id==='research')return'shirakawa';return null}
 const sceneTeacher=o=>lesTeacher(o)||schTeacher(o);
+/* 先生との出会いの場面（習い事・学校の先生共通）。「〇〇 登場」→自己紹介→「出会った！」。年表にも残す */
+function tMeetLines(tc){s.flags['tIntro_'+tc]=1;const P=PEOPLE[tc];
+  return[{banner:`${P.name} 登場`,who:tc},...(LES_T_INTRO[tc]||SCH_T_INTRO[tc]),{fn:()=>hl(`${P.name}と出会った（${P.role}）`)},['sys','',`${P.name}（${P.role}）と出会った！`]]}
+/* 進学したときの先生との出会い：中学＝高橋先生・高校＝佐伯先生・大学＝白川教授（ターンはじめの場面の最後に入れる） */
+const SCH_T_BG={takahashi:'school',saeki:'school',shirakawa:'lecture'};
+function schMeetDue(){if(!s||s.dead)return null;const st=stage();
+  const t=st==='teen'?(s.age<=15?'takahashi':s.age<=17?'saeki':null):st==='univ'?'shirakawa':null;return t&&!s.flags['tIntro_'+t]?t:null}
+function schMeetSplice(){const t=schMeetDue();if(t&&TK)TK.lines.splice(TK.i,0,{bg:SCH_T_BG[t]},...tMeetLines(t),{bg:TK.bg})}
 /* ===== 先生との再会（2026-12-16。同日、開発者の希望に合わせて作り直し） =====
    (a) 同じ道：先生と同じような道（職業）に就いた「そのとき」（就職・デビューの場面＝jobCoLines）に、その先生と再会する。
        同じ道の先生が何人もいるときは、いちばん縁の深い1人がその場で。ほかの先生は次のターンから1人ずつ（補助：reunionEv）。先生ごとに一生に1回
@@ -4209,7 +4226,7 @@ const kiryuFresh=()=>!!(s.jobAt&&s.job&&s.jobAt.id===s.job.id&&s.age-s.jobAt.a<=
 const INTRO_Q=new WeakMap();
 function introFor(id){const P=PEOPLE[id],c=s.cs[id];
   if(c.met||INTRO_Q.get(c)===s.age||s.age<P.ages[0]||s.age>P.ages[1]||(P.cond&&!P.cond())||(id==='kiryu'&&!kiryuFresh()))return[];
-  INTRO_Q.set(c,s.age);return[{banner:`${P.name} 登場`,who:id},{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},...INTRO[id],{fn:()=>{c.met=true}},['sys','',`${P.name}（${P.role}）と出会った！`]];
+  INTRO_Q.set(c,s.age);return[{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},{banner:`${P.name} 登場`,who:id},...INTRO[id],{fn:()=>{c.met=true;if(id==='oomori')hl(`${P.name}と出会った（${P.role}）`)}},['sys','',`${P.name}（${P.role}）と出会った！`]];
 }
 function introLines(){return NAKAMA.flatMap(introFor)}
 
@@ -4313,8 +4330,9 @@ function act(o){
   s.yrTags=s.yrTags||{};s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;
   const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
   const L=[{bg},['me',fl[0],fl[1]]];
-  {const tc=lesTeacher(o);if(tc){const[e,t]=pick(LES_T_LINES);L.push([tc,e,t])}}   /* 習い事：その教室の先生が出る */
-  {const tc=schTeacher(o);if(tc==='oomori'){if(chId!=='oomori'){const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}else if(tc){const fk='tIntro_'+tc;if(!s.flags[fk]){s.flags[fk]=1;L.push({banner:`${PEOPLE[tc].name} 登場`,who:tc},...SCH_T_INTRO[tc])}else{const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}}   /* 中学・高校・大学：その段階の先生が出る */
+  {const tc=lesTeacher(o);if(tc){const fk='tIntro_'+tc,u=s.ura&&s.ura[o.id];if(!s.flags[fk]&&u&&u.a0!=null&&u.a0<s.age)s.flags[fk]=1;   /* 前の年から通っていた古いセーブは出会い済みとする */
+    if(!s.flags[fk])L.splice(1,1,...tMeetLines(tc));else{const[e,t]=pick(LES_T_LINES);L.push([tc,e,t])}}}   /* 習い事：はじめての場面は先生との出会い、その後は教室の先生が声をかける */
+  {const tc=schTeacher(o);if(tc==='oomori'){if(chId!=='oomori'){const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}else if(tc){const fk='tIntro_'+tc;if(!s.flags[fk])L.push(...tMeetLines(tc));else{const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}}   /* 中学・高校・大学：その段階の先生が出る */
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
   else if(o.play&&o.pmode){const fam=o.pmode==='fam',g=stage(),stu=!fam&&(g==='teen'||g==='ronin'||g==='univ'),cost=!stu?10:g==='teen'?0:3;s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
@@ -4598,6 +4616,7 @@ function transitions(pending,mk,pa){
   if(hit(x=>x===65)&&s.job&&!s.retired&&!kgJ())L.push(['sys','','― 老後編？ ―'],['me','n','定年の年を迎えた。……さて、どうするか'],{choice:[{label:'引退する',sub:'自由な老後へ',run(){retire();return[['me','h','長い間、おつかれさまでした……自分']]}},{label:'生涯現役',sub:'75歳まで働き続ける',run(){return[['me','a','まだまだ現役だ！']]}}]});
   if(a>=75&&!s.retired&&s.job){s.flags.work75=1;if(kgJ()&&s.kg&&s.kg.st==='own'){s.kg.st='passed';s.kg.end='close';s.kg.endAt=a}retire();L.push(['sys','','75歳で引退した。'])}
   if(!s.dead)L.push(...kmCheck());
+  if(L.length)L.push({fn:schMeetSplice});else if(schMeetDue()){const t=schMeetDue();L.push({bg:SCH_T_BG[t]},...tMeetLines(t))}   /* 進学したときの先生との出会い */
   L.push(...introLines());
   L.push(...friendLines());
   if(!L.length)return toHome();
