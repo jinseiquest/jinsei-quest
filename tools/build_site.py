@@ -31,9 +31,18 @@ for d in ('bg', 'audio', 'title', 'shop'):
         files.add(f'assets/{d}/{f}')
 files.add('thumb.jpg')
 
+# docs/ 直下の .md（素材制作基準など、開発用の文書）は作り直しても残す
+keep_md = {}
 if os.path.isdir(OUT):
+    for f in os.listdir(OUT):
+        if f.endswith('.md') and os.path.isfile(os.path.join(OUT, f)):
+            with open(os.path.join(OUT, f), 'rb') as fh:
+                keep_md[f] = fh.read()
     shutil.rmtree(OUT)
 os.makedirs(OUT)
+for f, data in keep_md.items():
+    with open(os.path.join(OUT, f), 'wb') as fh:
+        fh.write(data)
 for f in sorted(files):
     s = os.path.join(ROOT, f)
     if not os.path.exists(s):
