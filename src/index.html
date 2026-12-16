@@ -148,6 +148,8 @@ button{font:inherit;color:inherit}
 .statov{position:absolute;right:10px;top:10px;background:#FFF8EAf0;border:3px solid #fff;border-radius:16px;padding:8px 10px 6px;box-shadow:0 4px 0 #0003;min-width:132px}
 .statov h3{margin:0 0 4px;font-family:var(--disp);font-weight:400;font-size:14.5px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;align-items:center}
 .statov .saf{margin:-2px 0 4px;padding-bottom:4px;border-bottom:1px dashed #E8DCC4;line-height:1.3;overflow-wrap:anywhere}.statov .saf b{display:block;font-size:12.5px;color:var(--ink)}.statov .saf small{display:block;font-size:11.5px;color:#6E5F55;font-weight:700}
+.ovcol.t6 .kkaux{display:none}.ovcol.t7 .kkeq>span:not(.kkr){display:none}.ovcol.t8 .saf small{display:none}.ovcol.t8 .statov h3{margin-bottom:0}.ovcol.t9 .statov{padding:4px 9px 3px}.ovcol.t9 .statov h3{font-size:13px;line-height:1.2}.ovcol.t9 .sr{line-height:1.05;font-size:12px}.ovcol.t9 .sr .ltr,.ovcol.t9 .sr em{font-size:14px}.ovcol.t9 .saf{margin-bottom:2px;padding-bottom:2px}.ovcol.t9 .kakei{padding:3px 9px 3px}
+#scene .tag.tgw{border-radius:12px;line-height:1.35;padding:3px 10px}
 .ovcol.t5 .saf b{font-size:12px}.ovcol.t5 .saf small{font-size:11px}
 .hudlife.hfree .hla{font-size:15px}.hudlife.hfree .hlb{font-size:11.5px}
 .statov h3 small{font-family:var(--body);font-size:13.5px;color:#6E5F55;font-weight:700;margin-left:auto;text-align:right}
@@ -451,6 +453,8 @@ body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .hudtop{gap:5px;min-width:0}.hudtop .tgls{gap:3px;flex:none}.hudtop .sndb{padding:2px 5px}
 .stg{font-size:13.5px;padding:2px 7px}
 .pt{display:flex;align-items:baseline;gap:3px;min-width:0}.pt small{font-size:12px}.pt b{font-size:19.5px}
+@media (max-width:350px){.hudlife{min-width:52px}.grow:has(.hudlife) .money{min-width:52px;font-size:11.5px}.hudlife.hfree .hla{font-size:13.5px}.hudlife.hfree .hlb{font-size:11px}.cmd{font-size:14.5px}.cmds{gap:8px}}
+.cmdw{min-width:0;grid-template-columns:minmax(0,1fr)}.cmdw>.cmd{max-width:100%;min-width:0}
 @media (max-width:350px){.hudtop{flex-wrap:wrap;row-gap:2px}.pt b{font-size:17px!important}.hudtop .sndb{padding:2px 3px}.stg{padding:2px 5px}}
 /* 下段（やる気・立場・お金）：狭い画面では立場が消えないよう、お金の字だけ少し控えめにする（いずれも以前の12px以上） */
 @media (max-width:400px){.money{font-size:12.5px}}
@@ -3476,8 +3480,11 @@ function kmAsk(t){const k=goalOf(),first=!s.flags.kmIntro;s.flags.kmIntro=1;
 const kmPhrase=l=>l===KM_NONE?'いまは決めずに歩いていこうと思った':`「${l}」を大切にしたいと思った`;
 function forkMix(F,T){const out=(F||[]).map(f=>({...f}));for(const[a,l]of(T||[]))if(a!=null)out.push({a,km:l});return out.sort((x,y)=>x.a-y.a||(x.km?1:0)-(y.km?1:0))}
 function forkSecHTML(L){return L.length?`<div class="sec"><h4>人生の分岐点</h4>${forkHTML(L)}<p class="note" style="margin:0">この人生で選んだ道と、選ばなかった道のその後。どちらにも、それぞれの人生がある。${L.some(f=>f.km)?'「気持ち」の印は、そのとき大切にしたいと思ったこと。':''}</p></div>`:''}
-const leftText=(m,kids)=>m==null?'':`${m}歳のときに書き残した自分史と家族への手紙は、${kids?'子どもたちの手に':'大切な人たちの手に'}渡った。`;
-const leftHTML=(m,kids)=>m==null?'':`<div class="sec left"><h4>遺したもの</h4><p style="margin:0">${esc(leftText(m,kids))}</p></div>`;
+/* 遺したもの：自分史・家族への手紙（買い物）と、イベント「自分史を書き上げた」（年表から拾う。古い記録にも効く） */
+const jibAge=H=>{const e=(H||[]).find(x=>x&&x.t==='自分史を書き上げた');return e?e.age:null};
+function leftTexts(m,j,kids){const L=[];if(j!=null&&(m==null||j!==m))L.push(`${j}歳で書き上げた自分史が、一冊の本として残った。`);
+  if(m!=null)L.push(`${m}歳のときに書き残した自分史と家族への手紙は、${kids?'子どもたちの手に':'大切な人たちの手に'}渡った。`);return L}
+const leftHTML=(m,j,kids)=>{const L=leftTexts(m,j,kids);return L.length?`<div class="sec left"><h4>遺したもの</h4>${L.map((x,i)=>`<p style="margin:${i?4:0}px 0 0">${esc(x)}</p>`).join('')}</div>`:''};
 function closeFact(){const T=kmTrail(s.goalHist).filter(x=>x[1]!==KM_NONE),last=T[T.length-1],A=s.age;
   if(last){const y=A-last[0];return y>0?`${last[0]}歳で「${last[1]}」と決めてから、${y}年。`:`${last[0]}歳で「${last[1]}」と決めた。`}
   if(married())return`決めずに歩いた${A}年。最後まで、となりに${s.partner.name}がいた。`;
@@ -4085,8 +4092,12 @@ function kakeiData(){
   const aux=useWd?{n:'取り崩し率',v:assets()>0?D/assets()*100:null,h:'今年の取り崩し見込み÷純資産'}:{n:'貯蓄率',v:W+A>0?bal/(W+A)*100:null,h:'収支÷（年収＋資産収入）'};
   return{C,A,W,bal,D,st,seg,aux}}
 /* 画面が低いと場面の下にはみ出すので、はみ出す分だけ段階的に詰める */
-function kakeiFit(sc){const o=sc&&sc.querySelector('.ovcol');if(!o||!o.querySelector('.kakei'))return;const over=()=>o.getBoundingClientRect().bottom>sc.getBoundingClientRect().bottom-6;
-  for(const c of['t1','t2','t3','t4','t5']){if(!over())break;o.classList.add(c)}}
+function kakeiFit(sc){const o=sc&&sc.querySelector('.ovcol');if(!o)return;
+  /* 左下のタグ（家族状況／暮らしぶり）は、右のステータス欄の下にもぐらないよう、欄の左側で折り返す */
+  const tg=sc.querySelector('.tag');if(tg){tg.style.maxWidth='';tg.classList.remove('tgw');const tr=tg.getBoundingClientRect(),orr=o.getBoundingClientRect();if(tr.right>orr.left-6){tg.style.maxWidth=Math.max(120,Math.floor(orr.left-tr.left-8))+'px';tg.classList.add('tgw')}}
+  if(!o.querySelector('.kakei'))return;const over=()=>o.getBoundingClientRect().bottom>sc.getBoundingClientRect().bottom-6;
+  /* 低い画面（320×640 など）では t6〜t8 まで詰める：貯蓄率の行 → 式は「＝ 収支」だけ → 所属の2行目 */
+  for(const c of['t1','t2','t3','t4','t5','t6','t7','t8','t9']){if(!over())break;o.classList.add(c)}}
 function kakeiFold(){try{return localStorage.getItem('jq-kakei')==='0'}catch(e){return false}}
 function kakeiToggle(){const f=!kakeiFold();try{localStorage.setItem('jq-kakei',f?'0':'1')}catch(e){}renderScene()}
 const KK_SEG=[['w','働いた収入','#2E8C86','働く'],['a','資産収入','#E0A93B','資産'],['d','取り崩し','#8A7FD0','取崩'],['x','不足','#D9553A','不足']];
@@ -4565,7 +4576,7 @@ function albumHTML(){
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
     ${r.ch&&(r.ch.y||[]).length>1?`<div class="achart"><b class="ach">年ごとのしあわせ</b>${lifeChartSVG('happy',r.ch,(fr?'f':'a')+i+'h')}${(r.ch.f||[]).length>1?`<b class="ach">資産・年収・支出の推移</b>${lifeChartSVG('money',r.ch,(fr?'f':'a')+i+'m')}`:''}</div>`:''}
-    ${(L=>L.length?`<div class="ach">人生の分岐点</div>${forkHTML(L)}`:'')(forkMix(r.forks,recKm(r)))}${r.memoir!=null?`<div class="ach">遺したもの</div><p class="note" style="margin:0 0 6px">${esc(leftText(r.memoir,r.kids))}</p>`:''}
+    ${(L=>L.length?`<div class="ach">人生の分岐点</div>${forkHTML(L)}`:'')(forkMix(r.forks,recKm(r)))}${(L=>L.length?`<div class="ach">遺したもの</div>${L.map(x=>`<p class="note" style="margin:0 0 6px">${esc(x)}</p>`).join('')}`:'')(leftTexts(r.memoir,r.jib??jibAge(r.hl),r.kids))}
     ${r.cv?`<div class="ach">履歴書</div>${cvHTML(r.cv)}`:''}
     <div class="tl">${mergeQuiet(r.hl).map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
     <div class="btns" style="justify-content:flex-end"><button class="mini qgo" data-quest="${i}">📜 人生クエスト</button>${fr?`<button class="mini" data-shimg="${i}">画像を作る</button><button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-shimg="${i}">画像を作る</button><button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
@@ -4575,7 +4586,7 @@ async function recLink(r){const code=await MIG.encRec(r),base=location.origin+lo
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);const res=await fetch(base+'api/rec',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code}),signal:ctl.signal});clearTimeout(tm);if(res.ok){const j=await res.json();if(j&&j.id)return base+'r/'+j.id}}catch(e){}
   return base+'#rec='+code}
 /* 人生の結果を1枚の画像にして、SNSでシェアする（1080×1350・縦長） */
-function albumRec(){return{forks:forkPick(s.forks),memoir:s.flags.memoir??null,name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
+function albumRec(){return{forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:mergeQuiet(s.highlights).slice(-14),cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
@@ -5989,7 +6000,7 @@ function resultHTML(){
    <div class="rank"><div class="R l${R}">${R}</div><div><div class="note">${esc(s.name)}・享年${s.age}・${s.cause}</div><div class="sc">${tot.toLocaleString()}pt</div><div style="font-family:var(--disp);font-size:18.5px">${title}</div>${s.newBest?'<div class="note" style="color:var(--mint2)">最高記録を更新！</div>':`<div class="note">最高記録 ${best.toLocaleString()}pt</div>`}</div></div><div class="btns" style="justify-content:center"><button class="mini" id="shimgr2">📷 結果の画像を作る</button></div>
    ${(s.lives||[]).length?`<div class="sec"><h4>この人生の生き方</h4>${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。全${LIVES.length}種類を、図鑑の「生き方」で集められる。</p></div>`:''}
    ${forkSecHTML(forkMix(forkPick(s.forks),kmTrail(s.goalHist)))}
-   ${leftHTML(s.flags.memoir,s.kids.length)}
+   ${leftHTML(s.flags.memoir,jibAge(s.highlights),s.kids.length)}
    ${closeHTML()}
    ${chalOf()?`<div class="sec chalres ${s.chalDone?'ok':''}"><h4>チャレンジ：${esc(chalOf().name)}</h4><b style="font-family:var(--disp);font-size:24px;color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成！':'失敗……'}</b><p class="note" style="margin:0">${esc(chalOf().desc)}</p></div>`:''}
    <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は全${TITLES.length}種類。タイトル画面の「図鑑」で確認できる。</p></div>
