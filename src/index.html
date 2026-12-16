@@ -4790,7 +4790,7 @@ function invLogs(c){const L=c.ivl;if(!L)return;c.ivl=null;const F=s.flags,yrs=n=
     c.logs.push(`投資信託を取り崩した${yrs(L.wdN)}：${fmtMoney(Math.round(L.wd))}${t?`（${t}）`:''}${rule}${taxNote(L.wdT)}`)}
   if(L.cv){const t=L.cvT>=.5?`税金 −${fmtMoney(Math.round(L.cvT))}`:'';c.logs.push(`現金が足りず、運用資産を売って補った${yrs(L.cvN)}：手取り ${fmtMoney(Math.round(L.cv))}${t?`（${t}）`:''}${taxNote(L.cvT)}`)}}
 function finishLog(c,startAge){
-  invLogs(c);
+  invLogs(c);statLogs(c);
   const Y=s.age-startAge+1;
   if(s.flags.scandalUntil>s.age)c.h-=1.5*Y;
   if(c.h<-1)stress(Math.min(15,-c.h*2));
@@ -5335,6 +5335,11 @@ function agingRates(a){
   const social=a<75?0:1;
   return{body,mind,sense,social};
 }
+/* 「加齢による変化」「使わなかった能力」：年ごとではなく、ターンで1件ずつにまとめる（2026-12-16）。複数年は「（3年分）」と合計 */
+function statLogAdd(c,t,L){const A=(c.stl=c.stl||{})[t]=c.stl[t]||{n:0,d:{}};A.n++;for(const[k,v]of L)A.d[k]=(A.d[k]||0)+v}
+function statLogs(c){const S=c.stl;if(!S)return;c.stl=null;
+  for(const[t,nm]of[['ag','加齢による変化'],['un','使わなかった能力']]){const A=S[t];if(!A)continue;const P=Object.keys(STAT).filter(k=>A.d[k]>0).map(k=>`${STAT[k]}-${A.d[k].toFixed(1)}`);
+    if(P.length)(c.quiet=c.quiet||[]).push(`${nm}${A.n>1?`（${A.n}年分）`:''}：${P.join(' ')}`)}}
 function agingStats(c){
   const a=s.age,r=agingRates(a),T0=s.yrTags||{};
   if(T0.gym||T0.walk||T0.sports||T0.club)r.body*=.5;
@@ -5343,12 +5348,12 @@ function agingStats(c){
   if(T0.hobby)r.sense*=.5;if(has('h_brush'))r.sense=0;
   const lonely=!s.partner&&!NAKAMA.some(id=>active(id));if(!lonely||T0.community||T0.family)r.social=0;
   const drop=[];
-  for(const k in r){if(!r[k])continue;const before=s.stats[k];s.stats[k]=Math.max(0,s.stats[k]-r[k]);const d=before-s.stats[k];if(d>0)drop.push(`${STAT[k]}-${d.toFixed(1)}`)}
-  if(drop.length)(c.quiet=c.quiet||[]).push('加齢による変化：'+drop.join(' '));
+  for(const k in r){if(!r[k])continue;const before=s.stats[k];s.stats[k]=Math.max(0,s.stats[k]-r[k]);const d=before-s.stats[k];if(d>0)drop.push([k,d])}
+  if(drop.length)statLogAdd(c,'ag',drop);
   /* 使わない能力は少しずつ鈍る（22歳から）。社交は人付き合いを続けないと落ちやすい */
   if(a>=22){const U=s.yrUse||{},M={body:.6,mind:.5,sense:.5,social:1},d2=[];
-    for(const k in M){if(U[k]||(k==='social'&&has('socialite'))||(k==='mind'&&has('learner'))||(k==='body'&&has('strong')))continue;const v=Math.max(0,s.stats[k]-M[k]);if(v<s.stats[k]){d2.push(`${STAT[k]}-${M[k]}`);s.stats[k]=v}}
-    if(d2.length)(c.quiet=c.quiet||[]).push('使わなかった能力：'+d2.join(' '));
+    for(const k in M){if(U[k]||(k==='social'&&has('socialite'))||(k==='mind'&&has('learner'))||(k==='body'&&has('strong')))continue;const v=Math.max(0,s.stats[k]-M[k]);if(v<s.stats[k]){d2.push([k,s.stats[k]-v]);s.stats[k]=v}}
+    if(d2.length)statLogAdd(c,'un',d2);
     if(d2.length&&!s.flags.useTip){s.flags.useTip=1;c.logs.push('能力は使わないと少しずつ鈍っていく。1年のあいだに、その能力をしっかり使う行動（経験点8以上）をすると維持できる。特に社交は、人付き合いを続けないと落ちやすい。')}}
   s.yrUse={};
   const MS={30:'最近、徹夜がこたえるようになってきた。体力は20代がピークで、ここから少しずつ落ちていく。運動を続けると落ち方がゆるやかになる。',
