@@ -279,6 +279,7 @@ button{font:inherit;color:inherit}
 .stars{color:var(--gold2)}
 .lessons{display:flex;flex-wrap:wrap;gap:8px}
 .lchip{all:unset;cursor:pointer;background:#fff;border:2px solid var(--cream2);border-radius:999px;padding:4px 12px;font-weight:900;font-size:14.5px}
+.lchip[disabled]{cursor:default;opacity:.8}
 .lchip.on{background:var(--mint);border-color:#fff;color:#fff;box-shadow:0 0 0 2px var(--mint)}
 .lchip:focus-visible{outline:3px solid var(--gold)}
 .log{display:grid;gap:8px}
@@ -775,6 +776,12 @@ const LESSONS=[
  {id:'piano',name:'ピアノ',t:'music',g:{s:22,m:4}},{id:'paint',name:'絵画教室',t:'art',g:{s:22,m:3}},
  {id:'juku',name:'学習塾',t:'study',g:{m:24}},{id:'abacus',name:'そろばん',t:'biz',g:{m:16,c:6}},
  {id:'drama',name:'演劇・ダンス',t:'people',g:{c:18,s:6}}];
+/* 中学受験の塾（s.juku）に通っているあいだは、習い事の「学習塾」は受験に含まれるものとして扱う：
+   習い事のチップは「受験の塾で通塾中」の表示だけ（押せない・枠を使わない）。塾の勉強の効果は受験側の「塾」コマンドで見る（二重取りしない）。
+   受験を決めた時点で、習い事の学習塾は解除して枠を空ける。受験が終われば（合否どちらでも s.juku が消える）また習い事として選べる */
+const jukuOn=()=>!!(s&&s.juku);
+function jukuStart(v){s.juku=v;const i=(s.lessons||[]).indexOf('juku');if(i<0)return[];s.lessons.splice(i,1);
+  return[['sys','','習い事の「学習塾」は、受験の塾に切り替わった（習い事の枠がひとつ空いた）']]}
 const CLUBS=[
  {id:'sport',name:'運動部',t:'sports',g:{b:22,c:3}},{id:'brass',name:'吹奏楽部',t:'music',g:{s:22,c:3}},
  {id:'artc',name:'美術部',t:'art',g:{s:22,m:3}},{id:'council',name:'生徒会',t:'people',g:{c:20,m:4}},
@@ -3851,10 +3858,10 @@ function transitions(pending,mk,pa){
   /* ---- 中学受験（10歳で塾、12歳で受験） ---- */
   if(hit(x=>x===10)&&!s.flags.jukuAsk){s.flags.jukuAsk=1;const P=s.ped||'normal',poor=s.fam.id==='poor';
     if(P==='strict')L.push({bg:'home'},['mom','determined',poor?'{n}、来年から公立の中高一貫校を目指して塾に通うわよ。月謝はお母さんがパートで何とかするから':'{n}、来年から塾に通うわよ。中学受験するの。もう申し込んであるから'],['me','surprised','えっ、勝手に決めないでよ！'],['mom','n','あなたのためなの。いい学校に行けば、将来の選択肢が広がるんだから'],
-      {choice:[{label:'……わかった、がんばる',sub:'やる気が上がる',run(c){s.juku=poor?'public':'private';yaruki(1);hl('中学受験の塾に通い始めた');return[['me','determined','やるからには、合格してやる！'],['sys','','塾に通い始めた。「塾」で勉強できる（知力が伸びやすい）。遊ぶ時間とお小遣いは減る。']]}},
-        {label:'やだ！ 遊びたいのに',sub:'ストレスがたまる（受験はなくならない）',run(c){s.juku=poor?'public':'private';stress(10);c.h-=1;hl('中学受験の塾に通わされた');return[['mom','angry','わがまま言わないの！ みんな、がんばってるのよ'],['me','sad','（……ひなたたちと遊びたかったな）'],['sys','','結局、塾に通うことになった。「塾」で勉強できる。遊ぶ時間とお小遣いは減る。']]}}]});
+      {choice:[{label:'……わかった、がんばる',sub:'やる気が上がる',run(c){const J=jukuStart(poor?'public':'private');yaruki(1);hl('中学受験の塾に通い始めた');return[['me','determined','やるからには、合格してやる！'],['sys','','塾に通い始めた。「塾」で勉強できる（知力が伸びやすい）。遊ぶ時間とお小遣いは減る。'],...J]}},
+        {label:'やだ！ 遊びたいのに',sub:'ストレスがたまる（受験はなくならない）',run(c){const J=jukuStart(poor?'public':'private');stress(10);c.h-=1;hl('中学受験の塾に通わされた');return[['mom','angry','わがまま言わないの！ みんな、がんばってるのよ'],['me','sad','（……ひなたたちと遊びたかったな）'],['sys','','結局、塾に通うことになった。「塾」で勉強できる。遊ぶ時間とお小遣いは減る。'],...J]}}]});
     else if(!poor)L.push({bg:'home'},['mom','n',P==='free'?'ねえ{n}。クラスの子、中学受験する子もいるんだって。{n}はどうしたい？ どっちでもいいのよ':'ねえ{n}。中学受験、してみる？ 塾に通うことになるけど、{n}が決めていいよ'],
-      {choice:[{label:'受験してみる',sub:'塾に通う（知力が伸びやすい・遊びとお小遣いは減る）',run(c){fork('mid','中学受験に挑戦すると決めた','地元の中学に進んだ幼なじみたちは、いまもときどき集まっているらしい');s.juku='private';yaruki(1);hl('中学受験を決めた');return[['me','determined','ぼく、挑戦してみたい！'],['mom','h','わかった。応援するね']]}},
+      {choice:[{label:'受験してみる',sub:'塾に通う（知力が伸びやすい・遊びとお小遣いは減る）',run(c){fork('mid','中学受験に挑戦すると決めた','地元の中学に進んだ幼なじみたちは、いまもときどき集まっているらしい');const J=jukuStart('private');yaruki(1);hl('中学受験を決めた');return[['me','determined','ぼく、挑戦してみたい！'],['mom','h','わかった。応援するね'],...J]}},
         {label:'地元の中学に行く',sub:'いつも通り、のびのび過ごす',run(c){fork('mid','中学受験はせず、みんなと同じ中学に進んだ','中学受験をした同じクラスの子は、遠くの学校へ電車で通っていたらしい');c.h+=.5;return[['me','h','みんなと同じ中学に行きたいな'],['mom','h',P==='free'?'うん、それがいいと思う':'そっか。じゃあ、そうしよう']]}}]})}
   if(hit(x=>x===12)&&s.juku&&!s.flags.midExam){s.flags.midExam=1;const pub=s.juku==='public',need=pub?58:52;
     L.push({clear:1},{bg:'exam'},['nar','',`小学6年の冬。${pub?'公立中高一貫校の適性検査':'中学受験'}の日がやってきた。`],{judge:{title:pub?'中高一貫校の適性検査':'中学受験',st:'mind',val:()=>s.stats.mind,need,
@@ -4375,6 +4382,7 @@ function migrate(){try{indMigrate()}catch(e){}
   try{cvMigrate()}catch(e){}
   try{routeMigrate()}catch(e){}
   try{spMigrate()}catch(e){}
+  if(s&&s.juku&&(s.lessons||[]).includes('juku'))s.lessons=s.lessons.filter(x=>x!=='juku');
   /* 就いた年齢：記録前のセーブは履歴書の入社年齢から（わからなければ、ずっと前から勤めていると見なす＝桐生さんの「配属初日」は起きない） */
   try{if(s.job&&s.jobAt===undefined){const J=((s.cv&&s.cv.j)||[]).filter(e=>e.k==='in'&&e.id===s.job.id).pop();s.jobAt={id:s.job.id,a:J?J.a:-99}}}catch(e){}
   /* 「いまの気持ち」：旧仕様の「成り行き」は、決めていない状態に。履歴（goalHist）はそのまま移り変わりとして使う */
@@ -5422,7 +5430,7 @@ function renderPanel(){
     <div class="cmdw"><button class="cmd c-clinic ${s.ill?'pulse2':''} ${s.health>=75&&!s.ill?'off':''}" id="b-clinic" ${s.health>=75&&!s.ill?`aria-disabled="true" title="健康が${Math.round(s.health)}と高いので、いまは病院に行く必要はありません（健康75未満か、病気のときに使えます）。元気を回復したいときは「休む」へ"`:''}>${ICON.clinic}${s.ill?'通院':'病院'}</button>${s.ill?'<span class="badge2">治療中</span>':''}</div>
     <div class="cmdw"><button class="cmd c-play" id="b-play">${ICON.play}${play&&play.pmode==='date'?'デート':play&&play.pmode==='fam'?'<span class="cl">家族サービス</span>':'遊ぶ'}</button>${pc?`<span class="chip">${portrait(pc,'h',1)}</span>`:''}</div>
     <div class="cmdw"><button class="cmd c-nk" id="b-nk">${ICON.nk}仲間</button></div></div>
-   ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・'):'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
+   ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・')+(jukuOn()?'（＋受験の塾）':''):jukuOn()?'受験の塾に通塾中':'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
    <div class="sbar" style="--n:${Math.ceil((4+(s.age>=18&&!s.flags.noInvest?1:0)+(s.age>=18&&s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&(s.retired||!s.bedridden)?1:0))/2)}"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="s-shop">買い物${s.flags.shopNew?'<i class="newb">NEW</i>':''}</button>${s.age>=18&&!s.flags.noInvest?`<button class="sbtn" id="s-inv">資産運用${!s.flags.invSeen?'<i class="newb">NEW</i>':''}</button>`:''}${s.age>=18&&s.job&&s.edu!=='univ_in'&&s.edu!=='ronin'&&(s.retired||!s.bedridden)?`<button class="sbtn" id="s-job">${s.retired?'暮らし・仕事':'仕事'}</button>`:''}</div>`;
   $('b-rest').onclick=()=>act(rest);$('b-play').onclick=()=>act(play);$('b-clinic').onclick=()=>{if(s.health>=75&&!s.ill){clinicWhy();return}act(clin)};
   $('b-train').onclick=()=>{UI.mode='train';renderAll()};
@@ -5678,10 +5686,10 @@ function renderSheet(){
     $('shclose').onclick=()=>{if((Object.keys(UI.cart||{}).length||draftDiff().length)&&!UI.cwarned){UI.cwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、選んだ物や「毎年」・サブスクの変更を取り消して戻ります。';sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.shopMsg=UI.shopInfo=null;UI.cart={};UI.csell={};UI.autoD=null;UI.subD=null;closeSheet()};
     return;
   }else if(k==='les'){
-    body=`<div class="sec"><h4>習い事（あと${s.fam.slots-s.lessons.length}枠・費用は親もち）</h4><div class="lessons">${LESSONS.map(L=>`<button class="lchip ${s.lessons.includes(L.id)?'on':''}" data-l="${L.id}">${L.name}</button>`).join('')}</div>
+    body=`<div class="sec"><h4>習い事（あと${s.fam.slots-s.lessons.length}枠・費用は親もち）</h4><div class="lessons">${LESSONS.map(L=>L.id==='juku'&&jukuOn()?`<button class="lchip on" disabled aria-disabled="true" title="中学受験の塾に通っているので、習い事の枠は使いません">学習塾（受験の塾で通塾中）</button>`:`<button class="lchip ${s.lessons.includes(L.id)?'on':''}" data-l="${L.id}">${L.name}</button>`).join('')}</div>${jukuOn()?'<p class="note" style="margin:0">学習塾は、中学受験の塾として通っている（習い事の枠は使わない。塾の勉強は「がんばる」の「塾」で）。</p>':''}
      <p class="note" style="margin:0">選んだ習い事が「がんばる」メニューに加わる。合わない習い事はつらいので、やめてもいい。15歳まで通える。</p></div>`;
     sh.innerHTML=head('習い事')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn ok" id="shclose">${s.lessons.length?'これで決定':'習い事はしない'}</button></div>`;
-    sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(i>=0)s.lessons.splice(i,1);else if(s.lessons.length<s.fam.slots)s.lessons.push(id);newTurn();renderSheet()});
+    sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(id==='juku'&&jukuOn())return;if(i>=0)s.lessons.splice(i,1);else if(s.lessons.length<s.fam.slots)s.lessons.push(id);newTurn();renderSheet()});
   }else if(k==='inv'){
     const D=UI.idraft||(UI.idraft={stock:0,fund:0,bond:0,hdiv:0}),PB=UI.pBuy||(UI.pBuy={}),PS=UI.pSell||(UI.pSell={}),PP=propPlan(),dsum=Object.values(D).reduce((a,v)=>a+v,0),cashAfter=s.money-dsum-draftTax(D)+PP.cash;if(UI.akDraft==null)UI.akDraft=s.autoKeep;if(!UI.wdDraft)UI.wdDraft={...(s.wd||{m:'none'})};const akD=UI.akDraft,wdD=UI.wdDraft,wdDirty=wdD.m!==(s.wd||{}).m||(wdD.m!=='none'&&wdD.v!==(s.wd||{}).v),tradeDirty=Object.values(D).some(v=>v)||PP.n>0,setDirty=akD!==s.autoKeep||wdDirty,dirty=tradeDirty||setDirty,
       /* 売買・不動産の下書きは、確定後の現金がマイナスになるなら実行しない（ただし売るだけなど、現金を減らさない下書きは通す）。自動投資・取り崩しの設定は現金と関係なく確定できる */
