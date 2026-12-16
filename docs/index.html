@@ -1626,7 +1626,7 @@ function schTeacher(o){if(!o||!s)return null;const st=stage();
 const sceneTeacher=o=>lesTeacher(o)||schTeacher(o);
 /* 先生との出会いの場面（習い事・学校の先生共通）。「〇〇 登場」→自己紹介→「出会った！」。年表にも残す */
 function tMeetLines(tc){s.flags['tIntro_'+tc]=1;const P=PEOPLE[tc];
-  return[{banner:`${P.name} 登場`,who:tc},...(LES_T_INTRO[tc]||SCH_T_INTRO[tc]),{fn:()=>hl(`${P.name}と出会った（${P.role}）`)},['sys','',`${P.name}（${P.role}）と出会った！`]]}
+  return[{banner:`${P.name} 登場`,who:tc},...(LES_T_INTRO[tc]||SCH_T_INTRO[tc]),{fn:()=>{hl(`${P.name}と出会った（${P.role}）`);ybAdd(tc)}},['sys','',`${P.name}（${P.role}）と出会った！`]]}
 /* 進学したときの先生との出会い：中学＝高橋先生・高校＝佐伯先生・大学＝白川教授（ターンはじめの場面の最後に入れる） */
 const SCH_T_BG={takahashi:'school',saeki:'school',shirakawa:'lecture'};
 /* 習い事を決めたとき（習い事の画面の「これで決定」）に、はじめての習い事の先生と出会う。
@@ -1713,6 +1713,159 @@ function reuJoinLines(){if(!s||!s.job||!working())return[];
   if(s.flags.reuB||isFreeter()||s.age>30)return[];
   s.flags.reuB=1;const t=reuBPick();if(!t)return[];const j=s.job.id==='trader'?'商社の社員':s.job.name;s.flags.reuAt=s.age;
   return[{banner:'近況報告',who:t},{bg:REU_B_BG[t]},['nar','',`${s.job.dream?'デビューが決まった':'就職が決まった'}ことを報告しに、久しぶりに${PEOPLE[t].name}をたずねた。`],['nar','',tAgedLine(t)],['me','h',`ご報告があります。${j}になりました`],[t,'happy',REU_B_SAY[t](j)],{fn:()=>{const c=cur();if(c)c.h+=1;hl(`${PEOPLE[t].name}に就職を報告した`)}}]}
+/* ===== 学生時代の厚み（2026-12-16）：段階ごとの記録・卒業の寄せ書き・青春イベント・先生の便り =====
+   ・s.yb={_from,es:[],jh:[],hs:[],un:[]}：小・中・高・大の各段階で「一緒に過ごした」先生・友人（出会った／仲間として場面に出た／先生として場面に出た）
+     _from は記録を始めた年齢（古いセーブでは途中から。そのぶんは、出会い・通った記録から補う）
+   ・寄せ書き：卒業のとき、その段階の記録にいる人だけが一言ずつ書く。人数や割合は出さない（開発者方針）
+   ・青春イベント：学生の年ごとに、その段階の候補（YOUTH）から未体験のものを抽選。選択は s.flags.ym_* に残り、寄せ書きや便りの言葉が変わる
+   ・先生の便り：25歳以降、実際に関わった先生の近況（一行ニュース・教室が閉まる・子育て中に言葉を思い出す）。人生で最大3回・7年以上あける */
+const YB_FR=['hinata','ren','chihiro'];
+const YB_PPL=new Set(['oomori','takahashi','saeki','shirakawa',...Object.values(LES_T),...YB_FR]);
+const YB_ST={es:{n:'小学校',bg:'elementary',a:[6,12],T:'oomori'},jh:{n:'中学校',bg:'school',a:[13,15],T:'takahashi'},hs:{n:'高校',bg:'school',a:[16,18],T:'saeki'},un:{n:'大学',bg:'campus',a:[18,99],T:'shirakawa'}};
+const ybKey=()=>{if(!s)return null;const st=stage();return st==='child'?(s.age>=6?'es':null):st==='teen'?(s.age<=15?'jh':'hs'):st==='univ'?'un':null};
+function ybInit(){if(!s.yb)s.yb={_from:s.age};return s.yb}
+function ybAdd(id,k){k=k||ybKey();if(!k||!id||!YB_PPL.has(id))return;const Y=ybInit(),a=Y[k]=Y[k]||[];if(!a.includes(id))a.push(id)}
+const frOK=id=>{const c=s.cs&&s.cs[id];return!!(c&&c.met&&!c.dead&&!c.gone)};
+/* その段階で一緒に過ごした人（記録が途中からの古いセーブは、出会い・通った記録で補う） */
+function ybWho(k){const Y=ybInit(),D=YB_ST[k],set=new Set((Y[k]||[]).filter(id=>YB_FR.includes(id)?frOK(id):true));
+  const st0=k==='un'?((s.cv&&s.cv.u&&s.cv.u.a)||18):D.a[0];
+  if(Y._from>st0){const F=s.flags||{},U=s.ura||{};
+    if(k==='es'&&frOK('oomori'))set.add('oomori');if(k==='jh'&&F.tIntro_takahashi)set.add('takahashi');if(k==='hs'&&F.tIntro_saeki)set.add('saeki');if(k==='un'&&F.tIntro_shirakawa)set.add('shirakawa');
+    if(k==='es'||k==='jh')for(const l in LES_T){const u=U['l_'+l];if(u&&u.n>=1&&u.a0<=D.a[1]&&u.a1>=D.a[0])set.add(LES_T[l])}
+    if(k!=='un')for(const id of YB_FR)if(frOK(id)&&PEOPLE[id].ages[0]<=D.a[1])set.add(id)}
+  const T=[D.T,...Object.values(LES_T)].filter(id=>set.has(id)),FR=YB_FR.filter(id=>set.has(id));return[...T,...FR]}
+const ym=k=>(s.flags||{})['ym_'+k];
+const evOf=id=>((s.cs||{})[id]||{}).ev||0;
+const YB_MSG={
+ oomori:{es:()=>ym('jiyu')==='study'?'朝顔の観察日記、先生の宝物です。続けられるのは、立派な才能だよ':ym('jiyu')==='art'?'段ボールのお城、まだ職員室に飾ってあるよ。好きなことを、大事にね':ym('gakugei')==='lead'?'学芸会の主役、堂々としていたね。好きなことを、大事にしなさい':'好きなことを、大事にしなさい。{n}くんなら、大丈夫'},
+ takahashi:{jh:()=>ym('gassho')==='conductor'?'合唱祭の指揮、先生ちょっと泣いちゃった！ 高校でも思いきりね！':ym('makura')?'修学旅行の枕投げ、見なかったことにしておくね（笑）。卒業おめでとう！':'3年間おつかれさま！ どこかで会ったら、声かけてね！'},
+ saeki:{hs:()=>ym('shinro')==='honne'?'あの日、本音を話してくれてうれしかった。自分の道を行け':'自分で決めた道なら、胸を張れ。困ったら、いつでも来い'},
+ shirakawa:{un:()=>ym('zemi')==='debate'?'合宿の夜の議論、楽しかったね。答えの出ない問いを、大事に':ym('zemi')==='walk'?'合宿の朝の散歩、また付き合ってください。寄り道は、いいものです':'寄り道、たくさんしてください。面白いことは、たいていその先にあるから'},
+ miura:()=>'最後まで全力で走る{n}が、コーチの自慢だ！',
+ mizuno:()=>'はじめは水がこわかったのにね。もう、どこまでだって泳げるよ！',
+ otowa:()=>'あなたの音、やさしくて好きよ。ピアノは、いつでも待っているわ',
+ sakakibara:()=>'好きに描いたもん勝ち。これからも、な',
+ kuroki:()=>'人生も、解き方の筋道さえ見つかれば面白いぞ',
+ tamai:()=>'ゆっくりでいいのよ。指も心も、ちゃんと覚えているから',
+ hoshino:()=>'恥ずかしがらなかった人の勝ち！ 卒業おめでとう！',
+ hinata:{es:()=>ym('bento')?'あのとき交換した卵焼き、また作ってきてよね！':evOf('hinata')>=50?'中学でも、あたしの子分だからね！ ……なーんて。ずっと友だち！':'なんだかんだ、6年間たのしかったね！',
+  jh:()=>evOf('hinata')>=50?'{n}がいたから、毎日たのしかった！ 高校でもよろしく！':'高校、別々になっても、たまには遊ぼうね！',
+  hs:()=>ym('hanabi')?'みんなで見た花火、ぜったい忘れない！ がんばれ、{n}！':'この先どこに行っても、{n}は{n}だよ。がんばれ！',
+  un:()=>'たまには地元に帰ってきなよ！ 待ってるから'},
+ ren:{es:()=>ym('kimodameshi')?'肝試し、先に逃げたのはお前だからな。……次は負けない':'次は負けないからな',
+  jh:()=>ym('kiba')?'騎馬戦の借りは、いつか返す':evOf('ren')>=50?'高校でも勝負だ。逃げるなよ':'……まあ、悪くない3年だった',
+  hs:()=>evOf('ren')>=50?'お前がいたから、ここまで来られた。……一回しか言わないからな':'どこに行っても、お前は俺のライバルだ',
+  un:()=>'社会に出ても勝負は続くぞ。覚えておけ'},
+ chihiro:{jh:()=>ym('uketsuke')?'文化祭の受付、たのしかったね。また一緒にやりたいな':'{n}くんと話すの、たのしかったです',
+  hs:()=>ym('beach')?'あの夜の浜辺の話、ずっと覚えてるね':evOf('chihiro')>=50?'ありがとう。{n}くんのこと、忘れないよ':'お互い、がんばろうね',
+  un:()=>'それぞれの場所で、がんばろうね'}};
+function ybMsg(id,k){const m=YB_MSG[id];if(!m)return null;if(typeof m==='function')return m();const f=m[k]||m.un||m.hs;return f?f():null}
+const ybSchool=k=>k==='es'?schoolNames().es:k==='jh'?schoolNames().jh:k==='hs'?(schoolNames().hs||'高校'):univName();
+function ybLines(k){const fk='yb_'+k;if(s.flags[fk])return[];s.flags[fk]=1;const D=YB_ST[k],sn=ybSchool(k),W=ybWho(k).filter(id=>ybMsg(id,k));
+  const L=[{bg:D.bg},{banner:`${D.n} 卒業`},['nar','',k==='un'?`${sn}の卒業式。ゼミの部屋で、卒業アルバムに一言ずつ書き合った。`:`${sn}の卒業式。最後のホームルームで、寄せ書きの色紙が回ってきた。`]];
+  if(!W.length)L.push(['nar','','色紙のすみに、自分で小さく「ありがとう」と書いた。'],['me','n','（……いろいろ、あったな）']);
+  else{for(const id of W)L.push([id,'h',ybMsg(id,k)]);L.push(['me','h',k==='un'?'（……この一冊は、ずっと手元に置いておこう）':'（……この色紙は、大事にしよう）'])}
+  L.push({fn:()=>hl(`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`)});return L}
+/* ---- 青春イベント（学年ごとの候補から抽選） ---- */
+function evUp(id,v){const c=s.cs&&s.cs[id];if(c&&c.met)c.ev=clamp((c.ev||0)+v,0,100)}
+const ymSet=(k,v)=>{s.flags['ym_'+k]=v??1};
+/* その段階で一緒に過ごしている友人（いなければ出会っている友人）。順番は好みの順 */
+function yF(k,pref){const Y=(s.yb||{})[k]||[],P=pref||YB_FR;return P.find(id=>frOK(id)&&Y.includes(id))||P.find(id=>frOK(id)&&s.age>=PEOPLE[id].ages[0])||null}
+const YOUTH=[
+ /* 小学校 */
+ {id:'y_ensoku',k:'es',a:[6,9],lines:()=>{const f=yF('es',['hinata']);s.flags.yf=f;return[{bg:'park'},['nar','','遠足の日。山の上の広場で、お弁当を広げた。'],...(f?[[f,'h','ねえ、その卵焼きとあたしのからあげ、交換しない？']]:[['nar','','となりの子のお弁当が、やけにおいしそうに見える。']])]},
+  choices:()=>[{label:s.flags.yf?'おかずを交換する':'となりの子に話しかける',sub:'友だちと仲良くなる',run(c){if(s.flags.yf)evUp(s.flags.yf,8);ymSet('bento');c.h+=1;return[['me','h','うん、いいよ！'],['nar','','交換した卵焼きは、ちょっとだけ甘かった。']]}},
+   {label:'山頂まで一番乗りをめざす',sub:'「運動」の手応え',run(c){expose('sports',.7);c.h+=.5;return[['me','excited','いちばんのり！'],['nar','','頂上から見た町は、思ったより小さかった。']]}}]},
+ {id:'y_undokai',k:'es',a:[7,12],cond:()=>!s.flags.ev_race,lines:()=>{s.flags.ev_race=1;return[{bg:'schoolyard'},['nar','','運動会の日。クラス対抗リレーの走者決めで、教室がざわついている。'],...(frOK('oomori')?[['oomori','h','アンカーをやりたい人はいるかな？']]:[])]},
+  choices:()=>[{label:'アンカーに立候補する',sub:'「運動」の才能しだい',run(c){expose('sports',1);const ok=T('sports')>=3;c.h+=ok?2:.5;if(ok)hl('運動会のリレーでアンカーを走った');return ok?[['nar','','最後のコーナーで、ひとり抜いた。'],['me','excited','やった……！ 抜いた！']]:[['nar','','抜かれてしまった。でも、最後まで走りきった。'],['me','s','……くやしい']]}},
+   {label:'応援団をやる',sub:'「人望」の手応え・友だちと仲良くなる',run(c){expose('people',.8);const f=yF('es',['hinata','ren']);if(f)evUp(f,5);c.h+=1;return[['me','determined','フレー！ フレー！'],['nar','','声がかれるまで、応援した。']]}}]},
+ {id:'y_jiyu',k:'es',a:[7,11],lines:()=>[{bg:'home'},['nar','','夏休みも残りわずか。自由研究が、まだ真っ白だ。'],['mom','n','{n}、自由研究は何にするの？']],
+  choices:()=>[{label:'朝顔の観察日記をコツコツ',sub:'「学問」の手応え',run(c){expose('study',.8);ymSet('jiyu','study');c.h+=.5;return[['nar','','毎朝、同じ時間に朝顔をスケッチした。'],...(frOK('oomori')?[['oomori','h','よく続けたね。続けられるのは、立派な才能だよ']]:[])]}},
+   {label:'段ボールでお城を作る',sub:'「芸術」の手応え',run(c){expose('art',.8);ymSet('jiyu','art');c.h+=1;return[['nar','','部屋いっぱいの、段ボールのお城ができた。'],...(frOK('oomori')?[['oomori','h','これはすごい！ 職員室に飾らせてもらってもいいかな？']]:[])]}}]},
+ {id:'y_gakugei',k:'es',a:[8,12],lines:()=>[{bg:'stage'},['nar','','学芸会の劇の配役を決める日が来た。']],
+  choices:()=>[{label:'主役に立候補する',sub:'「人望」の手応え',run(c){expose('people',.7);ymSet('gakugei','lead');c.h+=1.5;hl('学芸会で主役を演じた');return[['nar','','本番。客席に、家族の顔が見えた。'],['me','determined','（よし……！）'],['nar','','大きな拍手が起きた。']]}},
+   {label:'裏方で大道具を作る',sub:'「芸術」の手応え',run(c){expose('art',.8);ymSet('gakugei','back');c.h+=1;return[['nar','','背景の大きな木は、ほとんど自分で描いた。'],['me','h','（客席から見ると、本物みたいだ）']]}}]},
+ {id:'y_rinkan',k:'es',a:[10,11],lines:()=>{const f=yF('es',['ren','hinata']);s.flags.yf=f;return[{bg:'countryside'},['nar','','林間学校の夜。キャンプファイヤーのあとは、肝試しだ。'],...(f==='ren'?[['ren','smug','お前、こわいんだろ？ 先に行けよ']]:f?[[f,'h','ねえ、いっしょに回ろうよ！']]:[])]},
+  choices:()=>[{label:s.flags.yf==='ren'?'蓮と張り合って先に進む':'肝試しに参加する',sub:'友だちと仲良くなる',run(c){if(s.flags.yf)evUp(s.flags.yf,8);ymSet('kimodameshi');c.h+=1;return[['nar','','暗い林の道を、ふたりで走り抜けた。'],['me','excited','……こ、こわくなかったし！']]}},
+   {label:'こっそり星を眺める',sub:'ストレスが減る',run(c){stress(-6);c.h+=1;return[['nar','','空いっぱいの星。町では見たことのない数だった。'],['me','h','（……きれいだな）']]}}]},
+ {id:'y_shuugaku_es',k:'es',a:[12,12],lines:()=>[{bg:'station'},['nar','','小学校の修学旅行。自由行動の時間に、お土産屋さんの前で足が止まった。']],
+  choices:()=>[{label:'家族へのお土産を選ぶ',sub:'家族の絆が深まる',run(c){s.bond=clamp(s.bond+4,0,100);c.h+=1;return[['nar','','おこづかいで、小さなお守りを買った。'],['mom','h','あら、ありがとう。……大事にするね']]}},
+   {label:'班のみんなと食べ歩きを満喫',sub:'友だちと仲良くなる',run(c){const f=yF('es');if(f)evUp(f,6);c.h+=1.5;return[['nar','','おこづかいは、ほとんどおやつに消えた。'],['me','h','たのしかったー！']]}}]},
+ /* 中学校 */
+ {id:'y_gassho',k:'jh',a:[13,15],cond:()=>!s.flags.ev_sing,lines:()=>{s.flags.ev_sing=1;return[{bg:'school'},['nar','','合唱祭まで、あと1か月。クラスの指揮者が決まらない。'],...(s.flags.tIntro_takahashi?[['takahashi','h','誰か、やってみたい人はいる？ 失敗してもいいんだよ！']]:[])]},
+  choices:()=>[{label:'指揮者に立候補する',sub:'「音楽」「人望」の手応え',run(c){expose('music',1);expose('people',.4);ymSet('gassho','conductor');c.h+=1.5;hl('合唱祭で指揮者をつとめた');return[['nar','','本番。最後の和音が、体育館にひびいた。'],['me','excited','（……そろった！）']]}},
+   {label:'パートリーダーとして練習をまとめる',sub:'「人望」の手応え',run(c){expose('people',.9);ymSet('gassho','part');c.h+=1;return[['nar','','昼休みの練習に、少しずつ人が集まるようになった。'],['me','h','（みんなで歌うって、いいな）']]}}]},
+ {id:'y_taiiku_jh',k:'jh',a:[13,15],lines:()=>{const f=yF('jh',['ren']);s.flags.yf=f;return[{bg:'schoolyard'},['nar','','体育祭の目玉は、クラス対抗の騎馬戦だ。'],...(f==='ren'?[['ren','smug','大将同士の一騎打ちだ。逃げるなよ']]:[])]},
+  choices:()=>[{label:'騎馬の大将をやる',sub:'「運動」の手応え',run(c){expose('sports',1);if(s.flags.yf==='ren'){evUp('ren',8);ymSet('kiba')}c.h+=1.5;return[['nar','','はちまきを取られる寸前で、取り返した。'],['me','excited','とったあ！']]}},
+   {label:'クラスの応援旗を描く',sub:'「芸術」の手応え',run(c){expose('art',1);c.h+=1;return[['nar','','クラスの旗は、いちばん目立っていた。'],['me','h','（描いてよかった）']]}}]},
+ {id:'y_bunka_jh',k:'jh',a:[13,15],lines:()=>{const f=frOK('chihiro')?'chihiro':null;s.flags.yf=f;return[{bg:'school'},['nar','','文化祭。クラスの出し物は、お化け屋敷に決まった。'],...(f?[['chihiro','normal','あの……受付、いっしょにやってくれる人、いないかな']]:[])]},
+  choices:()=>[{label:s.flags.yf?'千尋と受付を担当する':'受付を担当する',sub:'友だちと仲良くなる',run(c){if(s.flags.yf){evUp('chihiro',10);ymSet('uketsuke')}c.h+=1.5;return[['nar','','お客さんの悲鳴を聞きながら、受付でずっと笑っていた。'],['me','h','（……なんか、たのしいな）']]}},
+   {label:'お化け屋敷の仕掛けを作る',sub:'「芸術」「商才」の手応え',run(c){expose('art',.6);expose('biz',.5);c.h+=1;return[['nar','','自作の仕掛けで、行列ができた。'],['me','excited','大成功だ！']]}}]},
+ {id:'y_shuugaku_jh',k:'jh',a:[14,14],lines:()=>[{bg:'shrine'},['nar','','中学の修学旅行。古い都の宿で、消灯時間が過ぎた。'],['nar','','どこからか、枕が飛んできた。']],
+  choices:()=>[{label:'枕投げに参戦する',sub:'しあわせ↑（見つかるかも）',run(c){ymSet('makura');stress(-6);c.h+=1.5;return[['nar','','五分後、廊下に正座させられていた。'],...(s.flags.tIntro_takahashi?[['takahashi','n','……先生も、中学のときやったけどね。はい、寝なさい！']]:[]),['me','h','（……いい思い出だ）']]}},
+   {label:'布団をかぶって、恋バナに付き合う',sub:'友だちと仲良くなる',run(c){const f=yF('jh');if(f)evUp(f,6);c.h+=1;return[['nar','','結局、朝方まで話しこんでいた。'],['me','embarrassed','（……眠い）']]}}]},
+ {id:'y_natsu_jh',k:'jh',a:[13,15],lines:()=>[{bg:'teenroom'},['nar','','中学の夏休み。宿題の山を前に、カレンダーをながめた。']],
+  choices:()=>[{label:'毎日少しずつ片づける',sub:'「学問」の手応え・やる気↑',run(c){expose('study',.6);yaruki(1);return[['nar','','8月のはじめに、ぜんぶ終わった。'],['me','h','（残りの夏休み、ぜんぶ自由だ……！）']]}},
+   {label:'思いきり遊んで、最終日に一気に',sub:'しあわせ↑・ストレス↑',run(c){c.h+=1.5;stress(5);return[['nar','','最終日の夜。家族総出で、絵日記を手伝ってもらった。'],['mom','a','来年こそは、計画的にね！']]}}]},
+ /* 高校 */
+ {id:'y_bunka_hs',k:'hs',a:[16,17],lines:()=>[{bg:'school'},['nar','','高校の文化祭。クラスは模擬店、軽音楽部はステージ。どちらを中心にやるか、迷っている。']],
+  choices:()=>[{label:'模擬店の店長をやる',sub:'「商才」の手応え',run(c){expose('biz',1.2);ymSet('bunka','shop');c.h+=1.5;if(T('biz')>=4)hl('文化祭の模擬店で売上一位になった');return[['nar','',T('biz')>=4?'売上は学年で一位。打ち上げで、みんなに胴上げされた。':'行列とまではいかないけれど、最後まで店を回しきった。'],['me','h','いらっしゃいませー！']]}},
+   {label:'ステージでバンド演奏',sub:'「音楽」の手応え',run(c){expose('music',1.2);ymSet('bunka','band');c.h+=1.5;return[['nar','','照明がまぶしくて、客席はよく見えなかった。'],['me','excited','（……最高だ！）']]}}]},
+ {id:'y_shuugaku_hs',k:'hs',a:[17,17],lines:()=>{const f=yF('hs',['chihiro','hinata']);s.flags.yf=f;return[{bg:'seaside'},['nar','','高校の修学旅行は、南の島だった。夜、宿を抜け出して浜辺に出た。'],...(f?[[f,f==='chihiro'?'normal':'h',f==='chihiro'?'……{n}くんも、眠れないの？':'あ、{n}！ 星、すごいよ！']]:[])]},
+  choices:()=>[{label:s.flags.yf?'ふたりで将来の話をする':'ひとりで波の音を聞く',sub:s.flags.yf?'友だちと仲良くなる':'ストレスが減る',run(c){if(s.flags.yf){evUp(s.flags.yf,10);if(s.flags.yf==='chihiro')ymSet('beach')}else stress(-6);c.h+=1.5;return[['nar','','波の音を聞きながら、この先のことを話した。'],['me','h','（……この夜のこと、きっと忘れない）']]}},
+   {label:'班長として、みんなを宿に連れ戻す',sub:'「人望」の手応え',run(c){expose('people',.9);c.h+=.5;return[['nar','','点呼の時間ぎりぎりに、全員そろった。'],...(s.flags.tIntro_saeki?[['saeki','n','……よくまとめたな']]:[])]}}]},
+ {id:'y_kyugi',k:'hs',a:[16,17],lines:()=>[{bg:'gym'},['nar','','高校最後の球技大会。決勝まで勝ち進んだ。']],
+  choices:()=>[{label:'本気で優勝をねらう',sub:'「運動」の手応え',run(c){expose('sports',1);c.h+=T('sports')>=3?2:1;return T('sports')>=3?[['nar','','最後の一点を決めたのは、自分だった。'],['me','excited','優勝だ！']]:[['nar','','惜しくも準優勝。それでも、クラスは大騒ぎだった。'],['me','h','（楽しかったな）']]}},
+   {label:'実況係でもりあげる',sub:'「人望」の手応え',run(c){expose('people',.9);c.h+=1;return[['nar','','マイクを握ったら、止まらなくなった。'],['me','excited','さあ、試合はいよいよ大詰めだー！']]}}]},
+ {id:'y_natsu_hs',k:'hs',a:[16,17],lines:()=>{const f=yF('hs',['hinata','ren','chihiro']);s.flags.yf=f;return[{bg:'sakura'},['nar','',`高校の夏休み。今夜は${homeT().fest}の花火大会だ。`],...(f?[[f,'h','ねえ、みんなで花火、行こうよ！']]:[])]},
+  choices:()=>[{label:'みんなで花火を見に行く',sub:'友だちと仲良くなる',run(c){if(s.flags.yf)evUp(s.flags.yf,6);ymSet('hanabi');c.h+=1.5;return[['nar','','大きな花火が上がるたび、みんなで声をあげた。'],['me','h','（来年も、また来たいな）']]}},
+   {label:'夏期講習に通う',sub:'「学問」の手応え',run(c){expose('study',.8);yaruki(1);return[['nar','','教室の窓から、遠くの花火が小さく見えた。'],['me','determined','（……今は、こっちだ）']]}}]},
+ {id:'y_shinro',k:'hs',a:[17,17],cond:()=>!!s.flags.tIntro_saeki,lines:()=>[{bg:'school'},['nar','','放課後の進路指導室。佐伯先生と向かい合った。'],['saeki','n','で、お前は何をしたいんだ？']],
+  choices:()=>[{label:'本当にやりたいことを話す',sub:'やる気↑',run(c){yaruki(1);ymSet('shinro','honne');c.h+=1;return[['me','determined','……本当は、こういうことがやりたいんです'],['saeki','h','……そうか。だったら、本気でやれ']]}},
+   {label:'無難に答えておく',sub:'ストレスが減る',run(c){stress(-3);ymSet('shinro','safe');return[['me','n','……まだ、よくわからないです'],['saeki','n','それでもいい。考えるのをやめるなよ']]}}]},
+ /* 大学 */
+ {id:'y_gakusai',k:'un',a:[18,24],lines:()=>[{bg:'campus'},['nar','','学園祭の季節。実行委員の募集が、掲示板に貼り出されていた。']],
+  choices:()=>[{label:'実行委員をやる',sub:'「人望」「商才」の手応え',run(c){expose('people',.9);expose('biz',.4);c.h+=1;return[['nar','','徹夜続きの準備。最終日の後夜祭で、やっと笑えた。'],['me','excited','……やりきった！']]}},
+   {label:'サークルの出店を手伝う',sub:'しあわせ↑',run(c){c.h+=1.5;stress(-4);return[['nar','','焼きそばを焼き続けた二日間だった。'],['me','h','（腕が、パンパンだ）']]}}]},
+ {id:'y_zemi',k:'un',a:[19,24],cond:()=>!!s.flags.tIntro_shirakawa,lines:()=>[{bg:'countryside'},['nar','','ゼミ合宿。山あいの宿に、白川教授とゼミの仲間で泊まった。'],['shirakawa','h','さて、夜は長いですよ']],
+  choices:()=>[{label:'夜通し議論する',sub:'「学問」の手応え',run(c){expose('study',1);ymSet('zemi','debate');c.h+=1;return[['nar','','答えは出なかった。でも、こんなに頭を使ったのは初めてだった。'],['shirakawa','h','答えの出ない問いほど、面白いものです']]}},
+   {label:'早起きして、教授の朝の散歩につきあう',sub:'ストレスが減る',run(c){stress(-6);ymSet('zemi','walk');c.h+=1;return[['nar','','朝霧の山道。教授は、道ばたの草の名前をひとつずつ教えてくれた。'],['shirakawa','h','ね。寄り道も、悪くないでしょう']]}}]},
+ {id:'y_tabi',k:'un',a:[18,24],lines:()=>[{bg:'station'},['nar','','大学の夏休み。まとまった休みは、これが最後かもしれない。']],
+  choices:()=>[{label:'ひとり旅に出る',sub:'ストレスが減る',run(c){stress(-8);c.h+=1.5;return[['nar','','知らない町の、知らない食堂。地図を見ずに歩いた。'],['me','h','（……世界って、広いな）']]}},
+   {label:'バイト代をためて、仲間と旅行',sub:'友だちと仲良くなる',run(c){const f=yF('un');if(f)evUp(f,6);c.h+=1.5;return[['nar','','安い宿で、朝まで笑っていた。'],['me','excited','また来ような！']]}}]}];
+function youthEv(){const k=ybKey();if(!k||s.flags.yAt===s.age)return null;s.flags.yAt=s.age;if(rnd()>.6)return null;
+  const P=YOUTH.filter(e=>e.k===k&&!s.flags['ev_'+e.id]&&s.age>=e.a[0]&&s.age<=e.a[1]&&(!e.cond||e.cond()));if(!P.length)return null;
+  const e=pick(P);s.flags['ev_'+e.id]=1;return{...e,banner:'青春'}}
+/* ---- 先生の便り（大人になってから・人生で最大3回） ---- */
+const tMet=t=>{try{return tSeen(t)!=null}catch(e){return false}};
+const tAlive=t=>{const A=tAgeNow(t);return A!=null&&A<=88};
+const LES_OF=t=>Object.keys(LES_T).find(k=>LES_T[k]===t);
+const TN_RECALL={miura:['子どものサッカーの試合。ミスをして、泣きそうな顔で戻ってきた。','ミスしても怒らないぞ。そのかわり、最後まで全力で走ろうな！','ミスしてもいいんだ。最後まで走ったか？'],
+ mizuno:['子どもが、プールの授業がこわいと言い出した。','水がこわくても大丈夫。できるようになるまで、ちゃんとそばにいるからね','大丈夫。できるまで、そばにいるから'],
+ otowa:['子どもが、ピアノの発表会の前の晩、眠れずにいた。','あせらなくていいのよ。音を楽しむところから始めましょうね','あせらなくていい。楽しんでおいで'],
+ sakakibara:['子どもが、絵が下手だと言って、画用紙を丸めていた。','うまく描こうとしなくていい。好きに描いたもん勝ちさ','うまくなくていいんだ。好きに描いたもん勝ちだよ'],
+ kuroki:['子どもが、算数の宿題を前に頭を抱えていた。','勉強はパズルと同じ。解き方の筋道さえわかれば、けっこう面白いぞ','パズルだと思ってごらん。筋道が見えたら、面白くなるから'],
+ tamai:['子どもが、九九がなかなか覚えられないと泣いていた。','ゆっくりでいいからね。指が覚えてくれるから','ゆっくりでいいよ。ちゃんと覚えられるから'],
+ hoshino:['子どもが、学芸会の役をやりたくないと言い出した。','ここでは、恥ずかしがった人の負けよ！','恥ずかしがったら負けだぞ。思いきってやってごらん'],
+ takahashi:['子どもが、部活をやめたいと打ち明けてきた。','失敗してもいいんだよ！','失敗してもいい。やってみたいなら、やってごらん'],
+ saeki:['子どもが、進路のことで悩んでいるらしい。','自分の進む道を、今から考えておけ。……困ったことがあったら、いつでも来い','自分の道は、自分で考えていい。困ったら、いつでも言いなさい'],
+ shirakawa:['子どもが、決まった道からはずれるのがこわいと言った。','面白いことは、たいてい寄り道の先にあるから','寄り道したっていいんだよ。面白いことは、たいていその先にあるから']};
+const TNEWS=[
+ {k:'tak_kocho',t:'takahashi',ok:()=>{const A=tAgeNow('takahashi');return A>=52&&A<=62},ev:()=>({lines:()=>[{bg:'home'},['nar','',`${homeT().paper}の地域欄に、見覚えのある顔が載っていた。`],['nar','','中学のときの担任、高橋先生が、母校の中学の校長になったらしい。ジャージではなく、スーツ姿だった。'],['me','h','（……先生、似合わないなあ）']],run(c){c.h+=.5;hl('中学の担任だった高橋先生が、校長になったと知った')}})},
+ {k:'saeki_ret',t:'saeki',ok:()=>{const A=tAgeNow('saeki');return A>=60&&A<=67},ev:()=>({lines:()=>[{bg:'home'},['nar','','高校の同級生から連絡が来た。'],['nar','','担任だった佐伯先生が、定年で退職したらしい。最後の日、進路指導室の前には、教え子たちからの花が並んだという。'],['me','n',ym('shinro')==='honne'?'（……あの日、本音を話せてよかった）':'（……「困ったことがあったら、いつでも来い」か）']],run(c){c.h+=.5;hl('高校の担任だった佐伯先生の、定年退職を知った')}})},
+ {k:'shira_book',t:'shirakawa',ok:()=>tAgeNow('shirakawa')<=78,ev:()=>({lines:()=>[{bg:'town'},['nar','','書店の新刊の棚に、白川教授の名前を見つけた。'],['nar','','帯には「面白いことは、寄り道の先にある」と書いてあった。'],['me','h',ym('zemi')==='walk'?'（……あの朝の散歩の話、本になったんだ）':'（……先生、相変わらずだな）']],run(c){c.h+=.5;hl('白川教授の新しい本を、書店で見つけた')}})},
+ {k:'les_close',w:1.3,pick:()=>{const L=Object.keys(LES_T).map(l=>LES_T[l]).filter(t=>{const u=(s.ura||{})['l_'+LES_OF(t)];return u&&u.n>=2&&tAgeNow(t)>=68&&tAlive(t)&&!s.flags['tnc_'+t]});return L.length?pick(L):null},
+  ev:t=>{const l=LES_OF(t),nm=PEOPLE[t].name,ln=(LESSONS.find(x=>x.id===l)||{}).name||'教室';s.flags['tnc_'+t]=1;return{lines:()=>[{bg:LES_BG[l]||'town'},['nar','',`子どものころに通った${ln}の教室が、今月いっぱいで閉まるという知らせが届いた。`],['nar','',`${nm}も、もう${tAgeNow(t)}歳になるという。`]],
+   choices:[{label:'最後のレッスンの日に顔を出す',sub:'しあわせ↑',run(c){c.h+=2;hl(`${nm}の教室の、最後の日に顔を出した`);return[['nar','',`教室には、何十年分もの教え子の写真が貼ってあった。そのすみに、子どものころの自分もいた。`],[t,'h','あら……来てくれたの。大きくなったわねえ'],['me','h','先生、長いあいだ、おつかれさまでした']]}},
+    {label:'手紙を書いて送る',sub:'しあわせ↑',run(c){c.h+=1;return[['nar','',`便せん一枚に、教室で過ごした日のことを書いた。`],['nar','','しばらくして、ていねいな字の返事が届いた。「いまでも、ちゃんと覚えていますよ」']]}}]}}},
+ {k:'recall',w:1.5,pick:()=>{if(!kidIn(6,12))return null;const L=Object.keys(TN_RECALL).filter(t=>tMet(t));return L.length?pick(L):null},
+  ev:t=>{const[cx,q,r]=TN_RECALL[t],nm=PEOPLE[t].name;return{lines:()=>[{bg:'home'},['nar','',cx],['kid','s','……もう、やめたい'],['nar','',`そのとき、ふと${nm}の言葉を思い出した。`],[t,'h',q],['me','h',r],['kid','h','……うん。もうちょっとだけ、やってみる']],run(c){c.h+=1;stress(-4);s.bond=clamp(s.bond+3,0,100);hl(`子育ての中で、${nm}の言葉を思い出した`)}}}}];
+function tNewsEv(){if(!s||s.bedridden||s.age<25)return null;const F=s.flags;
+  if((F.tn||0)>=3||(F.tnAt!=null&&s.age-F.tnAt<7)||F.reuAt===s.age||[30,45,65].some(K=>Math.abs(s.age-K)<=1))return null;
+  if(rnd()>.15)return null;
+  const C=[];for(const N of TNEWS){if(N.t){if(F['tn_'+N.k]||!tMet(N.t)||!tAlive(N.t)||!N.ok())continue;C.push({N,t:N.t,w:N.w||1})}else{if(F['tn_'+N.k])continue;const t=N.pick();if(t)C.push({N,t,w:N.w||1})}}
+  if(!C.length)return null;const x=wpick(C);F.tn=(F.tn||0)+1;F.tnAt=s.age;if(x.N.k!=='les_close')F['tn_'+x.N.k]=1;
+  return{id:'tn_'+x.N.k,nodex:1,banner:'便り',...x.N.ev(x.t)}}
 for(const k in MOBS)PEOPLE[k]={name:MOBS[k].name,role:'恋人',col:MOBS[k].col,ages:[0,200],mob:1,rom:1,lk:MOBS[k].lk};
 const NAKAMA=['hinata','oomori','ren','chihiro','kiryu','aoi','nanase','gen'];
 /* =================================================================
@@ -3380,6 +3533,8 @@ function rollEvent(){
   {const ie=indForcedEv();if(ie)return ie}
   {const ke=kgForcedEv()||kaiForcedEv();if(ke)return ke}
   {const re=reunionEv();if(re)return re}   /* 先生との再会 */
+  {const ye=youthEv();if(ye)return ye}   /* 学年ごとの青春イベント */
+  {const tn=tNewsEv();if(tn)return tn}   /* 先生の便り */
   if(rnd()>(s.age>=65?.72:s.age>=40?.58:.45))return null;
   const pool=EVENTS.filter(e=>!(e.once&&s.flags['ev_'+e.id])&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
   if(!pool.length)return null;
@@ -4202,7 +4357,7 @@ function newLife(name,opt={}){name=String(name||'').trim().slice(0,8)||randName(
   s.exp[clue]=1;hl(`${fam.name}に生まれる`);setDeathAges();
   if(CH){s.challenge=CH.id;if(CH.noInvest)s.flags.noInvest=1}
   if(rnd()<.2){const id=pick(Object.keys(BIRTHS));s.birth=id;BIRTHS[id].apply();hl(`「${BIRTHS[id].name}」として生まれる`);dexAdd('births',id)}
-  s.kn=knDraw(fam.id);homeInit();kgDraw();s.cv={j:[]};s.ura={};   /* こどもNISA：開始時には見せない（12歳で知らされる） */
+  s.kn=knDraw(fam.id);homeInit();kgDraw();s.cv={j:[]};s.ura={};s.yb={_from:0};   /* こどもNISA：開始時には見せない（12歳で知らされる） */
   for(let a=0;a<6;a++){ctx={h:1,logs:[]};const H=Math.round(turnH(ctx));s.happy+=H;s.yearly.push({age:a,h:H});knYear();s.age++}
   ctx=null;
   s.log.unshift({age:'0〜5歳',h:s.yearly.reduce((a,b)=>a+b.h,0),lines:[`${fam.name}・${warm.name}（教育方針：${PED[ped].name}）に生まれた。`,...(s.kg?[kgIntro()]:[])]});
@@ -4231,7 +4386,7 @@ const kiryuFresh=()=>!!(s.jobAt&&s.job&&s.jobAt.id===s.job.id&&s.age-s.jobAt.a<=
 const INTRO_Q=new WeakMap();
 function introFor(id){const P=PEOPLE[id],c=s.cs[id];
   if(c.met||INTRO_Q.get(c)===s.age||s.age<P.ages[0]||s.age>P.ages[1]||(P.cond&&!P.cond())||(id==='kiryu'&&!kiryuFresh()))return[];
-  INTRO_Q.set(c,s.age);return[{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},{banner:`${P.name} 登場`,who:id},...INTRO[id],{fn:()=>{c.met=true;if(id==='oomori')hl(`${P.name}と出会った（${P.role}）`)}},['sys','',`${P.name}（${P.role}）と出会った！`]];
+  INTRO_Q.set(c,s.age);return[{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},{banner:`${P.name} 登場`,who:id},...INTRO[id],{fn:()=>{c.met=true;ybAdd(id);if(id==='oomori')hl(`${P.name}と出会った（${P.role}）`)}},['sys','',`${P.name}（${P.role}）と出会った！`]];
 }
 function introLines(){return NAKAMA.flatMap(introFor)}
 
@@ -4335,6 +4490,7 @@ function act(o){
   s.yrTags=s.yrTags||{};s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;
   const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
   const L=[{bg},['me',fl[0],fl[1]]];
+  ybAdd(chId);ybAdd(sceneTeacher(o));   /* 段階ごとの記録（寄せ書き） */
   {const tc=lesTeacher(o);if(tc){const fk='tIntro_'+tc,u=s.ura&&s.ura[o.id];if(!s.flags[fk]&&u&&u.a0!=null&&u.a0<s.age)s.flags[fk]=1;   /* 前の年から通っていた古いセーブは出会い済みとする */
     if(!s.flags[fk])L.splice(1,1,...tMeetLines(tc));else{const[e,t]=pick(LES_T_LINES);L.push([tc,e,t])}}}   /* 習い事：はじめての場面は先生との出会い、その後は教室の先生が声をかける */
   {const tc=schTeacher(o);if(tc==='oomori'){if(chId!=='oomori'){const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}else if(tc){const fk='tIntro_'+tc;if(!s.flags[fk])L.push(...tMeetLines(tc));else{const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}}   /* 中学・高校・大学：その段階の先生が出る */
@@ -4586,6 +4742,7 @@ function transitions(pending,mk,pa){
     L.push({bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],{judge:{title:'中学最後の大会',st:'body',val:()=>s.stats.body,need:50,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
       okL:()=>[['me','excited','やった……！ 入賞だ！'],['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？'],...(s.mid?[['sys','','中高一貫校から、外部のスポーツ強豪校へ進むこともできる。']]:[])],
       ngL:()=>[['me','s','……負けた'],['nar','','それでも、仲間と走り抜けた夏は、ずっと忘れないだろう。']]}})}
+  if(first&&a===13)L.push(...ybLines('es'));   /* 小学校の卒業（寄せ書き） */
   if(first&&a===13)L.push(['sys','','― 中高生編 ―'],['sys','',`${schoolNames().jh}に入学した。`],{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
   if(hit(x=>x===16)&&!s.hs){
@@ -4601,14 +4758,17 @@ function transitions(pending,mk,pa){
       {label:'受験で進学校を目指す',sub:`知力${Math.round(s.stats.mind)}で判定（必要55）`,run(){fork('hs','スポーツ推薦を断って、受験で進学校をめざした','推薦で強豪校に進んだ同じ部の子は、卒業してからも、ずっと競技を続けているらしい');return[['me','determined','勉強でも勝負してみたい'],...examL]}},
       {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';fork('hs','推薦を断って、近所の高校でのんびり過ごした','推薦で強豪校に進んだ同じ部の子は、いまはコーチとして子どもたちを教えているらしい');const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','近所の高校で、のんびりやるよ'],['sys','',`― ${n}に進学 ―`]]}}]});
     else L.push(...examL)}
+  if(first&&a===16)L.push(...ybLines('jh'));   /* 中学校の卒業（寄せ書き） */
   if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0];L.push({bg:s.club.t==='sports'?'field':'school'},['nar','',`${s.club.name}、最後の大会。`],
     {judge:{title:`${s.club.name}の大会`,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?58:70,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
     okL:()=>[['me','excited','やった……！ 上位入賞だ！'],['nar','',`翌日の${homeT().paper}の片すみに、小さく名前が載った。`]],ngL:()=>[['me','s','……終わった'],['nar','','悔しさと一緒に、仲間と過ごした日々が胸に残った。']]}})}
   if(s.kn&&!s.kn.done&&!s.kn.told&&s.kn.k!=='none'&&a>=12&&a<18)L.push(...knTellLines());
   if(s.kn&&!s.kn.done&&a>=18)L.push(...knGetLines());
   {const t=SHOP_TIERS.filter(x=>a>=x).pop();if(t&&(s.flags.shopTier||0)<t){s.flags.shopTier=t;const nw=ELDER_ITEMS.filter(it=>it.minAge===t&&(!it.cond||it.cond()));if(nw.length){s.flags.shopNew=1;L.push(['sys','',`【買い物】${t}歳から買えるものが増えた：${nw.map(it=>it.name).join('・')}`])}}}
+  if(first&&a===18)L.push(...ybLines('hs'));   /* 高校の卒業（寄せ書き） */
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
   if(medStu()&&a!==s.flags.univEnd)L.push(...medSchoolLines(a));
+  if(first&&s.edu==='univ_in'&&a===s.flags.univEnd&&(s.med?medStu():true))L.push(...ybLines('un'));   /* 大学の卒業（卒業アルバム） */
   if(first&&medStu()&&a===s.flags.univEnd){s.edu='univ';s.flags.medQuit=0;if(s.cv.m)s.cv.m.e=a;else if(s.cv.u)s.cv.u.e=a;L.push(['sys','','― 医学部 卒業 ―'],{fn:()=>hl(`${medUnivN()}医学部を卒業`)},['me','h','6年間、長かった……。でも、ここからが本番だ'],...(s.med.adult?[]:startGift('grad')),...kokushiLines())}
   else if(s.med&&s.med.st==='ronin'&&s.med.next!=null&&hit(x=>x>=s.med.next))L.push(...kokushiLines());
   L.push(...kenshuLines(a));
@@ -6310,7 +6470,7 @@ function renderSheet(){
   if(k==='goal'){sh.innerHTML=goalSheetHTML();sh.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{setGoal(b.dataset.goal||null);se('ok');save();renderScene();openSheet('me')});$('shclose').onclick=()=>openSheet('me');return}
   if(k==='dex'){const d=dexLoad(),tab=UI.dexTab||'titles';
 
-    const EVS=[...EVENTS.map(e=>e.id),...TRAPS.map(e=>e.id),...NAKAMA.flatMap(id=>[1,2,3].map(n=>'c_'+id+'_'+n)),...Object.keys(REGRET).map(id=>'rg_'+id)],SKO=SK_OPEN(),SKH=Object.keys(SKILLS).filter(k=>SKILLS[k].hidden);
+    const EVS=[...EVENTS.map(e=>e.id),...YOUTH.map(e=>e.id),...TRAPS.map(e=>e.id),...NAKAMA.flatMap(id=>[1,2,3].map(n=>'c_'+id+'_'+n)),...Object.keys(REGRET).map(id=>'rg_'+id)],SKO=SK_OPEN(),SKH=Object.keys(SKILLS).filter(k=>SKILLS[k].hidden);
     const TABS={challenges:['チャレンジ',CHALLENGES.length,CHALLENGES.filter(c=>(d.challenges||{})[c.id]).length],births:['生まれ',Object.keys(BIRTHS).length,Object.keys(BIRTHS).filter(k=>(d.births||{})[k]).length],titles:['称号',TITLES.length,TITLES.filter(x=>(d.titles||{})[x[0]]).length],jobs:['職業',JOBS.length,JOBS.filter(j=>(d.jobs||{})[j.id]).length],skills:['特殊能力',SKO.length,SKO.filter(k=>(d.skills||{})[k]).length],hidden:['隠し能力',SKH.length,SKH.filter(k=>(d.skills||{})[k]).length],partners:['結婚相手',PART.length,PART.filter(p=>(d.partners||{})[p[0]]).length],events:['出来事',EVS.length,EVS.filter(e=>(d.events||{})[e]).length],lives:['生き方',LIVES.length,LIVES.filter(x=>(d.lives||{})[x[0]]).length],quests:['クエスト',QUESTS.length*4,QUESTS.reduce((a,q)=>a+['p','w','f','x'].filter(k=>(d.quests||{})[q.id+'_'+k]).length,0)]};
     const has=(c,id)=>!!(d[c]||{})[id];let list='';
     if(tab==='titles')list=TITLES.map(([id,name,hint])=>`<div class="dx ${has('titles',id)?'got':''}"><b>${has('titles',id)?esc(name):'？？？'}</b><small>${esc(hint)}</small></div>`).join('');
