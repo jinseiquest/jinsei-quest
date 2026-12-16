@@ -480,6 +480,23 @@ body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
   --r-o:20px;--r-p:16px;--r-c:14px;--r-b:10px;--sh-p:0 2px 8px rgba(20,42,44,.10);
   --disp:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;--body:"Noto Sans JP","Hiragino Sans",sans-serif}
 body{font-family:var(--body);font-weight:400}
+/* 改行の調整（2026-12-16）：小さい「ィ」「ョ」などで行が始まらないように。収まらない語だけは、はみ出さずに折り返す（nobr の保険） */
+body{line-break:strict;overflow-wrap:break-word}
+/* 狭い画面の買い物：ボタン（毎年・選ぶ・ローン）を縦に並べて、品目名の幅を広げる（「クラウドファンディング」「タワーマンション」が途中で切れないように） */
+@media (max-width:420px){.skrow>.btns{display:flex;flex-direction:column;gap:7px;align-items:stretch;margin-top:0}.skrow>.btns .mini{text-align:center;justify-self:auto}}
+/* 項目と値の表：項目名が長いと値の欄が細くなり「年0円（借／入残高 合／計 0円）」となっていた。項目名の幅に上限をつける */
+.kv dt{max-width:10.5em}
+/* 改行しにくい語があっても、欄の最小幅が広がって横にはみ出さないように */
+.skrow{grid-template-columns:minmax(0,1fr) auto}.kv{grid-template-columns:auto minmax(0,1fr)}.sbody{grid-template-columns:minmax(0,1fr)}
+/* 上部の下段（顔・やる気・自由時間・所持金）：狭い画面で「所持金 1.0億円」「-9999万円」が右で切れていた。
+   金額の欄を優先して、自由時間の欄の最小幅を縮め、「所持金」「純資産」の見出しだけ少し小さくする（金額の大きさはそのまま） */
+.money .ml{font-style:normal;font-size:.86em;opacity:.85}
+.money .dwarn{width:0;min-width:100%}  /* 「年末 約…不足」の行は金額の幅に合わせて折り返す（欄を広げない） */
+@media (max-width:420px){.grow:has(.hudlife){gap:3px}.hudlife{min-width:50px}.hudlife.hfree .hla{font-size:14px}.grow:has(.hudlife) .money{flex:0 0 auto;min-width:0}}
+/* 幅350px以下（初代SEなど）：「やる気」の文字を省く（やる気は顔の枠の色と、タップで開くステータスで分かる） */
+@media (max-width:350px){.grow:has(.hudlife) .moodl{display:none}}
+/* 「今年はどうしようかな？」の設定：説明文をチェックの右の列に入れる（説明が細い列に押し込まれていた） */
+.plantg{display:grid;grid-template-columns:auto 1fr;column-gap:8px}.plantg small{grid-column:2}
 .game{border-radius:var(--r-o);box-shadow:0 12px 40px #0007}
 #bootld .bl-in{font-family:var(--disp)}
 /* --- 地の色 --- */
@@ -751,6 +768,41 @@ Object.assign(MIG,{
 })();
 </script>
 <script>
+/* =================================================================
+   表示の改行調整（2026-12-16）
+   文字を大きくしてから、狭い画面で「ふつうの家庭育／ち」「135万／円」「スト／レス」のような
+   不自然な改行が出ていた。文字サイズは変えずに、表示するときだけ「ここでは改行しない」印
+   （U+2060 WORD JOINER：見えない・幅ゼロ）を文字のあいだに入れる。データや共有の文章は変えない。
+   ・数字と単位（135万円・1万2,000円・1回90日・年20万円・34歳・80% など）
+   ・カタカナの語（ストレス・クラウドファンディング など）
+   ・短いかっこ書き（（郊外）（すっきり） など）
+   ・12文字以下の短い表示（ふつうの家庭育ち・ちょっといいディナー など）は、区切りのよいところでだけ改行
+   ・「元気：100」のような項目と値
+   ・それより長い文は、最後の1〜2文字だけが次の行に落ちないようにする
+   行に収まらないときは CSS の overflow-wrap で折り返すので、はみ出しはしない。
+   会話の本文（#dtext：1文字ずつ表示）と入力欄・図は対象外。
+================================================================= */
+const NB_WJ='⁠',NB_SKIP='#dtext,script,style,textarea,input,canvas,svg,title,.nobrx';
+const NB_RE=[/[-−+]?(?:毎年|年|約|月)?(?:\d[\d,.]*(?:億|万)?[\d,.]*(?:円|日|年|歳|%|件|人|回|pt|倍|枠|か月|分|位|期|票|点|km|kg|cm)?)+/g,/[ァ-ヴー・]*[ァ-ヴ][ァ-ヴー]+/g,/[（(][^（）()\s]{1,8}[）)]/g,/[^\s　：、。・]{1,6}：[^\s　（、。]{1,6}/g];
+function nbText(raw){
+  const p=raw.split(NB_WJ).join('');if(p.length<3||!/[^\x00-\x7F]/.test(p))return p;
+  const n=p.length,g=new Uint8Array(n);const glue=(s,e)=>{for(let i=s;i<e-1;i++)g[i]=1};
+  for(const re of NB_RE){re.lastIndex=0;let m;while(m=re.exec(p)){if(!m[0].length){re.lastIndex++;continue}glue(m.index,m.index+m[0].length)}}
+  const core=p.trim(),H=/[ぁ-ゖ]/,KK=/[一-龠々〆ァ-ヴ0-9A-Za-z]/;
+  /* 12文字以下の短い表示：区切りのよいところ（ひらがな→漢字・カタカナ・数字の境目、「（」の前、「・」「、」「／」の後）でだけ改行できる */
+  if([...core].length<=12){for(let i=0;i<n-1;i++)if(!(H.test(p[i])&&!/[おご]/.test(p[i])&&KK.test(p[i+1]))&&p[i+1]!=='（'&&!/[・、／]/.test(p[i]))g[i]=1}
+  /* それより長い文：区切りのよいところで分けた12文字以下のまとまり（「人生を」「正社員にならずに」など）は途中で切らない。
+     長いまとまりはふつうに折り返す（細い欄でもはみ出さない）。最後の2文字（句読点で終わるときは3文字）は1文字だけ次の行に落ちないように */
+  else if(core.length>6){let s0=0;const brk=i=>/\s/.test(p[i])||/\s/.test(p[i+1])||H.test(p[i])&&!/[おご]/.test(p[i])&&KK.test(p[i+1])||p[i+1]==='（'||/[・、。／！？）]/.test(p[i])||H.test(p[i])&&/[おご]/.test(p[i+1])&&/[一-龠]/.test(p[i+2]||'');
+    for(let i=0;i<n;i++){if(i===n-1||brk(i)){if(i+1-s0<=12)glue(s0,i+1);s0=i+1}}const e=p.replace(/\s+$/,'').length,k=/[。、！？」）…]$/.test(p.slice(0,e))?3:2;if(!/\s/.test(p.slice(e-k,e)))glue(e-k,e)}
+  let o='';for(let i=0;i<n;i++){o+=p[i];const c=p.charCodeAt(i),d=p.charCodeAt(i+1);if(i<n-1&&g[i]&&!(c>=0xD800&&c<0xDC00)&&!(d>=0xDC00&&d<0xE000)&&!(d>=0xFE00&&d<=0xFE0F)&&!/\s/.test(p[i])&&!/\s/.test(p[i+1]))o+=NB_WJ}
+  return o}
+function nbNode(t){const el=t.parentElement;if(!el||el.closest(NB_SKIP))return;const v=t.data;if(!v||!v.trim())return;const o=nbText(v);if(o!==v)t.data=o}
+function nbTree(root){if(!root)return;if(root.nodeType===3){nbNode(root);return}if(root.nodeType!==1||root.closest&&root.closest(NB_SKIP))return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let x;const L=[];while(x=w.nextNode())L.push(x);L.forEach(nbNode)}
+try{const nbObs=new MutationObserver(ms=>{for(const m of ms){if(m.type==='characterData'){nbNode(m.target);continue}m.addedNodes.forEach(nbTree)}});
+  const nbStart=()=>{nbTree(document.body);nbObs.observe(document.body,{childList:true,subtree:true,characterData:true})};
+  if(document.body)nbStart();else addEventListener('DOMContentLoaded',nbStart)}catch(e){}
 /* =================================================================
    utilities
 ================================================================= */
@@ -5844,7 +5896,7 @@ function renderAll(){
    <div class="hudr"><div class="hudtop"><span class="stg">${STAGE_NAME[stage()]}</span><span class="tgls">${muteBtn('sndb on')}<button class="sndb ${UI.fast?'on':''}" id="fastbtn" aria-label="会話の早送り ${UI.fast?'オン':'オフ'}" title="会話の早送り">▶▶</button><button class="sndb" id="slotbtn" aria-label="セーブ・ロード" title="セーブ・ロード（手動セーブ枠）">💾</button></span><span class="pt"><small>しあわせ</small><b>${s.happy.toLocaleString()}</b></span></div>
     <div class="grow"><span class="glbl">元気</span><div class="gauge"><u style="width:${s.genki}%;background:${gaugeCol(s.genki)}"></u></div><span class="gnum">${Math.round(s.genki)}</span>${s.genki<25?'<span class="warn hi">危険</span>':s.genki<50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><span class="glbl">ストレス</span><div class="gauge"><u style="width:${s.stress||0}%;background:${gaugeCol(100-(s.stress||0))}"></u></div><span class="gnum">${Math.round(s.stress||0)}</span>${(s.stress||0)>=70?'<span class="warn hi">危険</span>':(s.stress||0)>=50?'<span class="warn">注意</span>':''}</div>
-    <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span>${hudLifeHTML()}<button class="money" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span>所持金 <b>${fmtMoney(Math.round(s.money))}</b></span><br><span>純資産 ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足</small>`:''})()}`}</button></div></div>`;
+    <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span>${hudLifeHTML()}<button class="money" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span><i class="ml">所持金</i> <b>${fmtMoney(Math.round(s.money))}</b></span><br><span><i class="ml">純資産</i> ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足</small>`:''})()}`}</button></div></div>`;
   if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>openSheet('slots');if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
   hudLifeFit();renderScene();renderPanel();renderSheet();
 }
