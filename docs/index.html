@@ -4341,13 +4341,17 @@ function retroTitles(){try{if(localStorage.getItem('jq-retro-titles2'))return;co
   if(ch)localStorage.setItem('shiawase-album',JSON.stringify(A));localStorage.setItem('jq-retro-titles2','1')}catch(e){}}
 function earnTitles(){trackTitles();const got=[];for(const[id,name,,cond]of TITLES){let ok=!TITLE_END.has(id)&&!!(s.tg&&s.tg[id]!=null);if(!ok)try{ok=cond()}catch(e){}if(ok)got.push({id,name,isNew:dexAdd('titles',id)})}return got}
 const evLabel=L=>{const x=L.find(l=>Array.isArray(l)&&l[2]);return x?fill(x[2]).slice(0,34):''};
+/* 結婚・恋人まわりのイベントは、同じターンの先の場面（別れ・離婚など）で前提が崩れていたら、出さずに飛ばす */
+const EV_LIVE=new Set(['anniv','meet','omiai','proposal','baby','divorce','friendwed','tempt','golden','silver','kg_sp','trap_affair']);
 function eventLines(e){
-  const L=[{banner:e.banner||(e.rare?'超レアイベント':'EVENT')}];if(e.rare)L.push({fn:()=>se('win')});
+  const end={flush:1},L=[];
+  if(EV_LIVE.has(e.id)&&e.cond)L.push({fn:()=>{let ok=true;try{ok=!!e.cond()}catch(x){ok=false}if(!ok&&TK){const j=TK.lines.indexOf(end,TK.i);if(j>=0)TK.lines.splice(TK.i,j-TK.i+1)}}});
+  L.push({banner:e.banner||(e.rare?'超レアイベント':'EVENT')});if(e.rare)L.push({fn:()=>se('win')});
   if(e.lines)L.push(...e.lines());else L.push(['nar','',typeof e.text==='function'?e.text():e.text]);
   if(!e.nodex)dexAdd('events',e.id,evLabel(L));   /* 先生との再会は図鑑の数に入れない */
   if(e.choices)L.push({choice:typeof e.choices==='function'?e.choices():e.choices});
   else if(e.run){L.push({fn:()=>e.run(cur())});const r=e.re&&e.re();if(r)L.push(['me',r[0],r[1]])}   /* 選択肢を lines の中に持つイベントは run なし */
-  L.push({flush:1});
+  L.push(end);
   return L;
 }
 function charEventLines(id){
