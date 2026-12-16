@@ -1401,8 +1401,11 @@ const coHl=x=>x&&x.co?x.t.replace(/ (入社|入行|入庫|入職|入所|入庁|�
 /* 就職・転職の場面：住むエリアが決まったあとに名前を決め、年表とログに残してから一言で見せる */
 function jobCoLines(j,sm,sc){s.indJob=null;ensureInd(j,true);const x=jobCo(j),t=coHl(x),c=cur();if(t)hl(t);else if(j.dream&&!sc)hl(`${j.name}の道へ`);
   if(c)c.logs.push(x.co?`${x.co}で、${j.name}として働き始めた。`:sm?`別の会社で、${j.name}として働き始めた。`:`${j.name}として働き始めた。`);
-  if(t)TK.lines.splice(TK.i,0,['sys','',`― ${t} ―`]);
-  if(j.route==='kg'&&s.kg)TK.lines.splice(TK.i+(t?1:0),0,...kgJoinLines())}
+  if(!TK)return;let k=TK.i;
+  if(t){TK.lines.splice(k,0,['sys','',`― ${t} ―`]);k++}
+  if(j.route==='kg'&&s.kg){const kl=kgJoinLines();TK.lines.splice(k,0,...kl);k+=kl.length}
+  /* 先生との再会：その道に進んだこの場面で（場面の背景は、再会のあと元に戻す） */
+  {const R=reuJoinLines();if(R.length)TK.lines.splice(k,0,...R,{bg:TK.bg})}}
 function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
   if(why==='fire')return'早期退職（FIRE）';if(why==='ill')return'病気療養のため退職';
   if(/^kg_/.test(id))return why==='retire'?'家業を次の代に渡し、引退':why==='fire'?'家業を離れ、早期リタイア':'家業を離れる';
@@ -1609,9 +1612,10 @@ function schTeacher(o){if(!o||!s)return null;const st=stage();
   if(st==='teen'&&(o.id==='study'||(o.id==='club'&&s.age<=15)))return s.age<=15?'takahashi':'saeki';
   if(st==='univ'&&o.id==='research')return'shirakawa';return null}
 const sceneTeacher=o=>lesTeacher(o)||schTeacher(o);
-/* ===== 先生との再会（2026-12-16） =====
-   (a) 同じ道：先生と同じような道（職業）に就いたら、その先生と再会する（先生ごとに一生に1回。1ターンに1人まで）
-   (b) 近況報告：はじめての就職のあと、通っていた習い事・学校の先生に就職を報告しに行く（一生に1回。(a) が起きる仕事なら起きない）
+/* ===== 先生との再会（2026-12-16。同日、開発者の希望に合わせて作り直し） =====
+   (a) 同じ道：先生と同じような道（職業）に就いた「そのとき」（就職・デビューの場面＝jobCoLines）に、その先生と再会する。
+       同じ道の先生が何人もいるときは、いちばん縁の深い1人がその場で。ほかの先生は次のターンから1人ずつ（補助：reunionEv）。先生ごとに一生に1回
+   (b) 近況報告：はじめての就職の場面で、(a) がないときに、通っていた習い事・学校の先生に就職を報告しに行く（一生に1回）
    どちらも、その習い事・学校に実際に通って（場面で会って）いた場合だけ。結果画面の「記録」（hl）に残る。
    先生は年をとる：最後に会ったときの先生の年齢（TBASE）に、たった年数を足してセリフ・地の文を変える（絵は当時のまま） */
 const TBASE={miura:35,mizuno:25,otowa:45,sakakibara:55,kuroki:35,tamai:65,hoshino:35,takahashi:35,saeki:45,shirakawa:55};
@@ -1636,8 +1640,10 @@ const REU_A=[
  {t:'otowa',jobs:['musician','star_artist'],road:'音楽',c:()=>s.job.id!=='star_artist'||T('music')>=T('art')},
  {t:'sakakibara',jobs:['artist','star_artist','designer'],road:'美術',c:()=>s.job.id!=='star_artist'||T('art')>=T('music')},
  {t:'miura',jobs:['athlete'],road:'スポーツ'},{t:'mizuno',jobs:['athlete'],road:'スポーツ'},
+ {t:'tamai',jobs:['pro_investor'],ok:()=>indOf()==='fin',road:'数字'},   /* 数字の道：金融業界（銀行・証券など）の仕事か、プロ投資家。経理・会計の職業はゲームにない */
  {t:'shirakawa',jobs:['researcher'],road:'研究'}];
-const reuAOK=r=>working()&&s.job&&r.jobs.includes(s.job.id)&&!s.flags['reuA_'+r.t]&&tSeen(r.t)!=null&&(r.t==='oomori'||tAgeNow(r.t)<=88)&&(!r.c||r.c());   /* 先生が88歳をこえていたら会わない（大森先生は寿命の仕組みがある） */
+const reuRoad=r=>!!(s.job&&(r.jobs.includes(s.job.id)||(r.ok&&r.ok())));
+const reuAOK=r=>working()&&s.job&&reuRoad(r)&&!s.flags['reuA_'+r.t]&&tSeen(r.t)!=null&&(r.t==='oomori'||tAgeNow(r.t)<=88)&&(!r.c||r.c());   /* 先生が88歳をこえていたら会わない（大森先生は寿命の仕組みがある） */
 function reuALines(t){const nm=PEOPLE[t].name,g=s.age-tSeen(t),A=tAgeNow(t),old=A!=null&&A>=60,ret=A!=null&&A>=66,me=x=>['me','h',x];   /* old：60歳以上（もうすぐ定年・ベテラン）／ret：66歳以上（引退している前提） */
   const S={
   saeki:()=>[{bg:'school'},['nar','',ret?'教師になって最初の研修会。講演に招かれていたのは──定年退職した佐伯先生だった。':'教師になって最初の研修会。講師として壇上に立っていたのは──佐伯先生だった。'],['nar','',tAgedLine(t)],['saeki','serious','……お前が、教師か。進路面談で「まだ決めてません」と言っていたやつがな'],me('先生のせいですよ。あんなに熱心に、進路の話をしてくれたから'),['saeki','happy',ret?'そうか。……教壇を降りてから、こんなにうれしい知らせはないな':old?'そうか。……定年までに、いい知らせが聞けたな':'そうか。……生徒の人生に関わる仕事だ。迷ったら、いつでも来い']],
@@ -1646,8 +1652,9 @@ function reuALines(t){const nm=PEOPLE[t].name,g=s.age-tSeen(t),A=tAgeNow(t),old=
   kuroki:()=>[{bg:'school'},['nar','',ret?'生徒の進路の相談で、地元の塾に話を聞きに行った。もう教室には立っていないそうだけれど、黒木先生がわざわざ顔を出してくれた。':'生徒の進路の相談で、地元の塾に話を聞きに行った。出てきたのは、黒木先生だった。'],['nar','',tAgedLine(t)],['kuroki','surprised','おや、{n}くん。……当てようか。教える側に回って、「なんで伝わらないんだ」って頭を抱えてるだろう'],['me','embarrassed','……図星です'],['kuroki','happy','理屈で説明できるのは半分。残りの半分は、相手がおもしろがれるかどうかだよ']],
   otowa:()=>[{bg:'stage'},['nar','','演奏会の終演後、楽屋に花束が届いた。カードには、見覚えのある几帳面な字。──音羽先生だ。'],['nar','',tAgedLine(t)],['otowa','surprised','{n}くん……本当に、音楽の道に進んだのね'],['otowa','happy','小さな手で、一生懸命鍵盤を追いかけていたのを、よく覚えているわ'],me('先生が、音楽を好きにさせてくれたんです'),['otowa','happy',old?'教えるって、こういうご褒美があるのね。……長く続けてきて、よかった':'教えるって、こういうご褒美があるのね']],
   sakakibara:()=>[{bg:'studio'},['nar','','はじめての個展（作品の発表）の会場に、ベレー帽のひげの人がふらりと現れた。榊原先生だ。'],['nar','',tAgedLine(t)],['sakakibara','surprised','……この色の使い方、見覚えがあると思ったんだ。{n}くんか'],me('先生の教室で、描くのが好きになりました'),['sakakibara','happy',old?'そうか、そうか。わしはもう筆を持つ手がふるえるが……いい弟子を持ったもんだ':'いいねえ。描きたいように描けばいい。……それが一番むずかしいんだがな']],
-  miura:()=>[{bg:'schoolyard'},['nar','','プロとしての試合。客席の最前列で、手作りの横断幕を広げている人がいた。三浦コーチだ。'],['nar','',tAgedLine(t)],['miura','happy','{n}！ 見てたぞ！ ……泣いてないからな、これは汗だからな'],me('コーチ、怒らずに見ててくれたから続けられました'),['miura','serious',old?'教え子がプロか……。コーチを続けてきて、本当によかった':'これからだぞ。でも、楽しむのを忘れるなよ！']],
+  miura:()=>[{bg:'schoolyard'},['nar','','プロとしてのデビュー戦。客席の最前列で、手作りの横断幕を広げている人がいた。三浦コーチだ。'],['nar','',tAgedLine(t)],['miura','happy','{n}！ 見てたぞ！ ……泣いてないからな、これは汗だからな'],me('コーチ、怒らずに見ててくれたから続けられました'),['miura','serious',old?'教え子がプロか……。コーチを続けてきて、本当によかった':'これからだぞ。でも、楽しむのを忘れるなよ！']],
   mizuno:()=>[{bg:'stage'},['nar','','テレビの取材で、子どものころの話をすることになった。スタジオで待っていたのは──水野コーチだった。'],['nar','',tAgedLine(t)],['mizuno','surprised','{n}くん、本当にプロになったんだね！'],['mizuno','happy','顔を水につけるのもこわがってた子が……。コーチ、ずっと自慢してたんだよ'],me('水野コーチが、毎回「できたね！」って言ってくれたからです')],
+  tamai:()=>{const bk=indOf()==='fin';return[{bg:bk?'bank':'town'},['nar','',bk?'入社して最初の窓口研修。ていねいにお札を数えていると、カウンターの向こうから声がした。──玉井先生だ。':'数字と向き合う毎日が始まった。ある日、商店街で、玉井先生にばったり会った。'],['nar','',tAgedLine(t)],['tamai','surprised','まあ、{n}くん！ 数字のお仕事に就いたの？'],['tamai','happy','指先が覚えてるでしょう、そろばんの珠。ひとつずつ、ていねいにね'],me('先生のおかげで、数字がこわくないんです'),['tamai','happy',ret?'もう教室は閉じてしまったけれど……長生きはするものねえ':'うれしいわねえ。教室のみんなに自慢しなくちゃ']]},
   shirakawa:()=>[{bg:'lecture'},['nar','','学会の懇親会。グラスを片手に、ふらりと白川教授が現れた。'],['nar','',tAgedLine(t)],['shirakawa','h','やあ。研究者になったんだって？ ……寄り道、ちゃんとしてる？'],me('先生のその言葉、ずっと覚えてます'),['shirakawa','n',A>=70?'それはよかった。私はもう名誉教授で、気楽な身分だけどね。面白いことは、まだまだ寄り道の先に転がってるよ':old?'それはよかった。私はもうすぐ定年だけどね。面白いことは、まだまだ寄り道の先に転がってるよ':'それはよかった。面白いことは、たいてい寄り道の先に転がってるからね']]};
   return S[t]()}
 /* (b) 近況報告：はじめての就職のあと。通っていた先生の中から1人（習い事は長く通ったものほど選ばれやすい） */
@@ -1657,7 +1664,7 @@ const REU_B_SAY={
  otowa:j=>`${j}……すてきね。どんな曲でも、自分のテンポで弾けばいいのよ`,
  sakakibara:j=>`${j}か。いいじゃないか。描きたいように描けばいい。人生も、たぶん同じだ`,
  kuroki:j=>`${j}ね。筋道を立てて考えれば、たいていの問題は解ける。解けないやつは、おもしろがればいい`,
- tamai:j=>`まあまあ、${j}さん！ 立派になって……。そろばんと同じよ。ひとつずつ、ていねいにね`,
+ tamai:j=>`まあまあ、${j}になったの！ 立派になって……。そろばんと同じよ。ひとつずつ、ていねいにね`,
  hoshino:j=>`${j}！？ やるじゃない！ どこにいても、あなたが主役よ！ 胸を張りなさい！`,
  takahashi:j=>`${j}になったの！？ すごいすごい！ 先生、みんなに自慢しちゃう！`,
  saeki:j=>`${j}か。……よく決めたな。迷ったら、いつでも来い`,
@@ -1666,14 +1673,21 @@ const REU_B_BG={miura:'schoolyard',mizuno:'town',otowa:'studio',sakakibara:'stud
 function reuBPick(){const U=s.ura||{},L=[];
   for(const[les,t]of Object.entries(LES_T)){const a=tSeen(t);if(a==null)continue;const n=t==='kuroki'?((U.l_juku||{}).n||0)+((U.juku||{}).n||0):(U['l_'+les]||{}).n||0;if(n>=2&&tAgeNow(t)<=85)L.push({t,w:n})}
   for(const t of['takahashi','saeki','shirakawa'])if(tSeen(t)!=null)L.push({t,w:1.5});
-  const ex=new Set(REU_A.filter(r=>s.job&&r.jobs.includes(s.job.id)).map(r=>r.t));const P=L.filter(x=>!ex.has(x.t));return P.length?wpick(P).t:null}
+  const ex=new Set(REU_A.filter(reuRoad).map(r=>r.t));const P=L.filter(x=>!ex.has(x.t));return P.length?wpick(P).t:null}
 function reunionEv(){if(!s||s.bedridden||!working()||!s.job||s.flags.reuAt===s.age)return null;
   const r=REU_A.find(reuAOK);
   if(r){s.flags.reuAt=s.age;return{id:'reu_'+r.t,nodex:1,banner:'再会',lines:()=>{s.flags['reuA_'+r.t]=1;s.flags.reuB=1;return reuALines(r.t)},run(c){c.h+=2;yaruki(1);hl(`${PEOPLE[r.t].name}と再会した（${r.road}の道に進んだ）`)}}}
-  /* (b)：はじめての仕事に就いてから最初のターンだけ（フリーター・30歳すぎは除く） */
-  if(s.flags.reuB||isFreeter()||s.age>30||!s.jobAt||s.age-s.jobAt.a>Math.max(2,span()))return null;
-  s.flags.reuB=1;const t=reuBPick();if(!t)return null;const j=s.job.name;s.flags.reuAt=s.age;
-  return{id:'reuB',nodex:1,banner:'近況報告',lines:()=>[{bg:REU_B_BG[t]},['nar','',`就職が決まったことを報告しに、久しぶりに${PEOPLE[t].name}をたずねた。`],['nar','',tAgedLine(t)],['me','h',`先生、${j}になりました`],[t,'happy',REU_B_SAY[t](j)]],run(c){c.h+=1;hl(`${PEOPLE[t].name}に就職を報告した`)}}}
+  return null}
+/* 縁の深さ：学校の先生は REU_A の順（高校→中学→小学校）、習い事の先生は通った年数 */
+const reuScore=r=>{const i=REU_A.indexOf(r),les=Object.keys(LES_T).find(k=>LES_T[k]===r.t);if(!les)return 100-i;const U=s.ura||{};return r.t==='kuroki'?((U.l_juku||{}).n||0)+((U.juku||{}).n||0):(U['l_'+les]||{}).n||0};
+/* 就職・デビューの場面に差しこむ再会（(a) がなければ、はじめての就職なら (b) の近況報告） */
+function reuJoinLines(){if(!s||!s.job||!working())return[];
+  const A=REU_A.filter(reuAOK).sort((x,y)=>reuScore(y)-reuScore(x));
+  if(A.length){const r=A[0];s.flags['reuA_'+r.t]=1;s.flags.reuB=1;s.flags.reuAt=s.age;const L=reuALines(r.t);
+    return[{banner:'再会',who:r.t},...L,{fn:()=>{const c=cur();if(c)c.h+=2;yaruki(1);hl(`${PEOPLE[r.t].name}と再会した（${r.road}の道に進んだ）`)}}]}
+  if(s.flags.reuB||isFreeter()||s.age>30)return[];
+  s.flags.reuB=1;const t=reuBPick();if(!t)return[];const j=s.job.id==='trader'?'商社の社員':s.job.name;s.flags.reuAt=s.age;
+  return[{banner:'近況報告',who:t},{bg:REU_B_BG[t]},['nar','',`${s.job.dream?'デビューが決まった':'就職が決まった'}ことを報告しに、久しぶりに${PEOPLE[t].name}をたずねた。`],['nar','',tAgedLine(t)],['me','h',`ご報告があります。${j}になりました`],[t,'happy',REU_B_SAY[t](j)],{fn:()=>{const c=cur();if(c)c.h+=1;hl(`${PEOPLE[t].name}に就職を報告した`)}}]}
 for(const k in MOBS)PEOPLE[k]={name:MOBS[k].name,role:'恋人',col:MOBS[k].col,ages:[0,200],mob:1,rom:1,lk:MOBS[k].lk};
 const NAKAMA=['hinata','oomori','ren','chihiro','kiryu','aoi','nanase','gen'];
 /* =================================================================
