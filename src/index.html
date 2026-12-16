@@ -203,6 +203,7 @@ button{font:inherit;color:inherit}
 .tile:focus-visible{outline:3px solid var(--gold)}
 .tile .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--disp);font-size:18px;border:2px solid #fff;box-shadow:0 2px 0 #0002}
 .tile b{font-family:var(--disp);font-weight:400;font-size:14px;line-height:1.25}
+.tile .tch{display:block;font-size:11px;font-weight:700;color:#8A7F78;line-height:1.2}
 .tile .gn{font-size:12.5px;font-weight:900;font-variant-numeric:tabular-nums}
 .tile .fr{font-size:12px;font-weight:700;color:var(--muted)}
 .tile .fr.hi{color:#E0392B}
@@ -1547,7 +1548,7 @@ const BAD={night:{name:'夜ふかし',desc:'休んだときの元気回復-10'},
 const PEOPLE={
  mom:{name:'母さん',rom:0,col:'#E0904A'},
  hinata:{name:'ひなた',rom:1,role:'幼なじみ',col:'#F08A3C',ages:[6,99],tags:['people','sports','play','hobby']},
- oomori:{name:'大森先生',rom:0,role:'担任の先生',col:'#4E9A5A',ages:[6,18],tags:['study','art','lesson']},
+ oomori:{name:'大森先生',rom:0,role:'担任の先生',col:'#4E9A5A',ages:[6,18],tags:['study','art']},   /* 大森先生は学校の担任に専念（習い事の場面には出ない。習い事は各教室の先生 LES_T） */
  ren:{name:'蓮',rom:0,role:'ライバル',col:'#2F6FD0',ages:[10,99],tags:['study','club','sports','gym']},
  chihiro:{name:'千尋',rom:1,role:'気になる人',col:'#E2577F',ages:[13,99],tags:['people','club','play','hobby'],love:1},
  kiryu:{name:'桐生さん',rom:0,role:'職場の先輩',col:'#6E6A60',ages:[18,52],tags:['work','study'],cond:()=>s.job&&!s.job.dream&&s.job.id!=='freeter'&&!s.retired},
@@ -1558,6 +1559,20 @@ const PEOPLE={
 /* イベントだけに出てくる人物（仲間ではないので、出会い・好感度はない） */
 Object.assign(PEOPLE,{gentleman:{name:'老紳士',role:'謎の投資家',col:'#7A5A3C'},master:{name:'師匠',role:'伝説の達人',col:'#3E4A6B'},angel:{name:'投資家',role:'エンジェル投資家',col:'#2F6B5A'},scout:{name:'人事担当',role:'世界的企業',col:'#4A4F5C'},doctor:{name:'医師',role:'主治医',col:'#5A88B0'},scammer:{name:'営業マン',role:'あやしい勧誘',col:'#C0392B'},kid:{name:'子ども',role:'わが子',col:'#C8743C'},dad:{name:'父さん',role:'家族',col:'#5B4636'}});
 for(const k of['gentleman','master','angel','scout','doctor','scammer','kid','dad'])Object.assign(PEOPLE[k],{ages:[0,200],tags:[],npc:1,rom:0});
+/* 習い事の先生（2026-12-16）。仲間（NAKAMA）ではなく、その習い事の場面にだけ出る先生役。評価・経験点ボーナスはつかない。
+   顔は仮の簡易イラスト（lk）。顔の素材が届いたら CHARA_ASSETS に足して差し替える。セリフは当面は共通（LES_T_LINES） */
+const LES_T={soccer:'miura',swim:'mizuno',piano:'otowa',paint:'sakakibara',juku:'kuroki',abacus:'tamai',drama:'hoshino'};
+Object.assign(PEOPLE,{
+ miura:{name:'三浦コーチ',role:'サッカー教室のコーチ',desc:'30代。熱血だけど怒らない',col:'#D9553A',lk:{hair:'#2A2220',style:'short',cloth:'#D9553A',pants:'#2E3A5A',shoes:'#EDEDED',acc:['tshirt'],eyes:'round'}},
+ mizuno:{name:'水野コーチ',role:'スイミングのコーチ',desc:'20代。明るくて面倒見がいい',col:'#2F8FB8',lk:{iris:'#2F6B8A',hair:'#3A2A22',style:'pony',cloth:'#3AA0C8',pants:'#2E5A7A',shoes:'#EDEDED',acc:['tshirt'],eyes:'round',blush:1}},
+ otowa:{name:'音羽先生',role:'ピアノの先生',desc:'40代。穏やかで品がある',col:'#7A5A8C',lk:{iris:'#5A3A6A',hair:'#4A3030',style:'bun',cloth:'#7A5A8C',skirt:'#3A3355',shoes:'#3A2A2A',acc:['collar2'],eyes:'gentle'}},
+ sakakibara:{name:'榊原先生',role:'絵画教室の先生',desc:'50代。ひげのある自由人',col:'#B07A52',lk:{skin:'#EBC2A0',hair:'#6E625A',style:'spiky',cloth:'#B07A52',pants:'#5A5048',shoes:'#6B4A30',acc:['beret','mustache','stubble'],eyes:'gentle'}},
+ kuroki:{name:'黒木先生',role:'学習塾の先生',desc:'30代。眼鏡で理詰めだけど話が面白い',col:'#3A4A63',lk:{hair:'#1E1E24',style:'slick',cloth:'#3A4A63',pants:'#3A4A63',shoes:'#2A2A33',acc:['glasses','tie'],eyes:'sharp'}},
+ tamai:{name:'玉井先生',role:'そろばん教室の先生',desc:'60代。ベテランで温かい',col:'#C8743C',lk:{skin:'#EFC9A8',hair:'#B8B2AC',style:'bun',cloth:'#C8743C',skirt:'#6B5A48',shoes:'#6B4A30',acc:['cardigan'],eyes:'gentle'}},
+ hoshino:{name:'星野先生',role:'演劇・ダンスの先生',desc:'30代。華やかで声が大きい',col:'#E04A7A',lk:{iris:'#8A2A4A',hair:'#8A3A2A',style:'long',cloth:'#E04A7A',skirt:'#2F2A3A',shoes:'#2A2A33',acc:['ribbon'],eyes:'round',blush:1}}});
+for(const k of Object.values(LES_T))Object.assign(PEOPLE[k],{ages:[0,200],tags:[],npc:1,rom:0,teacher:1});
+const LES_T_LINES=[['h','よく来たね。今日もはじめようか'],['n','あせらなくていいよ。ひとつずつね'],['happy','うん、いい感じ！ その調子'],['n','今日はここまで。よくがんばったね']];
+const lesTeacher=o=>o&&o.tag==='lesson'&&o.id&&o.id.startsWith('l_')?LES_T[o.id.slice(2)]||null:null;
 for(const k in MOBS)PEOPLE[k]={name:MOBS[k].name,role:'恋人',col:MOBS[k].col,ages:[0,200],mob:1,rom:1,lk:MOBS[k].lk};
 const NAKAMA=['hinata','oomori','ren','chihiro','kiryu','aoi','nanase','gen'];
 /* =================================================================
@@ -2256,7 +2271,8 @@ function newTurn(){
   if(same){
     for(const[id,oid]of Object.entries(s.chMap)){
       if(!active(id))continue;
-      let o=opts.find(x=>x.id===oid&&!x.ch);
+      const tg=FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags;
+      let o=opts.find(x=>x.id===oid&&!x.ch&&tg.includes(x.tag));   /* 古いセーブで大森先生が習い事に割り当たっていても、外れるように */
       if(!o)o=opts.find(x=>(FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags).includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest);   // その行動がなくなったときだけ、近い行動へ
       if(o)o.ch=id;
     }
@@ -4170,6 +4186,7 @@ function act(o){
   s.yrTags=s.yrTags||{};s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;
   const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
   const L=[{bg},['me',fl[0],fl[1]]];
+  {const tc=lesTeacher(o);if(tc){const[e,t]=pick(LES_T_LINES);L.push([tc,e,t])}}   /* 習い事：その教室の先生が出る */
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
   else if(o.play&&o.pmode){const fam=o.pmode==='fam',g=stage(),stu=!fam&&(g==='teen'||g==='ronin'||g==='univ'),cost=!stu?10:g==='teen'?0:3;s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
@@ -5989,7 +6006,7 @@ function renderPanel(){
     const opts=s.offer.filter(o=>!o.rest&&!o.play&&!o.clinic);
     p.innerHTML=`<div class="thead"><span>何をがんばる？</span><small>仲間がいると経験点アップ</small></div>
      <div class="tgrid">${opts.map(o=>{const i=s.offer.indexOf(o),ic=TAG_ICON[o.tag]||['？','#888'],g=gainOf(o,!!o.ch),f=failRate(o);
-       return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b><span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr">元気-${o.cost}</span><span class="fr ${f>=20?'hi':''}">${f>=20?'⚠ ':''}ケガ率 ${f}%</span></button>`}).join('')}</div><div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
+       return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${lesTeacher(o)?`<span class="tch">${PEOPLE[lesTeacher(o)].name}</span>`:''}<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr">元気-${o.cost}</span><span class="fr ${f>=20?'hi':''}">${f>=20?'⚠ ':''}ケガ率 ${f}%</span></button>`}).join('')}</div><div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
     p.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{UI.mode='home';act(s.offer[+b.dataset.i])});
     $('tback').onclick=()=>{UI.mode='home';renderAll()};
     return;
