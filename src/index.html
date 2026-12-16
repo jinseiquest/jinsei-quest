@@ -4721,7 +4721,7 @@ function yearlyTick(c){
     else if(s.job&&s.job.dream&&c.hit)s.career=Math.min(3,s.career+1);
     if(s.age>=40)s.health-=(s.age>=65?1.6:.7)*(has('healthy')?.5:1);
     fitFreeTime(c);
-    {const sb=ITEMS.filter(it=>s.subs&&s.subs[it.id]);for(const it of sb){usePts(it);autoRep(c,it,0)}if(sb.length)(c.quiet=c.quiet||[]).push('サブスク：'+sb.map(it=>it.name).join('・')+`（年${fmtMoney(subsCost())}）`)}
+    {const sb=ITEMS.filter(it=>s.subs&&s.subs[it.id]);for(const it of sb){usePts(it);autoRep(c,it,0)}if(sb.length){const U=c.subL=c.subL||{n:0,nm:[],cost:0};U.n++;for(const it of sb)if(!U.nm.includes(it.name))U.nm.push(it.name);U.cost=subsCost()}}
     autoBuyTick(c);
     /* 知名度と国試の仕上がり（その年にした行動 yrTags を見るので、agingStats が消す前に） */
     fameTick();if(s.med&&(s.med.st==='school'||s.med.st==='ronin')){const T0=s.yrTags||{};s.med.prep=(s.med.prep||0)+(s.med.st==='ronin'?(T0.kstudy?2:1):(T0.study||T0.research?1:.4)+(s.stats.mind>=70?.3:0))}
@@ -5337,7 +5337,9 @@ function agingRates(a){
 }
 /* 「加齢による変化」「使わなかった能力」：年ごとではなく、ターンで1件ずつにまとめる（2026-12-16）。複数年は「（3年分）」と合計 */
 function statLogAdd(c,t,L){const A=(c.stl=c.stl||{})[t]=c.stl[t]||{n:0,d:{}};A.n++;for(const[k,v]of L)A.d[k]=(A.d[k]||0)+v}
-function statLogs(c){const S=c.stl;if(!S)return;c.stl=null;
+function statLogs(c){
+  {const U=c.subL;if(U){c.subL=null;(c.quiet=c.quiet||[]).unshift(`サブスク${U.n>1?`（${U.n}年分）`:''}：${U.nm.join('・')}（年${fmtMoney(U.cost)}）`)}}   /* サブスクもターンで1件（2026-12-17） */
+  const S=c.stl;if(!S)return;c.stl=null;
   for(const[t,nm]of[['ag','加齢による変化'],['un','使わなかった能力']]){const A=S[t];if(!A)continue;const P=Object.keys(STAT).filter(k=>A.d[k]>0).map(k=>`${STAT[k]}-${A.d[k].toFixed(1)}`);
     if(P.length)(c.quiet=c.quiet||[]).push(`${nm}${A.n>1?`（${A.n}年分）`:''}：${P.join(' ')}`)}}
 function agingStats(c){
