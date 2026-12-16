@@ -203,7 +203,9 @@ button{font:inherit;color:inherit}
 .tile:focus-visible{outline:3px solid var(--gold)}
 .tile .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--disp);font-size:18px;border:2px solid #fff;box-shadow:0 2px 0 #0002}
 .tile b{font-family:var(--disp);font-weight:400;font-size:14px;line-height:1.25}
-.tile .tch{display:block;font-size:11px;font-weight:700;color:#8A7F78;line-height:1.2}
+.tile .tch{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:700;color:#8A7F78;line-height:1.2}
+.tile .tchi{flex:none;width:20px;height:20px;border-radius:50%;overflow:hidden;background:#fff;border:1px solid var(--cream2,#E8DCC8)}
+.tile .tchi img,.tile .tchi svg{width:100%;height:100%;display:block;object-fit:cover}
 .tile .gn{font-size:12.5px;font-weight:900;font-variant-numeric:tabular-nums}
 .tile .fr{font-size:12px;font-weight:700;color:var(--muted)}
 .tile .fr.hi{color:#E0392B}
@@ -1591,6 +1593,7 @@ const SCH_T_INTRO={
  shirakawa:[['nar','','ゼミの担当は、白川教授。つかみどころのない先生だと評判だ。'],['shirakawa','h','白川です。まあ、気楽にやりましょう。面白いことは、たいてい寄り道の先にあるから'],['me','o','（……なんだか、不思議な先生だ）']]};
 const SCH_T_LINES=[['n','今日の分、しっかりやっていこう'],['h','いい集中だね。その調子'],['n','わからないところは、そのままにしないようにね'],['h','よくがんばったね']];
 function schTeacher(o){if(!o||!s)return null;const st=stage();
+  if(st==='child'&&o.id==='study'){const c=s.cs&&s.cs.oomori;return c&&c.met&&!c.dead&&!c.gone?'oomori':null}   /* 小学校の勉強の担当は大森先生（仲間としての登場・評価は別） */
   if(st==='teen'&&(o.id==='study'||(o.id==='club'&&s.age<=15)))return s.age<=15?'takahashi':'saeki';
   if(st==='univ'&&o.id==='research')return'shirakawa';return null}
 const sceneTeacher=o=>lesTeacher(o)||schTeacher(o);
@@ -1651,7 +1654,7 @@ const REU_B_SAY={
  takahashi:j=>`${j}になったの！？ すごいすごい！ 先生、みんなに自慢しちゃう！`,
  saeki:j=>`${j}か。……よく決めたな。迷ったら、いつでも来い`,
  shirakawa:j=>`${j}ね。いいと思うよ。寄り道しながら、ゆっくりおいで`};
-const REU_B_BG={miura:'schoolyard',mizuno:'town',otowa:'studio',sakakibara:'studio',kuroki:'school',tamai:'town',hoshino:'stage',takahashi:'school',saeki:'school',shirakawa:'campus'};
+const REU_B_BG={miura:'park',mizuno:'gym',otowa:'studio',sakakibara:'studio',kuroki:'lecture',tamai:'shotengai',hoshino:'stage',takahashi:'school',saeki:'school',shirakawa:'campus'};
 function reuBPick(){const U=s.ura||{},L=[];
   for(const[les,t]of Object.entries(LES_T)){const a=tSeen(t);if(a==null)continue;const n=t==='kuroki'?((U.l_juku||{}).n||0)+((U.juku||{}).n||0):(U['l_'+les]||{}).n||0;if(n>=2&&tAgeNow(t)<=85)L.push({t,w:n})}
   for(const t of['takahashi','saeki','shirakawa'])if(tSeen(t)!=null)L.push({t,w:1.5});
@@ -2075,6 +2078,9 @@ function makeBg(k,key){if(bgPend[key])return;bgPend[key]=1;const svg=bgSVG(k).re
   img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 }
 function homeBg(){const st=stage();if(s.bedridden)return'hospital_room';if((s.stress||0)>=75&&st!=='child')return'night_home';if((st==='adult'||st==='elder')&&s.flags.tower)return'tower';if(st==='adult'&&(s.flags.house||s.flags.villa))return'myhome';return st==='child'?'home':st==='teen'||st==='ronin'?(s.age>=13?'teenroom':'kidsroom'):st==='univ'?'geshuku':st==='elder'?(s.flags.house?'myhome':'elder_home'):s.partner&&s.partner.st===2?'newlywed':'apartment'}
+/* 習い事の場面の背景（2026-12-16）。学校の教室は使わない。
+   プール（スイミング）・そろばん教室に合う背景素材はまだないので、当面は学校以外の近いもの（スポーツクラブ・商店街）で代用 */
+const LES_BG={soccer:'park',swim:'gym',piano:'studio',paint:'studio',juku:'lecture',abacus:'shotengai',drama:'stage'};
 function bgFor(o){
   const st=stage();
   const ID={research:'lecture',circle:'campus',qualify:'lecture',baito:st==='univ'?'station':'town',venture:'meeting',create:s.flags.altCreate?'studio':'stage',konkatsu:'konkatsu',
@@ -2083,6 +2089,7 @@ function bgFor(o){
   if(o.id==='play')return st==='adult'?pick(['city_night','seaside','town']):st==='elder'?pick(['seaside','countryside','sakura']):pick(['park','town','seaside']);
   if(o.id==='hobby'&&st==='elder')return pick(['elder_home','countryside']);
   if(ID[o.id])return ID[o.id];
+  if(o.tag==='lesson'&&o.id&&o.id.startsWith('l_')&&LES_BG[o.id.slice(2)])return LES_BG[o.id.slice(2)];
   return{study:st==='adult'?'cafe':'school',sports:'park',art:'school',people:st==='adult'||st==='elder'?'town':'park',lesson:'school',
     club:s.club&&s.club.t==='sports'?'field':'school',biz:'cafe',hobby:'cafe',work:'office',gym:'gym',family:'home',walk:'park',
     community:'shrine',rest:'home',play:'town',clinic:'hospital'}[o.tag]||homeBg();
@@ -4289,7 +4296,7 @@ function act(o){
   const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
   const L=[{bg},['me',fl[0],fl[1]]];
   {const tc=lesTeacher(o);if(tc){const[e,t]=pick(LES_T_LINES);L.push([tc,e,t])}}   /* 習い事：その教室の先生が出る */
-  {const tc=schTeacher(o);if(tc){const fk='tIntro_'+tc;if(!s.flags[fk]){s.flags[fk]=1;L.push({banner:`${PEOPLE[tc].name} 登場`,who:tc},...SCH_T_INTRO[tc])}else{const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}}   /* 中学・高校・大学：その段階の先生が出る */
+  {const tc=schTeacher(o);if(tc==='oomori'){if(chId!=='oomori'){const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}else if(tc){const fk='tIntro_'+tc;if(!s.flags[fk]){s.flags[fk]=1;L.push({banner:`${PEOPLE[tc].name} 登場`,who:tc},...SCH_T_INTRO[tc])}else{const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}}   /* 中学・高校・大学：その段階の先生が出る */
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
   else if(o.play&&o.pmode){const fam=o.pmode==='fam',g=stage(),stu=!fam&&(g==='teen'||g==='ronin'||g==='univ'),cost=!stu?10:g==='teen'?0:3;s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
@@ -6109,7 +6116,7 @@ function renderPanel(){
     const opts=s.offer.filter(o=>!o.rest&&!o.play&&!o.clinic);
     p.innerHTML=`<div class="thead"><span>何をがんばる？</span><small>仲間がいると経験点アップ</small></div>
      <div class="tgrid">${opts.map(o=>{const i=s.offer.indexOf(o),ic=TAG_ICON[o.tag]||['？','#888'],g=gainOf(o,!!o.ch),f=failRate(o);
-       return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${PEOPLE[sceneTeacher(o)].name}</span>`:''}<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr">元気-${o.cost}</span><span class="fr ${f>=20?'hi':''}">${f>=20?'⚠ ':''}ケガ率 ${f}%</span></button>`}).join('')}</div><div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
+       return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch"><span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>${PEOPLE[sceneTeacher(o)].name}</span>`:''}<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr">元気-${o.cost}</span><span class="fr ${f>=20?'hi':''}">${f>=20?'⚠ ':''}ケガ率 ${f}%</span></button>`}).join('')}</div><div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
     p.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{UI.mode='home';act(s.offer[+b.dataset.i])});
     $('tback').onclick=()=>{UI.mode='home';renderAll()};
     return;
