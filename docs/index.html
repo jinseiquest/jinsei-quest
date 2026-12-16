@@ -1597,7 +1597,6 @@ Object.assign(PEOPLE,{
  tamai:{name:'玉井先生',role:'そろばん教室の先生',desc:'60代。ベテランで温かい',col:'#C8743C',lk:{skin:'#EFC9A8',hair:'#B8B2AC',style:'bun',cloth:'#C8743C',skirt:'#6B5A48',shoes:'#6B4A30',acc:['cardigan'],eyes:'gentle'}},
  hoshino:{name:'星野先生',role:'演劇・ダンスの先生',desc:'30代。華やかで声が大きい',col:'#E04A7A',lk:{iris:'#8A2A4A',hair:'#8A3A2A',style:'long',cloth:'#E04A7A',skirt:'#2F2A3A',shoes:'#2A2A33',acc:['ribbon'],eyes:'round',blush:1}}});
 for(const k of Object.values(LES_T))Object.assign(PEOPLE[k],{ages:[0,200],tags:[],npc:1,rom:0,teacher:1});
-const LES_T_LINES=[['h','よく来たね。今日もはじめようか'],['n','あせらなくていいよ。ひとつずつね'],['happy','うん、いい感じ！ その調子'],['n','今日はここまで。よくがんばったね']];
 /* 習い事の先生との出会い（その習い事のはじめての場面で1回だけ。s.flags.tIntro_<id>） */
 const LES_T_INTRO={
  miura:[['nar','','サッカー教室の初日。日焼けしたコーチが、大きな声で迎えてくれた。'],['miura','h','コーチの三浦だ！ ミスしても怒らないぞ。そのかわり、最後まで全力で走ろうな！'],['me','h','はい！']],
@@ -1620,7 +1619,6 @@ const SCH_T_INTRO={
  takahashi:[['nar','','中学校の担任は、ジャージ姿の元気な先生だった。'],['takahashi','h','担任の高橋です！ 部活の顧問もしてるから、どこかで会ったらよろしくね'],['me','h','よろしくお願いします！']],
  saeki:[['nar','','高校の担任は、進路指導に熱心なことで有名な先生だった。'],['saeki','n','担任の佐伯だ。三年なんてあっという間だぞ。自分の進む道を、今から考えておけ'],['saeki','h','……困ったことがあったら、いつでも来い'],['me','n','（ちょっと怖そうだけど……悪い人じゃなさそうだ）']],
  shirakawa:[['nar','','ゼミの担当は、白川教授。つかみどころのない先生だと評判だ。'],['shirakawa','h','白川です。まあ、気楽にやりましょう。面白いことは、たいてい寄り道の先にあるから'],['me','o','（……なんだか、不思議な先生だ）']]};
-const SCH_T_LINES=[['n','今日の分、しっかりやっていこう'],['h','いい集中だね。その調子'],['n','わからないところは、そのままにしないようにね'],['h','よくがんばったね']];
 function schTeacher(o){if(!o||!s)return null;const st=stage();
   if(st==='child'&&o.id==='study'){const c=s.cs&&s.cs.oomori;return c&&c.met&&!c.dead&&!c.gone?'oomori':null}   /* 小学校の勉強の担当は大森先生（仲間としての登場・評価は別） */
   if(st==='teen'&&(o.id==='study'||(o.id==='club'&&s.age<=15)))return s.age<=15?'takahashi':'saeki';
@@ -1838,6 +1836,130 @@ const YOUTH=[
 function youthEv(){const k=ybKey();if(!k||s.flags.yAt===s.age)return null;s.flags.yAt=s.age;if(rnd()>.6)return null;
   const P=YOUTH.filter(e=>e.k===k&&!s.flags['ev_'+e.id]&&s.age>=e.a[0]&&s.age<=e.a[1]&&(!e.cond||e.cond()));if(!P.length)return null;
   const e=pick(P);s.flags['ev_'+e.id]=1;return{...e,banner:'青春'}}
+/* ---- 前イベ・後イベ（2026-12-16）：学生のあいだ、毎ターンだれかとの短い接点 ----
+   ・その年の行動に紐づく人（習い事＝その先生／勉強＝担任・教授／部活＝顧問か友人／遊び・バイト・創作＝友人／休む＝家族）が、
+     行動の前（pre）か後（post）のどちらか一方に1〜3行だけ出る。失敗・ケガの年は後（ng）で気づかってくれる
+   ・出会いの場面がある年、仲間を連れている年（先生は今までどおり出る）、同じ人がその年のイベントに出る年は出さない
+   ・プールは人ごと。人生の中では出しきるまで同じものは出さない（s.tch）。周回をまたいでは、出た回数が少ないものを優先（jq-tch）
+   ・数値の効果はなし（接点だけ）。出た先生・友人は、その段階の寄せ書きの記録に入る
+   ・行の書き方：[表情,セリフ]＝その人／['me',表情,セリフ]／['nar','',文]。k＝行動の種類（なし＝どれでも）、st＝段階（なし＝どれでも） */
+const TCH={
+ miura:[{w:'pre',l:[['h','おっ、来たな！ 今日はシュート練習からいくぞ！'],['me','h','はい！']]},{w:'pre',l:[['n','{n}、靴ひも、ちゃんと結べてるか？ ……よし、いってこい！']]},
+  {w:'pre',l:[['h','今日は試合形式だ！ ミスしても怒らないからな、思いきりいけ！']]},{w:'post',l:[['h','ナイスラン！ 今日いちばん走ってたぞ！'],['me','h','へへっ']]},
+  {w:'post',l:[['n','パスが通るようになってきたな。周りが見えてるぞ']]},{w:'post',l:[['h','最後まで足を止めなかったな。それがいちばん大事だ！']]},
+  {w:'pre',l:[['n','ボールは友だちだ。……って、昔のコーチの受け売りだけどな！']]},{w:'post',l:[['h','今日のトラップ、吸いついてたぞ！ 家でも壁当てしてるだろ？'],['me','h','ちょっとだけ！']]},
+  {w:'ng',l:[['o','おい、大丈夫か！？ 今日はもう休んでろ。ケガを治すのも練習のうちだ']]}],
+ mizuno:[{w:'pre',l:[['h','はーい、まずは準備体操ね！ 水の中は、あわてないのがいちばん！']]},{w:'pre',l:[['h','今日はバタ足で25メートル、いってみよっか！'],['me','o','えっ、25メートルも……！？'],['h','大丈夫、となりで見てるから！']]},
+  {w:'pre',l:[['n','ゴーグル、くもってない？ よーし、いこう！']]},{w:'post',l:[['h','すごい！ 息つぎ、すっかり上手になったね！']]},
+  {w:'post',l:[['h','今日のタイム、自己ベスト！ おうちの人にも教えてあげてね！'],['me','h','うん！']]},{w:'post',l:[['n','フォームがきれいになってきたよ。水と仲よくなれてる証拠！']]},
+  {w:'pre',l:[['h','今日はもぐって、プールの底のリングを拾う練習！ 宝さがしだよ！']]},{w:'post',l:[['h','水にもぐるの、もう全然こわくないね！ かっこいい！']]},
+  {w:'ng',l:[['o','顔色わるいよ、今日はプールサイドで見学ね。また元気なときに泳ごう！']]}],
+ otowa:[{w:'pre',l:[['h','いらっしゃい。今日は、この前の曲の続きからね']]},{w:'pre',l:[['n','手をあたためてから弾きましょうね。……そう、ゆっくりでいいのよ']]},
+  {w:'pre',l:[['h','今日は新しい曲を持ってきたの。きっと気に入るわ'],['me','h','どんな曲ですか？']]},{w:'post',l:[['h','今の和音、とてもきれいだったわ。自分でも聞こえた？']]},
+  {w:'post',l:[['n','少し急ぎがちだけど、楽しそうに弾けていたわね。それがいちばんよ']]},{w:'post',l:[['h','おうちでも、一日五分だけさわってみてね。それで十分よ']]},
+  {w:'pre',l:[['n','今日は、弾く前に少しだけ聴いてみましょう。……ほら、窓の外の雨の音']]},{w:'post',l:[['h','間違えても止まらなかったわね。それは、本番でいちばん役に立つ力よ']]},
+  {w:'ng',l:[['o','あら、今日は指が重そうね……。無理はしないで、また来週にしましょう']]}],
+ sakakibara:[{w:'pre',l:[['h','よう。今日は好きなもんを描け。題材は、自分で探してこい']]},{w:'pre',l:[['n','窓の外のあの木、見てみな。きのうと色がちがうだろ？']]},
+  {w:'pre',l:[['h','今日は絵の具、思いきり使っていいぞ。もったいないは禁止だ']]},{w:'post',l:[['h','……ほう。その空の色は、おれには思いつかなかった']]},
+  {w:'post',l:[['n','はみ出したところがいいんだよ。消すなよ、それ']]},{w:'post',l:[['h','完成しなくてもいい。描いた時間は、ちゃんと残るからな']]},
+  {w:'pre',l:[['n','今日はデッサンだ。りんごひとつ、一時間じっくり見ろ'],['me','o','一時間も……！？']]},{w:'post',l:[['h','いい線だ。迷ったあとが残ってるのが、いいんだよ']]},
+  {w:'ng',l:[['n','今日は描かなくていい。見てるだけでも、絵の勉強だ']]}],
+ kuroki:[{w:'pre',st:['child','teen'],l:[['n','今日は図形だ。こいつはな、補助線を一本引くと急にほどける'],['me','o','補助線……？']]},{w:'pre',l:[['h','いいか、解けない問題は「まだ解き方を知らないだけ」だ']]},
+  {w:'pre',st:['child','teen'],l:[['n','宿題を見せてみろ。……間違え方がいいな。どこでつまずいたか、すぐわかる']]},{w:'post',l:[['h','今の解き方、なかなか筋がいい。説明してみろ'],['me','n','えっと……'],['h','そう、それだ']]},
+  {w:'post',l:[['n','ケアレスミスは、才能じゃなく習慣で減らせる。見直しの癖をつけろ']]},{w:'post',st:['child','teen'],l:[['h','よし、今日はここまで。頭が疲れたら、ちゃんと寝ろよ']]},
+  {w:'pre',st:['ronin'],l:[['n','模試の結果は見た。落ちこむ時間があったら、間違えた問題を三回解け']]},{w:'post',st:['ronin'],l:[['h','浪人の一年は、ムダにならない。おれが保証する']]},
+  {w:'pre',st:['child','teen'],l:[['h','小テストを返すぞ。……おい、ニヤけるな。次はもっと難しくする']]},{w:'post',st:['child','teen'],l:[['n','その問題、三通りの解き方がある。……あと二つ、来週までに探してこい']]},
+  {w:'ng',l:[['n','……顔色が悪いな。今日は帰って休め。寝不足は、いちばん効率が悪い']]}],
+ tamai:[{w:'pre',l:[['h','はい、ごはさんで願いましては～。……ふふ、今日もはじめましょうね']]},{w:'pre',l:[['n','背すじをのばして。指はやさしく、ね']]},
+  {w:'pre',l:[['h','今日は読み上げ算よ。耳でもよく聞いてね']]},{w:'post',l:[['h','まあ、全問正解！ 先生、花まるあげちゃう']]},
+  {w:'post',l:[['n','あわてなくていいのよ。正確に、が先。速さはあとからついてくるわ']]},{w:'post',l:[['h','はい、あめ玉ひとつ。がんばったごほうびよ'],['me','h','ありがとうございます！']]},
+  {w:'pre',l:[['h','今日は検定の練習問題よ。あなたなら、だいじょうぶ']]},{w:'post',l:[['n','暗算、頭の中にそろばんが見えてきたでしょう？ それが、ずっと残るのよ']]},
+  {w:'ng',l:[['n','今日はお休みしましょう。玉は逃げないわ。元気になったら、またね']]}],
+ hoshino:[{w:'pre',l:[['h','おはよーう！ まずは発声から！ あ・え・い・う・え・お・あ・お！'],['me','h','あ・え・い・う……！']]},{w:'pre',l:[['h','今日は即興劇よ！ 台本なし！ 恥ずかしがったら負けだからね！']]},
+  {w:'pre',l:[['n','鏡を見て。……そう、その笑顔！ それを客席のいちばん後ろまで届けるの']]},{w:'post',l:[['h','いいじゃない！ 今の動き、すっごく伸びやかだった！']]},
+  {w:'post',l:[['h','声が前に出るようになったね！ 自信、ついてきたでしょ？'],['me','h','ちょっとだけ……！']]},{w:'post',l:[['n','ステップ、家でも鏡の前で練習してみて。毎日ちょっとずつね']]},
+  {w:'pre',l:[['h','今日は衣装合わせ！ 似合わなかったら、似合うまで着こなすのよ！']]},{w:'post',l:[['h','今日のセリフ、ちゃんと気持ちが乗ってた！ 先生、ちょっとうるっときた！']]},
+  {w:'ng',l:[['o','ちょっと、無理しちゃダメ！ 舞台に立つ人は体が資本！ 今日は見学よ']]}],
+ oomori:[{w:'pre',l:[['h','はい、おはようございます！ 今日は漢字の書き取りからね']]},{w:'pre',l:[['n','宿題、ちゃんとやってきたかな？ ……うん、えらい']]},
+  {w:'pre',l:[['h','今日の算数は、ちょっとむずかしいよ。でも、みんなならできる！']]},{w:'post',l:[['h','手をあげて発表できたね。先生、うれしかったよ']]},
+  {w:'post',l:[['n','ノートの字、ていねいになってきたね。そういうところ、大事だよ']]},{w:'post',l:[['h','わからないって言えるのは、すごいことなんだよ。また聞いてね']]},
+  {w:'pre',l:[['h','今日は図書の時間があるよ。気になる本、見つけてきてね']]},{w:'post',l:[['h','となりの子に教えてあげてたね。先生、ちゃんと見てたよ']]},
+  {w:'ng',l:[['worried','保健室で少し休もうか。……おうちの人に、連絡しておくね']]}],
+ takahashi:[{w:'pre',k:['study'],l:[['h','おはよう！ 今日の小テスト、範囲はちゃんと見てきた？'],['me','o','えっ、今日でしたっけ……！？']]},{w:'pre',k:['study'],l:[['n','授業中、ねむそうな顔してたら当てるからね！']]},
+  {w:'post',k:['study'],l:[['h','最近、ノートの取り方が上手になったね！']]},{w:'post',k:['study'],l:[['n','テスト前だけじゃなくて、毎日ちょっとずつね。先生との約束！']]},
+  {w:'pre',k:['club'],l:[['h','よーし、今日も声出していこう！ 部活は、あいさつからだよ！']]},{w:'post',k:['club'],l:[['h','ナイスファイト！ 片づけまでが部活だからね！']]},
+  {w:'post',k:['club'],l:[['n','後輩が、{n}のことよく見てるよ。先輩らしくなってきたね']]},
+  {w:'pre',k:['club'],l:[['n','今日は大会前の最後の通し練習！ ケガだけはしないようにね！']]},{w:'post',k:['study'],l:[['h','この前の質問、いい質問だったよ。先生も調べなおしちゃった']]},
+  {w:'ng',l:[['o','ちょっと、無理しないの！ 保健室に行こう。先生もついていくから']]}],
+ saeki:[{w:'pre',l:[['serious','進路希望調査、まだ出してないのはお前だけだぞ'],['me','o','す、すみません……']]},{w:'pre',l:[['n','授業の前に、きのうの復習をしてこい。五分でいい']]},
+  {w:'pre',l:[['serious','模試の結果、見たぞ。……放課後、少し話そう']]},{w:'post',l:[['h','最近、いい顔で授業を受けてるな。その調子だ']]},
+  {w:'post',l:[['n','わからないことを、わからないと言えるようになったな。それは強さだ']]},{w:'post',l:[['h','……居残りか。熱心なのはいいが、ちゃんと食って寝ろよ']]},
+  {w:'post',l:[['n','……この答案の字は、前より落ち着いてるな。いいことだ']]},
+  {w:'ng',l:[['serious','顔色が悪いな。今日は帰れ。体を壊したら、元も子もない']]}],
+ shirakawa:[{w:'pre',l:[['h','やあ。今日は、答えの出ない話をしましょうか']]},{w:'pre',l:[['n','その論文、結論から読むといいですよ。寄り道は、そのあとで']]},
+  {w:'pre',l:[['h','研究室のコーヒー、好きに飲んでいいですからね'],['me','h','いただきます']]},{w:'post',l:[['h','いい問いですね。……僕も答えは知りません。だから面白い']]},
+  {w:'post',l:[['n','データは正直です。思った結果じゃないときほど、よく見てごらん']]},{w:'post',l:[['h','今日はもう帰りなさい。考えるのは、歩きながらでもできます']]},
+  {w:'pre',l:[['n','ゼミの発表、来週ですね。……失敗しても、面白ければいいんですよ']]},
+  {w:'ng',l:[['n','無理はいけません。研究は、長距離走ですから']]}],
+ hinata:[{w:'pre',k:['play'],st:['child'],l:[['h','{n}ー！ 公園まで競争ね！ よーい、どん！'],['me','o','あっ、ずるい！']]},{w:'pre',k:['play'],st:['child'],l:[['n','ねえ、きょうは秘密基地の続き、作ろうよ！']]},
+  {w:'post',k:['play'],st:['child'],l:[['h','あー、楽しかった！ また明日もね！']]},{w:'post',k:['art'],st:['child','teen'],l:[['h','わっ、じょうずー！ ねえ、それ、あたしにちょうだい！']]},
+  {w:'pre',k:['play'],st:['teen'],l:[['h','{n}、放課後ひま？ 駅前のクレープ、食べに行こ！']]},{w:'post',k:['play'],st:['teen'],l:[['h','やっぱ{n}といると、気楽でいいや']]},
+  {w:'post',k:['club'],st:['teen'],l:[['h','部活おつかれ！ いっしょに帰ろ！'],['me','h','おう']]},{w:'post',k:['baito'],st:['teen'],l:[['o','え、バイト始めたの！？ 今度お店に行っていい？'],['me','a','来なくていいって……']]},
+  {w:'pre',st:['ronin','univ'],l:[['nar','','スマホに、ひなたからメッセージが届いた。'],['h','「元気してる？ たまには帰ってきなよー！」']]},
+  {w:'post',st:['univ'],l:[['nar','','ひなたから、地元の写真が送られてきた。'],['h','「{n}の好きだったパン屋さん、まだやってたよ！」']]},
+  {w:'post',st:['ronin'],l:[['nar','','ひなたから、メッセージが届いた。'],['h','「受験、応援してる！ 終わったら、ぱーっと遊ぼ！」']]},
+  {w:'pre',k:['play'],st:['child'],l:[['h','見て見て！ 逆上がり、できるようになったんだよ！'],['me','o','えっ、いつの間に！？']]},{w:'post',k:['play'],st:['child'],l:[['a','もー、また{n}の勝ち！ 次は負けないんだからね！']]},{w:'pre',k:['play','art'],st:['child'],l:[['n','{n}、雨やんだよ！ 水たまり、ジャンプしに行こ！']]},{w:'pre',k:['club'],st:['teen'],l:[['h','{n}、今日の試合、見に行くからね！ 負けたら、ジュースおごり！']]},{w:'pre',k:['play'],st:['teen'],l:[['n','ねえ、進路調査票、なんて書いた？ ……あたし、まだ真っ白'],['me','n','おれも……']]},{w:'post',k:['play','club'],st:['univ'],l:[['nar','','ひなたから、メッセージが届いた。'],['h','「こっちは毎日たのしいよ！ {n}も、楽しんでる？」']]},
+  {w:'ng',l:[['worried','だいじょうぶ？ 無理しちゃダメだよ……']]}],
+ ren:[{w:'pre',k:['play'],st:['child'],l:[['n','おい、{n}。今日はかけっこで勝負だ'],['me','a','望むところ！']]},{w:'post',k:['play'],st:['child'],l:[['n','……今日はおまえの勝ちでいい。次は負けない']]},
+  {w:'pre',k:['club'],st:['teen','univ'],l:[['n','今日の練習、メニューは倍でいく。……ついてこられるならな']]},{w:'post',k:['club'],st:['teen','univ'],l:[['h','……今のプレー、悪くなかった'],['me','o','（蓮がほめた……！？）']]},
+  {w:'pre',k:['play'],st:['teen'],l:[['n','テストの点、見せろ。……ふん、今回は引き分けか']]},{w:'post',k:['play'],st:['teen'],l:[['n','おまえと話してると、なんか調子が狂う']]},
+  {w:'pre',st:['ronin','univ'],l:[['nar','','蓮から、短いメッセージが来た。'],['n','「こっちも手は抜いてない。おまえも抜くなよ」']]},
+  {w:'post',st:['ronin','univ'],l:[['nar','','蓮から、短いメッセージが来た。'],['n','「勝負はまだ終わってない。忘れるな」']]},
+  {w:'post',k:['play'],st:['child'],l:[['a','……今のは引き分けだ。もう一回！'],['me','h','何回でもいいよ！']]},{w:'post',k:['club'],st:['teen'],l:[['n','……おまえのフォーム、少し変わったな。悪くない']]},{w:'post',k:['play'],st:['teen'],l:[['n','……次の模試、点数で勝負だ。逃げるなよ']]},
+  {w:'ng',l:[['worried','……無理すんな。おまえがいないと、張り合いがない']]}],
+ chihiro:[{w:'pre',k:['play'],st:['teen'],l:[['h','{n}くん、おはよう。きのうのドラマ、見た？']]},{w:'post',k:['play'],st:['teen'],l:[['embarrassed','今日、たくさん話せてうれしかった。……また明日ね']]},
+  {w:'post',k:['club'],st:['teen'],l:[['h','部活、がんばってたね。窓から見えてたよ'],['me','embarrassed','（見られてたのか……）']]},{w:'post',k:['art'],st:['teen','univ'],l:[['h','わあ、すてき。……わたしにも、描き方を教えてほしいな']]},
+  {w:'pre',k:['baito'],st:['teen'],l:[['o','あれ、{n}くん、ここでバイトしてるの？'],['me','embarrassed','い、いらっしゃいませ……']]},
+  {w:'pre',st:['ronin','univ'],l:[['nar','','千尋から、メッセージが届いた。'],['h','「元気？ こっちは毎日レポートに追われてるよ」']]},
+  {w:'post',st:['univ'],l:[['nar','','千尋から、写真つきのメッセージが届いた。'],['h','「サークルのみんなと海に行ったよ。{n}くんも、楽しんでる？」']]},
+  {w:'pre',k:['play','club'],st:['teen'],l:[['h','{n}くん、これ、こないだ借りてた本。……すごく面白かった']]},{w:'post',k:['play'],st:['teen'],l:[['embarrassed','{n}くんって、話すと意外と面白いんだね']]},{w:'post',k:['play'],st:['ronin'],l:[['nar','','千尋から、メッセージが届いた。'],['h','「無理しないでね。{n}くんなら、きっと大丈夫」']]},
+  {w:'ng',l:[['worried','大丈夫……？ 無理しないでね']]}],
+ mom:[{w:'pre',k:['rest'],l:[['n','今日はゆっくりしなさい。……はい、あったかいお茶']]},{w:'post',k:['rest'],l:[['h','顔色、よくなったわね。休むのも大事なことよ']]},
+  {w:'pre',k:['study'],st:['teen','ronin'],l:[['n','夜食、置いておくわね。あんまり遅くまでやりすぎないように']]},{w:'post',k:['study'],l:[['h','がんばってるのね。お母さん、ちゃんと見てるからね']]},
+  {w:'pre',k:['play'],st:['child'],l:[['n','暗くなる前に帰ってくるのよー！'],['me','h','はーい！']]},{w:'post',k:['play'],st:['child'],l:[['a','まあ、どろだらけ！ ……楽しかった？'],['me','h','うん！']]},
+  {w:'post',k:['baito'],st:['teen','ronin'],l:[['h','おかえり。バイトおつかれさま。ごはん、温めるわね']]},{w:'post',k:['art'],st:['child','teen'],l:[['h','あら、いい絵ね。冷蔵庫に貼っておこうかしら'],['me','embarrassed','やめてよ……']]},
+  {w:'pre',st:['child','teen'],k:['play','club','baito','art'],l:[['n','忘れ物はない？ いってらっしゃい']]},
+  {w:'post',st:['univ'],l:[['nar','','母さんから、荷物が届いた。'],['h','「ちゃんと食べてる？ お米とレトルト、入れておきました」']]},
+  {w:'pre',st:['univ'],l:[['nar','','母さんから、電話がかかってきた。'],['n','元気にしてる？ ……声が聞けたら、それでいいのよ']]},
+  {w:'pre',k:['play'],st:['ronin'],l:[['n','気分転換もいいけど、ほどほどにね。……でも、たまには必要よ']]},{w:'pre',k:['play'],st:['child'],l:[['h','おやつ、テーブルに置いてあるからね。手を洗ってから食べるのよ']]},
+  {w:'ng',l:[['s','もう、無理するからよ……。今日は寝てなさい']]}],
+ dad:[{w:'post',k:['rest'],l:[['n','……たまには、ぼーっとするのもいいもんだ']]},{w:'post',k:['study'],l:[['h','遅くまでがんばってるな。……父さんも、昔はそうだった'],['me','n','ほんとに？']]},
+  {w:'pre',k:['play','club'],st:['child','teen'],l:[['h','おう、いってこい。楽しんでこいよ']]},{w:'post',st:['univ'],l:[['nar','','父さんから、めずらしくメッセージが来た。'],['n','「体には気をつけろ」……それだけだった']]},
+  {w:'ng',l:[['n','……今日は休め。父さんが、学校に連絡しておく']]}]};
+const TCH_ST=new Set(['child','teen','ronin','univ']);
+const tchKind=o=>o.tag==='lesson'?'les':o.rest?'rest':o.tag==='club'?'club':o.id==='baito'||o.id==='venture'?'baito':o.id==='craft'||o.id==='create'?'art':o.tag==='study'?'study':'play';
+function tchCands(id,k,w){const st=stage();return(TCH[id]||[]).map((e,i)=>({e,i})).filter(({e})=>e.w===w&&(!e.k||e.k.includes(k))&&(!e.st||e.st.includes(st)))}
+const tchFam=()=>!s.flags.momGone&&rnd()<.75?'mom':'dad';
+function tchWho(o,k,w,chId){const T=lesTeacher(o)||schTeacher(o)||((o.id==='juku'||(stage()==='ronin'&&k==='study'))&&s.flags.tIntro_kuroki&&rnd()<.6?'kuroki':null);
+  if(chId)return T&&T!==chId?T:null;   /* 仲間を連れている年は、その行動の先生だけ（友人・家族は出さない） */
+  const F=YB_FR.filter(id=>frOK(id)&&s.age>=PEOPLE[id].ages[0]&&tchCands(id,k,w).length);
+  if(T&&!(k==='club'&&F.length&&rnd()<.5))return T;   /* 部活は顧問と友人が半々 */
+  if(k!=='rest'&&k!=='study'&&F.length&&rnd()<.75)return pick(F);return tchFam()}
+function tchPick(id,C){let G={};try{G=JSON.parse(localStorage.getItem('jq-tch')||'{}')||{}}catch(e){}
+  const U0=s.tch=s.tch||[],key=c=>id+':'+c.i;let U=C.filter(c=>!U0.includes(key(c)));
+  if(!U.length){s.tch=U0.filter(x=>!x.startsWith(id+':'));U=C}
+  const m=Math.min(...U.map(c=>G[key(c)]||0)),c=pick(U.filter(c=>(G[key(c)]||0)===m));
+  s.tch.push(key(c));G[key(c)]=(G[key(c)]||0)+1;try{localStorage.setItem('jq-tch',JSON.stringify(G))}catch(e){}return c.e}
+/* res：'ok'／'ng'（失敗・ケガ）。返り値 {id,w:'pre'|'post',lines} */
+function tchLines(o,res,chId,ex){if(!s||s.age<6||!TCH_ST.has(stage())||o.clinic||(o.play&&o.pmode))return null;const k=tchKind(o);
+  const order=res==='ng'?['ng','post']:rnd()<.5?['pre','post']:['post','pre'];
+  const U=s.tch||[];let alt=null;
+  for(const w of order){const id=tchWho(o,k,w,chId);if(!id||(id==='dad'&&!CHARA_ASSETS.dad_middle))continue;const C=tchCands(id,k,w);if(!C.length)continue;
+    if(ex&&ex.has(id))return null;   /* その人がこの年のイベントに出る＝接点はもうある */
+    if(!C.some(c=>!U.includes(id+':'+c.i))){alt=alt||{id,w,C};continue}   /* 出しきった側より、まだ出ていない側を優先 */
+    return tchOut(id,w,C)}
+  return alt?tchOut(alt.id,alt.w,alt.C):null}
+const tchOut=(id,w,C)=>{const e=tchPick(id,C);return{id,w:w==='pre'?'pre':'post',lines:e.l.map(x=>x.length===2?[id,...x]:x)}};
 /* ---- 先生の便り（大人になってから・人生で最大3回） ---- */
 const tMet=t=>{try{return tSeen(t)!=null}catch(e){return false}};
 const tAlive=t=>{const A=tAgeNow(t);return A!=null&&A<=88};
@@ -4491,11 +4613,11 @@ function act(o){
   ctx={h:carry.h,logs:[...carry.logs],act:o.name,_fl:carry.logs.length};carry={h:0,logs:[],_fl:0};
   s.yrTags=s.yrTags||{};s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;
   const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
-  const L=[{bg},['me',fl[0],fl[1]]];
+  const L=[{bg},['me',fl[0],fl[1]]];let tMeet=0,res='ok';
   ybAdd(chId);ybAdd(sceneTeacher(o));   /* 段階ごとの記録（寄せ書き） */
   {const tc=lesTeacher(o);if(tc){const fk='tIntro_'+tc,u=s.ura&&s.ura[o.id];if(!s.flags[fk]&&u&&u.a0!=null&&u.a0<s.age)s.flags[fk]=1;   /* 前の年から通っていた古いセーブは出会い済みとする */
-    if(!s.flags[fk])L.splice(1,1,...tMeetLines(tc));else{const[e,t]=pick(LES_T_LINES);L.push([tc,e,t])}}}   /* 習い事：はじめての場面は先生との出会い、その後は教室の先生が声をかける */
-  {const tc=schTeacher(o);if(tc==='oomori'){if(chId!=='oomori'){const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}else if(tc){const fk='tIntro_'+tc;if(!s.flags[fk])L.push(...tMeetLines(tc));else{const[e,t]=pick(SCH_T_LINES);L.push([tc,e,t])}}}   /* 中学・高校・大学：その段階の先生が出る */
+    if(!s.flags[fk]){L.splice(1,1,...tMeetLines(tc));tMeet=1}}}   /* 習い事：はじめての場面は先生との出会い、その後は教室の先生が声をかける */
+  {const tc=schTeacher(o);if(tc&&tc!=='oomori'&&!s.flags['tIntro_'+tc]){L.push(...tMeetLines(tc));tMeet=1}}   /* 中学・高校・大学：その段階の先生が出る */
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
   else if(o.play&&o.pmode){const fam=o.pmode==='fam',g=stage(),stu=!fam&&(g==='teen'||g==='ronin'||g==='univ'),cost=!stu?10:g==='teen'?0:3;s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
@@ -4506,7 +4628,7 @@ function act(o){
     if(s.ill){s.ill.treated++;s.ill.visits++;L.push(['nar','',`${s.ill.name}の通院日。`],['doctor','happy',pick(['数値は少しずつ良くなっています。この調子で続けましょう','薬が効いていますね。無理はしないでください','焦らず、ゆっくり治していきましょう'])],['me','relieved','（ちゃんと通っていれば、きっと治る……）'])}
     else L.push(['doctor','normal','少し疲れがたまっていますね。お大事に']);
     L.push({fx:{t:'健康 +12'}},['sys','',`健康 +12　元気 +20${s.age>=18?'　（-20万円）':''}${s.ill?'　通院しているので治りやすくなった':''}`])}
-  else if(rnd()*100<failRate(o)){const inj=['sports','club','gym','lesson'].includes(o.tag);s.genki=clamp(s.genki-o.cost/2,0,100);yaruki(-1);s.health-=inj?10:6;c.h-=1;stress(8);
+  else if(rnd()*100<failRate(o)){res='ng';const inj=['sports','club','gym','lesson'].includes(o.tag);s.genki=clamp(s.genki-o.cost/2,0,100);yaruki(-1);s.health-=inj?10:6;c.h-=1;stress(8);
     L.push(inj?['me','s','いっ……！ 足が……！']:['me','exhausted','うっ……体が、重い……'],['sys','',inj?'ケガをしてしまった！　健康 -10・やる気ダウン・経験点なし':'体調を崩して失敗……　健康 -6・やる気ダウン・経験点なし'])}
   else{
     const g=gainOf(o,!!chId);for(const k in g){s.pts[k]+=g[k];if(g[k]>=8)(s.yrUse=s.yrUse||{})[PK[k]]=1}
@@ -4531,6 +4653,7 @@ function act(o){
     if(stage()==='elder'||s.bedridden){const t=elderDay(o.id);if(t)L.push(['nar','',t])}
     L.push({fx:{g}},['sys','','経験点 '+Object.entries(g).map(([k,v])=>`${PL[k]}+${v}`).join('　')]);
   }
+  const postAt=L.length;
   if(!o.rest&&!o.clinic&&!o.play){
     if(s.genki<10&&rnd()<.35){s.health-=12;s.money-=s.age>=18?10:0;c.h-=2;yaruki(-2);L.push({banner:'EVENT'},['nar','','目の前が、ぐらりと揺れた。'],['me','s','あ、れ……'],['sys','',`無理がたたって倒れてしまった……　健康 -12・やる気大幅ダウン${s.age>=18?'・治療費 -10万円':''}`])}
     else if(s.genki<30&&rnd()<(30-s.genki)*.02){s.health-=5;c.h-=1;yaruki(-1);L.push(['me','s','（なんだか、ずっと体がだるい……）'],['sys','','疲れがたまって体調を崩した　健康 -5・やる気ダウン'])}
@@ -4544,6 +4667,9 @@ function act(o){
   else{const e=rollEvent();if(e)L.push(...eventLines(e));
   if(span()>1&&rnd()<.5){const e2=rollEvent();if(e2&&e2!==e)L.push(...eventLines(e2))}
   {const k2=kaiForcedEv();if(k2)L.push(...eventLines(k2))}}
+  /* 前イベ・後イベ：同じ人がこの年のイベントに出るときは出さない */
+  {const fi=L.findIndex(x=>x&&x.flush),ex=new Set(L.slice(fi).filter(Array.isArray).map(x=>x[0])),T=tMeet?null:tchLines(o,res,chId,ex);
+    if(T){ybAdd(T.id);if(T.w==='post')L.splice(postAt,0,...T.lines);else L.splice(2,0,...T.lines)}}
   if(rnd()<(s.bad.worry?.16:.08))yaruki(-1);
   talk({bg,lines:L,right:chId||null,wear:o.id==='work'&&s.job&&!s.retired&&(s.job.id==='doctor'||s.job.id==='resident')?'doctor':null},endTurn);
 }
