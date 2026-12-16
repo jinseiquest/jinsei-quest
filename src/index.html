@@ -1611,6 +1611,11 @@ function tMeetLines(tc){s.flags['tIntro_'+tc]=1;const P=PEOPLE[tc];
   return[{banner:`${P.name} 登場`,who:tc},...(LES_T_INTRO[tc]||SCH_T_INTRO[tc]),{fn:()=>hl(`${P.name}と出会った（${P.role}）`)},['sys','',`${P.name}（${P.role}）と出会った！`]]}
 /* 進学したときの先生との出会い：中学＝高橋先生・高校＝佐伯先生・大学＝白川教授（ターンはじめの場面の最後に入れる） */
 const SCH_T_BG={takahashi:'school',saeki:'school',shirakawa:'lecture'};
+/* 習い事を決めたとき（習い事の画面の「これで決定」）に、はじめての習い事の先生と出会う。
+   前の年から通っていた古いセーブは出会い済みとする。決定せずに閉じた場合は、その習い事のはじめての場面で出会う（act） */
+function lesMeetLines(){const L=[];for(const id of s.lessons||[]){const tc=LES_T[id];if(!tc||s.flags['tIntro_'+tc])continue;
+  const u=s.ura&&s.ura['l_'+id];if(u&&u.a0!=null&&u.a0<s.age){s.flags['tIntro_'+tc]=1;continue}L.push({bg:LES_BG[id]||'home'},...tMeetLines(tc))}return L}
+function lesDecide(){closeSheet();const M=lesMeetLines();if(M.length&&UI.mode!=='talk')talk({bg:homeBg(),lines:M},()=>{save();renderAll()})}
 function schMeetDue(){if(!s||s.dead)return null;const st=stage();
   const t=st==='teen'?(s.age<=15?'takahashi':s.age<=17?'saeki':null):st==='univ'?'shirakawa':null;return t&&!s.flags['tIntro_'+t]?t:null}
 function schMeetSplice(){const t=schMeetDue();if(t&&TK)TK.lines.splice(TK.i,0,{bg:SCH_T_BG[t]},...tMeetLines(t),{bg:TK.bg})}
@@ -6135,7 +6140,7 @@ function renderPanel(){
     const opts=s.offer.filter(o=>!o.rest&&!o.play&&!o.clinic);
     p.innerHTML=`<div class="thead"><span>何をがんばる？</span><small>仲間がいると経験点アップ</small></div>
      <div class="tgrid">${opts.map(o=>{const i=s.offer.indexOf(o),ic=TAG_ICON[o.tag]||['？','#888'],g=gainOf(o,!!o.ch),f=failRate(o);
-       return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch"><span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>${PEOPLE[sceneTeacher(o)].name}</span>`:''}<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr">元気-${o.cost}</span><span class="fr ${f>=20?'hi':''}">${f>=20?'⚠ ':''}ケガ率 ${f}%</span></button>`}).join('')}</div><div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
+       return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${o.ch===sceneTeacher(o)?'':`<span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>`}${PEOPLE[sceneTeacher(o)].name}</span>`:''}<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr">元気-${o.cost}</span><span class="fr ${f>=20?'hi':''}">${f>=20?'⚠ ':''}ケガ率 ${f}%</span></button>`}).join('')}</div><div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
     p.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{UI.mode='home';act(s.offer[+b.dataset.i])});
     $('tback').onclick=()=>{UI.mode='home';renderAll()};
     return;
@@ -6530,7 +6535,7 @@ function renderSheet(){
     sh.innerHTML=head('人生の記録')+`<div class="sbody">${body}</div>`;
   }else if(k==='result'){sh.innerHTML=resultHTML();bindLifeCharts(sh);$('shimgr').onclick=$('shimgr2').onclick=()=>shareImage(albumRec());$('again').onclick=()=>{s=null;carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast};renderSheet();renderAll()};$('questr').onclick=()=>{const rec=loadAlbum().reduce((a,b)=>!a||(b.date||0)>(a.date||0)?b:a,null);$('again').onclick();UI.qrec=rec;UI.qres=null;openSheet('quest')};return}
   if(foot&&!sh.querySelector('.sfoot'))sh.insertAdjacentHTML('beforeend',foot);
-  const c=$('shclose');if(c){c.onclick=closeSheet;c.focus({preventScroll:true})}
+  const c=$('shclose');if(c){c.onclick=k==='les'?lesDecide:closeSheet;c.focus({preventScroll:true})}
 }
 /* 能力アップに必要な経験点の倍率。ヒント（「光るものがある？」など）もまだ出ていない才能は★3として扱う（2026-12-16 開発者決定）。
    必要経験点の見比べで、才能がめくれる前に得意・不得意が分かってしまわないように。表示と実際の消費の両方に効く（costAt を通る）。
