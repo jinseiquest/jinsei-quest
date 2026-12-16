@@ -6263,9 +6263,10 @@ function renderSheet(){
     return;
   }else if(k==='les'){
     body=`<div class="sec"><h4>習い事（あと${s.fam.slots-s.lessons.length}枠・費用は親もち）</h4><div class="lessons">${LESSONS.map(L=>L.id==='juku'&&jukuOn()?`<button class="lchip on" disabled aria-disabled="true" title="中学受験の塾に通っているので、習い事の枠は使いません">学習塾（受験の塾で通塾中）</button>`:`<button class="lchip ${s.lessons.includes(L.id)?'on':''}" data-l="${L.id}">${L.name}</button>`).join('')}</div>${jukuOn()?'<p class="note" style="margin:0">学習塾は、中学受験の塾として通っている（習い事の枠は使わない。塾の勉強は「がんばる」の「塾」で）。</p>':''}
-     <p class="note" style="margin:0">選んだ習い事が「がんばる」メニューに加わる。合わない習い事はつらいので、やめてもいい。15歳まで通える。</p></div>`;
+     <p class="note" style="margin:0">選んだ習い事が「がんばる」メニューに加わる。枠がいっぱいのときは、別の習い事を押すと、最後に選んだものと入れ替わる。選んでいるものをもう一度押すと、やめられる。合わないものは、無理に続けなくていい。15歳まで通える。</p></div>`;
     sh.innerHTML=head('習い事')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn ok" id="shclose">${s.lessons.length?'これで決定':'習い事はしない'}</button></div>`;
-    sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(id==='juku'&&jukuOn())return;if(i>=0)s.lessons.splice(i,1);else if(s.lessons.length<s.fam.slots)s.lessons.push(id);newTurn();renderSheet()});
+    sh.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{const id=b.dataset.l,i=s.lessons.indexOf(id);if(id==='juku'&&jukuOn())return;if(i>=0)s.lessons.splice(i,1);else if(s.fam.slots>0){if(s.lessons.length>=s.fam.slots)s.lessons.splice(s.fam.slots-1);s.lessons.push(id)}newTurn();renderSheet()});
+    /* 枠が埋まっているときに別の習い事を押したら、最後に選んだものと入れ替える（1タップで変更できるように）。選択中のものを押すと、これまでどおりやめる */
   }else if(k==='inv'){
     const D=UI.idraft||(UI.idraft={stock:0,fund:0,bond:0,hdiv:0}),PB=UI.pBuy||(UI.pBuy={}),PS=UI.pSell||(UI.pSell={}),PP=propPlan(),dsum=Object.values(D).reduce((a,v)=>a+v,0),cashAfter=s.money-dsum-draftTax(D)+PP.cash;if(UI.akDraft==null)UI.akDraft=s.autoKeep;if(!UI.wdDraft)UI.wdDraft={...(s.wd||{m:'none'})};const akD=UI.akDraft,wdD=UI.wdDraft,wdDirty=wdD.m!==(s.wd||{}).m||(wdD.m!=='none'&&wdD.v!==(s.wd||{}).v),tradeDirty=Object.values(D).some(v=>v)||PP.n>0,setDirty=akD!==s.autoKeep||wdDirty,dirty=tradeDirty||setDirty,
       /* 売買・不動産の下書きは、確定後の現金がマイナスになるなら実行しない（ただし売るだけなど、現金を減らさない下書きは通す）。自動投資・取り崩しの設定は現金と関係なく確定できる */
