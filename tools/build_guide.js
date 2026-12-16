@@ -32,7 +32,7 @@ const REPO = path.dirname(__dirname);
       props: Object.values(PROPS).map(p => ({ name: p.name, price: p.price, yld: p.yld })),
       loans: Object.entries(LOANSPEC).map(([k, l]) => ({ key: k, name: l.name, down: l.down, years: l.years, rate: l.rate, for: k === 'prop' ? Object.values(PROPS).map(p => p.name) : ITEMS.filter(it => it.loan === k).map(it => it.name) })),
       partners: PART.map(([id]) => ({ name: MOBS[id] ? MOBS[id].name : PEOPLE[id].name, mob: !!MOBS[id] })),
-      people: NAKAMA.map(id => ({ name: PEOPLE[id].name, role: PEOPLE[id].role, ages: PEOPLE[id].ages, love: !!PEOPLE[id].love, mar: typeof MAR_IDS !== 'undefined' && MAR_IDS.includes(id) })),
+      people: [...NAKAMA, ...(typeof FRIENDS !== 'undefined' ? FRIENDS : [])].map(id => ({ name: PEOPLE[id].name, role: PEOPLE[id].role, ages: PEOPLE[id].ages, love: !!PEOPLE[id].love, rom: !!PEOPLE[id].rom, fr: !!PEOPLE[id].friend, mar: typeof MAR_IDS !== 'undefined' && MAR_IDS.includes(id) })),
       rtitle: RTITLE, items: ITEMS.length,
     };
   });

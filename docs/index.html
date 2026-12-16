@@ -606,6 +606,7 @@ body{font-family:var(--body);font-weight:400}
 .ovcol.t5 .statov h3{margin-bottom:1px;font-size:13.5px}.ovcol.t5 .sr{font-size:12.5px;line-height:1.15}.ovcol.t5 .sr .ltr{font-size:15px}.ovcol.t5 .sr em{font-size:15px}.ovcol.t5 .statov h3 small{font-size:12.5px}.ovcol.t5 .kkeq{font-size:12px}.ovcol.t5 .kkeq em{font-size:13.5px}
 /* 上の段（収入の使いみち）のバーは消さない。詰めるときは下の段（支出のまかない方）を見出しごと消す */.ovcol.t4 .kkbar:not(.kkin),.ovcol.t4 .kkcap2{display:none}.ovcol.t10 .kkcap{display:none}.ovcol.t10 .kkbar{height:7px;margin-top:2px}.ovcol.t10{top:6px;gap:4px}.ovcol.t10 .kakei{padding:3px 9px 5px}.ovcol.t10 .kkb{margin-top:0}.ovcol.t10 .kkeq{line-height:1.2}.ovcol.t10 .kkh{line-height:1.25}.ovcol.t4 .kkaux{margin-top:2px;padding-top:2px}.ovcol.t4 .kakei{padding:4px 10px 4px}.ovcol.t4 .kkb{margin-top:2px}
 .hswrap{grid-column:1/-1;margin-top:-2px}.hswrap .hsinfo{margin-top:0}.hsinfo{display:block;margin-top:5px;font-size:12.5px;padding:6px 8px;border-radius:8px;background:#FBF6EA;line-height:1.5;color:var(--ink)}.hsinfo b{color:#A4691A}.hsinfo em{display:block;font-style:normal;font-size:11.5px;color:var(--muted)}.hsst{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:0 10px;margin-top:4px}.hsst>span{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}.hsst i{font-style:normal;color:#E0A93B;letter-spacing:1px}.hsst u{text-decoration:none;color:#E2D6BF}.hsnote{display:block;margin-top:3px;font-size:11.5px;color:#2E6F8C}
+.nk .fnews{margin-top:2px;font-size:12px;line-height:1.45;color:#2E6F8C}
 .kkleg i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:3px;vertical-align:0}
 .kkaux{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:4px;padding-top:4px;border-top:1px solid var(--cline);font-size:12px}.kkaux b{font-size:13.5px}
 .goalb{background:#FFFDF7f2;border:1px solid #fff;box-shadow:var(--sh-p)}
@@ -1014,7 +1015,7 @@ function hinataLoveOK(){const c=s.cs.hinata;return!!(c&&c.met&&!c.gone&&!c.dead&
 const TMP_GAP=4,tmpOK=()=>s.flags.tmpLast==null||s.age-s.flags.tmpLast>=TMP_GAP,tmpMark=()=>{s.flags.tmpLast=s.age};
 /* 浮気の誘い（tempt）：重み0.4、断るたびに出にくく（1回断ると0.15、2回断ると以降は起きない）。起きたら7〜8年は起きない */
 function temptW(){if(!s.partner||(s.lovers||[]).length>=4||!tmpOK()||s.age<(s.flags.temptNext??0))return 0;const n=s.flags.temptNo||0;return n>=2?0:n===1?.15:.4}
-function affOK(id,a0,a1,anyGone){const c=s.cs[id];return!!(tmpOK()&&c&&c.met&&!c.dead&&c.declined==null&&(anyGone||!c.gone)&&s.partner&&s.partner.st===2&&s.partner.id!==id&&s.age>=a0&&s.age<=a1&&!(s.lovers||[]).some(l=>l.id===id)&&!s.flags.custodyLost&&!(s.flags.scandalUntil>s.age))}
+function affOK(id,a0,a1,anyGone){const c=s.cs[id];return!!(romOK(id)&&tmpOK()&&c&&c.met&&!c.dead&&c.declined==null&&(anyGone||!c.gone)&&s.partner&&s.partner.st===2&&s.partner.id!==id&&s.age>=a0&&s.age<=a1&&!(s.lovers||[]).some(l=>l.id===id)&&!s.flags.custodyLost&&!(s.flags.scandalUntil>s.age))}
 function affChoices(id,yesL,noL){return[
   {label:'……気持ちに応える',sub:'まさかの不倫・バレたら家庭も信用も失う',run(c){startAffair(id);c.h+=4;yaruki(2);stress(5);if(s.cs[id])s.cs[id].gone=false;return yesL}},
   {label:'家族を裏切れない',sub:'家族の絆↑',run(c){s.bond=clamp(s.bond+(8),0,100);c.h+=1;declineLove(id);return noL}}]}
@@ -1029,7 +1030,9 @@ const PART=[['hinata','hinata_adult'],['chihiro','chihiro_adult'],['aoi','aoi'],
 const MAR_IDS=['hinata','chihiro','aoi','nanase'],MAR_OFF={nanase:8};
 function marOf(id){const c=s.cs[id];if(!c)return null;if(!c.mar)c.mar={st:'single',hist:[]};return c.mar}
 function marSet(id,st,c,quiet,me){const m=marOf(id);m.st=st;m.at=s.age;m.me=me?1:0;m.hist.push([s.age,st,me?1:0]);if(m.hist.length>8)m.hist.shift();
-  if(!quiet&&c&&s.cs[id].met&&!s.cs[id].dead){const n=PEOPLE[id].name;c.logs.push({married:`風のうわさで、${n}が${m.hist.length>1?'再婚':'結婚'}したと聞いた。`,divorced:`${n}が離婚したらしい。いまは独身だそうだ。`,widowed:`${n}が、つれあいを亡くしたと聞いた……。いまはひとりで暮らしているらしい。`}[st])}}
+  if(!quiet&&c&&s.cs[id].met&&!s.cs[id].dead){const n=PEOPLE[id].name;{const t0={married:`風のうわさで、${n}が${m.hist.length>1?'再婚':'結婚'}したと聞いた。`,divorced:`${n}が離婚したらしい。いまは独身だそうだ。`,widowed:`${n}が、つれあいを亡くしたと聞いた……。いまはひとりで暮らしているらしい。`}[st];c.logs.push(t0);s.cs[id].last=t0}
+    /* 選ばなかった恋の相手も、友人として結婚式に招いてくれる（はじめての結婚のときだけ） */
+    const cc=s.cs[id];if(st==='married'&&!me&&!cc.gone&&newsOK(id)&&(cc.step>=1||cc.declined!=null)&&m.hist.filter(x=>x[1]==='married').length===1)fq(['wed',id])}}
 function marTick(c,quiet){for(const id of MAR_IDS){const cc=s.cs[id];if(!cc||cc.dead)continue;if((s.partner&&s.partner.id===id)||(s.lovers||[]).some(l=>l.id===id))continue;
   const m=marOf(id),a=s.age+(MAR_OFF[id]||0);if(a<22)continue;
   if(m.st!=='married'){let p=m.st==='single'?(a<35?.06:a<45?.035:.012):(a<55?.025:.008);
@@ -1058,7 +1061,7 @@ function himoYear(c){if(!s.himo)return;const H=heartsList();
   c.logs.push(tot?`ヒモ生活：${who.join('・')}が生活費を出してくれた（+${fmtMoney(tot)}）`:'ヒモ生活：今年は誰もお金を出してくれなかった……');
   if(s.partner&&s.partner.st===2){s.bond=clamp(s.bond-6,0,100);if(s.bond<30&&rnd()<.4)c.logs.push(`${s.partner.name}「……いつまで働かないつもり？」`)}
   for(const l of[...(s.lovers||[])])if(rnd()<Math.max(.03,.12-s.stats.social/1500)){dropLover(l.id);c.logs.push(`${l.name}に「あなたのお財布じゃないの」と言われ、去られてしまった`)}}
-function startAffair(id){s.lovers=s.lovers||[];s.lovers.push({id,name:MOBS[id]?MOBS[id].name:PEOPLE[id].name.replace(/さん$/,''),since:s.age});s.flags.maxHearts=Math.max(s.flags.maxHearts||0,heartCount());if(heartCount()>=3&&!s.flags.haremHl){s.flags.haremHl=1;hl(`${heartCount()}人と同時に付き合うハーレム状態に`)}hl(`${loverName(id)}とこっそり付き合い始めた（${s.partner&&s.partner.st===2?'不倫':'二股'}）`)}
+function startAffair(id){if(!romOK(id))return;s.lovers=s.lovers||[];s.lovers.push({id,name:MOBS[id]?MOBS[id].name:PEOPLE[id].name.replace(/さん$/,''),since:s.age});s.flags.maxHearts=Math.max(s.flags.maxHearts||0,heartCount());if(heartCount()>=3&&!s.flags.haremHl){s.flags.haremHl=1;hl(`${heartCount()}人と同時に付き合うハーレム状態に`)}hl(`${loverName(id)}とこっそり付き合い始めた（${s.partner&&s.partner.st===2?'不倫':'二股'}）`)}
 function breakupLines(i){
   const l=s.lovers[i],id=l.id,A=Math.max(0,assets());
   const D=[['手切れ金',Math.round(clamp(A*.08,100,3000)/10)*10,'……別れるなら、それなりの誠意を見せてよ。'],['高級腕時計とブランドバッグ',350,'最後に、ずっとほしかったものを買ってくれたら考えてあげる。'],['車',400,'車を一台プレゼントしてくれたら、きれいに別れてあげる。'],['マンションの頭金',1500,'わたしが一人で暮らせるように、マンションの頭金を出してよ。']].filter(d=>d[1]<=Math.max(120,A*.25));
@@ -1485,21 +1488,143 @@ const BAD={night:{name:'夜ふかし',desc:'休んだときの元気回復-10'},
    people & portraits (all original)
 ================================================================= */
 const PEOPLE={
- mom:{name:'母さん',col:'#E0904A'},
- hinata:{name:'ひなた',role:'幼なじみ',col:'#F08A3C',ages:[6,99],tags:['people','sports','play','hobby']},
- oomori:{name:'大森先生',role:'担任の先生',col:'#4E9A5A',ages:[6,18],tags:['study','art','lesson']},
- ren:{name:'蓮',role:'ライバル',col:'#2F6FD0',ages:[10,99],tags:['study','club','sports','gym']},
- chihiro:{name:'千尋',role:'気になる人',col:'#E2577F',ages:[13,99],tags:['people','club','play','hobby'],love:1},
- kiryu:{name:'桐生さん',role:'職場の先輩',col:'#6E6A60',ages:[18,52],tags:['work','study'],cond:()=>s.job&&!s.job.dream&&s.job.id!=='freeter'&&!s.retired},
- aoi:{name:'葵',role:'趣味仲間',col:'#7B5BC2',ages:[24,99],tags:['hobby','gym','people','play'],love:1},
- gen:{name:'源さん',role:'近所の名人',col:'#4C6E8A',ages:[55,99],tags:['walk','hobby','community']},
- nanase:{name:'七瀬さん',role:'お金の先生',col:'#2E9C8A',ages:[18,95],tags:['study','people','hobby']},
- kamo:{name:'鴨川',col:'#B8333A'}};
+ mom:{name:'母さん',rom:0,col:'#E0904A'},
+ hinata:{name:'ひなた',rom:1,role:'幼なじみ',col:'#F08A3C',ages:[6,99],tags:['people','sports','play','hobby']},
+ oomori:{name:'大森先生',rom:0,role:'担任の先生',col:'#4E9A5A',ages:[6,18],tags:['study','art','lesson']},
+ ren:{name:'蓮',rom:0,role:'ライバル',col:'#2F6FD0',ages:[10,99],tags:['study','club','sports','gym']},
+ chihiro:{name:'千尋',rom:1,role:'気になる人',col:'#E2577F',ages:[13,99],tags:['people','club','play','hobby'],love:1},
+ kiryu:{name:'桐生さん',rom:0,role:'職場の先輩',col:'#6E6A60',ages:[18,52],tags:['work','study'],cond:()=>s.job&&!s.job.dream&&s.job.id!=='freeter'&&!s.retired},
+ aoi:{name:'葵',rom:1,role:'趣味仲間',col:'#7B5BC2',ages:[24,99],tags:['hobby','gym','people','play'],love:1},
+ gen:{name:'源さん',rom:0,role:'近所の名人',col:'#4C6E8A',ages:[55,99],tags:['walk','hobby','community']},
+ nanase:{name:'七瀬さん',rom:1,role:'お金の先生',col:'#2E9C8A',ages:[18,95],tags:['study','people','hobby']},
+ kamo:{name:'鴨川',rom:0,col:'#B8333A'}};
 /* イベントだけに出てくる人物（仲間ではないので、出会い・好感度はない） */
 Object.assign(PEOPLE,{gentleman:{name:'老紳士',role:'謎の投資家',col:'#7A5A3C'},master:{name:'師匠',role:'伝説の達人',col:'#3E4A6B'},angel:{name:'投資家',role:'エンジェル投資家',col:'#2F6B5A'},scout:{name:'人事担当',role:'世界的企業',col:'#4A4F5C'},doctor:{name:'医師',role:'主治医',col:'#5A88B0'},scammer:{name:'営業マン',role:'あやしい勧誘',col:'#C0392B'},kid:{name:'子ども',role:'わが子',col:'#C8743C'},dad:{name:'父さん',role:'家族',col:'#5B4636'}});
-for(const k of['gentleman','master','angel','scout','doctor','scammer','kid','dad'])Object.assign(PEOPLE[k],{ages:[0,200],tags:[],npc:1});
-for(const k in MOBS)PEOPLE[k]={name:MOBS[k].name,role:'恋人',col:MOBS[k].col,ages:[0,200],mob:1,lk:MOBS[k].lk};
+for(const k of['gentleman','master','angel','scout','doctor','scammer','kid','dad'])Object.assign(PEOPLE[k],{ages:[0,200],tags:[],npc:1,rom:0});
+for(const k in MOBS)PEOPLE[k]={name:MOBS[k].name,role:'恋人',col:MOBS[k].col,ages:[0,200],mob:1,rom:1,lk:MOBS[k].lk};
 const NAKAMA=['hinata','oomori','ren','chihiro','kiryu','aoi','nanase','gen'];
+/* =================================================================
+   友人（恋愛対象ではない人たち）と「友人の近況」
+   ・恋愛対象かどうかは PEOPLE[id].rom で明示する（1＝恋愛対象。婚活で出会う4人も恋愛対象）。
+     rom が 0 の人には、告白・交際・浮気・不倫・再婚の告白は起きない（romOK で入口をすべて止める）
+   ・新しい友人（同期・パパ友・上司・配偶者の親友）は、就職・子どもの入学・昇進・結婚といった人生の転機で出会う。
+     条件がそろわなければ一生出会わない人もいる（1周で全員とは出会わない）
+   ・友人には評価（好感度）の数値はない。連絡しないと減る、といった管理もない。
+     行動のマスに顔を出す・人生の節目（結婚式・見舞い・同窓会）に立ち会う・近況が一行で届く、で関係を描く
+================================================================= */
+const FRIENDS=['yano','tajima','shiraishi','saori'];
+Object.assign(PEOPLE,{
+ yano:{name:'矢野',role:'同期',col:'#3C8C6E',ages:[18,99],tags:['work','people','gym'],rom:0,friend:1},
+ tajima:{name:'田島さん',role:'パパ友',col:'#C07A2C',ages:[25,99],tags:['community','people','gym'],rom:0,friend:1},
+ shiraishi:{name:'白石さん',role:'上司',col:'#5A5FA8',ages:[28,99],tags:['work','study'],rom:0,friend:1},
+ saori:{name:'沙織さん',role:'配偶者の親友',col:'#C2577A',ages:[20,99],tags:['people','hobby'],rom:0,friend:1}});
+const romOK=id=>!!(MOBS[id]||(PEOPLE[id]&&PEOPLE[id].rom));
+const YANO_RANK=['ヒラ','主任','係長','課長','部長','役員'];
+const fc=id=>s.cs[id]||(s.cs[id]={ev:0,step:0,gone:false,met:false});
+/* 会社勤め（同期・上司がいる働き方）。夢の仕事・フリーター・起業・政治家は対象外 */
+const coJob=()=>!!(s&&s.job&&!s.job.dream&&!isFreeter()&&!['politician','founder','serial'].includes(s.job.id)&&!s.retired&&s.edu!=='univ_in');
+const jobFresh=()=>!!(s.jobAt&&s.job&&s.jobAt.id===s.job.id&&s.age-s.jobAt.a<=Math.max(2,span()));
+const kidIn=(a0,a1)=>!s.flags.custodyLost&&(s.kids||[]).some(b=>s.age-b>=a0&&s.age-b<=a1);
+const pName=()=>s.partner?s.partner.name:'';
+function fRole(id){const f=s.cs[id]||{};if(id==='yano')return f.far!=null?'元同期':'同期';if(id==='shiraishi')return f.far!=null||f.left?'元上司':'上司';if(id==='saori')return f.far!=null?'元・配偶者の親友':`${pName()||'配偶者'}の親友`;return PEOPLE[id].role}
+/* マスに顔を出せるか（出会っていて、いまの暮らしで接点がある） */
+function fActive(id){const f=s.cs[id];if(!f||!f.met||f.far!=null||f.dead||f.gone)return false;
+  if(id==='yano')return s.age<=80&&(s.retired||coJob());
+  if(id==='tajima')return s.age<=80;
+  if(id==='shiraishi')return coJob()&&!f.left;
+  if(id==='saori')return married()&&!f.away&&s.age<=80;return false}
+const fTags=id=>id==='yano'&&s.retired?['people','gym','hobby']:PEOPLE[id].tags;
+/* 出会いの条件（人生の転機に結びつける）。1ターンに1人まで */
+const F_MEET={
+  yano:()=>coJob()&&s.age<=45&&jobFresh(),
+  tajima:()=>kidIn(6,10)&&s.age<=62,
+  shiraishi:()=>coJob()&&s.age>=30&&s.age<=48&&s.career>=1&&rnd()<.35,
+  saori:()=>married()&&s.age-(s.partner.marriedAt??s.partner.since??s.age)<=6&&s.age<=55&&rnd()<.5};
+function fIntro(id){const P=PEOPLE[id],L=[{banner:`${P.name} 登場`,who:id}];
+  if(id==='yano'){const mid=s.age>=26;L.push({bg:'office'},['nar','',mid?'中途入社の研修。となりの席の男が、こちらの名札をのぞきこんできた。':'新人研修の初日。となりの席の男が、こちらの名札をのぞきこんできた。'],['yano','h',mid?'矢野です。おれも転職組。……同じ日に入ったってことで、同期だな':'矢野です。同期、だよな？ よろしく'],['me','h','{n}です。こちらこそ'],['yano','determined','研修の課題、量えぐいよな。……お互い、生き残ろうぜ'])}
+  if(id==='tajima')L.push({bg:'schoolyard'},['nar','','子どもの小学校の運動会。保護者リレーで、となりのレーンの父親と目が合った。'],['tajima','h','田島です。うちの子、そちらのお子さんと同じクラスで'],['tajima','o','……リレー、本気で走ります？ おれ、ふくらはぎが心配で'],['me','h','おれもです。……ほどほどにいきましょう'],['nar','','結局ふたりとも全力で走り、翌日そろって筋肉痛になった。']);
+  if(id==='shiraishi')L.push({bg:'office'},['nar','','新しい課長が着任した。'],['shiraishi','n','白石です。今日からこのチームを見ます'],['shiraishi','determined','先に言っておくね。わたしは「何をしたか」より「次に何をするか」を聞く人だから。{n}さん、次は何をしたい？'],['me','o','つ、次ですか……'],['shiraishi','h','すぐに答えなくていい。来月までに考えてきて']);
+  if(id==='saori')L.push({bg:'cafe'},['nar','',`${pName()}が「どうしても会わせたい人がいる」と、カフェに連れてきた。`],['saori','h',`沙織です。${pName()}とは学生のころからの腐れ縁`],['saori','determined','……ひとつだけ言っとくね。あの子、つらいときほど「大丈夫」って言うから。そこだけ、よろしく'],['me','h','……覚えておきます']);
+  L.push(['sys','',`${P.name}（${fRole(id)}）と出会った！`]);return L}
+/* 友人の人生の予定：{a:主人公の年齢, t:近況の一行, n:いまの立場, k:種類}。出会ったときに作る（蓮・ひなたは道が分かれる年に作る） */
+function fPlan(id){const f=fc(id);if(f.plan)return;const P=[],m=s.age,add=(a,t,n,k)=>P.push({a:Math.round(a),t,n:n||'',k:k||''});
+  if(id==='ren'){const uni=s.edu==='univ'||s.edu==='univ_in'||!!s.med,self=!!(s.job&&(s.job.dream||['founder','serial'].includes(s.job.id)));f.path=self?'elite':uni?'founder':'study';
+    if(f.path==='founder'){add(23,'蓮が、大学を出てすぐに仲間と小さな会社を立ち上げたらしい。','起業家');add(33,'蓮の会社が軌道に乗って、社員が30人になったらしい。','会社の社長');if(rnd()<.5)add(41,'蓮の会社が上場したらしい。テレビで見かけた。','上場企業の社長','ipo');else add(41,'蓮が会社をたたんで、知り合いの会社の役員になったらしい。','会社の役員');add(53,'蓮が、若い起業家の相談役をしているらしい。','起業家の相談役');add(64,'蓮が経営から退いて、地元で子ども向けのプログラミング教室を開いたらしい。','教室の先生')}
+    else if(f.path==='elite'){add(23,'蓮が、大手の会社に入ったらしい。','大手企業の社員');add(36,'蓮が、課長になったらしい。','大手企業の課長');add(45,'蓮が、海外の支社に赴任したらしい。','海外支社の責任者');add(55,'蓮が、会社の役員になったらしい。','大手企業の役員');add(65,'蓮が役員を退いて、地元のマラソン大会の運営を手伝っているらしい。','大会の運営スタッフ')}
+    else{add(24,'蓮が、大学院で研究を続けているらしい。','大学院生');add(30,'蓮が博士号をとって、研究者になったらしい。','研究者');add(42,'蓮が、准教授になったらしい。','准教授');add(52,'蓮が教授になって、一般向けの本を出したらしい。','教授');add(66,'蓮が名誉教授になって、講演であちこち飛び回っているらしい。','名誉教授')}
+    if(rnd()<.8){const a=ri(28,38);add(a,'蓮が結婚することになった。結婚式の招待状が届いた。','','mar');if(rnd()<.65)add(a+2,'蓮に子どもが生まれたらしい。','','kid')}
+    if(rnd()<.5)add(ri(58,66),'蓮が入院したと聞いた。','','ill')}
+  if(id==='hinata'){f.path=s.edu==='univ'||s.edu==='univ_in'||!!s.med?'stay':'out';
+    if(f.path==='stay'){add(20,'ひなたが、地元のパン屋で修業を始めたらしい。','パン屋の見習い');add(27,'ひなたが、パン屋の店長を任されたらしい。','パン屋の店長');add(45,'ひなたのお店に、2号店ができたらしい。','パン屋のオーナー');add(62,'ひなたがお店を若い職人に任せて、週に3日だけ店に立っているらしい。','パン屋の大おかみ')}
+    else{add(19,'ひなたが都会に出て、デザインの仕事を始めたらしい。','デザイナー');add(27,'ひなたが、海外の事務所に移ったらしい。','海外で働くデザイナー');add(33,'ひなたが地元に戻ってきて、自分の店を開く準備をしているらしい。','お店の開業準備中');add(45,'ひなたが、地元の商店街のまとめ役になったらしい。','商店街のまとめ役');add(62,'ひなたが、商店街の夏祭りを復活させたらしい。','夏祭りの実行委員長')}}
+  if(id==='yano'){if(rnd()<(m<=33?.8:.3)){const a=Math.max(m+2,ri(27,35));add(a,'矢野が結婚することになった。結婚式の招待状が届いた。','','mar');if(rnd()<.7)add(a+2,'矢野に子どもが生まれた。写真つきの年賀状が届いた。','','kid')}
+    if(rnd()<.3)add(Math.max(m+3,ri(40,50)),'矢野が、単身赴任で地方の支社に行ったらしい。');
+    if(rnd()<.35)add(Math.max(m+4,ri(46,56)),'矢野が体調を崩して、休職したらしい。','','ill');
+    add(Math.max(m+1,60),'矢野が、定年を迎えたらしい。','定年退職')}
+  if(id==='tajima'){if(rnd()<.5)add(m+ri(2,4),'田島さんが転職して、地元の工務店に移ったらしい。');add(m+ri(6,8),'田島さんの上の子が、第一志望の高校に受かったらしい。');add(m+ri(14,17),'田島さんの家の子どもたちが独立して、夫婦で山歩きを始めたらしい。');if(rnd()<.3)add(Math.max(m+10,ri(62,70)),'田島さんが入院したと聞いた。','','ill')}
+  if(id==='shiraishi'){add(m+ri(2,4),'白石さんが、部長に昇進した。','部長');if(rnd()<.5)add(m+ri(7,10),'白石さんが会社を辞めて、自分の事務所を立ち上げたらしい。','事務所の代表','left');else add(m+ri(7,10),'白石さんが、会社の役員になったらしい。','会社の役員','left');add(m+ri(12,15),'白石さんの娘さんが、社会人になったらしい。');add(m+ri(19,23),'白石さんが仕事を退いて、大学で教えているらしい。','大学の先生')}
+  if(id==='saori'){if(rnd()<.6){const a=m+ri(1,3);add(a,'沙織さんが、海外赴任で旅立った。','海外赴任中','away');add(a+ri(3,5),'沙織さんが帰国して、おみやげを持って遊びに来た。','','back')}
+    if(rnd()<.5)add(m+ri(8,12),'沙織さんが結婚したらしい。');add(m+ri(16,20),'沙織さんが、自分の会社を立ち上げたらしい。','会社の社長')}
+  for(const it of P)if(it.a<s.age)it.silent=1;   // 作った時点ですでに過ぎた分は、知らせずに反映だけする
+  f.plan=P.sort((a,b)=>a.a-b.a)}
+const fq=x=>{const q=s.flags.fq=s.flags.fq||[];if(q.length<3&&!q.some(y=>y[0]===x[0]&&y[1]===x[1]))q.push(x)};
+/* 近況を見せない相手：恋人・配偶者・浮気相手・別れた相手（その人の話は別の形で出る） */
+const newsOK=id=>!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id)&&!(s.exPartners||[]).includes(id);
+function fApply(id,it,vis){const f=s.cs[id];if(it.n)f.now=it.n;
+  if(it.k==='mar'){f.wed=s.age;if(vis)fq(['wed',id])}if(it.k==='kid')f.kid=1;if(it.k==='ipo')f.ipo=1;
+  if(it.k==='ill'&&vis&&!s.bedridden)fq(['ill',id]);if(it.k==='away')f.away=1;if(it.k==='back')f.away=0;if(it.k==='left')f.left=1}
+function friendTick(c){if(!s||s.age<12)return;let told=0;
+  const tell=(id,t)=>{if(told)return false;told=1;s.cs[id].last=t;c.logs.push('【近況】'+t);return true};
+  if(s.age>=22&&s.cs.ren&&!s.cs.ren.plan)fPlan('ren');if(s.age>=19&&s.cs.hinata&&!s.cs.hinata.plan)fPlan('hinata');
+  /* 会社を移ると、同期・上司とは疎遠に（近況は届く）。離婚すると、配偶者の親友とも会わなくなる */
+  for(const id of['yano','shiraishi']){const f=s.cs[id];if(f&&f.met&&f.far==null&&!s.retired&&f.co&&(curCo()||'')!==f.co){f.far=s.age;c.logs.push(`会社を移って、${PEOPLE[id].name}とは年賀状だけのやりとりになった。`)}}
+  {const f=s.cs.saori;if(f&&f.met&&f.far==null&&!married()){f.far=s.age;c.logs.push('沙織さんとは、いつのまにか会わなくなった。')}}
+  {const f=s.cs.yano;if(f&&f.met&&s.age>=24&&s.age<=62&&(f.car||0)<5&&rnd()<.15){f.car=(f.car||0)+1;if(f.far!=null&&f.car>=3)tell('yano',`矢野が${YANO_RANK[f.car]}になったらしい。`)}}
+  for(const id of['ren','hinata',...FRIENDS]){const f=s.cs[id];if(!f||!f.plan)continue;
+    for(const it of f.plan){if(it.done||it.a>s.age)continue;const vis=!!(f.met&&!f.dead&&newsOK(id));
+      if(vis&&!it.silent&&!tell(id,it.t))break;   // 近況は1年に1つまで。残りは翌年に
+      it.done=1;fApply(id,it,vis&&!it.silent)}}}
+/* 友人の結婚式（選ばなかった恋の相手も、友人として招いてくれる） */
+const WED_L={ren:[['ren','embarrassed','……来たのか。お前にだけは、この格好を見られたくなかったんだけどな'],['ren','h','でもまあ、いちばん前の席を取っといた。……ライバル席だ']],
+  yano:[['yano','h','{n}！ 来てくれてありがとな'],['yano','embarrassed','同期代表のスピーチ、頼めるか？ ……お前しかいないんだよ']],
+  hinata:[['hinata','h','{n}、来てくれたんだ！ ……えへへ、似合う？']],chihiro:[['chihiro','h','{n}くん、来てくれてありがとう。……あの教室のみんなが、そろったね']],
+  aoi:[['aoi','excited','{n}！ 見て見て、このドレス、自分でデザインしたの']],nanase:[['nanase','embarrassed','{n}くん……ふふ、この歳で花嫁なんて、照れるわね']]};
+function fWedLines(id){const f=s.cs[id];if(!f||!f.met||f.dead||(s.exPartners||[]).includes(id)||(s.partner&&s.partner.id===id))return null;const nm=PEOPLE[id].name;
+  const L=[{banner:'結婚式'},{bg:'wedding'},['nar','',`${nm}の結婚式に招かれた。`],...(WED_L[id]||[[id,'happy','来てくれて、ありがとう']])];
+  if(f.declined!=null)L.push(['nar','','あのとき、気持ちに応えることはできなかった。それでも、こうして笑って祝える。']);
+  L.push({choice:[{label:'友人代表のスピーチをする',sub:'経験点 心+10',run(c){s.pts.c+=10;c.h+=2;hl(`${nm}の結婚式でスピーチをした`);return[[id,'happy','……ありがとう。いまの言葉、一生覚えてる']]}},
+    {label:'客席から心をこめて祝う',run(c){c.h+=1.5;return[['nar','','ふたりの笑顔を、少し離れた席から見守った。']]}}]},{flush:1});return L}
+/* 友人の見舞い */
+const ILL_L={ren:[['ren','s','……なんだ、来たのか。大げさだな'],['ren','h','手術はうまくいった。……お前より先にくたばるわけにはいかないからな']],
+  yano:[['yano','s','悪いな、わざわざ。……働きすぎだって、医者に怒られたよ'],['yano','h','おれの分まで、ちゃんと休めよ']],
+  tajima:[['tajima','s','いやあ、まいった。子どもたちには「大げさだ」って言われてね'],['tajima','h','……でも、来てくれてうれしいよ。運動会のリレー、また走りたいなあ']]};
+function fIllLines(id){const f=s.cs[id];if(!f||!f.met||f.dead||s.bedridden)return null;const nm=PEOPLE[id].name;
+  return[{banner:'お見舞い'},{bg:'hospital_room'},['nar','',`${nm}が入院したと聞いて、病院を訪ねた。`],...(ILL_L[id]||[]),{choice:[
+    {label:'ゆっくり話し相手になる',sub:'ストレス↓',run(c){c.h+=1;stress(-4);hl(`入院した${nm}を見舞った`);return[[id,'happy','……ありがとな。来てくれて、元気が出た']]}},
+    {label:'好きだった本を差し入れる',run(c){c.h+=1;return[['nar','','退院の日、「あの本、おもしろかった」と連絡が来た。']]}}]},{flush:1}]}
+/* 同窓会（30歳前後・45歳前後・65歳前後）。蓮とひなたの「選ばなかった道」と、いまの立場が見える */
+function reunionLines(){if(s.bedridden)return null;const R=s.cs.ren,H=s.cs.hinata,rOK=!!(R&&R.met&&!R.dead&&newsOK('ren')),hOK=!!(H&&H.met&&!H.dead&&newsOK('hinata'));
+  const hP=!!(s.partner&&s.partner.id==='hinata'&&married());if(!rOK&&!hOK&&!hP)return null;
+  const k=[[30,28,34],[45,43,49],[65,63,72]].find(([k,a,b])=>s.age>=a&&s.age<=b&&!s.flags['reu'+k]);if(!k)return null;const K=k[0];s.flags['reu'+K]=1;
+  const L=[{banner:'同窓会'},{bg:'city_night'},['nar','',{30:'中学の同窓会。卒業してから、もう15年がたっていた。',45:'中学の同窓会。みんな、少しずつ白髪が増えていた。',65:'中学の同窓会。「これが最後かもしれないから」と、遠くからも人が集まった。'}[K]]];
+  if(hP)L.push(['nar','','ひなたと並んで出席すると、「やっぱりね」と冷やかされた。']);
+  if(rOK){const p=R.path||'founder',now=R.now;
+    if(K===30)L.push(...({founder:[['ren','smug','おれ？ 会社やってる。まだ小さいけどな'],['ren','n','……お前が大学に行くって決めたとき、おれは逆を行こうと思ったんだ。同じ道じゃ、勝ち負けがつかないだろ']],
+      elite:[['ren','smug','いまは大きい会社で、上を目指してる'],['ren','n','お前が自分で道を切り開くのを見て、おれは組織のてっぺんで勝負してやろうと思った']],
+      study:[['ren','smug','まだ研究室にこもってる。博士ってやつを目指してな'],['ren','n','お前が早く社会に出たから、おれはとことん学ぶほうに賭けた。どっちが正しいかは、まだわからないけどな']]}[p]));
+    else if(K===45)L.push(['ren','h',`いまは${now||'なんとかやってる'}。……お前は？`],['me','h','おれも、なんとかやってるよ'],['ren',R.ipo?'smug':'n',R.ipo?'あのとき逆を行ったのは、正解だったと思ってる。……でもな、お前の道がうらやましくなる夜もある':'うまくいかないことも、いろいろあったよ。……でも、あのとき選んだ道は、後悔してない']);
+    else L.push(['ren','h','結局、おれたちの勝負は引き分けだったな'],['me','h','いや、まだ終わってないだろ'],['ren','happy','……はは。そうだな。長生き勝負が残ってる'])}
+  if(hOK){const p=H.path||'stay',now=H.now;
+    if(K===30)L.push(...(p==='stay'?[['hinata','h','あたしはずっと地元。パン屋で毎朝4時起きだよ！'],['hinata','n','{n}が出ていったとき、ちょっとさみしかったけど……誰かが、帰ってくる場所を守ってなきゃね']]:[['hinata','h','あたし？ いまは海外で働いてるの。今回は同窓会のために帰ってきた！'],['hinata','n','{n}が地元に残ったから、あたしは外に出られたのかも。……帰る場所があるって、心強いんだよ']]));
+    else if(K===45)L.push(['hinata','h',`いまは${now||'毎日バタバタ'}！ {n}も、たまにはお店に顔出してよね`]);
+    else L.push(['hinata','h','ねえ{n}、覚えてる？ 秘密基地に埋めた宝物。……まだ掘り出してないよね'],['me','h','覚えてるよ。……今度、掘りにいくか'])}
+  L.push({choice:[{label:'二次会まで残る',sub:'しあわせ↑・ストレス↓',run(c){c.h+=2;stress(-8);if(K===30)hl('同窓会で、旧友たちと再会した');return[['nar','','昔話は、終電ぎりぎりまで尽きなかった。']]}},
+    {label:'一次会で帰る',run(c){c.h+=1;return[['nar','','帰りの電車で、みんなの「いま」を思い返した。']]}}]},{flush:1});return L}
+/* ターンのはじめ：新しい出会い（1人まで）と、節目の場面（1つまで） */
+function friendLines(){const L=[];if(!s||s.dead||s.age<18)return L;
+  for(const id of FRIENDS){const f=fc(id);if(f.met||!F_MEET[id]())continue;f.met=true;f.ma=s.age;f.seen=s.age;if(id==='yano'||id==='shiraishi')f.co=curCo()||'?';if(id==='yano')f.car=s.age>=27?Math.min(s.career,ri(0,2)):0;fPlan(id);L.push(...fIntro(id));break}
+  const q=s.flags.fq||[];let sc=null;while(q.length&&!sc){const[k,id]=q.shift();sc=k==='wed'?fWedLines(id):k==='ill'?fIllLines(id):null}
+  if(!sc)sc=reunionLines();if(sc)L.push(...sc);return L}
 function look(id){
   if(PEOPLE[id]&&PEOPLE[id].lk)return PEOPLE[id].lk;
   const st=s?stage():'child',a=s?s.age:6;
@@ -1513,7 +1638,12 @@ function look(id){
    aoi:{iris:'#7B5BC2',hair:'#7B5BC2',style:'bob',cloth:'#E86A6A',skirt:'#3A3355',shoes:'#3A3355',acc:['beret','tshirt'],eyes:'round',blush:1,short:1},
    gen:{skin:'#E7B48E',hair:'#EEEEEE',style:'bald',cloth:'#4C6E8A',pants:'#4C6E8A',shoes:'#8A6A4A',acc:['whitebrows','jinbei'],eyes:'gentle'},
    nanase:{iris:'#2E9C8A',hair:'#B5653A',style:'pony',cloth:'#2E9C8A',skirt:'#3A4256',shoes:'#2A2A33',acc:['glasses','collar2'],eyes:'round'},
-   kamo:{hair:'#1E1E1E',style:'slick',cloth:'#B8333A',pants:'#EDEDED',shoes:'#F5F5F5',acc:['sunglasses','chain','tshirt'],eyes:'sharp',short:1}};
+   kamo:{hair:'#1E1E1E',style:'slick',cloth:'#B8333A',pants:'#EDEDED',shoes:'#F5F5F5',acc:['sunglasses','chain','tshirt'],eyes:'sharp',short:1},
+   /* 友人（仮の見た目。キャラ素材が届いたら AGE_V／CHARA_ASSETS に差し替える） */
+   yano:{hair:a>=55?'#8C847C':'#3A2A22',style:'short',cloth:'#33475B',pants:'#2E3440',acc:a>=60?['glasses']:['tie'],eyes:'gentle'},
+   tajima:{skin:'#E9BE98',hair:a>=55?'#8C847C':'#4A3828',style:'spiky',cloth:'#D98A3A',pants:'#4A5A6A',acc:['stubble','tshirt'],eyes:'round'},
+   shiraishi:{iris:'#4A4F8A',hair:a>=50?'#6E6870':'#2B2530',style:'bob',cloth:'#5A5FA8',skirt:'#2F3346',shoes:'#2A2A33',acc:['collar2'],eyes:'sharp'},
+   saori:{iris:'#8A3A5A',hair:'#6B3A2A',style:'long',cloth:'#C2577A',skirt:'#3A3355',shoes:'#3A2A2A',acc:['tshirt'],eyes:'round'}};
   if(id!=='me')return L[id];
   const base={hair:'#3B2A20',style:'short',eyes:'round',acc:[]};
   if(st==='child')return{...base,cloth:'#4FB0E8',pants:'#3B5B8F',shorts:1,short:1,shoes:'#E0453A',acc:['tshirt']};
@@ -2030,7 +2160,7 @@ const SL_LINES={
  chihiro:()=>[{bg:'city_night'},['nar','','同窓会の帰り道、千尋と並んで歩いた。'],['chihiro','normal','{n}くん、いまはひとりなんだってね'],['chihiro','embarrassed','……わたしもなの。だから、ってわけじゃないけど……もう少し、一緒にいたいな']],
  aoi:()=>[{bg:'cafe'},['aoi','thinking','{n}、最近ちゃんとごはん食べてる？'],['aoi','embarrassed','……よかったら、これからはわたしが一緒に食べてあげてもいいよ。毎日でも']],
  nanase:()=>[{bg:'cafe'},['nanase','normal','{n}くん、ひとりの暮らしには慣れた？'],['nanase','embarrassed','わたしね……人生の後半の計画を、あなたと一緒に立ててみたいの']]};
-const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!c||!c.met||c.gone||c.dead||c.ev<60||(c.declined!=null&&s.age-c.declined<SL_GAP))return false;if(marOf(id).st==='married')return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
+const secondLove=()=>s.partner||!s.flags.wasMarried||s.age<28||s.age>75?[]:Object.keys(SL_LINES).filter(id=>{const c=s.cs[id];if(!romOK(id)||!c||!c.met||c.gone||c.dead||c.ev<60||(c.declined!=null&&s.age-c.declined<SL_GAP))return false;if(marOf(id).st==='married')return false;if((s.exPartners||[]).includes(id)||(s.lovers||[]).some(l=>l.id===id))return false;
   if(s.age-(s.flags['sl_'+id]??-99)<6)return false;if(id==='hinata')return!!s.flags.ev_hinata_love||s.age>34;if(LOVE[id])return c.step>=3;return true});
 /* 仲間画面の目安：次のイベントまであと評価いくつか。結婚相手になりうる人は告白・再婚のチャンスも示す */
 function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=Math.round(c.ev),cand=c.declined==null?!!(LOVE[id]||SL_LINES[id]||id==='hinata'):!!SL_LINES[id];if(!cand&&PEOPLE[id].ages&&s.age>PEOPLE[id].ages[1])return'';
@@ -2045,7 +2175,7 @@ function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=
 const lateOK=(id,a,st=3)=>{const c=s.cs[id];return!!(c&&c.met&&!c.gone&&!c.dead&&c.step>=st&&s.age>=a&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id))};
 const oldFriends=()=>NAKAMA.filter(id=>{const c=s.cs[id];return c&&c.met&&!c.gone&&!c.dead&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id)&&s.age-(c.seen||0)>=15});
 const nanaseOK=()=>{const c=s.cs.nanase;return!!(c&&c.met&&!c.gone&&!c.dead)};
-function active(id){const P=PEOPLE[id],c=s.cs[id];return c.met&&!c.gone&&s.age>=P.ages[0]&&(s.age<=P.ages[1]||!!(s.partner&&s.partner.id===id))&&(!P.cond||P.cond())}
+function active(id){if(FRIENDS.includes(id))return fActive(id);const P=PEOPLE[id],c=s.cs[id];return c.met&&!c.gone&&s.age>=P.ages[0]&&(s.age<=P.ages[1]||!!(s.partner&&s.partner.id===id))&&(!P.cond||P.cond())}
 function newTurn(){
   dexTick();
   /* 同じ年のうちに呼ばれたとき（習い事の変更など）は、買った物・自由時間・仲間の居場所をそのまま残す */
@@ -2057,10 +2187,12 @@ function newTurn(){
     for(const[id,oid]of Object.entries(s.chMap)){
       if(!active(id))continue;
       let o=opts.find(x=>x.id===oid&&!x.ch);
-      if(!o)o=opts.find(x=>PEOPLE[id].tags.includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest);   // その行動がなくなったときだけ、近い行動へ
+      if(!o)o=opts.find(x=>(FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags).includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest);   // その行動がなくなったときだけ、近い行動へ
       if(o)o.ch=id;
     }
   }else{
+    /* 友人：評価はないので、顔を出すかどうかだけ（半分くらいの年に顔を出す） */
+    for(const id of FRIENDS){if(!fActive(id)||rnd()>.5)continue;const cand=opts.filter(o=>fTags(id).includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest);if(cand.length)pick(cand).ch=id}
     for(const id of NAKAMA){
       if(!active(id))continue;
       if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
@@ -2070,7 +2202,7 @@ function newTurn(){
       if(cand.length)pick(cand).ch=id;
     }
   }
-  s.chMap={};for(const o of opts)if(o.ch&&NAKAMA.includes(o.ch)&&!(s.partner&&s.partner.id===o.ch&&(o.id==='family'||o.play)))s.chMap[o.ch]=o.id;
+  s.chMap={};for(const o of opts)if(o.ch&&(NAKAMA.includes(o.ch)||FRIENDS.includes(o.ch))&&!(s.partner&&s.partner.id===o.ch&&(o.id==='family'||o.play)))s.chMap[o.ch]=o.id;
   s.turnKey=s.age;s.offer=opts;
 }
 
@@ -2204,6 +2336,12 @@ const FLAV={secret:['worried','（今日は、あの人と会う日だ……）'
   venture:['a','いつか、でっかいことをやってやる'],work:['a','今日も一日、がんばるぞ'],qualify:['n','資格を取れば、道が広がるはず'],gym:['a','あと10回……！'],hobby:['h','この時間がいちばん好きだ'],
   social:['n','たまには顔を出しておくか'],family:['h','今日は家族の時間だ'],walk:['n','いい天気だなあ'],community:['h','地域のために、ひと肌脱ぐか'],rest:['n','今日はゆっくり休もう……'],
   play:['h','パーッと遊ぶぞー！'],read:['n','知らないことを知るのは、いくつになっても楽しい'],clinic:['s','ちょっと診てもらおう……']};
+/* 友人がマスに顔を出したときのひとこと */
+Object.assign(BANTER,{
+ yano:[{l:[['yano','h','{n}、昼メシ行こうぜ。今日は定食の大盛りが無料の日だ']]},{l:[['yano','s','部長のあの言い方、ないよな……'],['me','n','まあまあ']]},{l:[['yano','determined','この案件、ふたりで片づけちまおう'],['me','determined','おう']]},{st:['elder'],l:[['yano','h','引退してまで、お前と汗かくとはな'],['me','h','同期だからな']]}],
+ tajima:[{l:[['tajima','h','おはようございます！ 今日の旗振り当番、一緒でしたね']]},{l:[['tajima','s','子どもの宿題、もうおれには難しくて……'],['me','h','わかります']]},{l:[['tajima','determined','次の運動会、親子リレーは負けませんよ']]}],
+ shiraishi:[{l:[['shiraishi','n','この資料、結論から先に書いて。読む人の時間を大事にしてね']]},{l:[['shiraishi','h','いい提案だった。次は、数字の裏づけもつけてみて']]},{l:[['shiraishi','determined','定時で帰るのも仕事のうち。……わたしも帰る']]}],
+ saori:[{l:[['saori','h','この前のお店、また三人で行こうよ']]},{l:[['saori','n','あの子、最近よく笑うようになったね。……あなたのおかげかな']]},{l:[['saori','determined','夫婦げんかしたら、あたしに言いなさい。どっちの味方もしないけど']]}]});
 function pickBanter(id){
   const st=stage(),isP=s.partner&&s.partner.id===id;
   let pool=(BANTER[id]||[]).filter(b=>(!b.st||b.st.includes(st))&&(!!b.p===!!isP||(!b.p&&!isP)));
@@ -2481,6 +2619,40 @@ const EVENTS=[
      {label:'今は友だちのままでいい',run(c){c.h+=.5;return[[id,'happy','うん。……いつでも話、聞くからね']]}}]}},
  {id:'dad_talk',once:1,w:()=>!s.flags.dadGone&&s.age>=22&&s.age<=50?.8:0,cond:()=>!s.flags.dadGone&&s.age>=22&&s.age<=50,lines:()=>[{bg:'home'},['nar','','実家に帰ると、父さんが晩酌に付き合えと言ってきた。'],['dad','normal','{n}、仕事はどうだ。……無理はしてないか'],['dad','worried','父さんはな、働きすぎて、お前の小さいころをあまり見てやれなかった。それだけが心残りだ']],
    choices:[{label:'ゆっくり話を聞く',sub:'しあわせ↑・ストレス↓',run(c){c.h+=2;stress(-8);return[['dad','happy','……そうか。お前は、ちゃんと自分の人生を生きてるんだな'],['me','h','父さんのおかげだよ']]}},{label:'忙しいからと早めに帰る',run(c){c.h-=.5;return[['dad','sad','……そうか。体には気をつけろよ']]}}]},
+ /* ---- 友人（同期・パパ友・上司・配偶者の親友）の出来事。恋愛の要素はない ---- */
+ {id:'yano_nomi',w:()=>fActive('yano')&&!s.retired&&s.age<=60&&s.age>=(s.flags.yNomi??0)?.5:0,cond:()=>fActive('yano')&&!s.retired&&s.age<=60&&s.age>=(s.flags.yNomi??0),lines:()=>{s.flags.yNomi=s.age+4;const f=s.cs.yano,d=s.career-(f.car||0);
+   return[{bg:'city_night'},['nar','','仕事帰り、矢野と駅前の居酒屋に寄った。'],d>=1?['yano','n','役職、もう抜かれちまったな。……ま、おれはおれのペースでいくさ']:d<=-1?['yano','smug',`いまは${YANO_RANK[f.car]}。ふふん、今のところおれの勝ちだな`]:['yano','h','同期で残ってるの、もうおれたちくらいだな'],['yano','s','……正直、最近しんどくてさ']]},
+   choices:[{label:'とことん愚痴を聞く',sub:'ストレス↓',run(c){stress(-6);c.h+=.8;return[['yano','h','……聞いてもらったら、ちょっと軽くなった。次はおれが聞く番な']]}},
+     {label:'仕事の話で張り合う',sub:'やる気↑・昇進に少し近づく',run(c){yaruki(1);s.cprog+=.3;return[['yano','determined','……よし、来期は負けねえぞ'],['me','determined','こっちのセリフだ']]}}]},
+ {id:'yano_ahead',once:1,w:1.2,cond:()=>fActive('yano')&&coJob()&&(s.cs.yano.car||0)>=3&&s.cs.yano.car>s.career,lines:()=>[{bg:'office'},['nar','','社内の掲示板に、人事の発表が貼り出された。'],['nar','',`「矢野 圭介　${YANO_RANK[s.cs.yano.car]}に任ずる」`],['yano','embarrassed','……先に行かせてもらった。悪いな']],
+   choices:[{label:'心から祝う',sub:'しあわせ↑',run(c){c.h+=1;return[['yano','h','……お前に言われると、なんか泣きそうだ']]}},
+     {label:'悔しさをバネにする',sub:'やる気↑・ストレス↑・昇進に近づく',run(c){yaruki(2);stress(4);s.cprog+=1;return[['me','determined','……次は、おれの番だ'],['yano','smug','待ってるよ']]}}]},
+ {id:'yano_behind',once:1,w:1.2,cond:()=>fActive('yano')&&coJob()&&s.career>=(s.cs.yano.car||0)+2,lines:()=>[{bg:'office'},['yano','n','おめでとう、{n}。……いや、本気で言ってるからな'],['yano','s','ただ、正直ちょっと悔しい。同じ日に入ったのにな']],
+   choices:[{label:'これからも一緒にやろうぜ',sub:'しあわせ↑',run(c){c.h+=1;return[['yano','h','……ああ。お前の下なら、悪くない']]}},
+     {label:'お前にしかできない仕事がある',sub:'ストレス↓',run(c){stress(-3);return[['yano','relieved','……そう言ってもらえると、救われるよ']]}}]},
+ {id:'yano_rescue',once:1,w:1,cond:()=>fActive('yano')&&!s.retired&&(s.stress||0)>=60,lines:()=>[{bg:'office'},['yano','worried','{n}、顔色ひどいぞ。……今日は定時で上がれ。残りはおれがやっとく'],['me','s','……悪い、助かる']],run(c){stress(-15);c.h+=1;c.logs.push('同期に助けられた（ストレス -15）')}},
+ {id:'yano_again',once:1,w:.6,cond:()=>{const f=s.cs.yano;return!!(f&&f.met&&f.far!=null&&s.age-f.far>=3&&coJob()&&s.age<=58)},lines:()=>{const v=rnd()<.5;return[{bg:'office'},['nar','',v?'取引先との打ち合わせ。向かいの席に座った担当者の顔を見て、思わず声が出た。':'中途入社の顔ぶれの中に、見覚えのある顔があった。'],['yano','o','……{n}？ うそだろ'],['yano','h',v?'おれ、いまこっちの担当なんだ。また一緒に仕事ができるな':'おれも会社を移ったんだ。……まさか、また同じ職場になるとはな']]},
+   run(c){const f=s.cs.yano;f.far=null;f.co=curCo()||'?';c.h+=1.5;hl('元同期の矢野と、仕事で再会した')}},
+ {id:'yano_old',once:1,w:.8,cond:()=>{const f=s.cs.yano;return!!(f&&f.met&&!f.dead&&s.age>=62&&s.retired)},lines:()=>[{bg:'park'},['nar','','矢野から「ひさしぶりに歩かないか」と誘われた。'],['yano','h','出世だの評価だの、あれだけ気にしてたのが、うそみたいだな'],['yano','n','……でもな、あの会社で一番よかったのは、同期がお前だったことだよ'],['me','h','おれもだよ。戦友だからな']],run(c){c.h+=2;stress(-8);hl('元同期の矢野と、会社員時代をふり返った')}},
+ {id:'tajima_pta',once:1,w:1,cond:()=>fActive('tajima')&&kidIn(7,12),lines:()=>[{bg:'elementary'},['nar','','PTAの役員決めのくじ引き。田島さんとふたり、最後まで残ってしまった。'],['tajima','o','……どっちかが当たりですね']],
+   choices:[{label:'自分が引き受ける',sub:'ストレス少し↑・経験点 心+8',run(c){stress(4);c.h+=1;s.pts.c+=8;return[['tajima','h','じゃあ、おれが副をやります。ひとりにはしませんよ']]}},
+     {label:'田島さんにお願いする',run(c){c.h+=.3;return[['tajima','s','……ですよねえ。今度、何かおごってくださいね']]}}]},
+ {id:'tajima_bbq',w:()=>fActive('tajima')&&kidIn(3,15)&&s.age>=(s.flags.tjBbq??0)?.6:0,cond:()=>fActive('tajima')&&kidIn(3,15)&&s.age>=(s.flags.tjBbq??0),lines:()=>{s.flags.tjBbq=s.age+5;return[{bg:'countryside'},['nar','',`田島さんの家族と、河原でバーベキューをした。${married()?'':'子どもたちは、すぐに仲よくなった。'}`],['tajima','h','子どもたちだけで勝手に遊んでくれるのが、いちばんありがたいですよね'],['me','h','ほんとに']]},run(c){if(married())s.bond=clamp(s.bond+5,0,100);c.h+=1.5;stress(-6)}},
+ {id:'tajima_teen',once:1,w:1,cond:()=>fActive('tajima')&&kidIn(13,17),lines:()=>[{bg:'cafe'},['tajima','worried','うちの子、最近ぜんぜん口をきいてくれなくて。……{n}さんのところは？']],
+   choices:[{label:'じっくり話を聞く',sub:'ストレス↓',run(c){stress(-3);c.h+=.5;return[['tajima','relieved','……どこも同じか。ちょっと安心しました']]}},
+     {label:'自分の失敗談をする',sub:'しあわせ↑',run(c){c.h+=1;return[['tajima','h','あはは！ それ、うちの子に聞かせてやりたい']]}}]},
+ {id:'tajima_nest',once:1,w:1,cond:()=>{const f=s.cs.tajima;return!!(f&&f.met&&!f.dead&&s.age<=78&&s.kids.length&&s.kids.every(b=>s.age-b>=22))},lines:()=>[{bg:'city_night'},['nar','','子どもが家を出た春。田島さんから「一杯どうです」と連絡が来た。'],['tajima','h','運動会で筋肉痛になってたころが、なつかしいですね'],['tajima','s','……がらんとした家って、思ったより静かで'],['me','h','うちもです。……でも、よくやりましたよ、お互い']],run(c){c.h+=2;stress(-8);hl('パパ友の田島さんと、子育ての日々をふり返った')}},
+ {id:'shiraishi_offer',once:1,w:1,cond:()=>fActive('shiraishi')&&s.career<5,lines:()=>[{bg:'meeting'},['shiraishi','n','{n}さん。新しいプロジェクトのリーダーを探してるの。……あなたを推そうと思う'],['shiraishi','determined','断ってもいい。でも、断る理由が「自信がない」だけなら、引き受けてほしい']],
+   choices:[{label:'挑戦する',sub:'昇進に近づく・ストレス↑',run(c){s.cprog+=2;stress(8);c.h+=1;return[['shiraishi','h','そう言うと思った。困ったら、まず相談して']]}},
+     {label:'今の仕事を続ける',run(c){c.h+=.3;return[['shiraishi','n','わかった。……次の機会は、自分から取りにいってね']]}}]},
+ {id:'shiraishi_kid',once:1,w:.8,cond:()=>fActive('shiraishi'),lines:()=>[{bg:'office'},['nar','','夕方、白石さんのスマホが鳴った。保育園からだった。'],['shiraishi','worried','……ごめん、子どもが熱を出したみたい。このあとの会議、どうしよう']],
+   choices:[{label:'会議を代わりに引き受ける',sub:'経験点 心+8・ストレス少し↑',run(c){s.pts.c+=8;stress(3);c.h+=.5;return[['shiraishi','relieved','……ありがとう。この借りは、ちゃんと返すから']]}},
+     {label:'「気にせず帰ってください」と言う',run(c){c.h+=.5;return[['shiraishi','h','……ありがとう。あなたも、家族のことで遠慮はしないでね']]}}]},
+ {id:'shiraishi_letter',once:1,w:.8,cond:()=>{const f=s.cs.shiraishi;return!!(f&&f.met&&!f.dead&&(f.left||f.far!=null)&&s.age>=(f.ma||0)+10)},lines:()=>[{bg:'home'},['nar','','白石さんから、ひさしぶりに手紙が届いた。'],['shiraishi','h','「元気？ あなたが最初の面談で答えた『次にやりたいこと』、いまもときどき思い出すの。……あれ、叶った？」'],['me','h','（……ちゃんと、返事を書こう）']],run(c){c.h+=1.5;yaruki(1)}},
+ {id:'saori_hint',once:1,w:1,cond:()=>fActive('saori'),lines:()=>[{bg:'home'},['nar','','沙織さんから、めずらしく電話がかかってきた。'],['saori','worried',`${pName()}、最近ちょっと元気ないよ。……あの子、あなたには言わないと思うから`]],
+   choices:[{label:'早めに帰って話を聞く',sub:'家族の絆↑',run(c){s.bond=clamp(s.bond+10,0,100);c.h+=1;return[['saori','h','……よし。それでこそ、あたしが認めた人']]}},
+     {label:'本人が話すまで待つ',sub:'家族の絆 少し↑',run(c){s.bond=clamp(s.bond+3,0,100);return[['saori','n','それも優しさか。……でも、ちゃんと見ててあげてね']]}}]},
+ {id:'saori_baby',once:1,w:1.5,cond:()=>fActive('saori')&&kidIn(0,1),lines:()=>[{bg:'home'},['saori','excited','おめでとう！ これ、出産祝い。……抱っこしていい？'],['nar','','沙織さんは、ずっと赤ちゃんの指をにぎっていた。']],run(c){c.h+=1.5}},
  {id:'late_hinata1',once:1,w:()=>lateOK('hinata',34)?.9:0,cond:()=>lateOK('hinata',34),lines:()=>[{bg:'town'},['nar','','ひなたから「見せたいものがある」と呼び出された。'],['hinata','happy','じゃーん！ ついに自分のお店、持っちゃった！'],['me','surprised','えっ、ほんとに！？ すごいじゃないか！'],['hinata','embarrassed','へへ……子どものころからの夢だったんだ']],
    choices:[{label:'開店祝いを贈る',sub:'-10万・しあわせ↑',run(c){s.money-=10;c.h+=2;s.cs.hinata.ev=Math.min(100,s.cs.hinata.ev+10);return[['hinata','happy','わあ、ありがとう！ 一生の宝物にする！']]}},
      {label:'常連になるって約束する',run(c){c.h+=1.5;stress(-5);c.logs.push('ストレス -5');return[['hinata','happy','約束だよ！ {n}の席、いつでも空けとくから']]}}]},
@@ -3415,7 +3587,7 @@ function eventLines(e){
 }
 function charEventLines(id){
   const st=s.cs[id];if(st.step>=3||st.ev<[30,60,90][st.step]||(st.loveWait&&s.age<st.loveWait))return null;
-  const E0=CEV[id][st.step],FR=st.declined!=null&&FRIEND_CEV[id]&&FRIEND_CEV[id][st.step],E=FR||(s.age>=18&&E0.adult)||E0;if(E.love&&s.partner&&s.partner.st===2){if(!tmpOK())return null;tmpMark()}st.step++;dexAdd('events','c_'+id+'_'+st.step,`${PEOPLE[id].name}イベント${st.step}`);
+  const E0=CEV[id][st.step],FR=st.declined!=null&&FRIEND_CEV[id]&&FRIEND_CEV[id][st.step],E=FR||(s.age>=18&&E0.adult)||E0;if(E.love&&!romOK(id))return null;if(E.love&&s.partner&&s.partner.st===2){if(!tmpOK())return null;tmpMark()}st.step++;dexAdd('events','c_'+id+'_'+st.step,`${PEOPLE[id].name}イベント${st.step}`);
   const L=[{banner:`${PEOPLE[id].name}イベント`,who:id}];
   if(E.love)return L.concat(loveLines(id));
   L.push(...(typeof E.lines==='function'?E.lines():E.lines));
@@ -3425,7 +3597,7 @@ function charEventLines(id){
   L.push({flush:1});
   return L;
 }
-function loveLines(id){
+function loveLines(id){if(!romOK(id))return[{flush:1}];
   const D=LOVE[id],st=s.cs[id];
   const tryLove=(c,sw)=>{if(rnd()<.55+s.stats.social/200+st.ev/400+((has('charm')?.15:0)+(has('g_charisma')?.15:0))){if(sw)leavePartner(c);s.partner={id,name:PEOPLE[id].name,st:1,since:s.age};c.h+=3;yaruki(2);hl(`${PEOPLE[id].name}と付き合い始めた`);return D.yes.concat(coupleLines(id))}c.h-=2;yaruki(-2);st.fail=(st.fail||0)+1;if(st.fail>=2){st.gone=true;return D.no}st.step--;st.loveWait=s.age+3;return[[id,'worried','……ごめんね。今は、まだ答えられない'],['me','s','……そっか'],['sys','','まだ脈はありそうだ。時間をおいて、また気持ちを伝えるチャンスがあるかもしれない']]};
   if(s.partner){const mar=s.partner.st===2,n=heartCount(),kind=mar?'不倫':n>=2?`${n+1}股`:'二股';
@@ -3722,7 +3894,8 @@ function act(o){
   }
   L.push({flush:1});
   if(chId&&s.cs[chId])s.cs[chId].seen=s.age;
-  if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10)*(PEOPLE[chId].love||chId==='hinata'?(s.age<19?3:2):1)*(has('h_ichigo')?1.3:1));const ce=charEventLines(chId);if(ce)L.push(...ce);else if(secondLove().includes(chId)){s.flags.slForce=chId;s.flags.slNow=s.age;L.push(...eventLines(EVENTS.find(e=>e.id==='second_love')))}else if(chId==='hinata'&&!s.flags.ev_hinata_love&&hinataLoveOK()&&(!(s.partner&&s.partner.st===2)||tmpOK())){if(s.partner&&s.partner.st===2)tmpMark();s.flags.ev_hinata_love=1;L.push(...eventLines(EVENTS.find(e=>e.id==='hinata_love')))}}
+  if(chId&&FRIENDS.includes(chId)){stress(-3)}   /* 友人：評価の上下はなく、気持ちが少し軽くなるだけ */
+  else if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10)*(PEOPLE[chId].love||chId==='hinata'?(s.age<19?3:2):1)*(has('h_ichigo')?1.3:1));const ce=charEventLines(chId);if(ce)L.push(...ce);else if(secondLove().includes(chId)){s.flags.slForce=chId;s.flags.slNow=s.age;L.push(...eventLines(EVENTS.find(e=>e.id==='second_love')))}else if(chId==='hinata'&&!s.flags.ev_hinata_love&&hinataLoveOK()&&(!(s.partner&&s.partner.st===2)||tmpOK())){if(s.partner&&s.partner.st===2)tmpMark();s.flags.ev_hinata_love=1;L.push(...eventLines(EVENTS.find(e=>e.id==='hinata_love')))}}
   else if(chId)s.bond=clamp(s.bond+(4),0,100);
   const rg=regretLines();if(rg)L.push(...rg);
   else{const e=rollEvent();if(e)L.push(...eventLines(e));
@@ -3785,7 +3958,7 @@ function stressYear(c){
 function yearlyTick(c){
     knYear();if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets());   /* 18歳時点の資産（結果画面の「資産の歩み」用） */
     if(s.juku&&s.age<13){stress(s.ped==='strict'?6:3)}
-    marTick(c);spTick(c);
+    marTick(c);spTick(c);friendTick(c);
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
     const m=marketYear(c);if(m){c.tGain=(c.tGain||0)+m.gain;if(!c.mk||m.regime==='crash'||m.special)c.mk=m}coverCash(c);
     if(s.age>=18&&working()){try{const fp=fireProj().pct;if(fp>(s.flags.fireMax||0))s.flags.fireMax=fp}catch(e){}}
@@ -3963,6 +4136,7 @@ function transitions(pending,mk,pa){
   if(a>=75&&!s.retired&&s.job){s.flags.work75=1;retire();L.push(['sys','','75歳で引退した。'])}
   if(!s.dead)L.push(...kmCheck());
   L.push(...introLines());
+  L.push(...friendLines());
   if(!L.length)return toHome();
   L.push({flush:1});
   talk({bg:homeBg(),lines:L},toHome);
@@ -5702,8 +5876,11 @@ function renderSheet(){
   }else if(k==='nk'){
     const ids=NAKAMA.filter(id=>s.cs[id].met);
     body=ids.length?ids.map(id=>{const c=s.cs[id],P=PEOPLE[id],hearts=Math.round(c.ev/20);const rel=s.partner&&s.partner.id===id?(s.partner.st===2?'配偶者':'恋人'):c.gone?'疎遠':s.age>P.ages[1]?'思い出の人':P.role;
-      return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${P.name}</b><small>${rel}</small>${marTag(id)}<div class="hearts">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5-hearts)}</i> <span class="note">評価 ${Math.round(c.ev)}・イベント ${Math.min(3,c.step)}/3</span></div>${!(s.partner&&s.partner.id===id)&&nextEvTxt(id)?`<div class="nxev">${nextEvTxt(id)}</div>`:''}</div></div>`}).join(''):'<p class="note">まだ誰とも出会っていない。</p>';
-    sh.innerHTML=head('仲間')+`<div class="sbody">${body}<p class="note" style="margin:0">顔を出している仲間と一緒にがんばると、評価が上がってイベントが進む。</p></div>`;
+      return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${P.name}</b><small>${rel}</small>${marTag(id)}${c.last&&newsOK(id)?`<div class="fnews">近況：${c.last}</div>`:''}<div class="hearts">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5-hearts)}</i> <span class="note">評価 ${Math.round(c.ev)}・イベント ${Math.min(3,c.step)}/3</span></div>${!(s.partner&&s.partner.id===id)&&nextEvTxt(id)?`<div class="nxev">${nextEvTxt(id)}</div>`:''}</div></div>`}).join(''):'<p class="note">まだ誰とも出会っていない。</p>';
+    /* 友人（恋愛対象ではない人たち）：評価の数値は出さず、関係と近況だけを見せる */
+    const fr=FRIENDS.filter(id=>s.cs[id]&&s.cs[id].met);
+    const frH=fr.length?`<div class="sec"><h4>友人</h4>${fr.map(id=>{const f=s.cs[id];return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>${fRole(id)}${f.now?`・いまは${f.now}`:''}</small>${f.far!=null?'<div class="note">会うことは少なくなったが、近況は届く</div>':''}${f.last?`<div class="fnews">近況：${f.last}</div>`:''}</div></div>`}).join('')}<p class="note" style="margin:0">友人は、行動のマスに顔を出したり、人生の節目に立ち会ったりする。</p></div>`:'';
+    sh.innerHTML=head('仲間')+`<div class="sbody">${body}<p class="note" style="margin:0">顔を出している仲間と一緒にがんばると、評価が上がってイベントが進む。</p>${frH}</div>`;
   }else if(k==='tal'){
     body=`<div class="sec"><h4>才能（経験するとわかる）</h4><div class="tal">${Object.keys(TAL).map(t=>{const l=tlevel(t);return`<div class="${l}"><b>${TAL[t]}</b>${l==='known'?`<span class="stars">${stars(T(t))}</span>`:l==='hint'?hintText(t):'？？？'}</div>`}).join('')}</div></div>
      <div class="sec"><h4>プロフィール</h4><dl class="kv"><dt>出身地</dt><dd>${s.pref?s.pref.n+'（'+s.pref.t+'）':'—'}</dd>${s.age>=18?`<dt>住んでいるエリア</dt><dd>${regionOf().n}</dd>`:''}${indOf()&&curCo()?`<dt>勤め先</dt><dd>${esc(curCo())}<small style="display:block;opacity:.75">${indLabel(indOf(),s.cult)}（${indTagText()}）</small></dd>`:''}<dt>生まれ</dt><dd>${s.fam.name}</dd><dt>家庭</dt><dd>${s.warm.name}</dd><dt>教育方針</dt><dd>${PED[s.ped||'normal'].name}</dd>${s.kn&&s.kn.told&&!s.kn.done?`<dt>${s.kn.k==='save'?'将来のための貯金':'こどもNISA'}</dt><dd>${s.kn.k==='save'?`親が毎月1万円を貯金中（${fmtMoney(Math.round(s.kn.p))}）`:`親が毎月${knMon(s.kn.m)}を積立中${s.kn.p>=KN_CAP?'（上限に達して停止）':''}・評価額 ${fmtMoney(Math.round(s.kn.v))}`}・18歳で受け取る</dd>`:''}${s.age>=13?`<dt>中学</dt><dd>${s.mid==='private'?'私立の中高一貫校':s.mid==='public'?'公立の中高一貫校':'地元の公立中学'}</dd>`:s.juku?'<dt>塾</dt><dd>中学受験の塾に通っている</dd>':''}${s.hs?`<dt>高校</dt><dd>${HS_NAME[s.hs]}</dd>`:''}${s.flags.univHow?`<dt>大学</dt><dd>${s.flags.univHow.replace('で大学に合格','')}で入学</dd>`:''}<dt>暮らし</dt><dd>${lifeTag()}</dd>${s.age>=18?`<dt>地元での知名度</dt><dd>${FAME_W[fameLv()]}</dd>`:''}<dt>所属</dt><dd>${(()=>{const[a,b]=affil();return`${esc(a)}<small style="display:block;opacity:.75">${esc(b)}${working()&&!s.job.dream?`・役職Lv${s.career}`:''}</small>`})()}</dd><dt>家族</dt><dd>${s.partner?(s.partner.st===2?`${s.partner.id?s.partner.name+'（配偶者）':'既婚'}`:`${s.partner.name}と交際中`):'独身'}${s.kids.length?`・子${s.kids.length}人`:''}</dd><dt>部活</dt><dd>${s.club?s.club.name:'—'}</dd></dl></div>`;
