@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="じんせいクエスト">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<style>html,body{touch-action:manipulation}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>html,body{touch-action:manipulation}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 </head>
 <body>
 <meta charset="utf-8">
@@ -41,8 +41,9 @@ html,body,button,input,[role=button],.dlg,.sheet,.scene,#panel{touch-action:mani
 [hidden]{display:none!important}
 html,body{height:100%}
 body{background:#0B2124;background-image:radial-gradient(#ffffff0d 1.5px,transparent 1.5px);background-size:22px 22px;color:var(--ink);font-family:var(--body);margin:0}
-.wrap{min-height:100%;display:grid;place-items:center;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.game{position:relative;zoom:var(--z,1);width:min(calc(100% / var(--z,1)),440px);height:min(880px,calc((100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / var(--z,1)));min-height:520px;background:var(--frame);border-radius:24px;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);box-shadow:0 0 0 4px #ffffff22,0 20px 60px #0008}
+/* 画面の高さ：--app-h は、いま実際に見えている高さ（JS の setAppH が入れる。iOS Safari のツールバー表示中も、その上までに収める）。JSが動く前は 100svh（ツールバー表示時の高さ） */
+.wrap{min-height:var(--app-h,100svh);box-sizing:border-box;display:grid;place-items:center;padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.game{position:relative;zoom:var(--z,1);width:min(calc(100% / var(--z,1)),440px);height:min(880px,calc((var(--app-h,100svh) - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / var(--z,1)));min-height:520px;background:var(--frame);border-radius:24px;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);box-shadow:0 0 0 4px #ffffff22,0 20px 60px #0008}
 button{font:inherit;color:inherit}
 /* ---- HUD ---- */
 .hud{grid-row:1;display:grid;grid-template-columns:auto 1fr;gap:10px;padding:10px 12px 9px;background:linear-gradient(#24585E,var(--hud));color:#fff;border-bottom:3px solid var(--frame2)}
@@ -436,7 +437,7 @@ button{font:inherit;color:inherit}
 .tform{background:linear-gradient(var(--hud),#133337);padding:16px;display:grid;gap:10px;color:#fff;border-top:3px solid var(--frame2)}
 /* title: art area = art aspect (3:4), never cropped; the form below scrolls if short. width is capped so 生まれる stays visible */
 body.ontitle .game{grid-template-rows:auto auto minmax(0,1fr)}
-body.ontitle .scene{background:#133337;justify-self:center;width:min(100%,calc((max(520px,min(880px,calc((100dvh - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / var(--z,1)))) - 150px) * .75))}
+body.ontitle .scene{background:#133337;justify-self:center;width:min(100%,calc((max(520px,min(880px,calc((var(--app-h,100svh) - 20px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / var(--z,1)))) - 150px) * .75))}
 body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .tkv{display:block;width:100%;height:auto;aspect-ratio:1344/1792}
 @media (max-height:760px){.tform{padding:10px 14px;gap:7px}.tform .catch{font-size:14px;line-height:1.45}.tform .big{padding:6px 14px}.trow input{padding:6px 10px}}
@@ -758,7 +759,7 @@ Object.assign(MIG,{
       ${needSave?`<div style="display:grid;gap:6px"><b style="text-align:left">「続きから」の人生（1つ）</b>${radio('new',sv0,'この端末',true)}${radio('old',sv1,'前のURL',false)}</div>`:''}
       ${needSlots?`<div style="display:grid;gap:6px"><b style="text-align:left">セーブ枠（${N}つまで）</b>${cand.map((c,k)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="checkbox" class="migsl" value="${k}" ${k<N?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${c.from}${c.i!=null?` 枠${c.i+1}`:''}</small><br>${MIG.saveLabel(c.x)}</span></label>`).join('')}<small id="migcnt" style="color:#7A6E66"></small></div>`:''}
       <button id="migok" style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">この内容で引き継ぐ</button>`);
-    const inner=b.firstElementChild;inner.style.maxHeight='calc(100dvh - 32px)';inner.style.overflowY='auto';
+    const inner=b.firstElementChild;inner.style.maxHeight='calc(var(--app-h,100svh) - 32px)';inner.style.overflowY='auto';
     const cnt=()=>{const n=b.querySelectorAll('.migsl:checked').length,el=b.querySelector('#migcnt');if(el)el.textContent=`${n} / ${N} 個を選択中（選ばなかったセーブは消えます）`;b.querySelector('#migok').disabled=n>N;b.querySelector('#migok').style.opacity=n>N?.5:1};
     b.querySelectorAll('.migsl').forEach(e=>e.onchange=cnt);cnt();
     b.querySelector('#migok').onclick=()=>{const old=needSave&&(b.querySelector('input[name=migsv]:checked')||{}).value==='old';
@@ -7010,6 +7011,12 @@ function applyZoom(){const wide=innerWidth>=700;let z=1;
   el.innerHTML=`<span>表示サイズ</span>${ZOPT.map(([k,n])=>`<button data-z="${k}" class="${zoomPref===k?'on':''}" aria-pressed="${zoomPref===k}">${n}</button>`).join('')}`;
   el.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{zoomPref=b.dataset.z;try{localStorage.setItem('jq-zoom',zoomPref)}catch(e){};applyZoom()})}
 addEventListener('resize',applyZoom);
+/* 見えている高さを --app-h に入れる（dvh や height:100% は、iOS Safari でツールバーを隠したときの高さになることがあり、下のボタンがツールバーの裏に入るため）。
+   文字入力中（キーボード表示中）は変えない。ピンチで拡大しているときは visualViewport を使わない */
+function setAppH(){try{const a=document.activeElement;if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;const vv=window.visualViewport;let h=window.innerHeight;if(vv&&vv.scale<1.05&&vv.height>0)h=Math.min(h,vv.height);
+  if(h>0)document.documentElement.style.setProperty('--app-h',Math.round(h)+'px')}catch(e){}}
+setAppH();addEventListener('resize',setAppH);addEventListener('orientationchange',()=>setTimeout(setAppH,250));addEventListener('pageshow',setAppH);addEventListener('focusout',()=>setTimeout(setAppH,300));
+try{window.visualViewport&&visualViewport.addEventListener('resize',setAppH)}catch(e){}
 function bootDone(){const e=document.getElementById('bootld');if(!e)return;e.classList.add('out');setTimeout(()=>e.remove(),400)}
 setTimeout(bootDone,12000);
 let cloudStarted=0;
