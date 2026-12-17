@@ -1021,7 +1021,7 @@ const ITEMS=[
  {id:'phone',cat:'楽しみ',name:'最新スマホ',price:15,minAge:15,joy:8,desc:'しあわせ',use(){}},
  {id:'fashion',cat:'楽しみ',name:'ブランドの服',price:15,minAge:18,joy:10,desc:'しあわせ・経験点 心+8',use(){s.pts.c+=8}},
  {id:'trip',cat:'楽しみ',name:'国内旅行',price:40,minAge:18,joy:20,desc:'しあわせ・やる気 +2',use(){yaruki(2)}},
- {id:'famtrip',cat:'楽しみ',name:'家族旅行',price:80,minAge:22,cond:()=>s.partner||s.kids.length,joy:35,desc:'しあわせ・家族の絆 +15',use(){s.bond=clamp(s.bond+(15),0,100)}},
+ {id:'famtrip',cat:'楽しみ',get name(){return s&&datingOnly()?'恋人と旅行':'家族旅行'},price:80,minAge:22,cond:()=>s.partner||s.kids.length,joy:35,get desc(){const t=s?famLbl(15):'家族の絆 +15';return t?`しあわせ・${t}`:'しあわせ'},use(){famGain(15)}},
  {id:'oyakoko',cat:'楽しみ',name:'親孝行の旅行',price:50,minAge:25,cond:()=>!s.flags.momGone&&s.age<50,joy:25,desc:'しあわせ・母さんが喜ぶ',use(){}},
  {id:'overseas',cat:'楽しみ',name:'海外旅行',price:150,minAge:20,joy:45,desc:'しあわせ・やる気 +2・経験点 感+20',use(){yaruki(2);s.pts.s+=20}},
  {id:'donate',cat:'社会貢献',name:'寄付',price:100,minAge:25,joy:20,desc:'しあわせ・経験点 心+15',use(){s.pts.c+=15}},
@@ -1834,6 +1834,16 @@ function ybLines(k){const fk='yb_'+k;if(s.flags[fk])return[];s.flags[fk]=1;const
 /* ---- 青春イベント（学年ごとの候補から抽選） ---- */
 /* 彼女へのプレゼント：好感度のある固有キャラの恋人なら、その好感度。モブの恋人は null */
 function gfEv(){const P=s&&s.partner;if(!P||P.st!==1||!P.id)return null;const c=s.cs&&s.cs[P.id];return c&&c.met&&c.ev!=null?c:null}
+/* プロポーズの成否：好感度のある固有キャラの恋人だけ判定（モブの恋人は必ず成功）。成功率 30%＋好感度×0.7%（100で100%） */
+const propRate=c=>c?clamp(.30+c.ev*.007,0,1):1;
+/* 結婚したときの家族の絆：好感度のある相手なら 40＋好感度×0.4（切り捨て）、モブの相手は60 */
+const marBond=c=>c?Math.floor(40+clamp(c.ev,0,100)*.4):60;
+/* 交際中で子どももいないときの「家族と過ごす」系：家族の絆ではなく恋人の好感度に効く（モブの恋人は好感度なし） */
+const datingOnly=()=>!!(s.partner&&s.partner.st===1&&!s.kids.length);
+function famGain(v){if(datingOnly()){if(gfEv())evUp(s.partner.id,v);return}s.bond=clamp(s.bond+v,0,100)}
+function famLbl(v){if(datingOnly())return gfEv()?`${s.partner.name}の好感度 +${v}`:'';return`家族の絆 +${v}`}
+const LOVE_W=['まだ心の距離がある','少しぎこちなさが残る','いい関係が続いている','深く信頼し合っている','心から通じ合っている'];
+const loveLv=c=>{const e=c.ev;return e<40?0:e<60?1:e<75?2:e<90?3:4};
 function evUp(id,v){const c=s.cs&&s.cs[id];if(c&&c.met)c.ev=clamp((c.ev||0)+v,0,100)}
 const ymSet=(k,v)=>{s.flags['ym_'+k]=v??1};
 /* その段階で一緒に過ごしている友人（いなければ出会っている友人）。順番は好みの順 */
@@ -2717,10 +2727,10 @@ function baseOptions(){
   }
   if(st==='elder'){L.push(O('hobby','文化系の趣味（園芸・俳句など）','hobby',bestCult(),{s:10,m:3},10,{fun:1.6}),O('hobby_sp','体を動かす趣味（体操・山歩き）','gym','sports',{b:8,c:2},12,{fun:1.2,health:3}),O('walk','散歩','walk','sports',{b:8},10,{health:4}),O('read','読書・学び直し','study','study',{m:12,s:2},10,{fun:.5}),
       O('community','地域活動','community','people',{c:12},14,{fun:1}));
-    if(s.partner||s.kids.length)L.push(O('family','家族と過ごす','family',null,{c:4},8,{fun:2.4+(s.flags.grand?1:0),bond:10}))}
+    if(s.partner||s.kids.length)L.push(O('family',datingOnly()?'恋人と過ごす':'家族と過ごす','family',null,{c:4},8,{fun:2.4+(s.flags.grand?1:0),bond:10}))}
   /* おねだりは本命か浮気・不倫相手がいれば、年齢に関係なく（老後も）できる */
   if((st==='adult'||st==='elder')&&heartCount())L.push(O('mitsugu','おねだりする','himo',null,{c:6},10,{mitsugu:1,note:`お金を出してもらう・成功率 約${Math.round(himoRate()*100)}%`}));
-  if(s.bedridden){L.length=0;L.push(O('bedread','読書・ラジオ','hobby','study',{m:6,s:4},4,{fun:.6}));if(s.partner||s.kids.length)L.push(O('family','家族と過ごす','family',null,{c:3},4,{fun:2,bond:8}))}
+  if(s.bedridden){L.length=0;L.push(O('bedread','読書・ラジオ','hobby','study',{m:6,s:4},4,{fun:.6}));if(s.partner||s.kids.length)L.push(O('family',datingOnly()?'恋人と過ごす':'家族と過ごす','family',null,{c:3},4,{fun:2,bond:8}))}
   const pm=playMode();
   L.push(O('rest','休む','rest',null,{},0,{rest:1}),O('play',pm==='date'?'デートする':pm==='fam'?'家族と過ごす':s.age>=18?'遊びに行く':'思いきり遊ぶ','play',null,{},0,{play:1,pmode:pm}),
          O('clinic','病院','clinic',null,{},0,{clinic:1}));
@@ -2976,7 +2986,7 @@ const EVENTS=[
    {label:'会ってみる',sub:'うまくいけば交際へ',run(c){const mb=pickMob(),nm=MOBS[mb].name;if(rnd()<.5+s.stats.social/300){s.partner=mobPartner(mb);c.h+=2;hl(`お見合いで${nm}さんと出会った`);return[['nar','',`${nm}さんは、穏やかで笑顔のすてきな人だった。`],[mb,'happy',`はじめまして、${nm}です。……また、お会いできたらうれしいです`],...coupleLines(mb)]}return[[mb,'worried','今日はありがとうございました。……ごめんなさい、ご縁がなかったみたいです'],['nar','','とても良い人だったけれど、ご縁はなかった。'],['me','normal','……まあ、こういうこともあるさ']]}},
    {label:'今はいいかな',run(c){return!s.flags.momGone?[['mom','sad','そう……あなたの人生だものね']]:[]}}]},
  {id:'proposal',w:()=>s.partner&&s.partner.second?8:2,cond:()=>s.partner&&s.partner.st===1&&s.age>=23&&s.age<=75,lines:()=>[['nar','','{p}と付き合って、しばらく経った。'],['me','n','（そろそろ、将来のことを考えないとな……）']],choices:[
-   {label:'プロポーズする',run(c){fork('marry',`${s.partner.name}と結婚した`,'同じころ、ひとりで生きる道を選んだ友人は、気ままに旅をして暮らしているらしい');s.partner.st=2;if(s.partner.id&&MAR_IDS.includes(s.partner.id))marSet(s.partner.id,'married',null,true,1);s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);const stu=isStudent();cutin(stu?'学生結婚！':'結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=60;spInit(stu?pick(SP_INC_STU):pick(SP_INC),stu);if(stu)s.flags.stuMar=1;c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した${stu?'（学生結婚）':''}`);
+   {label:'プロポーズする',sub:()=>{const ce=gfEv();return ce?`ふたりの仲：${LOVE_W[loveLv(ce)]}`:''},run(c){const ce=gfEv();if(ce&&rnd()>=propRate(ce)){c.h-=1.5;yaruki(-1);s.partner.held=(s.partner.held||0)+1;return[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'s','……ごめんね。今のわたしには、まだ決められない'],['me','s','（……そうか。焦りすぎたのかもしれない）'],['sys','','【プロポーズ】返事は保留になった。ふたりの交際は続く。デートやプレゼントで仲を深めれば、次の機会（2年後）にまた気持ちを伝えられる。']]}fork('marry',`${s.partner.name}と結婚した`,'同じころ、ひとりで生きる道を選んだ友人は、気ままに旅をして暮らしているらしい');s.partner.st=2;if(s.partner.id&&MAR_IDS.includes(s.partner.id))marSet(s.partner.id,'married',null,true,1);s.flags.wasMarried=1;setTimeout(trackTitles,0);s.partner.marriedAt=s.age;s.partner.deathAt=s.age+ri(40,60);const stu=isStudent();cutin(stu?'学生結婚！':'結婚おめでとう！',`${s.partner.name}と夫婦に`,'love');s.bond=marBond(ce);spInit(stu?pick(SP_INC_STU):pick(SP_INC),stu);if(stu)s.flags.stuMar=1;c.h+=5;yaruki(2);hl(`${s.partner.id?s.partner.name+'と':''}結婚した${stu?'（学生結婚）':''}`);
      if(stu)return[...(s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします']]:[]),...stuMarLines()];
      return s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h','……はい。よろしくお願いします'],{bg:'wedding'},['nar','','そして、春の日。二人は家族や友人に囲まれて式を挙げた。']]:[{bg:'wedding'},['nar','','二人は結婚した。']]}},
    {label:'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){fork('marry',`${s.partner.name}との結婚を、そのときは選ばなかった`,`${s.partner.name}は、その後、別の街で新しい暮らしを始めたらしい`);const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return[]}}]},
@@ -4742,8 +4752,8 @@ function act(o){
   if(chId)L.push(...pickBanter(chId));
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,100);c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
   else if(o.play&&o.pmode){const fam=o.pmode==='fam',g=stage(),stu=!fam&&(g==='teen'||g==='ronin'||g==='univ'),cost=!stu?10:g==='teen'?0:3;s.genki=clamp(s.genki+15,0,100);yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
-    c.h+=fam?(2+s.kids.length*.4)*(has('h_today')?1.2:1):2;s.bond=clamp(s.bond+PLAY_BOND,0,100);
-    L.push({fx:{t:'絆 UP!'}},['sys','',`${fam?'家族と楽しい時間を過ごした！':stu?pick(g==='teen'?['放課後、公園でおしゃべりした。楽しいデートだった！','ファストフードで寄り道して帰った。楽しいデートだった！','図書館で一緒に勉強した。楽しいデートだった！','夏祭りに浴衣で出かけた。楽しいデートだった！']:g==='ronin'?['模試のあと、映画で息抜きした。楽しいデートだった！','カフェで少しだけ息抜きした。楽しいデートだった！','予備校帰りに、駅前を一緒に歩いた。楽しいデートだった！']:['映画を観て、カフェでおしゃべりした。楽しいデートだった！','カラオケで歌いまくった。楽しいデートだった！','学食でランチして、キャンパスを散歩した。楽しいデートだった！','カフェで課題を一緒に片づけて、夜はファミレスへ。楽しいデートだった！']):'楽しいデートだった！'}　元気 +15・ストレス -16・家族の絆 +${PLAY_BOND}　（${cost?`${fam?'お出かけ':stu?'学生デート':'デート'}の費用 -${cost}万円`:'お金はほとんどかからなかった'}）`])}
+    c.h+=fam?(2+s.kids.length*.4)*(has('h_today')?1.2:1):2;const dce=fam?null:gfEv();if(fam)s.bond=clamp(s.bond+PLAY_BOND,0,100);else if(dce)evUp(s.partner.id,PLAY_BOND);
+    L.push({fx:{t:fam?'絆 UP!':dce?'好感度 UP!':'やる気 UP!'}},['sys','',`${fam?'家族と楽しい時間を過ごした！':stu?pick(g==='teen'?['放課後、公園でおしゃべりした。楽しいデートだった！','ファストフードで寄り道して帰った。楽しいデートだった！','図書館で一緒に勉強した。楽しいデートだった！','夏祭りに浴衣で出かけた。楽しいデートだった！']:g==='ronin'?['模試のあと、映画で息抜きした。楽しいデートだった！','カフェで少しだけ息抜きした。楽しいデートだった！','予備校帰りに、駅前を一緒に歩いた。楽しいデートだった！']:['映画を観て、カフェでおしゃべりした。楽しいデートだった！','カラオケで歌いまくった。楽しいデートだった！','学食でランチして、キャンパスを散歩した。楽しいデートだった！','カフェで課題を一緒に片づけて、夜はファミレスへ。楽しいデートだった！']):'楽しいデートだった！'}　元気 +15・ストレス -16${fam?`・家族の絆 +${PLAY_BOND}`:dce?`・${s.partner.name}の好感度 +${PLAY_BOND}`:''}　（${cost?`${fam?'お出かけ':stu?'学生デート':'デート'}の費用 -${cost}万円`:'お金はほとんどかからなかった'}）`])}
   else if(o.play){s.genki=clamp(s.genki+15,0,100);yaruki(1);c.h+=1.6;stress(-16);if(s.age>=18)s.money-=10;L.push({fx:{t:'やる気 UP!'}},['sys','',`やる気が上がった！　元気 +15・ストレス -16${s.age>=18?'　（遊んだ費用 -10万円）':''}`])}
   else if(o.clinic){s.health=clamp(s.health+12,0,100);s.genki=clamp(s.genki+20,0,100);stress(-8);if(s.ill&&s.ill.mental)stress(-10);if(s.age>=18)s.money-=20;c.h-=.3;
     if(s.ill){s.ill.treated++;s.ill.visits++;L.push(['nar','',`${s.ill.name}の通院日。`],['doctor','happy',pick(['数値は少しずつ良くなっています。この調子で続けましょう','薬が効いていますね。無理はしないでください','焦らず、ゆっくり治していきましょう'])],['me','relieved','（ちゃんと通っていれば、きっと治る……）'])}
@@ -4757,7 +4767,7 @@ function act(o){
     {const sv=stressOf(o);stress(sv);if(sv)L.push(['sys','',`ストレス ${sv>0?'+':''}${Math.round(sv)}`])}
     expose(o.t,o.tag==='lesson'||o.tag==='club'?1:.6);
     c.h+=(o.fun||0)+fun(o.t)*.7;
-    if(o.health)s.health+=o.health;if(o.money)s.money+=o.money;if(o.bond)s.bond=clamp(s.bond+(o.bond),0,100);if(o.work)s.cprog+=span();
+    if(o.health)s.health+=o.health;if(o.money)s.money+=o.money;if(o.bond)famGain(o.bond);if(o.work)s.cprog+=span();
     if(o.id==='create')s.flags.altCreate=!s.flags.altCreate;
     if(o.mitsugu){const H=heartsList(),h=pick(H),sp=(x,e,tx)=>h.id?[h.id,e,tx]:['nar','',`${h.name}「${tx}」`];
       if(rnd()<himoRate()){const v=giftAmt(h);s.money+=v;s.flags.mitsugi=(s.flags.mitsugi||0)+v;c.h+=1;if(!h.main)s.flags.riskUp=1;
@@ -6658,7 +6668,7 @@ function sugoGroups(){
   if(!G[2].L.some(o=>o.tag==='family'||o.tag==='himo'||o.pmode||o.konkatsu||o.secret))G[2].n=s.age>=18?'人づきあい':'友達';
   return G.filter(g=>g.L.length)}
 function tileHTML(o){const i=s.offer.indexOf(o),ic=cfIcon(o),f=failRate(o),pl=!!(o.play||o.rest||o.clinic),g=pl?{}:gainOf(o,!!o.ch);
-  return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${o.ch===sceneTeacher(o)?'':`<span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>`}${PEOPLE[sceneTeacher(o)].name}</span>`:''}${pl?`<span class="gn" style="color:#1E8F6E">元気+15 ストレス-16</span>${o.pmode?`<span class="fr" style="color:#D94B7A">家族の絆 +${PLAY_BOND}</span>`:''}`:`<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr ${f>=20?'hi':''}">元気-${o.cost}${f?`・<wbr>${f>=20?'⚠':''}ケガ${f}%`:''}</span>`}</button>`}
+  return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${o.ch===sceneTeacher(o)?'':`<span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>`}${PEOPLE[sceneTeacher(o)].name}</span>`:''}${pl?`<span class="gn" style="color:#1E8F6E">元気+15 ストレス-16</span>${o.pmode==='fam'?`<span class="fr" style="color:#D94B7A">家族の絆 +${PLAY_BOND}</span>`:o.pmode==='date'&&gfEv()?`<span class="fr" style="color:#D94B7A">好感度 +${PLAY_BOND}</span>`:''}`:`<span class="gn">${Object.entries(g).map(([k,v])=>`${PL[k]}${v}`).join(' ')}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}${o.note?`<span class="fr" style="color:#B5651D">${o.note}</span>`:''}<span class="fr ${f>=20?'hi':''}">元気-${o.cost}${f?`・<wbr>${f>=20?'⚠':''}ケガ${f}%`:''}</span>`}</button>`}
 function cfIcon(o){return o.rest?['休','var(--sky)']:o.clinic?['医','var(--lilac)']:o.play?(o.pmode?['♥','var(--pink)']:['遊','var(--mint)']):o.tag==='himo'?['頼','#C25B8A']:TAG_ICON[o.tag]||['？','#888']}
 function cfName(o){return o.rest?'家で休む':o.clinic?(s.ill?'通院する':'病院で診てもらう'):o.name}
 /* 決定前に見せる「基本の効果」（元気・ストレス・絆・費用など）。運しだいの結果は出さない */
@@ -6666,10 +6676,10 @@ function effOf(o){const E=[],a=s.age>=18,P=(t,c)=>E.push([t,c]);
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);P(`元気 +${g}`,'up');P('ストレス -13','up')}
   else if(o.clinic){P('健康 +12','up');P('元気 +20','up');P(`ストレス -${s.ill&&s.ill.mental?18:8}`,'up');if(a)P('費用 20万円','dn')}
   else if(o.play){const g=stage(),stu=o.pmode==='date'&&(g==='teen'||g==='ronin'||g==='univ'),cost=o.pmode?(stu?(g==='teen'?0:3):10):(a?10:0);
-    P('元気 +15','up');P('ストレス -16','up');P('やる気 UP','up');if(o.pmode)P(`家族の絆 +${PLAY_BOND}`,'up');P('しあわせ UP','up');if(cost)P(`費用 ${cost}万円`,'dn')}
+    P('元気 +15','up');P('ストレス -16','up');P('やる気 UP','up');if(o.pmode==='fam')P(`家族の絆 +${PLAY_BOND}`,'up');else if(o.pmode==='date'&&gfEv())P(`${s.partner.name}の好感度 +${PLAY_BOND}`,'up');P('しあわせ UP','up');if(cost)P(`費用 ${cost}万円`,'dn')}
   else{const g=gainOf(o,!!o.ch),gs=Object.entries(g).map(([k,v])=>`${PL[k]}+${v}`).join(' ');if(gs)P('経験点 '+gs,'ex');
     P(`元気 -${Math.round(o.cost*(has('dexterous')?.85:1))}`,'dn');const sv=Math.round(stressOf(o));if(sv)P(`ストレス ${sv>0?'+':''}${sv}`,sv>0?'dn':'up');
-    if(o.health)P(`健康 +${o.health}`,'up');if(o.bond)P(`家族の絆 +${o.bond}`,'up');if(o.money)P(o.money>0?`収入 +${o.money}万円`:`費用 ${-o.money}万円`,o.money>0?'up':'dn');
+    if(o.health)P(`健康 +${o.health}`,'up');if(o.bond&&famLbl(o.bond))P(famLbl(o.bond),'up');if(o.money)P(o.money>0?`収入 +${o.money}万円`:`費用 ${-o.money}万円`,o.money>0?'up':'dn');
     const f=failRate(o);if(f)P(`ケガ・失敗の確率 ${f}%`,f>=20?'hi':'')}
   return E}
 function cfNotes(o){const N=[];if(o.note)N.push(esc(o.note));
@@ -6738,7 +6748,7 @@ const HINTS=[
  {id:'job',when:()=>working(),sel:'#b-job',t:'仕事',x:'社会人になった！ <b>仕事</b>では、いまの仕事の様子の確認と、転職・退職・引っ越しができる（年は進まない）。<br>その年に仕事へどれだけ打ち込むかは、<b>過ごし方</b>の「仕事」で選ぶよ。'},
  {id:'span2',when:()=>s.age>=23,sel:'.hud .badge',t:'1ターン2年',x:'23歳からは、1ターンで<b>2年</b>進むよ。'},
  {id:'konkatsu',when:()=>s.age>=23&&s.age<=60&&!s.partner&&working(),sel:'#b-train',t:'婚活',x:'結婚相手をさがすなら、<b>過ごし方</b>の中の<b>婚活</b>へ。恋人ができると過ごし方に<b>デート</b>が加わり、デートを重ねると結婚につながるよ。'},
- {id:'date',when:()=>playMode()==='date',sel:'#b-train',t:'デート',x:'恋人ができたので、<b>過ごし方</b>に<b>デート</b>が加わったよ（「人・家族」の中）。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。<br>学生のうちは<b>学生デート</b>なので安上がり。中高生は無料、浪人生・大学生は3万円で済むよ。'},
+ {id:'date',when:()=>playMode()==='date',sel:'#b-train',t:'デート',x:'恋人ができたので、<b>過ごし方</b>に<b>デート</b>が加わったよ（「人・家族」の中）。<br>元気とストレスを回復しながら、恋人の<b>好感度</b>も上がる（+12）。仲が深いほど、プロポーズを受けてもらいやすいよ。<br>学生のうちは<b>学生デート</b>なので安上がり。中高生は無料、浪人生・大学生は3万円で済むよ。'},
  {id:'famsv',when:()=>playMode()==='fam',sel:'#b-train',t:'家族と過ごす',x:'家族ができたので、<b>過ごし方</b>に<b>家族と過ごす</b>が加わったよ（「人・家族」の中）。<br>元気とストレスを回復しながら、<b>家族の絆</b>も深まる（+12）。'},
  {id:'fire',when:()=>working()&&s.age>=25&&invTotal()>=300,sel:'#b-job',t:'FIRE（早期リタイア）',x:'資産が育ってきた。運用資産の取り崩しで暮らせるようになったら、<b>仕事</b>から<b>FIRE</b>（早期リタイア）もできるよ。目安は資産運用の画面で確認できる。'},
  {id:'span3',when:()=>s.age>=60,sel:'.hud .badge',t:'1ターン3年',x:'60歳からは、1ターンで<b>3年</b>進むよ。'}];
@@ -6889,8 +6899,8 @@ function renderSheet(){
     return;
   }else if(k==='nk'){
     const ids=NAKAMA.filter(id=>s.cs[id].met);
-    body=ids.length?ids.map(id=>{const c=s.cs[id],P=PEOPLE[id],hearts=Math.round(c.ev/20);const rel=s.partner&&s.partner.id===id?(s.partner.st===2?'配偶者':'恋人'):c.gone?'疎遠':s.age>P.ages[1]?'思い出の人':P.role;
-      return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${P.name}</b><small>${rel}</small>${marTag(id)}${c.last&&newsOK(id)?`<div class="fnews">近況：${c.last}</div>`:''}<div class="hearts">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5-hearts)}</i> <span class="note">評価 ${Math.round(c.ev)}・イベント ${Math.min(3,c.step)}/3</span></div>${!(s.partner&&s.partner.id===id)&&nextEvTxt(id)?`<div class="nxev">${nextEvTxt(id)}</div>`:''}</div></div>`}).join(''):'<p class="note">まだ誰とも出会っていない。</p>';
+    body=ids.length?ids.map(id=>{const c=s.cs[id],P=PEOPLE[id],sp=!!(s.partner&&s.partner.id===id&&s.partner.st===2),hearts=Math.round((sp?clamp(s.bond,0,100):c.ev)/20);const rel=s.partner&&s.partner.id===id?(s.partner.st===2?'配偶者':'恋人'):c.gone?'疎遠':s.age>P.ages[1]?'思い出の人':P.role;
+      return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${P.name}</b><small>${rel}</small>${marTag(id)}${c.last&&newsOK(id)?`<div class="fnews">近況：${c.last}</div>`:''}<div class="hearts">${'♥'.repeat(hearts)}<i>${'♥'.repeat(5-hearts)}</i> <span class="note">${sp?`家族の絆 ${Math.round(s.bond)}`:s.partner&&s.partner.id===id?`好感度 ${Math.round(c.ev)}`:`評価 ${Math.round(c.ev)}`}・イベント ${Math.min(3,c.step)}/3</span></div>${!(s.partner&&s.partner.id===id)&&nextEvTxt(id)?`<div class="nxev">${nextEvTxt(id)}</div>`:''}</div></div>`}).join(''):'<p class="note">まだ誰とも出会っていない。</p>';
     /* 友人（恋愛対象ではない人たち）：評価の数値は出さず、関係と近況だけを見せる */
     const fr=FRIENDS.filter(id=>s.cs[id]&&s.cs[id].met);
     const frH=fr.length?`<div class="sec"><h4>友人</h4>${fr.map(id=>{const f=s.cs[id];return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>${fRole(id)}${f.now?`・いまは${f.now}`:''}</small>${f.far!=null?'<div class="note">会うことは少なくなったが、近況は届く</div>':''}${f.last?`<div class="fnews">近況：${f.last}</div>`:''}</div></div>`}).join('')}<p class="note" style="margin:0">友人は、行動のマスに顔を出したり、人生の節目に立ち会ったりする。</p></div>`:'';
@@ -7055,7 +7065,7 @@ function renderSheet(){
     const Y=s.lastYear,ills=s.ill?`<div class="illbox"><b>${s.ill.name}で治療中</b>（${s.age-s.ill.since}年目）<br>${s.ill.untreated?'最近通院していないため、悪化している。ホームの「通院」で通院しよう。':'通院を続けると治りやすい。治るまで毎年健康が少し下がる。'}</div>`:'';
     const hc=s.health>=80?'元気いっぱい':s.health>=60?'まずまず健康':s.health>=40?'少し不調。無理は禁物':s.health>=20?'かなり弱っている。休養と通院を':'危険な状態。すぐに休もう';
     const rel=[];for(const[i,l]of(s.lovers||[]).entries())rel.push(`<div class="rl aff"><span class="hd">${portrait(l.id,'embarrassed',1)}</span><b>${esc(l.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(l.id))}こっそり交際中（${s.age-l.since}年）<button class="mini sub" data-endaff="${i}">関係を終わらせる</button></small></div>`);
-    if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(s.partner.id))}${s.partner.st===2?'配偶者':'恋人'}${spT()?`（${SP_TRAITS[spT()].n}）`:''}・絆 ${Math.round(s.bond)}</small></div>`);
+    if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(s.partner.id))}${s.partner.st===2?'配偶者':'恋人'}${spT()?`（${SP_TRAITS[spT()].n}）`:''}${s.partner.st===2?`・家族の絆 ${Math.round(s.bond)}`:gfEv()?`・ふたりの仲：${LOVE_W[loveLv(gfEv())]}`:''}</small></div>`);
     if(s.kids.length)rel.push(`<div class="rl"><span class="hd"><i class="ph">子</i></span><b>子ども ${s.kids.length}人</b><small>${s.kids.map(b=>{const k=s.age-b,st=kidStage(k);return`${k}歳${st?`（${st[1]}・年${st[2]}万）`:'（独立）'}`}).join('<br>')}</small></div>`);
     if(!s.flags.momGone)rel.push(`<div class="rl"><span class="hd">${portrait('mom','happy',1)}</span><b>母さん</b><small>${relAgeTxt('mom')}・${s.warm.name}</small></div>`);
     if(!s.flags.dadGone)rel.push(`<div class="rl"><span class="hd">${portrait('dad','happy',1)}</span><b>父さん</b><small>${relAgeTxt('dad')}</small></div>`);
