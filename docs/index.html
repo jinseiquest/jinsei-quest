@@ -3917,8 +3917,26 @@ function nnaWdChoices(key){const fund=s.inv.fund||0,O=[];
    O.push({path:'wd_plan',pathN:'取り崩し（資産を使っていく）',label:`暮らしに足りない分（年${fmtMoney(fx)}）を定額で取り崩す設定を、下書きに`,sub:'定額：毎年同じ額が入る。相場の悪い年が続くと、早く減る',run(){nnaAsk(key,'yes');if(key==='wdRet'&&s.age>=65)nnaAsk('wd65','yes');s.flags.nnAdvPend={k:'wd',w:{m:'fixed',v:fx}};return[['nanase','h','資産運用の画面の「取り崩し」に、下書きしておいたわ。確定するまでは変わらないからね']]}})}
   O.push({path:O.length?null:'wd_plan',pathN:'取り崩し（資産を使っていく）',label:'話だけ聞いておく',sub:'設定は変えない（資産運用の画面から、いつでも自分で設定できる）',run(){nnaAsk(key,'heard');if(key==='wdRet'&&s.age>=65)nnaAsk('wd65','heard');return[['nanase','h','うん。迷ったら、いつでも聞いてね']]}});
   O.push({label:'自分で考える',run(){nnaAsk(key,'no');if(key==='wdRet'&&s.age>=65)nnaAsk('wd65','no');return[['nanase','h','いいわね。自分で決めるのが、いちばんよ']]}});return O}
+/* ===== 長期療養：心が限界に近づいたとき、休む時間をとる出来事（死因にはしない・能力は下げない） ===== */
+function ltStart(c){const I=s.ill;
+  if(I&&I.mental){I.untreated=0;I.treated=(I.treated||0)+1}
+  else if(!I){const nm=pick(['うつ病','適応障害','燃え尽き症候群']);s.ill={name:nm,since:s.age,treated:1,visits:0,early:0,serious:0,mental:1}}
+  s.stress=Math.min(s.stress||0,35);s.genki=Math.min(s.genki,genkiMax());s.flags.ltAt=s.age;s.flags.ltPend=0;s.flags.ltN=(s.flags.ltN||0)+1;hl('長期療養に入った')}
+const LTREST_EV={id:'ltrest',nodex:1,banner:'長期療養',
+ lines:()=>{const sup=supporters()[0],stu=s.age<18||s.edu==='univ_in',w=working();
+  return[{bg:homeBg()},['nar','',stu?'ある朝、体が動かなかった。学校へ行かなきゃと思うほど、気持ちが遠くなっていった。':'ある朝、体が動かなかった。仕事のことを考えるほど、気持ちが遠くなっていった。'],
+   ['nar','',sup?`${sup.n}が、そばで「少し、休もう」と言ってくれた。`:'自分の足で、病院の扉を開けた。'],
+   ['nar','','医師「しばらく、しっかり休みましょう。休むことも、治療のうちです。焦らなくて大丈夫」'],
+   {choice:[
+    ...(w?[{label:'仕事を離れて、療養に専念する',sub:`退職して休む。回復しやすくなる・しばらく収入はなくなる（蓄え：生活費の${reserveMo()}か月分）`,run(c){ltStart(c);s.flags.yasumuAt=s.age;s.job=null;s.career=0;s.cprog=0;ensureInd(null);
+       return[['nar','','仕事を離れた。朝、目覚ましをかけずに眠った。何もしない一日を、自分に許すことから始めた。']]}},
+     {label:'休職して、少しずつ職場に戻る',sub:'仕事は続ける。通院しながら、自分のペースで',run(c){ltStart(c);
+       return[['nar','','しばらく休職して、通院を続けた。職場には、少しずつ戻っていくことにした。']]}}]
+     :[{label:stu?'学校を休んで、ゆっくり療養する':'家で、ゆっくり療養する',sub:'通院しながら、自分のペースで',run(c){ltStart(c);
+       return[['nar','',stu?'しばらく学校を休んだ。焦る気持ちも、少しずつ遠ざかっていった。':'何もしない一日を、自分に許すことから始めた。']]}}])]}]}};
 function rollEvent(){
   {const tr=stressTrap();if(tr)return tr}
+  if(s.flags.ltPend)return LTREST_EV;
   {const mf=midFollowEv();if(mf)return mf}
   {const ie=indForcedEv();if(ie)return ie}
   {const ke=kgForcedEv()||kaiForcedEv();if(ke)return ke}
@@ -4862,7 +4880,8 @@ function deathCheck(){
   if(s.chronic)q*=1.5;if(s.bedridden)q*=2;
   {const v=s.stress||0;
    if(working()&&a<70&&v>=85&&s.genki<40&&rnd()<.012*(s.job.stress>=4?1.5:1)){s.cause='過労死';return true}
-   if(a>=15&&(v>=92||(s.ill&&s.ill.mental&&s.ill.untreated&&v>=75))&&rnd()<.006){s.cause='心の病による自死';return true}}
+   /* 心が限界に近いとき：死因にはせず、長期療養の出来事につなげる（次のターンのはじめに起きる） */
+   if(a>=15&&!s.bedridden&&!s.flags.ltPend&&a-(s.flags.ltAt??-99)>=8&&(v>=92||(s.ill&&s.ill.mental&&s.ill.untreated&&v>=75))&&rnd()<.25)s.flags.ltPend=1}
   if(rnd()>=q)return false;
   const accDeath=rnd()<acc/q;
   if(!accDeath&&a<85&&!s.ill&&!(s.genki<25&&a<65&&s.job&&s.job.stress>=4&&rnd()<.4)){
