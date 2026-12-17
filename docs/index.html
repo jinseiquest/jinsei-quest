@@ -611,6 +611,7 @@ body{line-break:strict;overflow-wrap:break-word}
 .cvt tr.cvsec td:last-child{text-align:center;font-weight:600;letter-spacing:.4em}.cvt td.cend{text-align:right}
 .forks{display:grid;gap:8px;margin-bottom:6px}.fork{display:grid;grid-template-columns:3.2em 1fr;gap:6px;align-items:start;background:#fff;border-radius:10px;padding:8px 10px;color:var(--ink)}
 .fork>b{font-size:13px;color:var(--muted);padding-top:1px}.fork p{margin:0}.fork .fc{font-size:14px;font-weight:700;line-height:1.45}
+.fork>div{min-width:0}.fork .fo{margin-top:4px;font-size:13px;line-height:1.5;color:#4F6FA3;overflow-wrap:anywhere}
 .fork .fn{margin-top:4px;padding-left:10px;border-left:3px solid #E8DCC4;font-size:13px;line-height:1.5;color:var(--muted)}
 .fork.km{background:#FFF8EA;border:1.5px dashed #F2C46B}.fork .kmt{display:inline-block;font-size:11px;font-weight:700;color:#A4691A;background:#FCE7BE;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
 .goalres .cf{font-size:14px;color:var(--muted)}
@@ -1264,7 +1265,27 @@ function fork(k,c,n){if(!s||!c)return;const F=s.forks=s.forks||[],i=F.findIndex(
 /* 結果画面に出すのは最大3個：大きな分岐を優先し、なるべく別々の年齢から選んで（18歳の進路・就職・住まいが並ばないように）年齢順に並べる */
 function forkPick(F){const L=(F||[]).filter(f=>f&&f.c).slice().sort((x,y)=>(FORK_PRI[y.k]||0)-(FORK_PRI[x.k]||0)||x.a-y.a),out=[];
   for(const f of L)if(out.length<3&&!out.some(o=>Math.abs(o.a-f.a)<2))out.push(f);for(const f of L)if(out.length<3&&!out.includes(f))out.push(f);return out.sort((x,y)=>x.a-y.a)}
-const forkHTML=L=>L&&L.length?`<div class="forks">${L.map(f=>f.km?`<div class="fork km"><b>${f.a}歳</b><div><p class="fc"><span class="kmt">気持ち</span>${esc(kmPhrase(f.km))}</p></div></div>`:`<div class="fork"><b>${f.a}歳</b><div><p class="fc">${esc(f.c)}</p>${f.n?`<p class="fn">${esc(f.n)}</p>`:''}</div></div>`).join('')}</div>`:'';
+/* もうひとつの道：選ばなかった側の「可能性」だけを1行で見せる（結末・数値は出さない）。
+   大きな分岐だけを対象にし、選んだ道の文から反対側を決める（古いアルバムの記録にもそのまま効く）。
+   将来、周回で「あの道を試す」解放につなげるときは、この戻り値（種類 f.k と文）を鍵に使える */
+function forkAlt(f){const c=f&&f.c||'',k=f&&f.k,t=re=>re.test(c);
+  switch(k){
+   case'path':return t(/医学部には届かず/)?'もう一年、医学部に挑んでいたら':t(/浪人/)?'あの春、働きはじめていたら':t(/受験の結果を受けとめて/)?'もう一年、浪人して挑んでいたら':t(/大学をめざした/)?'高校を出て、すぐに働きはじめていたら':t(/すぐに働きはじめた|夢を追う/)?'大学に進んでいたら':null;
+   case'kagyo':return'実家を継がずに、別の道へ進んでいたら';
+   case'path2':return t(/戻った/)?'あのまま、いまの街で暮らし続けていたら':'実家に戻って、家業を継いでいたら';
+   case'kgend':return t(/離れて/)?'あのまま、家業を続けていたら':null;
+   case'kaigai':return t(/家族で/)?'ひとりで赴任していたら':t(/単身で/)?'家族そろって海を渡っていたら':t(/断り/)?'辞令を受けて、海を渡っていたら':t(/辞令を受けた/)?'辞令を断って、いまの暮らしを選んでいたら':null;
+   case'tenkin':return t(/転職も考えたが/)?'あのとき、転職していたら':t(/職場を離れる/)?'内示を受けて、新しい街へ移っていたら':t(/家族で/)?'単身赴任を選んでいたら':t(/単身赴任/)?'家族そろって引っ越していたら':t(/移り住んだ/)?'内示を機に、職場を離れていたら':null;
+   case'marry':return t(/と結婚した/)?'結婚を選ばず、ひとりの道を歩んでいたら':t(/選ばなかった/)?'あのとき、結婚を選んでいたら':null;
+   case'startup':return t(/断|見送|残った/)?'思いきって、自分の会社を立ち上げていたら':'あのまま、会社に残っていたら';
+   case'headhunt':return t(/乗って/)?'あの職場に残っていたら':'誘いに乗って、転職していたら';
+   case'change':return t(/選考に通らなかった|出直した/)?null:'あのまま、前の仕事を続けていたら';
+   case'stay':return'あのとき、転職していたら';
+   case'fire':return t(/辞めて/)?'もう少し、働き続けていたら':'あのとき、仕事を辞めていたら';
+   case'home':return t(/地元の近く/)?'地元を離れて、知らない街で暮らしていたら':t(/地元を離れて/)?'地元の近くで暮らしていたら':null;
+   case'elect':return t(/立候補した/)?'立候補を見送っていたら':null;
+  }return null}
+const forkHTML=L=>L&&L.length?`<div class="forks">${L.map(f=>f.km?`<div class="fork km"><b>${f.a}歳</b><div><p class="fc"><span class="kmt">気持ち</span>${esc(kmPhrase(f.km))}</p></div></div>`:`<div class="fork"><b>${f.a}歳</b><div><p class="fc">${esc(f.c)}</p>${(o=>o?`<p class="fo">もうひとつの道：${esc(o.slice(0,-3))}<span style="white-space:nowrap">${esc(o.slice(-3))}……</span></p>`:'')(forkAlt(f))}${f.n?`<p class="fn">${esc(f.n)}</p>`:''}</div></div>`).join('')}</div>`:'';
 const JOB_RUMOR={freeter:'いまも気ままに、いくつかの仕事をかけもちしているらしい',factory:'いまでは工場の若い人たちに、仕事を教える立場らしい',office:'いまでは部署のことなら何でも知っている、頼れる人になったらしい',
  sales:'いまも街じゅうを飛び回って、お客さんに顔を覚えられているらしい',cook:'いまは小さな店を任されて、常連さんでにぎわっているらしい',care:'いまも病院で、夜勤明けに笑って帰っていくらしい',
  civil:'いまは市役所の窓口で、街の人の相談に乗っているらしい',teacher:'いまは教壇に立って、昔の自分みたいな生徒に手を焼いているらしい',designer:'いまは街なかで見かけるポスターを、いくつも手がけているらしい',
@@ -2691,6 +2712,16 @@ function nextEvTxt(id){const c=s.cs[id];if(!c||c.gone||c.dead)return'';const ev=
   return'イベントはすべて見た'}
 const lateOK=(id,a,st=3)=>{const c=s.cs[id];return!!(c&&c.met&&!c.gone&&!c.dead&&c.step>=st&&s.age>=a&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id))};
 const oldFriends=()=>NAKAMA.filter(id=>{const c=s.cs[id];return c&&c.met&&!c.gone&&!c.dead&&!(s.partner&&s.partner.id===id)&&!(s.lovers||[]).some(l=>l.id===id)&&s.age-(c.seen||0)>=15});
+/* 中盤の誘い（iv_friend・iv_market・iv_tana）は、合わせて3回まで・4年以上あける */
+const ivOK=()=>!!(s&&(s.flags.ivN||0)<3&&(s.flags.ivAt==null||s.age-s.flags.ivAt>=4));
+/* 中盤の誘いは、ふつうのイベントの抽選とは別の枠で出す（候補が多い年代なので、抽選だと埋もれる）。
+   節目の棚卸しは45%（1つの人生で2回まで）・投資の誘いは暴落のあと60%・友人の誘いは1ターン12%。合計3回・4年おきの上限は ivOK */
+function ivForcedEv(){if(!s||!ivOK()||s.age<30||s.age>55)return null;const E=id=>EVENTS.find(e=>e.id===id);
+  const tn=E('iv_tana');if(tn.cond()&&[30,40,50].filter(m=>s.flags['tn'+m]).length<2&&rnd()<.45)return tn;
+  for(const[id,p]of[['iv_market',.6],['iv_friend',.12]]){const e=E(id);if(!s.flags['ev_'+id]&&e.cond()&&rnd()<p){s.flags['ev_'+id]=1;return e}}
+  return null}
+function ivMark(){s.flags.ivN=(s.flags.ivN||0)+1;s.flags.ivAt=s.age}
+const tnDue=()=>{if(!s||s.age<30)return null;for(const m of[30,40,50])if(s.age>=m&&s.age<=m+1&&!s.flags['tn'+m])return m;return null};   /* 節目（30・40・50歳）のターン */
 const nanaseOK=()=>{const c=s.cs.nanase;return!!(c&&c.met&&!c.gone&&!c.dead)};
 function active(id){if(FRIENDS.includes(id))return fActive(id);const P=PEOPLE[id],c=s.cs[id];return c.met&&!c.gone&&s.age>=P.ages[0]&&(s.age<=P.ages[1]||!!(s.partner&&s.partner.id===id))&&(!P.cond||P.cond())}
 function newTurn(){
@@ -2909,6 +2940,25 @@ const EVENTS=[
  {id:'startup',once:1,w:()=>.5*(indOf()?[.7,1,1.4][indP().indep]:1),cond:()=>s.age>=24&&s.age<=50&&s.job&&s.job.id!=='founder'&&!s.retired,text:'学生時代の友人から「一緒に起業しないか」と誘われた。',choices:[
    {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){fork('startup','友人の誘いに乗って、起業した','あのまま会社に残った同期は、いまは課長になって、相変わらず忙しくしているらしい');s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);const x=jobCo(s.job);c.logs.push(`${x.co}を設立し、起業家になった。商才は ${stars(T('biz'))}`);hl(`友人と${x.co}を起業した`);return[['me','determined','よし……やってやる！']]}},
    {label:'断る',run(c){expose('biz',.5);fork('startup','友人からの起業の誘いを断った','あのとき誘ってくれた友人の会社は、小さいながらも、まだ続いているらしい');return[]}}]},
+ /* ===== 中盤の「誘い」：30〜50代に、向こうから声がかかる（転職・投資・節目の棚卸し）=====
+    1つの人生で合わせて3回まで・前の誘いから4年以上あける。断っても損をしたとは書かない */
+ {id:'iv_friend',once:1,w:0,cond:()=>ivOK()&&s.age>=30&&s.age<=50&&working()&&s.job&&!s.job.dream&&!kgJ()&&!s.retired&&!kaiOn()&&!(s.tk&&!s.tk.done)&&!medOn(),
+  lines:()=>{ivMark();return[{bg:'cafe'},['nar','','久しぶりに会った学生時代の友人は、まったく別の業界に移っていた。'],['nar','','友人「思いきって変えてみたら、毎日がけっこう新鮮でさ。……{n}は、いまの仕事、ずっと続けるつもり？」'],
+   ['nar','','友人「うちも人を探してるし、ほかにも話を聞ける場所は紹介できるよ。聞くだけでも、どう？」'],['me','thinking','（転職、か……）']]},
+  choices:()=>[{label:'話を聞いて、転職先を探してみる',sub:'転職先の一覧を見る（見るだけで、やめることもできる）',run(c){return jobLines('転職先を選ぼう',j=>!j.dream||j.id==='founder',true)}},
+   {label:'いまの仕事を続ける',sub:'声をかけてもらえたことは、ありがたく受け取っておく',run(c){c.h+=.5;return[['me','h','ありがとう。いまの場所で、もう少しやってみるよ'],['nar','','友人は「そっか。それもいいよな」と笑って、コーヒーのおかわりを頼んだ。']]}}]},
+ {id:'iv_market',once:1,w:0,cond:()=>ivOK()&&s.age>=30&&s.age<=55&&!s.flags.noInvest&&invTotal()<=0&&s.flags.lastCrash!=null&&s.age-s.flags.lastCrash<=2&&s.money>=150,   /* まだ投資をしていない人だけ（持っている人には、暴落のニュースで別の選択が出る） */
+  lines:()=>{ivMark();const who=working()?'職場の先輩':'知り合い',has0=invTotal()>0;return[{bg:'home'},['nar','','株価が大きく下がった、というニュースが何日も続いている。'],
+   ['nar','',`${who}「こういうときに、少しずつ買いはじめる人もいるんだって。もちろん、もっと下がることもあるし、どうするかは人それぞれだけどね」`],['me','thinking',has0?'（買い増すか、そのままにするか……）':'（投資、か。考えたこともなかったな……）']]},
+  choices:()=>{const amt=Math.max(30,Math.min(100,Math.floor(s.money*.2/10)*10)),has0=invTotal()>0;return[
+   {label:has0?'少しだけ、投資信託を買い増す':'少しだけ、投資信託を買ってみる',sub:`${fmtMoney(amt)}ぶん（値下がりすることもある・あとで「資産運用」から売れる）`,run(c){s.money-=amt;invBuy('fund',amt);hl(has0?'相場が下がった年に、投資信託を買い増した':'相場が下がった年に、投資信託を買ってみた');return[['sys','',`投資信託を ${fmtMoney(amt)} 買った。資産運用の画面で、いつでも中身を見直せる。`]]}},
+   {label:'いまは様子を見る',sub:'手元のお金を大事にしておく',run(c){return[['me','n','……いまは、手元のお金を大事にしておこう'],['nar','','どちらを選んでも、暮らしは続いていく。']]}}]}},
+ {id:'iv_tana',w:0,cond:()=>ivOK()&&tnDue()!=null&&!s.bedridden,
+  lines:()=>{const m=tnDue();s.flags['tn'+m]=1;ivMark();return[{bg:'home'},['nar','',`${m}歳になったころ。誕生日のケーキのろうそくを吹き消したあと、ふと、手帳をめくった。`],
+   ['me','thinking',m===30?'（仕事に、お金に、暮らし……。気づけば、ずいぶん同じ毎日を続けてきたな）':m===40?'（折り返し、なんて言葉が浮かぶ年になった。……仕事も、お金も、一度ながめてみようか）':'（50歳か。ここから先の時間の使い方、ちゃんと考えたことがあったかな）'],
+   ['sys','','節目の棚卸し：仕事・お金・暮らしを、一度まとめて見直すこともできる。']]},
+  choices:()=>[{label:'一度、ぜんぶ見直してみる',sub:'「今年の見直し」を開いて、仕事・資産運用・買い物などをながめる',run(c){s.flags.tnPend=1;return[['me','determined','よし。せっかくの節目だ、一度ちゃんと見てみよう']]}},
+   {label:'いまのままでいい',sub:'いつでも、下のメニューから見直せる',run(c){c.h+=.5;return[['me','h','……うん。いまの暮らし、けっこう気に入ってる']]}}]},
  {id:'midlife',once:1,cond:()=>s.age>=38&&s.age<=55,lines:()=>[['me','n','（このままの人生で、いいんだろうか……）']],choices:[
    {label:'新しいことを始める',sub:'未知の才能に出会えるかも',run(c){const u=unexplored();const t=u.length?pick(u):pick(Object.keys(TAL));s.exp[t]+=2.5;const M=MIDSTART[t];
      s.flags.midstart={t,age:s.age};c.logs.push(`${M.log}（「${TAL[t]}」の才能は ${stars(T(t))}）`);c.h+=T(t)>=4?3:.5;if(T(t)>=4){hl(`遅咲きの「${TAL[t]}」の才能`);yaruki(2)}
@@ -3672,6 +3722,7 @@ function rollEvent(){
   {const re=reunionEv();if(re)return re}   /* 先生との再会 */
   {const ye=youthEv();if(ye)return ye}   /* 学年ごとの青春イベント */
   {const tn=tNewsEv();if(tn)return tn}   /* 先生の便り */
+  {const iv=ivForcedEv();if(iv)return iv}   /* 中盤の誘い */
   if(rnd()>(s.age>=65?.72:s.age>=40?.58:.45))return null;
   const pool=EVENTS.filter(e=>!(e.once&&s.flags['ev_'+e.id])&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
   if(!pool.length)return null;
@@ -4468,7 +4519,7 @@ function kmAsk(t){const k=goalOf(),first=!s.flags.kmIntro;s.flags.kmIntro=1;
    締めの言葉には、その人生の事実から拾った一言を添える（表明があればそれに触れ、なければ成り行きを肯定する。表明と行動のズレには触れない） */
 const kmPhrase=l=>l===KM_NONE?'いまは決めずに歩いていこうと思った':`「${l}」を大切にしたいと思った`;
 function forkMix(F,T){const out=(F||[]).map(f=>({...f}));for(const[a,l]of(T||[]))if(a!=null)out.push({a,km:l});return out.sort((x,y)=>x.a-y.a||(x.km?1:0)-(y.km?1:0))}
-function forkSecHTML(L){return L.length?`<div class="sec"><h4>人生の分岐点</h4>${forkHTML(L)}<p class="note" style="margin:0">この人生で選んだ道と、選ばなかった道のその後。どちらにも、それぞれの人生がある。${L.some(f=>f.km)?'「気持ち」の印は、そのとき大切にしたいと思ったこと。':''}</p></div>`:''}
+function forkSecHTML(L){return L.length?`<div class="sec"><h4>人生の分岐点</h4>${forkHTML(L)}<p class="note" style="margin:0">この人生で選んだ道と、選ばなかった道のその後。どちらにも、それぞれの人生がある。「もうひとつの道」は、次の人生で歩いてみるのもいい。${L.some(f=>f.km)?'「気持ち」の印は、そのとき大切にしたいと思ったこと。':''}</p></div>`:''}
 /* 遺したもの：自分史・家族への手紙（買い物）と、イベント「自分史を書き上げた」（年表から拾う。古い記録にも効く） */
 const jibAge=H=>{const e=(H||[]).find(x=>x&&x.t==='自分史を書き上げた');return e?e.age:null};
 function leftTexts(m,j,kids){const L=[];if(j!=null&&(m==null||j!==m))L.push(`${j}歳で書き上げた自分史が、一冊の本として残った。`);
@@ -4748,7 +4799,7 @@ function yearlyTick(c){
     if(s.juku&&s.age<13){stress(s.ped==='strict'?6:3)}
     marTick(c);spTick(c);friendTick(c);kgTick(c);kaiTick(c);
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
-    const m=marketYear(c);if(m){c.tGain=(c.tGain||0)+m.gain;if(!c.mk||m.regime==='crash'||m.special)c.mk=m}coverCash(c);
+    const m=marketYear(c);if(m){c.tGain=(c.tGain||0)+m.gain;if(!c.mk||m.regime==='crash'||m.special)c.mk=m;if(m.regime==='crash')s.flags.lastCrash=s.age}coverCash(c);
     if(s.age>=18&&working()){try{const fp=fireProj().pct;if(fp>(s.flags.fireMax||0))s.flags.fireMax=fp}catch(e){}}
     if(working())s.workY=(s.workY||0)+1;
     if(s.age>=18){(s.finHist=s.finHist||[]).push({age:s.age,inc:Math.round(c.inc||0),cost:Math.round((c.inc||0)-(c.bal||0)),net:Math.round(assets())});if(s.finHist.length>130)s.finHist.shift()}
@@ -5502,12 +5553,12 @@ function planSig(){const dw=deficitWarn(),ad=s.age>=18;
   return[ad?1:0,s.age<=15?(s.fam.slots||0):0,ad&&!s.flags.noInvest?1:0,s.job?s.job.name:'',s.retired?1:0,s.fire?1:0,s.himo?1:0,s.edu||'',stage(),s.flags.shopNew?1:0,dw&&dw.lv===2?1:0,s.partner?s.partner.st:0,(s.kids||[]).length,s.age>=18?(s.autoKeep?1:0):0].join('|')}
 function planPrompt(){
   if(!s||s.dead||UI.coach!=null||s.planAge===s.age||s.age<7)return false;
-  s.planAge=s.age;if(!planOn())return false;
+  s.planAge=s.age;const tn=!!s.flags.tnPend;s.flags.tnPend=0;if(!planOn()&&!tn)return false;
   if(s.age<18&&s.money<1)return false;
   const prev=s.planSig,sig=planSig(),same=prev===sig;s.planSig=sig;
   /* 変化のない年は無言で進める。その人生で初めてのときだけ、しくみを1回案内する */
-  if(same){if(!s.flags.planQuiet){s.flags.planQuiet=1;showTip('今年の見直し','前年と同じで進めました。状況が変わらない年は、今後はこのまま自動で進みます。買い物・資産運用・習い事などの見直しは、下のメニューからいつでもできます')}return false}
-  UI.planOpen={done:{},why:planWhy(prev,sig)};planMenu();return true;
+  if(same&&!tn){if(!s.flags.planQuiet){s.flags.planQuiet=1;showTip('今年の見直し','前年と同じで進めました。状況が変わらない年は、今後はこのまま自動で進みます。買い物・資産運用・習い事などの見直しは、下のメニューからいつでもできます')}return false}
+  UI.planOpen={done:{},why:tn?'節目の棚卸しです。仕事・お金・暮らしを、ゆっくりながめてみましょう':planWhy(prev,sig)};planMenu();return true;
 }
 /* 見直しメニューが開いた理由（planSig の変化から判別する。1行にまとめる） */
 function planWhy(prev,sig){if(!prev)return'今年の計画を立てましょう';const a=prev.split('|'),b=sig.split('|'),R=[],ch=i=>a[i]!==b[i];
