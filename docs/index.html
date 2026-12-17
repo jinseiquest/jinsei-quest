@@ -214,6 +214,7 @@ button{font:inherit;color:inherit}
 .tgh{color:#FFE7A8;font-family:var(--disp);font-size:13.5px;margin:6px 0 -2px;display:flex;align-items:center;gap:6px}.tgh:after{content:'';flex:1;height:1px;background:#ffffff40}
 .game.tlist{grid-template-rows:auto minmax(0,1fr) minmax(0,max-content)}.game.tlist .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}.game.tlist .pfoot{position:sticky;bottom:-10px;margin:0 -12px -10px;padding:8px 12px 10px;background:linear-gradient(#13333700,#133337 35%);z-index:2}
 .game.tlist .tgrid{gap:12px 8px;padding-top:8px}.game.tlist .tile{padding:6px 3px 5px}.game.tlist .tile .ic{width:30px;height:30px;font-size:15.5px}
+.skrow .skneed{color:#D9553A;font-weight:700}.skrow .skneed.ok{color:#24997A}
 .tnote{margin:2px 0 0;color:#ffffffcc;font-size:12.5px;font-weight:700;line-height:1.45}
 .cfsel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cfo{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:9px 6px;border-radius:14px;background:#0B2427;border:2px solid #ffffffaa;color:#fff;font-family:var(--disp);font-size:15.5px}
@@ -1613,15 +1614,15 @@ const SKILLS={
  insured:{name:'備えあり',desc:'事故・災害・空き巣の損失が半分',cost:{m:40}},
  romantic:{name:'ロマンチスト',desc:'家族の絆が下がりにくい',cost:{c:40,s:20}},
  dexterous:{name:'器用',desc:'勉強・練習・仕事などでの元気消費-15%',cost:{b:30,s:30}},
- g_genius:{gold:1,req:['genius'],name:'天才肌',desc:'経験点+30%（ひらめきの上位）',cost:{s:120,m:80}},
- g_immortal:{gold:1,req:['iron','healthy'],name:'不死身',desc:'病気にかかりにくく、死亡率-30%',cost:{b:160}},
- g_midas:{gold:1,req:['investor'],name:'黄金の手',desc:'株・投資信託の利回り さらに+2%/年',cost:{m:150}},
- g_charisma:{gold:1,req:['charm','mood'],name:'カリスマ',desc:'仲間の評価が2倍・恋愛がさらに成功しやすい',cost:{c:160}},
- g_ace:{gold:1,req:['craft','plan'],name:'仕事の鬼',desc:'年収+20%',cost:{m:100,b:60}},
- g_zen:{gold:1,req:['positive'],name:'悟り',desc:'やる気が下がらない',cost:{c:80,s:80}},
- g_market:{gold:1,req:['investor','focus'],name:'相場の天才',desc:'運用の利回り+1%/年・暴落の損失が半分',cost:{m:140}},
- g_deal:{gold:1,req:['negotiator','listen'],name:'交渉の神',desc:'年収+15%・婚活がさらに成功しやすい',cost:{c:140}},
- g_iron:{gold:1,req:['strong','healthy'],name:'鋼の肉体',desc:'体力が衰えない・ケガや失敗が半分',cost:{b:150}},
+ g_genius:{gold:1,need:['sense',60],req:['genius'],name:'天才肌',desc:'経験点+30%（ひらめきの上位）',cost:{s:120,m:80}},
+ g_immortal:{gold:1,need:['body',60],req:['iron','healthy'],name:'不死身',desc:'病気にかかりにくく、死亡率-30%',cost:{b:160}},
+ g_midas:{gold:1,need:['mind',60],req:['investor'],name:'黄金の手',desc:'株・投資信託の利回り さらに+2%/年',cost:{m:150}},
+ g_charisma:{gold:1,need:['social',60],req:['charm','mood'],name:'カリスマ',desc:'仲間の評価が2倍・恋愛がさらに成功しやすい',cost:{c:160}},
+ g_ace:{gold:1,need:['mind',60],req:['craft','plan'],name:'仕事の鬼',desc:'年収+20%',cost:{m:100,b:60}},
+ g_zen:{gold:1,need:['sense',60],req:['positive'],name:'悟り',desc:'やる気が下がらない',cost:{c:80,s:80}},
+ g_market:{gold:1,need:['mind',60],req:['investor','focus'],name:'相場の天才',desc:'運用の利回り+1%/年・暴落の損失が半分',cost:{m:140}},
+ g_deal:{gold:1,need:['social',60],req:['negotiator','listen'],name:'交渉の神',desc:'年収+15%・婚活がさらに成功しやすい',cost:{c:140}},
+ g_iron:{gold:1,need:['body',60],req:['strong','healthy'],name:'鋼の肉体',desc:'体力が衰えない・ケガや失敗が半分',cost:{b:150}},
  g_star:{gold:1,ev:1,name:'時代の寵児',desc:'年収+10%・夢の職業で大成功しやすい（超レアイベントで獲得）',cost:{}},
  g_reborn:{gold:1,ev:1,name:'不屈の魂',desc:'ストレスがたまりにくい・病気から立ち直りやすい（超レアイベントで獲得）',cost:{}},
  g_awaken:{gold:1,ev:1,name:'覚醒',desc:'経験点+10%・能力の上限+5（超レアイベントで獲得）',cost:{}}};
@@ -2505,6 +2506,12 @@ const ALLOW_MUL={poor:.4,normal:1,rich:2,elite:4};
 const allowance=()=>{const a=s.age,b=a<10?.8:a<13?1.5:a<16?3.5:6;return Math.round(b*ALLOW_MUL[s.fam.id]*(s.juku?.7:1)*(s.flags.privCost&&a<18?.7:1)*10)/10};
 const lifeTag=()=>{if(s.age<18)return`${s.fam.name}育ち`;if(s.edu==='univ_in'||s.edu==='ronin')return(s.loans||[]).some(l=>l.name==='奨学金')?'奨学金で学生生活':'学生生活';const m=assets();return m<0?'借金生活':m<100?'カツカツの暮らし':m<1000?'ふつうの暮らし':m<5000?'ゆとりある暮らし':m<20000?'裕福な暮らし':'大富豪'};
 const letter=v=>v>=90?'S':v>=80?'A':v>=70?'B':v>=60?'C':v>=50?'D':v>=40?'E':v>=20?'F':'G';
+/* 超特殊能力（能力アップで取るもの）は、テーマに合う能力値が一定以上でないと取れない。取るときだけの条件で、あとで衰えても失わない。
+   線は letter() の境界に合わせる（C＝60）。D を渡すと、能力アップ画面で同時に上げる予定の分も含めて判定する */
+const goldNeed=x=>{const S=SKILLS[x];return S&&S.gold&&!S.ev&&S.need?S.need:null};
+const needVal=(st,D)=>Math.round(s.stats[st])+(D&&D.st?D.st[st]||0:0);
+const needOK=(x,D)=>{const n=goldNeed(x);return!n||needVal(n[0],D)>=n[1]};
+const needTxt=(x,D)=>{const n=goldNeed(x);if(!n)return'';const v=needVal(n[0],D),ok=v>=n[1];return`${STAT[n[0]]}${letter(n[1])}以上${ok?'':'が必要'}（現在${letter(v)}${ok?'':`・あと${n[1]-v}`}）`};
 const hl=t=>s.highlights.push({age:s.age,t});
 const unexplored=()=>Object.keys(TAL).filter(k=>tlevel(k)!=='known');
 const bestKnown=()=>{let b=null;for(const k in TAL)if(tlevel(k)!=='unknown'&&(!b||T(k)>T(b)))b=k;return b};
@@ -6847,12 +6854,12 @@ function renderSheet(){
        return`<div class="uprow ${D.st[st]?'chg':''}"><b>${STAT[st]}</b><span class="ltr l${L}">${L}</span><span class="c">${cur}${D.st[st]?` → <b class="nv">${nv}</b> <span class="ltr l${L2}" style="font-size:15.5px">${L2}</span>`:''}<br>次の+1に ${PL[pk]}${c}　<span class="capn">${capKnown(st)?'上限 '+capTxt(st):'上限 ？？？'}</span></span><span class="stp"><button class="mini sub" data-st="${st}" data-n="-1" ${D.st[st]?'':'disabled'}>−</button><button class="mini" data-st="${st}" data-n="1" ${can?'':'disabled'}>+1</button><button class="mini" data-st="${st}" data-n="5" ${can?'':'disabled'}>+5</button></span></div>`}).join('')}
      <p class="note" style="margin:0">才能がある分野ほど、少ない経験点で伸び、上限も高い（才能★4以上でSに届く）。60を超えると、上げるのに必要な経験点が急に増える。年を取ると能力は少しずつ衰える（運動・勉強・趣味を続けると衰えがゆるやかになる）。</p>${(()=>{const r=agingRates(s.age);const L=Object.keys(r).filter(k=>r[k]).map(k=>`${STAT[k]} -${r[k]}`);return L.length?`<p class="note" style="margin:0;color:var(--coral2)">いまの年齢での衰え（1年あたり）：${L.join('・')}</p>`:''})()}</div>
      <div class="skf" role="group" aria-label="特殊能力の絞り込み">${[['all','すべて'],['not','未取得'],['can','いま取れる'],['got','取得済み']].map(([f,n])=>`<button data-skf="${f}" class="${skF===f?'on':''}" aria-pressed="${skF===f}">${n}</button>`).join('')}<span class="note">取得済み ${Object.keys(s.skills).filter(x=>SKILLS[x]&&!SKILLS[x].hidden).length}／${SK_OPEN().length}</span></div>
-     <div class="sec"><h4>特殊能力</h4><p class="note" style="margin:0">コツがなくても取得できる。コツを持っていると安くなる。<b style="color:#B8860B">★ 超特殊能力</b>は、決まった特殊能力を2つ（または1つ）持っていると取得できる。</p>${(()=>{
+     <div class="sec"><h4>特殊能力</h4><p class="note" style="margin:0">コツがなくても取得できる。コツを持っていると安くなる。<b style="color:#B8860B">★ 超特殊能力</b>は、決まった特殊能力を2つ（または1つ）持っていて、テーマに合う能力が<b>C以上</b>のときに取得できる（取ったあとで能力が下がっても失わない）。</p>${(()=>{
        /* 1つのリストに定義順で並べる。取得すると、その行がその場で「✓ 取得済み」に変わる（隠し特殊能力は取得するまで出さない） */
-       const reqOk=x=>!SKILLS[x].req||SKILLS[x].req.every(r=>s.skills[r]),canGet=x=>!SKILLS[x].ev&&(D.sk.includes(x)||(reqOk(x)&&canPayL(skillCost(x),C.left)));
+       const reqOk=x=>!SKILLS[x].req||SKILLS[x].req.every(r=>s.skills[r]),canGet=x=>!SKILLS[x].ev&&(D.sk.includes(x)||(reqOk(x)&&needOK(x,D)&&canPayL(skillCost(x),C.left)));
        const L=Object.keys(SKILLS).filter(x=>{const own=!!s.skills[x];if(SKILLS[x].hidden&&!own)return false;return skF==='got'?own:skF==='not'?!own:skF==='can'?!own&&canGet(x):true});
        if(!L.length)return`<p class="note" style="margin:0">${skF==='got'?'まだない。':skF==='can'?'いまの経験点で取れる能力はありません。':'すべて取得済み。'}</p>`;
-       return L.map(x=>{const S=SKILLS[x],own=!!s.skills[x],o=skillCost(x),on=D.sk.includes(x),req=S.gold&&S.req?`<small style="color:${reqOk(x)?'#24997A':'#D9553A'}">必要：${S.req.map(r=>SKILLS[r].name+(s.skills[r]?'✓':'')).join('・')}</small>`:'';
+       return L.map(x=>{const S=SKILLS[x],own=!!s.skills[x],o=skillCost(x),on=D.sk.includes(x),req=(S.gold&&S.req?`<small style="color:${reqOk(x)?'#24997A':'#D9553A'}">必要：${S.req.map(r=>SKILLS[r].name+(s.skills[r]?'✓':'')).join('・')}</small>`:'')+(goldNeed(x)&&!own?`<small class="skneed ${needOK(x,D)?'ok':''}">${needOK(x,D)?'✓ ':''}${needTxt(x,D)}</small>`:'');
          if(own)return`<div class="skrow got ${S.gold?'gold':''}"><div><b>${S.gold?'★ ':''}${S.name}</b> <span class="note" style="color:#24997A">✓ 取得済み</span><small>${S.desc}</small>${req}</div></div>`;
          if(S.ev)return`<div class="skrow gold"><div><b>★ ${S.name}</b><small>${S.desc}</small></div><button class="mini" disabled>イベントで獲得</button></div>`;
          return`<div class="skrow ${S.gold?'gold':''} ${on?'chg':''}"><div><b>${S.gold?'★ ':''}${S.name}</b>${S.gold?'':` <span class="note">${s.kotsu[x]?`コツLv${s.kotsu[x]}`:'コツなし（割高）'}</span>`}<small>${S.desc}</small>${req}</div><button class="mini ${on?'on':''}" data-sk="${x}" ${on||canGet(x)?'':'disabled'}>${on?'取得予定':Object.entries(o).map(([p,v])=>PL[p]+v).join(' ')}</button></div>`}).join('')})()}</div>
@@ -7087,13 +7094,13 @@ function draftCalc(D){
 }
 function draftStat(k,n){
   const D=UI.draft;UI.warned=0;
-  if(n<0){D.st[k]=Math.max(0,D.st[k]+n);return}
+  if(n<0){D.st[k]=Math.max(0,D.st[k]+n);D.sk=D.sk.filter(x=>needOK(x,D));return}   /* 上げる予定を取り消して条件を割ったら、その超特殊能力の予定も外す */
   for(let i=0;i<n;i++){const C=draftCalc(D),pk=KP[k],v=Math.round(s.stats[k])+D.st[k];if(v>=statCap(k)||C.left[pk]<costAt(k,v))break;D.st[k]++}
 }
-function draftSkill(x){const D=UI.draft;UI.warned=0;if(SKILLS[x].req&&!SKILLS[x].req.every(r=>s.skills[r])&&!D.sk.includes(x))return;const i=D.sk.indexOf(x);if(i>=0){D.sk.splice(i,1);return}if(canPayL(skillCost(x),draftCalc(D).left))D.sk.push(x)}
+function draftSkill(x){const D=UI.draft;UI.warned=0;if(!D.sk.includes(x)&&(SKILLS[x].req&&!SKILLS[x].req.every(r=>s.skills[r])||!needOK(x,D)))return;const i=D.sk.indexOf(x);if(i>=0){D.sk.splice(i,1);return}if(canPayL(skillCost(x),draftCalc(D).left))D.sk.push(x)}
 function commitDraft(){
   const D=UI.draft;if(!draftDirty(D))return;const C=draftCalc(D);
-  if(Object.values(C.left).some(v=>v<0))return;
+  if(Object.values(C.left).some(v=>v<0)||D.sk.some(x=>!needOK(x,D)))return;
   for(const p in C.spend)s.pts[p]-=C.spend[p];
   const det=Object.keys(D.st).filter(k=>D.st[k]).map(k=>`${STAT[k]} +${D.st[k]}（${Math.round(s.stats[k])}→${Math.round(s.stats[k])+D.st[k]}）`).concat(D.sk.map(x=>`${SKILLS[x].gold?'★':''}「${SKILLS[x].name}」を取得`));
   for(const k in D.st)s.stats[k]=Math.round(s.stats[k])+D.st[k];
