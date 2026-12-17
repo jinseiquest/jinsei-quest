@@ -5232,6 +5232,11 @@ function kakeiFit(sc){const o=sc&&sc.querySelector('.ovcol');if(!o)return;
 /* 画面の大きさが変わったとき（アドレスバーの出入り・回転・フォント読み込み後）は詰め方を測り直す */
 function kakeiRefit(){const sc=document.getElementById('scene');if(sc)kakeiFit(sc)}
 addEventListener('resize',()=>{clearTimeout(kakeiRefit.t);kakeiRefit.t=setTimeout(kakeiRefit,120)});try{document.fonts&&document.fonts.ready.then(kakeiRefit)}catch(e){}
+/* 場面の高さが変わったら（再読み込み直後のレイアウト確定・タイトルからの復帰・過ごし方の一覧を閉じたとき・画像の読み込みなど）、落ち着いた寸法で測り直す。
+   resize だけだと、読み込み直後の仮の寸法で詰めた状態が残ってしまう */
+function kakeiWatch(){const sc=document.getElementById('scene');if(!sc||kakeiWatch.on||typeof ResizeObserver!=='function')return;kakeiWatch.on=1;let lh=-1,raf=0;
+  new ResizeObserver(en=>{const h=Math.round(en[0].contentRect.height);if(h===lh)return;lh=h;cancelAnimationFrame(raf);raf=requestAnimationFrame(kakeiRefit)}).observe(sc)}
+try{kakeiWatch();addEventListener('load',()=>{kakeiWatch();kakeiRefit()});addEventListener('pageshow',()=>setTimeout(kakeiRefit,60))}catch(e){}
 function kakeiFold(){try{return localStorage.getItem('jq-kakei')==='0'}catch(e){return false}}
 function kakeiToggle(){const f=!kakeiFold();try{localStorage.setItem('jq-kakei',f?'0':'1')}catch(e){}renderScene()}
 const KK_SEG=[['w','働いた収入','#2E8C86','働く'],['a','資産収入','#E0A93B','資産'],['d','取り崩し','#8A7FD0','取崩'],['x','不足','#D9553A','不足']];
