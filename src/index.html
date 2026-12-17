@@ -1206,6 +1206,22 @@ function applyScandal(){
   if(!s.flags.momGone&&married)msgs.push('母さんにも、ひどく悲しまれた。');
   return{msgs,cut:[married?'不倫発覚……':'二股発覚……',`しあわせ -${loss}pt`]};
 }
+/* ===== まわりの人の年齢（ステータスの「人間関係」に出す）=====
+   主人公との年の差を、はじめて表示するときに決めて s.ageOff に残す（同じ人生の中では変わらない）。
+   作中の手がかりに合わせる：
+   ・ひなた・蓮・千尋は同じ学年（同い年）
+   ・母さんは、絵が主人公18歳で中年・40歳で高齢になる → 主人公より27〜33歳上。父さんは母さんと同じか0〜4歳上
+   ・葵は「二十代のころ、十年くらい絵をやめてた」と話す → 2〜5歳上。七瀬さん（お金の先生）は5〜8歳上
+   ・桐生さんは、絵が主人公40歳でベテラン・55歳で高齢、40歳以降に定年の送別会 → 13〜16歳上
+   ・源さん（近所の名人、主人公55歳以降に出会う）は20〜24歳上。大森先生（小学校の担任）は28〜34歳上
+   ・お見合い・婚活などで出会った相手（mob）は、絵が主人公と同じ時期に年をとる → 前後3歳 */
+const AGE_OFF={hinata:[0,0],ren:[0,0],chihiro:[0,0],aoi:[2,5],nanase:[5,8],kiryu:[13,16],gen:[20,24],oomori:[28,34],mom:[27,33]};
+function ageOff(k){const A=s.ageOff=s.ageOff||{};if(A[k]==null){if(k==='dad')A[k]=ageOff('mom')+ri(0,4);else{const r=AGE_OFF[k]||[-3,3];A[k]=ri(r[0],r[1])}}return A[k]}
+/* 表示用：いまの年齢（亡くなった人は享年）。id は人物の id（mob も含む）。分からないときは null */
+function relAgeTxt(id){if(!id)return'';const off=ageOff(id),D=s.deathAt||{},c=s.cs&&s.cs[id];
+  const dead=(id==='mom'&&s.flags.momGone)||(id==='dad'&&s.flags.dadGone)||(c&&c.dead);
+  if(dead){const L=s.flags.lateSp,at=L&&L.id===id&&L.at!=null?L.at:D[id];return at!=null?`享年${at+off}歳`:''}
+  return`${s.age+off}歳`}
 function mobPartner(id){return{id,name:MOBS[id].name,st:1,since:s.age}}
 /* 出身地：人口に応じた確率で47都道府県から決まる。都会ほど年収も生活費も高い */
 const PREFS=[['北海道',51,'地方都市'],['青森県',12,'田舎'],['岩手県',12,'田舎'],['宮城県',23,'地方都市'],['秋田県',9,'田舎'],['山形県',10,'田舎'],['福島県',18,'田舎'],['茨城県',28,'地方都市'],['栃木県',19,'地方都市'],['群馬県',19,'地方都市'],
@@ -3220,7 +3236,7 @@ const EVENTS=[
    choices:[{label:'出る！',sub:'-5万・経験点 感+15',run(c){s.money-=5;s.pts.s+=15;c.h+=2;return[['aoi','happy','やった！ 練習、付き合ってもらうからね']]}},
      {label:'客席から応援する',run(c){c.h+=1;return[['aoi','relieved','うん、見ててね。{n}が見てると、がんばれるから']]}}]},
  {id:'late_aoi2',once:1,w:()=>lateOK('aoi',55)?.8:0,cond:()=>lateOK('aoi',55),lines:()=>[{bg:'studio'},['aoi','happy','趣味の仲間で、小さな発表会を開くことにしたの'],['aoi','embarrassed','……{n}にも、出てほしいなって'],['me','h','おれでよければ、喜んで']],run(c){c.h+=3;yaruki(1)}},
- {id:'late_kiryu1',once:1,w:()=>lateOK('kiryu',40,2)?.9:0,cond:()=>lateOK('kiryu',40,2),lines:()=>[{bg:'office'},['nar','','桐生さんの送別会。定年まで勤めあげた先輩に、大きな拍手が送られた。'],['kiryu','happy','……{n}。お前が一人前になったのが、俺のいちばんの手柄だ'],['me','sad','桐生さん……']],
+ {id:'late_kiryu1',once:1,w:()=>lateOK('kiryu',40,2)&&s.age+ageOff('kiryu')>=60?.9:0,cond:()=>lateOK('kiryu',40,2)&&s.age+ageOff('kiryu')>=60,   /* 定年の送別会は、桐生さんが60歳をすぎてから（ステータスに出る年齢と合わせる） */lines:()=>[{bg:'office'},['nar','','桐生さんの送別会。定年まで勤めあげた先輩に、大きな拍手が送られた。'],['kiryu','happy','……{n}。お前が一人前になったのが、俺のいちばんの手柄だ'],['me','sad','桐生さん……']],
    choices:[{label:'感謝のスピーチをする',sub:'経験点 心+15',run(c){s.pts.c+=15;c.h+=2;return[['kiryu','embarrassed','……ばか、泣かせるんじゃねえよ']]}},{label:'花束を渡す',run(c){c.h+=2;return[['kiryu','happy','ありがとよ。……あとは頼んだぞ']]}}]},
  {id:'late_kiryu2',once:1,w:()=>lateOK('kiryu',55,2)?.8:0,cond:()=>lateOK('kiryu',55,2),lines:()=>[{bg:'seaside'},['nar','','退職した桐生さんに誘われて、海釣りに出かけた。'],['kiryu','happy','仕事なんてな、人生のほんの一部だ。……釣れなくても、こうしてるだけで十分よ'],['me','h','桐生さんの口から、そんな言葉が出るなんて']],run(c){c.h+=2;stress(-12);c.logs.push('のんびりした一日で、心が軽くなった（ストレス-12）')}},
  {id:'late_nanase1',once:1,w:()=>lateOK('nanase',45)&&nanaseOK()?.8:0,cond:()=>lateOK('nanase',45)&&nanaseOK(),lines:()=>{const need=fireNeed(),have=Math.round(assets());return[{bg:'bank'},['nanase','normal','{n}くん、そろそろ「老後のお金の総点検」をしましょうか'],['nanase','thinking',`いまの暮らしを続けるなら、目安は${fmtMoney(need)}。あなたの資産は${fmtMoney(have)}`],['nanase',have>=need?'happy':'worried',have>=need?'十分ね。あとは「何に使うか」を考える番よ':'まだ間に合うわ。生活費を見直して、運用を続けましょう']]},run(c){s.pts.m+=15;c.h+=1;c.logs.push('お金の知識が身についた（経験点 知+15）')}},
@@ -6909,11 +6925,12 @@ function renderSheet(){
   }else if(k==='me'){
     const Y=s.lastYear,ills=s.ill?`<div class="illbox"><b>${s.ill.name}で治療中</b>（${s.age-s.ill.since}年目）<br>${s.ill.untreated?'最近通院していないため、悪化している。「病院」で通院しよう。':'通院を続けると治りやすい。治るまで毎年健康が少し下がる。'}</div>`:'';
     const hc=s.health>=80?'元気いっぱい':s.health>=60?'まずまず健康':s.health>=40?'少し不調。無理は禁物':s.health>=20?'かなり弱っている。休養と通院を':'危険な状態。すぐに休もう';
-    const rel=[];for(const[i,l]of(s.lovers||[]).entries())rel.push(`<div class="rl aff"><span class="hd">${portrait(l.id,'embarrassed',1)}</span><b>${esc(l.name)}</b><small>こっそり交際中（${s.age-l.since}年）<button class="mini sub" data-endaff="${i}">関係を終わらせる</button></small></div>`);
-    if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${s.partner.st===2?'配偶者':'恋人'}${spT()?`（${SP_TRAITS[spT()].n}）`:''}・絆 ${Math.round(s.bond)}</small></div>`);
+    const rel=[];for(const[i,l]of(s.lovers||[]).entries())rel.push(`<div class="rl aff"><span class="hd">${portrait(l.id,'embarrassed',1)}</span><b>${esc(l.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(l.id))}こっそり交際中（${s.age-l.since}年）<button class="mini sub" data-endaff="${i}">関係を終わらせる</button></small></div>`);
+    if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(s.partner.id))}${s.partner.st===2?'配偶者':'恋人'}${spT()?`（${SP_TRAITS[spT()].n}）`:''}・絆 ${Math.round(s.bond)}</small></div>`);
     if(s.kids.length)rel.push(`<div class="rl"><span class="hd"><i class="ph">子</i></span><b>子ども ${s.kids.length}人</b><small>${s.kids.map(b=>{const k=s.age-b,st=kidStage(k);return`${k}歳${st?`（${st[1]}・年${st[2]}万）`:'（独立）'}`}).join('<br>')}</small></div>`);
-    if(!s.flags.momGone)rel.push(`<div class="rl"><span class="hd">${portrait('mom','happy',1)}</span><b>母さん</b><small>${s.warm.name}</small></div>`);
-    for(const id of NAKAMA.filter(x=>s.cs[x].met&&!(s.partner&&s.partner.id===x))){const c=s.cs[id],h=Math.round(c.ev/20),nx=nextEvTxt(id);rel.push(`<div class="rl"><span class="hd">${portrait(id,'happy',1)}</span><b>${PEOPLE[id].name}${marTag(id)}</b><small><span class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></span> 評価 ${Math.round(c.ev)}${nx?`<br><span class="nxev">${nx}</span>`:''}</small></div>`)}
+    if(!s.flags.momGone)rel.push(`<div class="rl"><span class="hd">${portrait('mom','happy',1)}</span><b>母さん</b><small>${relAgeTxt('mom')}・${s.warm.name}</small></div>`);
+    if(!s.flags.dadGone)rel.push(`<div class="rl"><span class="hd">${portrait('dad','happy',1)}</span><b>父さん</b><small>${relAgeTxt('dad')}</small></div>`);
+    for(const id of NAKAMA.filter(x=>s.cs[x].met&&!(s.partner&&s.partner.id===x))){const c=s.cs[id],h=Math.round(c.ev/20),nx=nextEvTxt(id);rel.push(`<div class="rl"><span class="hd">${portrait(id,'happy',1)}</span><b>${PEOPLE[id].name}${marTag(id)}</b><small>${(t=>t?t+'　':'')(relAgeTxt(id))}<span class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></span> 評価 ${Math.round(c.ev)}${nx?`<br><span class="nxev">${nx}</span>`:''}</small></div>`)}
     body=`<div class="mehead"><span class="mebig">${portrait('me',moodExpr(),1)}</span><div><b class="mename">${esc(s.name)}</b><div class="note">${s.age}歳・${STAGE_NAME[stage()]}・${s.edu==='univ_in'?'大学生':s.himo&&s.retired&&s.age<65?'ヒモ（養ってもらい中）':s.fire&&s.retired?'FIRE（早期リタイア）':s.bedridden&&s.retired?'療養中':s.retired?'引退':s.job?esc(s.job.name)+(s.job.dream||kgJ()?'':` Lv${s.career}`):s.age<18?'学生':'求職中'}</div>${s.birth?`<div class="note" style="color:#B8860B;font-weight:900">特別な生まれ：${BIRTHS[s.birth].name}</div>`:''}${chalOf()?`<div class="note" style="color:var(--coral2);font-weight:900">チャレンジ：${esc(chalOf().desc)}</div>`:''}<div class="note">自由時間：年${freePerYear()}日${s.partner&&s.partner.st===2?`　家族の絆：${Math.round(s.bond)}`:''}</div><div class="note">やる気：${MOOD[s.yaruki+2].n}　元気：${Math.round(s.genki)}　ストレス：${Math.round(s.stress||0)}（${stressTxt(s.stress||0)}）</div></div></div>
      ${kmSecHTML()}
      ${lifeChartsHTML()}
