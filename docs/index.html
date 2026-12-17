@@ -982,7 +982,8 @@ const ELDER_ITEMS=[
  {id:'don_young',cat:'社会貢献',minAge:80,tiers:[10,50,200,1000],get name(){return'若い世代への寄付・奨学金'},price:()=>s&&s.flags.donTier||50,get joy(){const v=s&&s.flags.donTier||50;return v>=1000?20:v>=200?12:v>=50?7:4},
   get desc(){return'しあわせ・経験点 心+'+donPts()+'（金額を選べる）'},use(){s.pts.c+=donPts();const n=s.flags.dyN=(s.flags.dyN||0)+1;if(n===1)hl('若い世代のために寄付をした')}},
  /* 年齢不問 */
- {id:'anniv',cat:'家族',minAge:20,cond:()=>!!(s.partner),name:'記念日の贈り物',price:3,joy:3,get desc(){return`しあわせ・${s&&s.partner&&s.partner.st===2?'家族の絆 +4':'恋人との仲が深まる'}`},use(){if(s.partner&&s.partner.st===2)s.bond=clamp(s.bond+4,0,100)}}];
+ {id:'gfgift',cat:'家族',cond:()=>!!(s.partner&&s.partner.st===1),name:'彼女へのプレゼント',price:1,joy:2,get desc(){const c=gfEv();return c?`しあわせ・${s.partner.name}の好感度 +10`:'しあわせ'},use(){if(gfEv())evUp(s.partner.id,10)}},
+ {id:'anniv',cat:'家族',minAge:20,cond:()=>!!(s.partner),name:'記念日の贈り物',price:3,joy:3,get desc(){return s&&s.partner&&s.partner.st===2?'しあわせ・家族の絆 +4':'しあわせ（ふたりの記念日を祝う）'},use(){if(s.partner&&s.partner.st===2)s.bond=clamp(s.bond+4,0,100)}}];
 const donPts=()=>{const v=s&&s.flags.donTier||50;return v>=1000?30:v>=200?15:v>=50?8:4};
 const SHOP_TIERS=[50,60,70,80];
 const ITEMS=[
@@ -1831,6 +1832,8 @@ function ybLines(k){const fk='yb_'+k;if(s.flags[fk])return[];s.flags[fk]=1;const
   else{for(const id of W)L.push([id,'h',ybMsg(id,k)]);L.push(['me','h',k==='un'?'（……この一冊は、ずっと手元に置いておこう）':'（……この色紙は、大事にしよう）'])}
   L.push({fn:()=>s.highlights.push({age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`})});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
 /* ---- 青春イベント（学年ごとの候補から抽選） ---- */
+/* 彼女へのプレゼント：好感度のある固有キャラの恋人なら、その好感度。モブの恋人は null */
+function gfEv(){const P=s&&s.partner;if(!P||P.st!==1||!P.id)return null;const c=s.cs&&s.cs[P.id];return c&&c.met&&c.ev!=null?c:null}
 function evUp(id,v){const c=s.cs&&s.cs[id];if(c&&c.met)c.ev=clamp((c.ev||0)+v,0,100)}
 const ymSet=(k,v)=>{s.flags['ym_'+k]=v??1};
 /* その段階で一緒に過ごしている友人（いなければ出会っている友人）。順番は好みの順 */
@@ -6473,7 +6476,7 @@ function cutin(main,sub,kind,o={}){const g=$('game');if(!g)return null;const d=d
 /* 特別な買い物のカットイン。同じ確定操作で（またはカットインの表示中に続けて）複数買ったときは、1枚の「まとめカットイン」にする */
 const PCUT={items:[],el:null,t:null,q:0};
 /* 買い物の品目アイコン（assets/shop/品目id.webp・128px を40pxで表示）。ファイルが無い品目は、読み込みに失敗したら行ごとアイコンなしの並びに戻す */
-const SHOP_IC=new Set(["adultlesson", "parent_trip", "family_gift", "fam_dinner", "don_young", "aga", "anniv", "antique", "art", "bfree", "book", "cafe_seat", "car", "circle", "cooking", "crowdfund", "cruise", "dinner", "dock", "donate", "drink", "eikaiwa", "famtrip", "fashion", "fund_found", "gamesoft", "gift", "hobby_gear", "house_city", "house_local", "house_rural", "house_sub", "karaoke", "luxcar", "manga", "mba", "mem_trip", "memoir", "movie", "newspaper", "overseas", "oyakoko", "painting", "pet", "pgym", "phone", "prevent", "ryokan", "sauna", "space", "sport", "sportsclub", "streaming", "sweets", "themepark", "tower", "trip", "villa", "watch", "wine", "worldtrip"]);   /* assets/shop/ にある品目アイコン（増やしたらここにも足す。無い品目はアイコンなし） */
+const SHOP_IC=new Set(["gfgift","adultlesson", "parent_trip", "family_gift", "fam_dinner", "don_young", "aga", "anniv", "antique", "art", "bfree", "book", "cafe_seat", "car", "circle", "cooking", "crowdfund", "cruise", "dinner", "dock", "donate", "drink", "eikaiwa", "famtrip", "fashion", "fund_found", "gamesoft", "gift", "hobby_gear", "house_city", "house_local", "house_rural", "house_sub", "karaoke", "luxcar", "manga", "mba", "mem_trip", "memoir", "movie", "newspaper", "overseas", "oyakoko", "painting", "pet", "pgym", "phone", "prevent", "ryokan", "sauna", "space", "sport", "sportsclub", "streaming", "sweets", "themepark", "tower", "trip", "villa", "watch", "wine", "worldtrip"]);   /* assets/shop/ にある品目アイコン（増やしたらここにも足す。無い品目はアイコンなし） */
 const shopIc=it=>!SHOP_IC.has(it.id)?'':`<img class="shic" src="assets/shop/${it.id}.webp" alt="${esc(it.name)}" width="40" height="40" decoding="async" onerror="const r=this.closest('.skrow');if(r)r.classList.remove('hasic');this.remove()">`;
 function buyCut(id,price){const it=ITEMS.find(x=>x.id===id);PCUT.items.push({id,price:price||0,name:it?it.name:id});if(PCUT.q)return;PCUT.q=1;setTimeout(()=>{PCUT.q=0;showBuyCut()},0)}
 /* まとめカットインの見出し：体験が本体の品目（旅行・クルーズ・宇宙・学び直し）は「〜へ！」、物が本体の品目は「〜を手に入れた！」 */
