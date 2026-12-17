@@ -8,13 +8,19 @@
   bg_*.webp：720×960
   表情ごとの体の大きさ：本体（いちばん大きいかたまり。！や汗のマークを除く）の高さを、同じキャラの normal と比べて 3ポイント以内
     （normal が同じフォルダになければ src/assets/chara の同名フォルダの normal と比べる）
+  服装差分の頭の幅：フォルダ名が「<本体フォルダ>_<服装>」（例 me_adult_shop・dad_middle_farm・me_univ_doctor）のとき、
+    本体の頭部の最大幅（キャンバス比）を、本体フォルダの同じファイル（なければ normal）と比べて 4ポイント以内
+    （3ポイント＋測り方の誤差。全体の高さ88%が合っていても、頭だけ小さく描かれて頭身がずれるのを拾う）
 """
 import os, sys
 from PIL import Image
 
 TOL, TOL_X = 1.0, 3.0
 TOL_BODY = 3.5   # 3ポイント＋測り方の誤差（256px に縮めて測るため）
+TOL_HEAD = 4.0   # 頭の幅：3ポイント＋測り方の誤差
+AGE_WORDS = {'child', 'teen', 'univ', 'adult', 'middle', 'elder', 'veteran'}   # 年代の違い（服装差分ではない）
 _body_cache = {}
+_head_cache = {}
 
 
 def body_h(path):
@@ -45,6 +51,71 @@ def body_h(path):
                 best = (cnt, (yb - ya + 1) / N * 100)
     _body_cache[path] = best[1]
     return best[1]
+
+
+def _body_rows(path, N=256):
+    """本体（いちばん大きいかたまり）の、行ごとの左端・右端"""
+    a = Image.open(path).convert('RGBA').split()[3].resize((N, N), Image.NEAREST)
+    px = a.load()
+    on = [[px[x, y] > 128 for x in range(N)] for y in range(N)]
+    seen = [[False] * N for _ in range(N)]
+    best = []
+    for y0 in range(N):
+        for x0 in range(N):
+            if not on[y0][x0] or seen[y0][x0]:
+                continue
+            st, pts = [(x0, y0)], []
+            seen[y0][x0] = True
+            while st:
+                x, y = st.pop()
+                pts.append((x, y))
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < N and 0 <= ny < N and on[ny][nx] and not seen[ny][nx]:
+                        seen[ny][nx] = True
+                        st.append((nx, ny))
+            if len(pts) > len(best):
+                best = pts
+    rows = {}
+    for x, y in best:
+        a0, b0 = rows.get(y, (x, x))
+        rows[y] = (min(a0, x), max(b0, x))
+    return rows, N
+
+
+def head_w(path):
+    """頭部の最大幅（キャンバス比 %）。本体の高さの 35〜80% でいちばん幅が狭い行を首とみなし、それより上の最大幅を測る"""
+    if path in _head_cache:
+        return _head_cache[path]
+    rows, N = _body_rows(path)
+    if not rows:
+        _head_cache[path] = 0
+        return 0
+    ys = sorted(rows)
+    top, H = ys[0], ys[-1] - ys[0] + 1
+    w = {y: rows[y][1] - rows[y][0] + 1 for y in ys}
+    cand = [y for y in ys if top + H * .35 <= y <= top + H * .8] or ys
+    neck = min(cand, key=lambda y: (w[y], y))
+    above = [w[y] for y in ys if y < neck] or list(w.values())
+    _head_cache[path] = max(above) / N * 100
+    return _head_cache[path]
+
+
+def base_of(path):
+    """服装差分なら、本体フォルダの同じファイル（なければ normal）を返す"""
+    d, f = os.path.split(path)
+    name = os.path.basename(d)
+    if '_' not in name:
+        return None
+    stem, suf = name.rsplit('_', 1)
+    if suf in AGE_WORDS:
+        return None
+    for root in (os.path.dirname(d), 'src/assets/chara'):
+        bd = os.path.join(root, stem)
+        if os.path.isdir(bd):
+            for c in (f, f.split('_')[0] + '_normal' + os.path.splitext(f)[1]):
+                if os.path.exists(os.path.join(bd, c)):
+                    return os.path.join(bd, c)
+    return None
 
 
 def normal_of(path):
@@ -94,6 +165,11 @@ def check(path):
             bh, nh = body_h(path), body_h(nm)
             if abs(bh - nh) > TOL_BODY:
                 ng.append(f'本体の高さ {bh:.0f}%（normal {nh:.0f}%）')
+    bp = base_of(path)
+    if bp:
+        hw, bw = head_w(path), head_w(bp)
+        if abs(hw - bw) > TOL_HEAD:
+            ng.append(f'頭の幅 {hw:.0f}%（本体版 {os.path.basename(os.path.dirname(bp))} {bw:.0f}%）')
     return '・'.join(ng) or None
 
 
