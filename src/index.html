@@ -3776,6 +3776,7 @@ const pastOK=()=>{const A=pastAges(),last=A.length?Math.max(...A):null;return(s.
 function pastStart(v,f){const P0=pastPool(),P1=f?P0.filter(f):P0,r=pick(P1.length?P1:P0);PAST_CUR=r;(s.pastMet=s.pastMet||[]).push(pastKey(r));s.flags.pastAges=[...pastAges(),s.age];s.flags.pastAge=s.age;s.pastV=v;PEOPLE.past.name=r.name+'さん';return r}
 const pastJob=r=>r.job&&r.job!=='—'?r.job:'いろいろな仕事';
 const pastGood=r=>['S','A','B'].includes(r.rank);
+const pastOld=r=>(r.age||0)>=60;   /* カルチャー教室の先生（お年寄り）として出るのは、60歳以上まで生きた人だけ */
 function pastHl(r){const H=(r.hl||[]).filter(h=>h&&h.t&&!/亡くな|訃報|見送/.test(h.t));return H.length?pick(H):null}
 function pastBest(r){const st=r.stats||{};return Object.keys(STAT).sort((a,b)=>(st[b]||0)-(st[a]||0))[0]||'mind'}
 function pastSame(r){return r.name===s.name?[['me','surprised',`（${r.name}……？ 自分と、同じ名前だ）`]]:[]}
@@ -4074,7 +4075,7 @@ EVENTS.push(
    return[{bg:pastBg(wk?'office':'school')},['nar','',wk?'職場に、少し年上の先輩がいる。仕事の教え方が、やけにうまい。':'大学のOB訪問で、ひとりの先輩と会うことになった。'],['sys','',`先輩：${r.name}さん（${pastJob(r)}）`],...pastSame(r),...pastSign(r),
     ['past','h',wk?`困ったことがあったら、なんでも聞いてね。わたしは${r.name}。……あれ、どこかで会ったっけ？`:`はじめまして、${r.name}です。……ふふ、なんだか初めて会った気がしないね`],
     ['past','normal',pastTeach(r).length?'せっかくだし、わたしにできることなら教えるよ。何が知りたい？':'教えられるような特技はないけど……せっかくだし、少し話そうか'],pastKotsuChoice(r,'先輩')]},run(){}},
- {id:'past_mentor',once:1,w:.3,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK(),lines:()=>{const r=pastStart('me_elder',x=>pastTeach(x).length);
+ {id:'past_mentor',once:1,w:.3,cond:()=>s.age>=40&&s.age<=85&&!s.bedridden&&pastOK()&&pastPool().some(pastOld),lines:()=>{const ot=x=>pastOld(x)&&pastTeach(x).length,r=pastStart('me_elder',pastPool().some(ot)?ot:pastOld);
    return[{bg:pastBg('lecture')},['nar','','ふらりと入ったカルチャー教室。教えていたのは、穏やかな目をしたお年寄りだった。'],['sys','',`先生：${r.name}さん（もと${pastJob(r)}）`],...pastSame(r),...pastSign(r),
     ['past','h','おや、新しい生徒さんだね。……ふむ。きみの顔、どこかで見たことがある気がするよ'],
     ['past','normal',pastTeach(r).length?'長く生きてきて、身につけたことがいくつかある。よかったら、ひとつ持っていきなさい':'教えられる技は持っていないけれど……長く生きた者の話なら、聞かせてあげられるよ'],pastKotsuChoice(r,'師匠')]},run(){}});
