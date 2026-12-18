@@ -30,7 +30,7 @@ _head_cache = {}
 CHIN_LO, CHIN_HI = 74.0 - .5, 83.0 + .5
 HEADV_LO, HEADV_HI = 63.0 - .5, 72.0 + .5
 # あご位置（%）を目視で測った値：首の肌が顔とつながっていて、自動では首の下まで測ってしまう
-CHIN_MANUAL = {'saori': 78.8, 'saori_elder': 78.8, 'saori_middle': 78.8, 'mom': 81.0}
+CHIN_MANUAL = {'saori': 78.8, 'saori_elder': 78.8, 'mom': 81.0}
 # 目視で確認済みのため測らない（開発者の確認：サングラス・眼鏡などで自動の測定が外れる／サイズは変えない）
 CHIN_SKIP = {'kamo', 'teacher_kuroki', 'teacher_shirakawa'}
 _chin_cache = {}
