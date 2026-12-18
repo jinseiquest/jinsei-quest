@@ -182,6 +182,9 @@ button{font:inherit;color:inherit}
 .banner{position:absolute;top:10px;left:0;display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,var(--coral2),var(--coral) 60%,#FFA36B);color:#fff;font-family:var(--disp);font-size:15.5px;padding:5px 18px 5px 12px;border-radius:0 999px 999px 0;border:3px solid #fff;border-left:0;box-shadow:0 4px 0 #0004;max-width:92%}
 .banner small{font-size:11.5px;background:#0003;padding:1px 6px;border-radius:6px}
 .joyn{position:absolute;left:10px;bottom:36px;max-width:calc(100% - 20px);background:#FFFDF4e8;color:#5A4632;border:1px dashed #C9A97A;border-radius:10px;padding:3px 9px;font-size:12.5px;font-weight:700;line-height:1.35;pointer-events:none}.joyn b{color:#3FA37A;font-weight:900;margin-right:4px}
+.joyn.kini{opacity:.62;background:#FFFDF4b0;border-color:#D8C3A0}.joyn.kini b{color:#8A7A66}
+.nxb{display:grid;gap:6px;padding:8px 0;border-top:1px dashed var(--cream2)}.nxb:first-of-type{border-top:0}.nxb>b{font-size:15px}.nxb .big{margin:0}.nxpv{margin:2px 0 4px;padding:6px 10px;background:#FBF6EC;border-radius:10px;font-weight:700}
+.slot.pick{border-color:var(--mint2,#24997A);box-shadow:0 0 0 2px #24997A33}
 .tag .tagsep{font-style:normal;opacity:.6;margin:0 2px}.tag{position:absolute;left:10px;bottom:10px;background:#0007;color:#fff;font-size:12.5px;font-weight:700;padding:2px 10px;border-radius:999px}
 /* ---- panel ---- */
 .panel{grid-row:3;min-width:0;background:linear-gradient(var(--hud),#133337);padding:12px 12px calc(10px + env(safe-area-inset-bottom,0px));min-height:262px;position:relative;border-top:3px solid var(--frame2);display:grid;gap:10px;align-content:start}
@@ -4780,26 +4783,50 @@ function closeFact(){const T=kmTrail(s.goalHist).filter(x=>x[1]!==KM_NONE),last=
   if(fr)return`決めずに歩いた${A}年。${PEOPLE[fr].name}たちとの時間が、いつのまにか道になっていた。`;
   return`決めずに歩いた${A}年。そのときどきの一歩が、ちゃんと道になっていた。`}
 function closeHTML(){return`<div class="sec goalres"><p class="cf" style="margin:0">${esc(closeFact())}</p><p style="margin:4px 0 0">歩みたい人生を、ちゃんと歩んできた。それで十分だった。</p></div>`}
-function newLife(name,opt={}){name=String(name||'').trim().slice(0,8)||randName();   /* 空欄の人生は作らない */
-  const CH=opt.challenge?CHALLENGES.find(c=>c.id===opt.challenge):null;
+/* 生まれ（出生条件）の抽選：地域・街・家庭・教育方針・才能・最初の能力・体質・特別な生まれ・実家の家業・こどもNISA。
+   人生の出来事とは切り離して、ひとまとめの記録（B）にする。newLife は B から人生を作るので、
+   「同じ生まれで、別の人生」（前回の s.born）や「次の生まれ」（結果画面で1回だけ抽選して保存した s.nextB）をそのまま使える */
+function drawBorn(CH){const sv=s;try{
   const fam=CH&&CH.fam?FAM.find(f=>f.id===CH.fam):wpick(FAM),warm=wpick(WARM),pw=PED_W[fam.id]||PED_W.normal,ped=wpick([{v:'strict',w:pw[0]},{v:'normal',w:pw[1]},{v:'free',w:pw[2]}]).v;
   const talents={};for(const k in TAL)talents[k]=wpick([{v:1,w:20},{v:2,w:30},{v:3,w:30},{v:4,w:15},{v:5,w:5}]).v;
   if(Math.max(...Object.values(talents))<4)talents[pick(Object.keys(TAL))]=rnd()<.25?5:4;
   const exp={};for(const k in TAL)exp[k]=0;
   const frail=rnd()<.12,bad={};if(rnd()<.5)bad[pick(Object.keys(BAD))]=1;
+  s={fam,talents,exp,bad,skills:{},flags:{},stats:{body:ri(5,15),mind:ri(5,15),sense:ri(5,15),social:ri(5,15)}};
+  const health=frail?ri(40,55):ri(72,92),genes=.6+rnd();
+  s.pref=(()=>{const x=wpick(PREFS.map(p=>({n:p[0],w:p[1],t:p[2]})));return{n:x.n,t:x.t}})();
+  let birth=null;if(rnd()<.2){birth=pick(Object.keys(BIRTHS));s.birth=birth;BIRTHS[birth].apply()}
+  const kn=knDraw(fam.id);homeInit();kgDraw();
+  return JSON.parse(JSON.stringify({fam:fam.id,warm:WARM.indexOf(warm),ped,talents:s.talents,exp:s.exp,frail,bad:s.bad,skills:s.skills,stats:s.stats,health,genes,pref:s.pref,birth,kn,home:s.home,kg:s.kg}))
+ }finally{s=sv}}
+/* 生まれの記録がない古い人生（この仕組みより前に始めた人生）：残っている情報から、できるだけ同じ生まれを組み立てる
+   （地域・街・家庭・教育方針・才能・体質・特別な生まれ・家業は同じ。最初の能力やこどもNISAなど、記録のないものだけ抽選） */
+function bornOf(x){if(x.born)return x.born;const K=x.kg;
+  return{fam:x.fam&&x.fam.id,warm:Math.max(0,WARM.findIndex(w=>x.warm&&w.name===x.warm.name)),ped:x.ped,talents:{...x.talents},frail:!!x.frail,genes:x.genes,pref:x.pref,home:x.home,birth:x.birth||null,
+    skills:x.birth==='star'?{lucky:1}:{},kg:K?{t:K.t,n:K.n,k:K.k,w:K.w,sz:K.sz,dai:K.dai,...(K.br?{br:K.br}:{}),st:'home',help:0,tr:1}:null}}
+/* 次の生まれのプレビュー（1行）。才能や家庭の経済力の格付けは出さない。場所・街のようす・家業（なければ親の育て方）だけ */
+const TOWN_DESC={nagiura:'海辺の町',hiyorino:'駅前がにぎやかな街',akarizaka:'坂の多い町',sesehara:'川と田んぼの町'};
+function bornLine(B){if(!B)return'';const pl=(B.pref&&B.pref.n||'')+'の'+(TOWN_DESC[B.home&&B.home.t]||'小さな町'),K=B.kg;
+  const tail=K?(K.t==='farm'?'代々つづく農家の子として':`${K.k}を営む家の子として`):B.ped==='strict'?'勉強をすすめてくれる家の子として':B.ped==='free'?'のびのび育ててくれる家の子として':'';
+  return tail?`次は、${pl}で、${tail}。`:`次は、${pl}に生まれる。`}
+function newLife(name,opt={}){name=String(name||'').trim().slice(0,8)||randName();   /* 空欄の人生は作らない */
+  const CH=opt.challenge?CHALLENGES.find(c=>c.id===opt.challenge):null;
+  const B={...drawBorn(CH),...(opt.born||{})};   /* opt.born：前回と同じ生まれ／保存しておいた次の生まれ（足りない項目だけ、新しく抽選したもので補う） */
+  const fam=FAM.find(f=>f.id===B.fam)||FAM[1],warm=WARM[B.warm]||WARM[1],ped=PED[B.ped]?B.ped:'normal',talents={...B.talents},exp={...B.exp},frail=!!B.frail,bad={...B.bad};
   const cs={};for(const id of NAKAMA)cs[id]={ev:0,step:0,gone:false,met:false};
-  s={name,age:0,half:0,fam,warm,ped,talents,exp,stats:{body:ri(5,15),mind:ri(5,15),sense:ri(5,15),social:ri(5,15)},
-     pts:{b:0,m:0,s:0,c:0},genki:100,yaruki:0,health:frail?ri(40,55):ri(72,92),frail,genes:.6+rnd(),money:0,happy:0,
+  s={name,age:0,half:0,fam,warm,ped,talents,exp,stats:{...B.stats},
+     pts:{b:0,m:0,s:0,c:0},genki:100,yaruki:0,health:B.health,frail,genes:B.genes,money:0,happy:0,
      yearly:[],lessons:[],club:null,edu:null,job:null,career:0,cprog:0,partner:null,bond:0,pIncome:0,kids:[],autoRepIds:[],autoRepDim:[],
-     skills:{},kotsu:{},bad,cs,inv:{stock:0,fund:0,bond:0,hdiv:0},wd:{m:'none'},tsumi:0,autoKeep:0,buyN:{},loans:[],props:[],subs:{},lovers:[],pref:(()=>{const x=wpick(PREFS.map(p=>({n:p[0],w:p[1],t:p[2]})));return{n:x.n,t:x.t}})(),invHist:[],invProfit:0,flags:{},log:[],retired:false,pension:0,highlights:[],cause:'',dead:false,offer:[]};
+     skills:{...B.skills},kotsu:{},bad,cs,inv:{stock:0,fund:0,bond:0,hdiv:0},wd:{m:'none'},tsumi:0,autoKeep:0,buyN:{},loans:[],props:[],subs:{},lovers:[],pref:{...B.pref},invHist:[],invProfit:0,flags:{},log:[],retired:false,pension:0,highlights:[],cause:'',dead:false,offer:[]};
   const keys=Object.keys(TAL),top=keys.reduce((a,b)=>T(a)>=T(b)?a:b),clue=rnd()<.6?top:pick(keys);
   const CLUE={sports:'じっとしていられなくて、いつも走り回ってた',study:'絵本の文字を、あっという間に覚えちゃった',music:'音楽が流れると、体を揺らして踊ってた',art:'壁いっぱいに落書きして、大変だった',biz:'おもちゃの交換が、やけに上手だった',people:'公園で、いつもみんなの輪の真ん中にいた'};
   /* 才能が低い（★2以下）ときは「上手だった」ではなく「好きだった」の思い出にする（直後の判定「向いてない？」と食い違わないように） */
   const CLUE_LIKE={sports:'かけっこが大好きで、よく走り回ってた',study:'絵本を読んでもらうのが、大好きだった',music:'音楽が流れると、うれしそうに聞いてた',art:'クレヨンでお絵かきするのが、大好きだった',biz:'おもちゃの交換っこ遊びが、大好きだった',people:'公園で、みんなと遊ぶのが大好きだった'};
-  s.exp[clue]=1;hl(`${fam.name}に生まれる`);setDeathAges();
+  s.exp[clue]=Math.max(s.exp[clue]||0,1);hl(`${fam.name}に生まれる`);setDeathAges();
+  s.born=JSON.parse(JSON.stringify(B));s.pwT=1;if(opt.kini)s.kini=opt.kini;if(opt.via)s.via=opt.via;
   if(CH){s.challenge=CH.id;if(CH.noInvest)s.flags.noInvest=1}
-  if(rnd()<.2){const id=pick(Object.keys(BIRTHS));s.birth=id;BIRTHS[id].apply();hl(`「${BIRTHS[id].name}」として生まれる`);dexAdd('births',id)}
-  s.kn=knDraw(fam.id);homeInit();kgDraw();s.cv={j:[]};s.ura={};s.yb={_from:0};   /* こどもNISA：開始時には見せない（12歳で知らされる） */
+  if(B.birth&&BIRTHS[B.birth]){const id=B.birth;s.birth=id;hl(`「${BIRTHS[id].name}」として生まれる`);dexAdd('births',id)}
+  s.kn={...B.kn};s.home={...B.home};s.kg=B.kg?{...B.kg}:null;s.cv={j:[]};s.ura={};s.yb={_from:0};   /* こどもNISA：開始時には見せない（12歳で知らされる） */
   for(let a=0;a<6;a++){ctx={h:1,logs:[]};const H=Math.round(turnH(ctx));s.happy+=H;s.yearly.push({age:a,h:H});knYear();s.age++}
   ctx=null;
   s.log.unshift({age:'0〜5歳',h:s.yearly.reduce((a,b)=>a+b.h,0),lines:[`${fam.name}・${warm.name}（教育方針：${PED[ped].name}）に生まれた。`,...(s.kg?[kgIntro()]:[])]});
@@ -5970,7 +5997,7 @@ function resumeSlot(i){const d=loadSave(i);if(!d)return;curSlot=i;document.body.
 /* 新しい人生：スロットを選んでから始める。どのスロットも空きなら、選ばずにスロット1で始める（はじめての人の手間を増やさない） */
 function startLife(name,opt={}){if(!lifeSlots().some(Boolean)){beginLife(0,name,opt);return}
   UI.slotMode='new';UI.slotNew={name,opt};UI.slotC=null;openSheet('slots')}
-function beginLife(i,name,opt){curSlot=i;if(loadSave(i))clearSave(i);UI.sheet=null;UI.slotNew=null;UI.slotC=null;renderSheet();
+function beginLife(i,name,opt){if(s&&s.dead){carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast}}UI.slotBack=null;curSlot=i;if(loadSave(i))clearSave(i);UI.sheet=null;UI.slotNew=null;UI.slotC=null;renderSheet();
   document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(name,opt)}
 setTimeout(()=>{try{retroTitles()}catch(e){}},0);
 /* ===== 主人公の名前の初期値：「読みの核」×「表記（ひらがな・カタカナ・漢字）」で作る =====
@@ -6302,6 +6329,30 @@ const talentShort=t=>tlevel(t)==='known'?stars(T(t)):tlevel(t)==='hint'?hintText
 /* この人生で知った道：出会いや経験で新しい進路・生き方が選択肢に現れたら記録する（はじめて現れたときだけ印を出す）。
    選べなくても、現れた時点で「知った」扱い（知れば選べる）。結果画面には名前だけ並べる（数・割合は出さない） */
 function pathFound(id,n){s.paths=s.paths||{};if(s.paths[id])return false;s.paths[id]={a:s.age,n:String(n||id)};return true}
+/* ===== 次の人生へ（知っててニューゲーム）=====
+   能力・お金・才能は引き継がない。引き継ぐのは「気になる」という気持ちだけ（ボーナス・達成チェックなし）。
+   候補：もうひとつの道（選ばなかった側）と、知ったけど歩かなかった道から最大3つ */
+const PATH_WALKED={manabi:()=>!!s.manabi,med:()=>!!s.med||(s.job&&s.job.id==='doctor'),med_adult:()=>!!s.med||(s.job&&s.job.id==='doctor'),fire:()=>!!s.fire,elect:()=>!!s.pol,
+  prop_inv:()=>(s.props||[]).length>0,hdiv_inv:()=>(s.inv&&s.inv.hdiv)>0,himo:()=>!!s.himo,wd_plan:()=>!!(s.wd&&s.wd.m&&s.wd.m!=='none'),found_mate:()=>!!(s.job&&s.job.id==='founder')};
+function kiniCands(){const F=[],P=[],seen=new Set();
+  for(const f of forkPick(s.forks)){const t=forkAlt(f);if(t&&!seen.has(t)){seen.add(t);F.push({k:'f',id:f.k,t:t.replace(/……$/,'')+'……'})}}
+  if(s.pwT)for(const[id,x]of Object.entries(s.paths||{}).sort((a,b)=>b[1].a-a[1].a)){let w=x.w;try{w=w||(PATH_WALKED[id]&&PATH_WALKED[id]())}catch(e){}if(!w&&!seen.has(x.n)){seen.add(x.n);P.push({k:'p',id,t:x.n})}}
+  const out=[];while(out.length<3&&(F.length||P.length)){if(F.length)out.push(F.shift());if(out.length<3&&P.length)out.push(P.shift())}return out}
+function nextHTML(){const C=kiniCands();
+  return`<div class="sec nextl"><h4>次の人生へ</h4>
+   ${C.length?`<div class="nxb"><b>気になる道を選んで、次の人生へ</b><p class="note" style="margin:0">目指さなくてもいい。気になる、というだけ。選んだ道は、次の人生の子どものころに「なぜか気になる道」として、うっすら浮かぶ。</p>
+    <div class="sks">${C.map((c,i)=>`<button class="mini ${s.kiniSel===i?'':'sub'}" data-kini="${i}">${esc(c.t)}</button>`).join('')}</div>
+    <div id="nxpv" ${C[s.kiniSel]?'':'hidden'}><p class="nxpv">${esc(bornLine(s.nextB))}</p><button class="big" id="nx1">この道を気にしながら、次の人生へ</button></div></div>`:''}
+   <div class="nxb"><b>同じ生まれで、別の人生を歩む</b><p class="note" style="margin:0">生まれた場所も、家庭も、才能も同じ。出来事のめぐり合わせだけが変わる。</p><button class="big" id="nx2" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">同じ生まれで始める</button></div>
+   <div class="nxb"><b>まっさらな新しい人生</b><div class="two"><button class="big" id="nx3" style="background:#6B9AD9;box-shadow:0 4px 0 #4A74AE">新しく生まれる</button><button class="big" id="nx4" style="background:#9A8A7A;box-shadow:0 4px 0 #75665A">タイトルへ戻る</button></div></div></div>`}
+function bindNext(sh){const C=kiniCands(),go=(name,opt)=>{UI.slotBack='result';startLife(name,opt)};
+  sh.querySelectorAll('[data-kini]').forEach(b=>b.onclick=()=>{s.kiniSel=+b.dataset.kini;sh.querySelectorAll('[data-kini]').forEach(x=>x.classList.toggle('sub',x!==b));const v=$('nxpv');if(v)v.hidden=false;se('ok')});
+  if($('nx1'))$('nx1').onclick=()=>{const c=C[s.kiniSel];if(!c)return;go(randName(),{born:s.nextB,kini:{t:c.t,k:c.k,id:c.id},via:'kini'})};
+  $('nx2').onclick=()=>go(s.name,{born:bornOf(s),via:'same'});
+  $('nx3').onclick=()=>go(randName(),{});
+  $('nx4').onclick=()=>$('again').onclick()}
+/* 気になる道：子どものあいだだけ、ホームにうっすら出す（タップもできない・効果もない） */
+function kiniNote(){if(!s||s.dead||!s.kini||stage()!=='child')return'';return`<div class="joyn kini" aria-label="なぜか気になる道"><b>なぜか気になる道</b>${esc(s.kini.t)}</div>`}
 const pathsHTML=()=>{const P=Object.values(s.paths||{}).sort((a,b)=>a.a-b.a);return P.length?`<div class="sec"><h4>この人生で知った道</h4><div class="sks">${P.map(x=>`<span class="sk">${esc(x.n)}<small class="note">（${x.a}歳）</small></span>`).join('')}</div></div>`:''};
 /* ---- お金で開く前向きな選択肢：足りなければ消さずにグレーにして「あと○万円」を見せる ---- */
 /* 生活費1年分の目安＝ふだんの1年の支出（年ごとの収支の記録の、直近3年の中央値。大きな買い物の年に跳ねないように）。記録がまだなければ130万円 */
@@ -6616,6 +6667,7 @@ function advance(){
 }
 function choose(i){
   const L=TK.line,o=L.choice[i];if(!o||o.disabled)return;
+  if(o.path&&s&&s.paths&&s.paths[o.path])s.paths[o.path].w=1;   /* この人生で知った道のうち、実際に選んだもの（結果画面の「知ったけど歩かなかった道」から外す） */
   (UI.tlog=UI.tlog||[]).push({n:'',w:'pick',t:'▶ '+o.label});
   const c=cur();TK.lines.splice(TK.i,0,...((o.run&&o.run(c))||[]),{flush:1});
   nextLine();
@@ -6879,7 +6931,7 @@ function renderScene(){
     return;
   }
   sc.dataset.mode='home';sc.dataset.bg='';
-  preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${joyNote()}
+  preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${joyNote()}${kiniNote()}
    <div class="ovcol"><div class="statov"><h3>${esc(s.name)}</h3>${statAffHTML()}
    ${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="sr"><span>${STAT[k]}</span><span class="ltr l${L}">${L}</span><em>${Math.round(v)}</em></div>`}).join('')}
    <div class="sr"><span>健康</span><span class="ltr l${letter(s.health)}">${letter(s.health)}</span><em>${Math.round(s.health)}</em></div></div>${kakeiHTML()}</div>
@@ -7346,20 +7398,20 @@ function renderSheet(){
     const play=!!(s&&!s.dead),mode=play?'play':(UI.slotMode||'cont'),A=lifeSlots(),C=UI.slotC,old=loadOldSlots(),free=A.findIndex(x=>!x);
     const fmtD=t=>{const d=new Date(t);return`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
     const withS=(d,f,dv)=>{const sv=s;try{s=d.s;return f()}catch(e){return dv}finally{s=sv}};
-    const card=(d,title,badge,btns)=>`<div class="slot ${d?'':'empty'}"><div class="slh"><b>${title}${badge?` <span class="slcur">${badge}</span>`:''}</b>${d&&d.ts?`<span class="note">保存 ${fmtD(d.ts)}</span>`:''}</div>${d?`<div class="sli"><span class="hd">${withS(d,()=>portrait('me','happy',1),'')}</span><div><b>${esc(d.s.name)}</b>　${d.s.age}歳・${STAGE_NAME[withS(d,stage,'adult')]||''}<br><small class="note">しあわせ ${Math.round(d.s.happy||0).toLocaleString()}pt・所持金 ${fmtMoney(Math.round(d.s.money||0))}${d.s.challenge?'・チャレンジ':''}</small></div></div>`:'<p class="note" style="margin:4px 0">空き</p>'}${btns?`<div class="slb">${btns}</div>`:''}</div>`;
+    const card=(d,title,badge,btns,pk)=>`<div class="slot ${d?'':'empty'} ${pk?'pick':''}"><div class="slh"><b>${title}${badge?` <span class="slcur">${badge}</span>`:''}</b>${d&&d.ts?`<span class="note">保存 ${fmtD(d.ts)}</span>`:''}</div>${d?`<div class="sli"><span class="hd">${withS(d,()=>portrait('me','happy',1),'')}</span><div><b>${esc(d.s.name)}</b>　${d.s.age}歳・${STAGE_NAME[withS(d,stage,'adult')]||''}<br><small class="note">しあわせ ${Math.round(d.s.happy||0).toLocaleString()}pt・所持金 ${fmtMoney(Math.round(d.s.money||0))}${d.s.challenge?'・チャレンジ':''}</small></div></div>`:'<p class="note" style="margin:4px 0">空き</p>'}${btns?`<div class="slb">${btns}</div>`:''}</div>`;
     const lead=mode==='new'?'新しい人生を始めるスロットを選んでください。人生が入っているスロットを選ぶと、その人生に上書きします。':mode==='cont'?'再開する人生を選んでください。':'人生は3つまで、スロットに分けて残せます。いまの人生は、プレイ中のスロットにターンごとにオートセーブされます。';
     const ask=C?`<div class="upwarn" style="margin:0">${C.act==='new'?`スロット${C.i+1}の人生（${esc(A[C.i].s.name)}・${A[C.i].s.age}歳）は消えて、新しい人生で上書きされます。よろしいですか？`:C.act==='load'?`スロット${C.i+1}の人生（${esc(A[C.i].s.name)}・${A[C.i].s.age}歳）に切り替えますか？${UI.mode==='talk'?'<br>いまの人生は、会話やイベントの途中なので<b>このターンのはじめ</b>の状態で残ります。':'<br>いまの人生は、この時点の状態でスロット'+(curSlot+1)+'に残ります。'}`:C.act==='old'?`以前の手動セーブ（${esc(old[C.i].s.name)}・${old[C.i].s.age}歳）を消しますか？もとに戻せません。`:`スロット${C.i+1}の人生（${esc(A[C.i].s.name)}・${A[C.i].s.age}歳）を消しますか？もとに戻せません。`}<div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="slok">${C.act==='new'?'上書きして始める':C.act==='load'?'切り替える':'消す'}</button><button class="mini sub" id="slno">やめる</button></div></div>`:'';
     body=`<p class="note" style="margin:0">${lead}</p>${ask}
      ${A.map((d,i)=>{const me=play&&i===curSlot;let b='';
-       if(mode==='new')b=`<button class="mini" data-sln="${i}">${d?'上書きして始める':'ここで始める'}</button>`;
+       if(mode==='new')b=`<button class="mini ${d&&free>=0?'sub':''}" data-sln="${i}">${d?'上書きして始める':'ここで始める'}</button>`;
        else if(d&&!me)b=`<button class="mini" data-sll="${i}">${play?'この人生に切り替える':'この人生を再開'}</button>`;
        if(d&&!me)b+=`<button class="mini sub" data-sld="${i}">消す</button>`;
-       return card(me?{v:1,s,ts:UI.mode==='talk'?(d||{}).ts:Date.now()}:d,`スロット${i+1}`,me?'プレイ中':'',b)}).join('')}
+       const pk=mode==='new'&&i===free;return card(me?{v:1,s,ts:UI.mode==='talk'?(d||{}).ts:Date.now()}:d,`スロット${i+1}`,me?'プレイ中':pk?'空き・おすすめ':'',b,pk)}).join('')}
      ${old.length?`<div class="slot"><div class="slh"><b>以前の手動セーブ</b></div><p class="note" style="margin:4px 0">スロットに入りきらなかった、以前の手動セーブです。空いているスロットへ移すと、そこから遊べます。</p></div>${old.map((d,i)=>card(d,`手動セーブ${i+1}`,'',`<button class="mini" data-slm="${i}" ${free<0?'disabled':''}>${free<0?'空きスロットがありません':`スロット${free+1}へ移す`}</button><button class="mini sub" data-slo="${i}">消す</button>`)).join('')}`:''}
      ${play?`<div class="slot"><div class="slh"><b>ほかの端末・URLへ引き継ぐ</b></div><p class="note" style="margin:4px 0">セーブ・称号・図鑑・アルバムをまとめた「引き継ぎコード」を作れます。引き継ぎ先の 💾 で貼ると、今のデータに足して引き継ぎます（上書きしません）。</p>
       <div class="slb"><button class="mini" id="migexp">引き継ぎコードをコピー</button><button class="mini sub" id="migimp">引き継ぎコードを貼る</button></div></div>${titleBackHTML()}`:''}`;
     sh.innerHTML=head(mode==='new'?'人生を始めるスロット':mode==='cont'?'つづきから':'セーブ・ロード')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
-    $('shclose').onclick=()=>{UI.slotC=null;UI.slotNew=null;closeSheet()};
+    $('shclose').onclick=()=>{UI.slotC=null;UI.slotNew=null;if(UI.slotBack&&s&&s.dead){UI.slotBack=null;openSheet('result');return}closeSheet()};
     const top=()=>{const sb=sh.querySelector('.sbody');if(sb)sb.scrollTop=0};
     sh.querySelectorAll('[data-sln]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sln,N=UI.slotNew||{name:startName(),opt:{}};if(A[i]){UI.slotC={act:'new',i};renderSheet();top();return}se('ok');beginLife(i,N.name,N.opt)});
     sh.querySelectorAll('[data-sll]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sll;if(!play){se('ok');resumeSlot(i);return}UI.slotC={act:'load',i};renderSheet();top()});
@@ -7410,7 +7462,7 @@ function renderSheet(){
   }else if(k==='log'){
     body=`<div class="log">${s.log.slice(0,60).map(y=>`<div class="yr ${y.h>=45?'good':y.h<15?'bad':''}"><h5>${y.age}<em>+${y.h}pt</em></h5>${y.lines.map(l=>`<p>${esc(l)}</p>`).join('')}</div>`).join('')}</div>`;
     sh.innerHTML=head('人生の記録')+`<div class="sbody">${body}</div>`;
-  }else if(k==='result'){sh.innerHTML=resultHTML();bindLifeCharts(sh);$('shimgr').onclick=$('shimgr2').onclick=()=>shareImage(albumRec());$('again').onclick=()=>{s=null;carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast};renderSheet();renderAll()};$('questr').onclick=()=>{const rec=loadAlbum().reduce((a,b)=>!a||(b.date||0)>(a.date||0)?b:a,null);$('again').onclick();UI.qrec=rec;UI.qres=null;openSheet('quest')};return}
+  }else if(k==='result'){sh.innerHTML=resultHTML();bindLifeCharts(sh);$('shimgr').onclick=$('shimgr2').onclick=()=>shareImage(albumRec());$('again').onclick=()=>{s=null;carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast};renderSheet();renderAll()};bindNext(sh);$('questr').onclick=()=>{const rec=loadAlbum().reduce((a,b)=>!a||(b.date||0)>(a.date||0)?b:a,null);$('again').onclick();UI.qrec=rec;UI.qres=null;openSheet('quest')};return}
   if(foot&&!sh.querySelector('.sfoot'))sh.insertAdjacentHTML('beforeend',foot);
   const c=$('shclose');if(c){c.onclick=k==='les'?lesDecide:closeSheet;c.focus({preventScroll:true})}
 }
@@ -7535,6 +7587,7 @@ function endGame(){
   hl(`${s.cause}により永眠`);
   {const CH=chalOf();if(CH){s.chalDone=!!CH.goal();if(s.chalDone)dexAdd('challenges',CH.id)}}
   dexTick();s.titles=earnTitles();s.lives=lifeLabels();s.livesNew={};for(const id of s.lives)s.livesNew[id]=dexAdd('lives',id);
+  if(!s.nextB)s.nextB=drawBorn(null);
   saveAlbum();clearSave();
   let top=null;for(const id of NAKAMA){const c=s.cs[id];if(c.met&&!c.gone&&c.ev>=30&&(!top||c.ev>s.cs[top].ev))top=id}
   if(s.partner&&s.partner.id&&(!s.cs[s.partner.id]||!s.cs[s.partner.id].gone))top=s.partner.id;
@@ -7603,6 +7656,7 @@ function resultHTML(){
    ${pathsHTML()}
    ${leftHTML(s.flags.memoir,jibAge(s.highlights),s.kids.length)}
    ${closeHTML()}
+   ${nextHTML()}
    ${chalOf()?`<div class="sec chalres ${s.chalDone?'ok':''}"><h4>チャレンジ：${esc(chalOf().name)}</h4><b style="font-family:var(--disp);font-size:24px;color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成！':'失敗……'}</b><p class="note" style="margin:0">${esc(chalOf().desc)}</p></div>`:''}
    <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は全${TITLES.length}種類。タイトル画面の「図鑑」で確認できる。</p></div>
    <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.round(v)}</span></div>`}).join('')}
