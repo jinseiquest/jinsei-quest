@@ -197,7 +197,7 @@ button{font:inherit;color:inherit}
 .money .dwarn{display:block;color:#FFB4A6;font-weight:700;opacity:1;font-size:11px;line-height:1.25;white-space:normal}
 .grow:has(.hudlife) .money{flex:0 1 auto;min-width:64px}
 .skf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 2px}.skf button{all:unset;cursor:pointer;font:700 13.5px var(--body);padding:4px 11px;border-radius:999px;background:#fff;border:2px solid var(--cream2);color:var(--ink)}.skf button.on{background:var(--hud);border-color:var(--hud);color:#fff}.skf button:focus-visible{outline:2px solid var(--gold)}.skf .note{margin-left:auto}.skrow.got{opacity:.9;background:#F1FAF6}
-.slot{background:#fff;border:2px solid var(--cream2);border-radius:12px;padding:8px 10px;display:grid;gap:4px}.slot.empty{background:#FBF6EC}.slh{display:flex;justify-content:space-between;align-items:center}.sli{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;font-size:14.5px}.sli .hd{width:44px;height:44px;border-radius:50%;overflow:hidden;display:block;background:var(--cream2)}.sli .hd img{width:100%;height:100%;object-fit:cover}.slb{display:flex;gap:6px;flex-wrap:wrap}
+.slcur{font-size:12px;font-weight:700;color:#fff;background:var(--mint2,#24997A);border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}.slot{background:#fff;border:2px solid var(--cream2);border-radius:12px;padding:8px 10px;display:grid;gap:4px}.slot.empty{background:#FBF6EC}.slh{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 8px}.slh .note{white-space:nowrap}.sli{display:grid;grid-template-columns:44px 1fr;gap:8px;align-items:center;font-size:14.5px}.sli .hd{width:44px;height:44px;border-radius:50%;overflow:hidden;display:block;background:var(--cream2)}.sli .hd img{width:100%;height:100%;object-fit:cover}.slb{display:flex;gap:6px;flex-wrap:wrap}
 .sml.off{opacity:.55}
 .cmd.off{filter:grayscale(.85) brightness(.75)}
 .cmd[disabled]{filter:grayscale(.85) brightness(.75);cursor:not-allowed}
@@ -239,7 +239,7 @@ button{font:inherit;color:inherit}
 .sbtn{all:unset;box-sizing:border-box;cursor:pointer;position:relative;min-width:0;overflow:visible;text-overflow:ellipsis;text-align:center;background:#0B2427;border:2px solid #ffffffaa;color:#fff;border-radius:12px;padding:5px 6px;font-family:var(--disp);font-size:13.5px;white-space:nowrap}
 .sbtn:focus-visible{outline:2px solid var(--gold)}
 .homefoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:0 2px}
-.homefoot .asv{font-size:11.5px;color:#ffffffb3;display:flex;align-items:center;gap:4px;min-width:0}
+.homefoot .asv{font-size:11.5px;color:#ffffffb3;display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
 .homefoot .asv i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5FD39A;flex:none}
 .homefoot .tbk{all:unset;box-sizing:border-box;cursor:pointer;font-size:11.5px;color:#ffffffd9;border:1px solid #ffffff66;border-radius:999px;padding:2px 10px;white-space:nowrap;flex:none}
 .homefoot .tbk:focus-visible{outline:2px solid var(--gold)}
@@ -729,7 +729,7 @@ body{line-break:strict;overflow-wrap:break-word}
    新しいサイトでは、URLの #migrate= に入ったデータを取り込む（ブラウザのデータはサイトごとに別なので）。
 ================================================================= */
 const MIGRATE_TO='';   // 新しいサイトのURL（例 https://jinsei-quest.pages.dev/）。空なら引っ越し画面は出さない
-const MIG_KEYS=['shiawase-save','jq-slots','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound','jq-friends','jq-zoom'];
+const MIG_KEYS=['shiawase-save','jq-save2','jq-save3','jq-slots','shiawase-album','shiawase-best','jq-dex','jq-tut','jq-plan','jq-fast','jq-sound','jq-friends','jq-zoom'];
 const MIG={
   b64(u8){let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
   unb64(s){s=s.replace(/-/g,'+').replace(/_/g,'/');const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u},
@@ -750,7 +750,7 @@ const MIG={
 };
 /* ---- 引き継ぎ：届いたデータ d（キー→文字列）を、この端末のデータと合わせる ----
    称号・図鑑・アルバム・最高記録・友だちの記録は合算。設定はこの端末にないものだけ。
-   「続きから」とセーブ枠は、両方にあるときだけ選んでもらう。 */
+   セーブ（3つのスロットの人生）は、合わせて3つを超えるときだけ選んでもらう。 */
 Object.assign(MIG,{
   J(v,f){try{const x=v==null?null:JSON.parse(v);return x==null?f:x}catch(e){return f}},
   cur(k){try{return localStorage.getItem(k)}catch(e){return null}},
@@ -771,32 +771,32 @@ Object.assign(MIG,{
     for(const k of['jq-tut','jq-plan','jq-fast','jq-sound','jq-zoom'])if(d[k]!=null&&c(k)==null)MIG.put(k,d[k]);
     return R},
   importData(d){
-    const sv0=MIG.J(MIG.cur('shiawase-save'),null),sv1=MIG.J(d['shiawase-save'],null),A=MIG.okSave(sv0),B=MIG.okSave(sv1);
-    const sl0=MIG.J(MIG.cur('jq-slots'),[]),sl1=MIG.J(d['jq-slots'],[]),N=3;
-    const mine=Array.from({length:N},(_,i)=>MIG.okSave(sl0[i])?sl0[i]:null),theirs=sl1.filter(MIG.okSave);
-    const cand=[...mine.map((x,i)=>x&&{x,from:'この端末',i}).filter(Boolean),...theirs.map(x=>({x,from:'前のURL'}))];
-    const needSave=A&&B,needSlots=cand.length>N&&theirs.length>0;
-    const finish=(useOld,pick)=>{
+    /* セーブスロット（3つ）：この端末の人生と、届いた人生（スロット＋以前の手動セーブ）を合わせる。
+       合わせて3つ以内なら空きに入れる。多いときだけ、残す3つを選んでもらう */
+    const N=SLOT_KEYS.length,same=(a,b)=>a.ts===b.ts&&a.s.name===b.s.name&&a.s.age===b.s.age;
+    const mine=SLOT_KEYS.map(k=>{const x=MIG.J(MIG.cur(k),null);return MIG.okSave(x)?x:null});
+    const theirs=[...SLOT_KEYS.map(k=>MIG.J(d[k],null)),...[].concat(MIG.J(d['jq-slots'],[])||[])].filter(MIG.okSave).filter((x,i,a)=>a.findIndex(y=>same(x,y))===i&&!mine.some(y=>y&&same(x,y)));
+    const cand=[...mine.map((x,i)=>x&&{x,from:`この端末・スロット${i+1}`,i}).filter(Boolean),...theirs.map(x=>({x,from:'引き継ぎ元'}))];
+    const needSlots=cand.length>N&&theirs.length>0;
+    const finish=pick=>{
       const R=MIG.mergeKeep(d);
-      if(B&&(!A||useOld))MIG.put('shiawase-save',d['shiawase-save']);
-      let slots;if(pick)slots=pick.map(k=>cand[k].x);else{slots=mine.slice();for(const x of theirs){const j=slots.indexOf(null);if(j<0)break;slots[j]=x}}
-      while(slots.length<N)slots.push(null);
-      if(theirs.length&&!MIG.put('jq-slots',slots))alert('セーブ枠を保存できませんでした（容量不足）。');
-      const msg=[R.titles?`称号 ${R.titles}個`:'',R.dex?`図鑑 ${R.dex}件`:'',R.album?`アルバム ${R.album}件`:'',R.best?`最高記録 ${R.best.toLocaleString()}pt`:'',B&&(!A||useOld)?'続きから':'',theirs.length?'セーブ枠':''].filter(Boolean);
+      let slots;if(pick){slots=Array(N).fill(null);const keep=pick.map(k=>cand[k]);for(const c of keep)if(c.i!=null)slots[c.i]=c.x;for(const c of keep)if(c.i==null){const j=slots.indexOf(null);if(j>=0)slots[j]=c.x}}
+      else{slots=mine.slice();for(const x of theirs){const j=slots.indexOf(null);if(j<0)break;slots[j]=x}}
+      let ng=0;if(theirs.length)SLOT_KEYS.forEach((k,i)=>{if(slots[i]){if(!MIG.put(k,slots[i]))ng=1}else{try{localStorage.removeItem(k)}catch(e){}}});
+      if(ng)alert('セーブを保存できませんでした（容量不足）。');
+      try{localStorage.setItem('jq-slotmig','1')}catch(e){}
+      const msg=[R.titles?`称号 ${R.titles}個`:'',R.dex?`図鑑 ${R.dex}件`:'',R.album?`アルバム ${R.album}件`:'',R.best?`最高記録 ${R.best.toLocaleString()}pt`:'',theirs.length?'セーブ（人生）':''].filter(Boolean);
       const b=MIG.box(`<b style="font-size:19.5px">データを引き継ぎました</b><span>${msg.length?`${msg.join('・')}を引き継ぎました。`:'新しく増えたデータはありませんでした（すでに引き継ぎ済みです）。'}<br><small style="color:#7A6E66">ホーム画面に追加している人は、このページで追加し直してください。</small></span><button style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">はじめる</button>`);
       b.querySelector('button').onclick=()=>location.reload()};
-    if(!needSave&&!needSlots){finish(false,null);return}
-    const radio=(v,x,lab,ck)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="radio" name="migsv" value="${v}" ${ck?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${lab}</small><br>${MIG.saveLabel(x)}</span></label>`;
-    const b=MIG.box(`<b style="font-size:19.5px">前のURLのデータを引き継ぎます</b>
-      <span style="font-size:14.5px">称号・図鑑・アルバム・最高記録は、今のデータに合わせて足します。下のセーブだけ、残すほうを選んでください。</span>
-      ${needSave?`<div style="display:grid;gap:6px"><b style="text-align:left">「続きから」の人生（1つ）</b>${radio('new',sv0,'この端末',true)}${radio('old',sv1,'前のURL',false)}</div>`:''}
-      ${needSlots?`<div style="display:grid;gap:6px"><b style="text-align:left">セーブ枠（${N}つまで）</b>${cand.map((c,k)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="checkbox" class="migsl" value="${k}" ${k<N?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${c.from}${c.i!=null?` 枠${c.i+1}`:''}</small><br>${MIG.saveLabel(c.x)}</span></label>`).join('')}<small id="migcnt" style="color:#7A6E66"></small></div>`:''}
+    if(!needSlots){finish(null);return}
+    const b=MIG.box(`<b style="font-size:19.5px">データを引き継ぎます</b>
+      <span style="font-size:14.5px">称号・図鑑・アルバム・最高記録は、今のデータに合わせて足します。セーブ（人生）はスロットが${N}つなので、残す人生を選んでください。</span>
+      <div style="display:grid;gap:6px"><b style="text-align:left">セーブスロット（${N}つまで）</b>${cand.map((c,k)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="checkbox" class="migsl" value="${k}" ${k<N?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${c.from}</small><br>${MIG.saveLabel(c.x)}</span></label>`).join('')}<small id="migcnt" style="color:#7A6E66"></small></div>
       <button id="migok" style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">この内容で引き継ぐ</button>`);
     const inner=b.firstElementChild;inner.style.maxHeight='calc(var(--app-h,100svh) - 32px)';inner.style.overflowY='auto';
     const cnt=()=>{const n=b.querySelectorAll('.migsl:checked').length,el=b.querySelector('#migcnt');if(el)el.textContent=`${n} / ${N} 個を選択中（選ばなかったセーブは消えます）`;b.querySelector('#migok').disabled=n>N;b.querySelector('#migok').style.opacity=n>N?.5:1};
     b.querySelectorAll('.migsl').forEach(e=>e.onchange=cnt);cnt();
-    b.querySelector('#migok').onclick=()=>{const old=needSave&&(b.querySelector('input[name=migsv]:checked')||{}).value==='old';
-      const pick=needSlots?[...b.querySelectorAll('.migsl:checked')].map(e=>+e.value):null;b.remove();finish(old,pick)}
+    b.querySelector('#migok').onclick=()=>{const pick=[...b.querySelectorAll('.migsl:checked')].map(e=>+e.value);b.remove();finish(pick)}
   },
   /* 機種変更などのための「引き継ぎコード」 */
   async exportCode(){return MIG.pack()},
@@ -5921,7 +5921,7 @@ async function cloudInit(){
     const db=await window.claude.use('db');if(!db)return;
     const user=await window.claude.use('user');const uid=user&&await user.id();if(!uid)return;
     const ref=d=>db.doc(`data/users/${uid}/${d}`);
-    const [sv,al,me]=await Promise.all(['save','album','meta'].map(d=>ref(d).get().catch(()=>null)));
+    const [al,me,...svs]=await Promise.all(['album','meta',...SLOT_DOCS].map(d=>ref(d).get().catch(()=>null)));
     CLOUD.db=db;CLOUD.uid=uid;CLOUD.state='cloud';
     // アルバム：両方を合わせる
     const loc=loadAlbum(),cl=al&&al.exists&&Array.isArray(al.data().list)?al.data().list:[];
@@ -5931,9 +5931,11 @@ async function cloudInit(){
     const m=me&&me.exists?me.data():{};best=Math.max(+best||0,+m.best||0);try{localStorage.setItem('shiawase-best',best)}catch(e){}
     const d=dexLoad(),cd=m.dex||{};for(const c in cd){d[c]=d[c]||{};for(const id in cd[c])if(!d[c][id])d[c][id]=cd[c][id]}try{localStorage.setItem(DEX_KEY,JSON.stringify(d))}catch(e){}
     // 途中セーブ：新しいほう
-    const ls=lsGet('shiawase-save',null),cs=sv&&sv.exists?sv.data():null;
-    if(cs&&(!ls||(cs.ts||0)>(ls.ts||0))){if(cs.cleared)localStorage.removeItem('shiawase-save');else if(cs.v===1)lsSet('shiawase-save',cs)}
-    else if(ls&&(!cs||(ls.ts||0)>(cs.ts||0)))cloudPut('save',ls);
+    /* スロットごとに、新しいほうを残す（プレイ中のスロットは、いま遊んでいる状態を優先） */
+    SLOT_DOCS.forEach((doc,i)=>{const sv=svs[i],K=SLOT_KEYS[i],ls=lsGet(K,null),cs=sv&&sv.exists?sv.data():null;
+      if(s&&!s.dead&&i===curSlot){if(ls)cloudPut(doc,ls);return}
+      if(cs&&(!ls||(cs.ts||0)>(ls.ts||0))){if(cs.cleared)localStorage.removeItem(K);else if(cs.v===1)lsSet(K,cs)}
+      else if(ls&&(!cs||(ls.ts||0)>(cs.ts||0)))cloudPut(doc,ls)});
     if(cl.length!==A2.length||A2.some((r,i)=>!cl[i]||key(cl[i])!==key(r)))cloudPut('album',{list:A2});
     cloudPut('meta',cloudMeta());
     if(UI.mode==='title'&&!UI.sheet)renderTitle();
@@ -5943,15 +5945,33 @@ function updCloudNote(){const n=$('cloudnote');if(n)n.textContent=cloudNoteText(
 /* 自分のサイト（Claude の外）ではクラウド保存がないので、注意書きは出さない */
 const onClaude=/claude\.(ai|site)|claudeusercontent/.test(location.hostname);
 const cloudNoteText=()=>!onClaude&&!CLOUD.db?'':CLOUD.db?'記録はクラウドに保存されています（ほかの端末でも続きから遊べます）':CLOUD.state==='readonly'?'この端末にだけ保存されます（閲覧のみのため、クラウドには保存できません）':'この端末にだけ保存されます（Claudeにログインすると、クラウドにも保存されます）';
-function save(){if(s&&s.quest)return;const d={v:1,s,carry,ts:Date.now()};try{localStorage.setItem('shiawase-save',JSON.stringify(d))}catch(e){}cloudPut('save',d)}
-function loadSave(){try{const d=JSON.parse(localStorage.getItem('shiawase-save')||'null');return d&&d.v===1&&d.s&&!d.s.dead?d:null}catch(e){return null}}
-/* 手動セーブ枠（3つ）。オートセーブとは別に、好きなときの状態を残しておける */
-const SLOT_N=3;
-function loadSlots(){try{const a=JSON.parse(localStorage.getItem('jq-slots')||'[]');return Array.from({length:SLOT_N},(_,i)=>a[i]&&a[i].v===1&&a[i].s?a[i]:null)}catch(e){return Array(SLOT_N).fill(null)}}
-function putSlots(a){try{localStorage.setItem('jq-slots',JSON.stringify(a));return true}catch(e){return false}}
-function slotSave(i){const a=loadSlots();a[i]={v:1,s:JSON.parse(JSON.stringify(s)),carry:JSON.parse(JSON.stringify(carry)),ts:Date.now()};if(!putSlots(a)){a[i]=null;return false}return true}
-function slotLoad(i){const d=loadSlots()[i];if(!d)return;document.body.classList.remove('ontitle');$('panel').style.padding='';s=d.s;migrate();carry=d.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';UI.sheet=null;renderSheet();save();renderAll();spawnFx({t:'ロードしました'})}
-function clearSave(){try{localStorage.removeItem('shiawase-save')}catch(e){}cloudPut('save',{cleared:true,ts:Date.now()})}
+/* ===== セーブスロット（3つ）。それぞれが別々の人生。オートセーブは、いまプレイ中のスロットに上書きする =====
+   スロット1は前からの「つづきから」のキー（shiawase-save）をそのまま使う＝アップデート前の人生はスロット1に残る。
+   クラウド保存のドキュメントも、スロット1は前からの 'save'、2・3は 'save2'・'save3' */
+const SLOT_N=3,SLOT_KEYS=['shiawase-save','jq-save2','jq-save3'],SLOT_DOCS=['save','save2','save3'];
+let curSlot=0;
+const okLife=d=>!!(d&&d.v===1&&d.s&&!d.s.dead&&!d.cleared);
+function save(){if(!s||s.quest||s.dead)return;const d={v:1,s,carry,ts:Date.now()};try{localStorage.setItem(SLOT_KEYS[curSlot],JSON.stringify(d))}catch(e){}cloudPut(SLOT_DOCS[curSlot],d)}
+function loadSave(i=curSlot){try{const d=JSON.parse(localStorage.getItem(SLOT_KEYS[i])||'null');return okLife(d)?d:null}catch(e){return null}}
+const lifeSlots=()=>SLOT_KEYS.map((_,i)=>loadSave(i));
+function clearSave(i=curSlot){try{localStorage.removeItem(SLOT_KEYS[i])}catch(e){}cloudPut(SLOT_DOCS[i],{cleared:true,ts:Date.now()})}
+/* 以前の「手動セーブ枠」（jq-slots）。最初の1回だけ、空いているスロットへ移す（スロット2→3→1の順。1は前からのつづきからの場所）。
+   入りきらなかった分は jq-slots に残し、スロットの画面の「以前の手動セーブ」から空きへ移すか消せる */
+function loadOldSlots(){try{const a=JSON.parse(localStorage.getItem('jq-slots')||'[]');return Array.isArray(a)?a.filter(okLife):[]}catch(e){return[]}}
+function putOldSlots(a){try{localStorage.setItem('jq-slots',JSON.stringify(a));return true}catch(e){return false}}
+function slotMigrate(){try{if(localStorage.getItem('jq-slotmig'))return;const old=loadOldSlots(),rest=[];
+  for(const d of old){const j=[1,2,0].find(i=>!loadSave(i));if(j==null){rest.push(d);continue}try{localStorage.setItem(SLOT_KEYS[j],JSON.stringify(d))}catch(e){rest.push(d)}}
+  if(old.length)putOldSlots(rest);localStorage.setItem('jq-slotmig','1')}catch(e){}}
+slotMigrate();
+/* スロットの人生を再開する */
+function resumeSlot(i){const d=loadSave(i);if(!d)return;curSlot=i;document.body.classList.remove('ontitle');$('panel').style.padding='';
+  clearInterval(tw.timer);clearTimeout(tw.auto);document.querySelectorAll('.shimg,.cutin,.coach').forEach(e=>e.remove());
+  s=d.s;migrate();carry=d.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';UI.sheet=null;UI.slotC=null;renderSheet();renderAll()}
+/* 新しい人生：スロットを選んでから始める。どのスロットも空きなら、選ばずにスロット1で始める（はじめての人の手間を増やさない） */
+function startLife(name,opt={}){if(!lifeSlots().some(Boolean)){beginLife(0,name,opt);return}
+  UI.slotMode='new';UI.slotNew={name,opt};UI.slotC=null;openSheet('slots')}
+function beginLife(i,name,opt){curSlot=i;if(loadSave(i))clearSave(i);UI.sheet=null;UI.slotNew=null;UI.slotC=null;renderSheet();
+  document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(name,opt)}
 setTimeout(()=>{try{retroTitles()}catch(e){}},0);
 /* ===== 主人公の名前の初期値：「読みの核」×「表記（ひらがな・カタカナ・漢字）」で作る =====
    核は男女どちらでも使える名前。登場人物（仲間・恋人候補・ロマンス詐欺の相手など）と読みが重なるものは入れない。
@@ -6826,7 +6846,7 @@ function renderAll(){
     <div class="grow"><span class="glbl">元気</span><div class="gauge"><u style="width:${s.genki}%;background:${gaugeCol(s.genki)}"></u></div><span class="gnum">${Math.round(s.genki)}</span>${genkiMax()<100?`<span class="warn">上限${genkiMax()}</span>`:''}${s.genki<25?'<span class="warn hi">危険</span>':s.genki<50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><span class="glbl">ストレス</span><div class="gauge"><u style="width:${s.stress||0}%;background:${gaugeCol(100-(s.stress||0))}"></u></div><span class="gnum">${Math.round(s.stress||0)}</span>${(s.stress||0)>=70?'<span class="warn hi">危険</span>':(s.stress||0)>=50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span>${hudLifeHTML()}<button class="money" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span><i class="ml">所持金</i> <b>${fmtMoney(Math.round(s.money))}</b></span><br><span><i class="ml">純資産</i> ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足</small>`:''})()}`}</button></div></div>`;
-  if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>{UI.ttlC=0;openSheet('slots')};if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
+  if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>{UI.ttlC=0;UI.slotC=null;openSheet('slots')};if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
   hudLifeFit();renderScene();renderPanel();renderSheet();
 }
 function tpUpdate(el,id,ex,cls){
@@ -6925,7 +6945,7 @@ function renderPanel(){
     <div class="cmdw"><button class="cmd c-job ${jobOK?'':'off'}" id="b-job" ${jobOK?'':'aria-disabled="true"'}>${ICON.job}${s.retired?'<span class="cl">暮らし・仕事</span>':'仕事'}</button>${seeking()?'<span class="badge2" style="background:#E0662A">求職中</span>':''}</div></div>
    ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・')+(jukuOn()?'（＋受験の塾）':''):jukuOn()?'受験の塾に通塾中':'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
    <div class="sbar" style="--n:4"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="b-nk">仲間</button></div>
-   <div class="homefoot"><span class="asv">${s.quest?'人生クエストは保存されません':'<i></i>オートセーブ中'}</span><button class="tbk" id="b-title">タイトルに戻る</button></div>`;
+   <div class="homefoot"><span class="asv">${s.quest?'人生クエストは保存されません':`<i></i>オートセーブ中（スロット${curSlot+1}）`}</span><button class="tbk" id="b-title">タイトルに戻る</button></div>`;
   $('b-rest').onclick=()=>{const L=[s.offer.indexOf(rest)];if(canClin)L.push(s.offer.indexOf(clin));openCf(L,ill&&canClin?1:0)};
   $('b-train').onclick=()=>{UI.mode='train';renderAll()};
   $('b-up').onclick=()=>openSheet('up');$('b-nk').onclick=()=>openSheet('nk');
@@ -7118,7 +7138,7 @@ function renderSheet(){
   if(k==='chal'){const d=dexLoad().challenges||{};
     sh.innerHTML=`<div class="shd"><span>チャレンジ</span></div><div class="sbody"><p class="note" style="margin:0"><b>上級者向けのモード</b>です。ふつうの人生とは別に、お題（目標）つきの人生に挑戦します。生まれる家や使える機能が決まっていることもあります。はじめての人は、タイトル画面の「生まれる」から遊んでください。</p>
       ${CHALLENGES.map(c=>`<div class="skrow ${d[c.id]?'chg':''}"><div><b>${esc(c.name)}${d[c.id]?' <span style="color:var(--mint2)">✓ 達成済み</span>':''}</b><small>${esc(c.desc)}</small></div><button class="mini" data-ch="${c.id}">挑戦する</button></div>`).join('')}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
-    sh.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const nm=startName();UI.sheet=null;renderSheet();document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(nm,{challenge:b.dataset.ch})});
+    sh.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{const nm=startName();UI.sheet=null;renderSheet();startLife(nm,{challenge:b.dataset.ch})});
     $('shclose').onclick=closeSheet;return}
   if(k==='quest'){sh.innerHTML=questSheetHTML();sh.querySelectorAll('[data-qgo]').forEach(b=>b.onclick=()=>{se('ok');questStart(UI.qrec,b.dataset.qgo)});$('shclose').onclick=()=>{UI.qres=null;closeSheet()};if($('qalb'))$('qalb').onclick=()=>{UI.qres=null;UI.qrec=null;renderSheet()};sh.querySelectorAll('[data-qpick]').forEach(b=>b.onclick=()=>{const t=b.dataset.qpick[0],i=+b.dataset.qpick.slice(1);UI.qrec=(t==='f'?loadFriends():loadAlbum())[i];renderSheet()});return}
   if(k==='goal'){sh.innerHTML=goalSheetHTML();sh.querySelectorAll('[data-goal]').forEach(b=>b.onclick=()=>{setGoal(b.dataset.goal||null);se('ok');save();renderScene();openSheet('me')});$('shclose').onclick=()=>openSheet('me');return}
@@ -7321,27 +7341,43 @@ function renderSheet(){
     $('shclose').onclick=()=>{if(dirty&&!UI.iwarned){UI.iwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、変更を取り消して戻ります。'+(s.flags.nnPend||s.flags.nnAdvPend?'（七瀬の案は下書きとして残り、次に開いたときにまた入ります）':'');sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.idraft=null;UI.akDraft=null;UI.wdDraft=null;UI.invMsg=null;UI.pBuy={};UI.pSell={};closeSheet()};
     return;
   }else if(k==='slots'){
-    const A=loadSlots(),canSave=s&&!s.dead&&UI.mode!=='talk',C=UI.slotC;
-    const fmtD=t=>{const d=new Date(t);return`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
-    body=`<p class="note" style="margin:0">オートセーブ（毎ターン自動）とは別に、いまの状態を3つまで残しておけます。あとで「ロード」すると、その時点からやり直せます。${s?'':'（タイトル画面ではロードだけできます）'}</p>
-     ${C?`<div class="upwarn" style="margin:0">${C.act==='save'?`枠${C.i+1}に上書きセーブする？（前のデータは消えます）`:C.act==='load'?`枠${C.i+1}をロードする？${s&&!s.dead?'（いまの人生の、最後のオートセーブ以降の進みは失われます）':''}`:`枠${C.i+1}のデータを消す？`}<div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="slok">はい</button><button class="mini sub" id="slno">やめる</button></div></div>`:''}
-     ${A.map((d,i)=>`<div class="slot ${d?'':'empty'}"><div class="slh"><b>枠${i+1}</b>${d?`<span class="note">${fmtD(d.ts)}</span>`:''}</div>${d?`<div class="sli"><span class="hd">${(()=>{const sv=s;try{s=d.s;return portrait('me','happy',1)}catch(e){return''}finally{s=sv}})()}</span><div><b>${esc(d.s.name)}</b>　${d.s.age}歳・${STAGE_NAME[(()=>{const sv=s;try{s=d.s;return stage()}catch(e){return'adult'}finally{s=sv}})()]||''}<br><small class="note">しあわせ ${Math.round(d.s.happy||0).toLocaleString()}pt・所持金 ${fmtMoney(Math.round(d.s.money||0))}${d.s.challenge?'・チャレンジ':''}</small></div></div>`:'<p class="note" style="margin:4px 0">（空き）</p>'}
-      <div class="slb">${s?`<button class="mini" data-sls="${i}" ${canSave?'':'disabled'}>ここにセーブ</button>`:''}${d?`<button class="mini" data-sll="${i}">ロード</button><button class="mini sub" data-sld="${i}">消す</button>`:''}</div></div>`).join('')}
-     ${s&&!canSave?'<p class="note" style="margin:0;color:var(--coral2)">会話やイベントの途中はセーブできません。ターンのはじめ（ホーム画面）でセーブしてください。</p>':''}
-     <div class="slot"><div class="slh"><b>ほかの端末・URLへ引き継ぐ</b></div><p class="note" style="margin:4px 0">セーブ・称号・図鑑・アルバムをまとめた「引き継ぎコード」を作れます。引き継ぎ先の 💾 で貼ると、今のデータに足して引き継ぎます（上書きしません）。</p>
-      <div class="slb"><button class="mini" id="migexp">引き継ぎコードをコピー</button><button class="mini sub" id="migimp">引き継ぎコードを貼る</button></div></div>${s&&!s.dead?titleBackHTML():''}`;
-    sh.innerHTML=head('セーブ・ロード')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
-    $('shclose').onclick=()=>{UI.slotC=null;closeSheet()};
-    sh.querySelectorAll('[data-sls]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sls;if(loadSlots()[i]){UI.slotC={act:'save',i};renderSheet();return}if(slotSave(i)){spawnFx({t:'セーブしました'});se('ok')}else spawnFx({t:'保存できませんでした（容量不足）'});renderSheet()});
-    sh.querySelectorAll('[data-sll]').forEach(b=>b.onclick=()=>{UI.slotC={act:'load',i:+b.dataset.sll};renderSheet()});
-    sh.querySelectorAll('[data-sld]').forEach(b=>b.onclick=()=>{UI.slotC={act:'del',i:+b.dataset.sld};renderSheet()});
-    $('migexp').onclick=async()=>{const c=await MIG.exportCode();try{await navigator.clipboard.writeText(c);spawnFx({t:'引き継ぎコードをコピーしました'});se('ok')}catch(e){prompt('この引き継ぎコードをコピーして、引き継ぎ先で貼ってください',c)}};
-    $('migimp').onclick=()=>{const c=prompt('引き継ぎコードを貼ってください');if(c){closeSheet();MIG.importCode(c)}};
+    /* 3つのスロット＝3つの人生。プレイ中は 💾 から（ほかのスロットの人生に切り替え・削除）。
+       タイトルでは「つづきから」（mode cont：どの人生を再開するか）と「新しく生まれる」（mode new：どこで始めるか） */
+    const play=!!(s&&!s.dead),mode=play?'play':(UI.slotMode||'cont'),A=lifeSlots(),C=UI.slotC,old=loadOldSlots(),free=A.findIndex(x=>!x);
+    const fmtD=t=>{const d=new Date(t);return`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+    const withS=(d,f,dv)=>{const sv=s;try{s=d.s;return f()}catch(e){return dv}finally{s=sv}};
+    const card=(d,title,badge,btns)=>`<div class="slot ${d?'':'empty'}"><div class="slh"><b>${title}${badge?` <span class="slcur">${badge}</span>`:''}</b>${d&&d.ts?`<span class="note">保存 ${fmtD(d.ts)}</span>`:''}</div>${d?`<div class="sli"><span class="hd">${withS(d,()=>portrait('me','happy',1),'')}</span><div><b>${esc(d.s.name)}</b>　${d.s.age}歳・${STAGE_NAME[withS(d,stage,'adult')]||''}<br><small class="note">しあわせ ${Math.round(d.s.happy||0).toLocaleString()}pt・所持金 ${fmtMoney(Math.round(d.s.money||0))}${d.s.challenge?'・チャレンジ':''}</small></div></div>`:'<p class="note" style="margin:4px 0">空き</p>'}${btns?`<div class="slb">${btns}</div>`:''}</div>`;
+    const lead=mode==='new'?'新しい人生を始めるスロットを選んでください。人生が入っているスロットを選ぶと、その人生に上書きします。':mode==='cont'?'再開する人生を選んでください。':'人生は3つまで、スロットに分けて残せます。いまの人生は、プレイ中のスロットにターンごとにオートセーブされます。';
+    const ask=C?`<div class="upwarn" style="margin:0">${C.act==='new'?`スロット${C.i+1}の人生（${esc(A[C.i].s.name)}・${A[C.i].s.age}歳）は消えて、新しい人生で上書きされます。よろしいですか？`:C.act==='load'?`スロット${C.i+1}の人生（${esc(A[C.i].s.name)}・${A[C.i].s.age}歳）に切り替えますか？${UI.mode==='talk'?'<br>いまの人生は、会話やイベントの途中なので<b>このターンのはじめ</b>の状態で残ります。':'<br>いまの人生は、この時点の状態でスロット'+(curSlot+1)+'に残ります。'}`:C.act==='old'?`以前の手動セーブ（${esc(old[C.i].s.name)}・${old[C.i].s.age}歳）を消しますか？もとに戻せません。`:`スロット${C.i+1}の人生（${esc(A[C.i].s.name)}・${A[C.i].s.age}歳）を消しますか？もとに戻せません。`}<div style="display:flex;gap:8px;margin-top:6px"><button class="mini" id="slok">${C.act==='new'?'上書きして始める':C.act==='load'?'切り替える':'消す'}</button><button class="mini sub" id="slno">やめる</button></div></div>`:'';
+    body=`<p class="note" style="margin:0">${lead}</p>${ask}
+     ${A.map((d,i)=>{const me=play&&i===curSlot;let b='';
+       if(mode==='new')b=`<button class="mini" data-sln="${i}">${d?'上書きして始める':'ここで始める'}</button>`;
+       else if(d&&!me)b=`<button class="mini" data-sll="${i}">${play?'この人生に切り替える':'この人生を再開'}</button>`;
+       if(d&&!me)b+=`<button class="mini sub" data-sld="${i}">消す</button>`;
+       return card(me?{v:1,s,ts:UI.mode==='talk'?(d||{}).ts:Date.now()}:d,`スロット${i+1}`,me?'プレイ中':'',b)}).join('')}
+     ${old.length?`<div class="slot"><div class="slh"><b>以前の手動セーブ</b></div><p class="note" style="margin:4px 0">スロットに入りきらなかった、以前の手動セーブです。空いているスロットへ移すと、そこから遊べます。</p></div>${old.map((d,i)=>card(d,`手動セーブ${i+1}`,'',`<button class="mini" data-slm="${i}" ${free<0?'disabled':''}>${free<0?'空きスロットがありません':`スロット${free+1}へ移す`}</button><button class="mini sub" data-slo="${i}">消す</button>`)).join('')}`:''}
+     ${play?`<div class="slot"><div class="slh"><b>ほかの端末・URLへ引き継ぐ</b></div><p class="note" style="margin:4px 0">セーブ・称号・図鑑・アルバムをまとめた「引き継ぎコード」を作れます。引き継ぎ先の 💾 で貼ると、今のデータに足して引き継ぎます（上書きしません）。</p>
+      <div class="slb"><button class="mini" id="migexp">引き継ぎコードをコピー</button><button class="mini sub" id="migimp">引き継ぎコードを貼る</button></div></div>${titleBackHTML()}`:''}`;
+    sh.innerHTML=head(mode==='new'?'人生を始めるスロット':mode==='cont'?'つづきから':'セーブ・ロード')+`<div class="sbody">${body}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
+    $('shclose').onclick=()=>{UI.slotC=null;UI.slotNew=null;closeSheet()};
+    const top=()=>{const sb=sh.querySelector('.sbody');if(sb)sb.scrollTop=0};
+    sh.querySelectorAll('[data-sln]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sln,N=UI.slotNew||{name:startName(),opt:{}};if(A[i]){UI.slotC={act:'new',i};renderSheet();top();return}se('ok');beginLife(i,N.name,N.opt)});
+    sh.querySelectorAll('[data-sll]').forEach(b=>b.onclick=()=>{const i=+b.dataset.sll;if(!play){se('ok');resumeSlot(i);return}UI.slotC={act:'load',i};renderSheet();top()});
+    sh.querySelectorAll('[data-sld]').forEach(b=>b.onclick=()=>{UI.slotC={act:'del',i:+b.dataset.sld};renderSheet();top()});
+    sh.querySelectorAll('[data-slo]').forEach(b=>b.onclick=()=>{UI.slotC={act:'old',i:+b.dataset.slo};renderSheet();top()});
+    sh.querySelectorAll('[data-slm]').forEach(b=>b.onclick=()=>{const i=+b.dataset.slm,j=lifeSlots().findIndex(x=>!x),o=loadOldSlots();if(j<0||!o[i])return;try{localStorage.setItem(SLOT_KEYS[j],JSON.stringify(o[i]))}catch(e){spawnFx({t:'保存できませんでした（容量不足）'});return}cloudPut(SLOT_DOCS[j],o[i]);o.splice(i,1);putOldSlots(o);spawnFx({t:`スロット${j+1}へ移しました`});se('ok');renderSheet()});
+    if($('migexp'))$('migexp').onclick=async()=>{const c=await MIG.exportCode();try{await navigator.clipboard.writeText(c);spawnFx({t:'引き継ぎコードをコピーしました'});se('ok')}catch(e){prompt('この引き継ぎコードをコピーして、引き継ぎ先で貼ってください',c)}};
+    if($('migimp'))$('migimp').onclick=()=>{const c=prompt('引き継ぎコードを貼ってください');if(c){closeSheet();MIG.importCode(c)}};
     if($('slno'))$('slno').onclick=()=>{UI.slotC=null;renderSheet()};
     if($('ttlgo'))$('ttlgo').onclick=()=>{UI.ttlC=1;renderSheet();setTimeout(()=>{const e=$('ttlbox');if(e)e.scrollIntoView({block:'center'})},30)};
     if($('ttlno'))$('ttlno').onclick=()=>{UI.ttlC=0;renderSheet()};
     if($('ttlok'))$('ttlok').onclick=()=>toTitle();
-    if($('slok'))$('slok').onclick=()=>{const C2=UI.slotC;UI.slotC=null;if(C2.act==='save'){if(slotSave(C2.i)){spawnFx({t:'セーブしました'});se('ok')}else spawnFx({t:'保存できませんでした（容量不足）'});renderSheet()}else if(C2.act==='load')slotLoad(C2.i);else{const a=loadSlots();a[C2.i]=null;putSlots(a);renderSheet()}};
+    if($('slok'))$('slok').onclick=()=>{const C2=UI.slotC;UI.slotC=null;
+      if(C2.act==='new'){const N=UI.slotNew||{name:startName(),opt:{}};se('ok');beginLife(C2.i,N.name,N.opt);return}
+      if(C2.act==='load'){if(UI.mode!=='talk')save();se('ok');resumeSlot(C2.i);spawnFx({t:`スロット${C2.i+1}の人生に切り替えました`});return}
+      if(C2.act==='old'){const o=loadOldSlots();o.splice(C2.i,1);putOldSlots(o)}else clearSave(C2.i);
+      spawnFx({t:'消しました'});
+      if(!play&&mode==='cont'&&!lifeSlots().some(Boolean)&&!loadOldSlots().length){closeSheet();return}renderSheet()};
     return;
   }else if(k==='tlog'){
     const T0=(UI.tlog||[]).slice(-80);
@@ -7465,21 +7501,21 @@ function renderTitle(){
   const sc=$('scene');sc.dataset.mode='title';sc.dataset.bg='';
   sc.innerHTML=muteBtn('tmute')+`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
-  const sv=loadSave();
+  const LS=lifeSlots(),sv=LS.filter(Boolean).sort((a,b)=>(b.ts||0)-(a.ts||0))[0]||null,nLife=LS.filter(Boolean).length,oldN=loadOldSlots().length;
   $('panel').innerHTML=`<div class="tform"><div class="trow namer"><label for="nm">${sv?'新しい人生の名前':'あなたの名前'}</label><input type="text" id="nm" maxlength="8" value="${esc(randName())}"></div>
-    ${sv?`<div class="two"><button class="big wide" id="cont" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">つづきから<small>${esc(sv.s.name)}・${sv.s.age}歳</small></button><button class="big wide" id="born">新しく生まれる<small>ふつうの人生</small></button></div>`:`<button class="big wide" id="born">生まれる<small>ふつうの人生をはじめる（はじめての人はこちら）</small></button>`}
+    ${sv?`<div class="two"><button class="big wide" id="cont" style="background:var(--mint);box-shadow:0 4px 0 var(--mint2)">つづきから<small>${nLife>1?`${nLife}つの人生から選ぶ`:`${esc(sv.s.name)}・${sv.s.age}歳`}</small></button><button class="big wide" id="born">新しく生まれる<small>ふつうの人生</small></button></div>`:`<button class="big wide" id="born">生まれる<small>ふつうの人生をはじめる（はじめての人はこちら）</small></button>`}
     <div class="trow sub3"><button class="sml" id="album">人生アルバム<small>${loadAlbum().length}人</small></button><button class="sml" id="dexb">図鑑<small>集めた記録</small></button><button class="sml ${loadAlbum().length?'hot':'off'}" id="chalb" ${loadAlbum().length?'':'aria-disabled="true" title="人生を1回最後まで終える（亡くなって結果画面まで進む）と遊べるようになります"'}>${loadAlbum().length?'<span aria-hidden="true">🔥</span>':''}チャレンジ<small>${loadAlbum().length?'上級者向け':'🔒 人生を1回終えると解放'}</small></button></div>
     ${loadAlbum().length?'<button class="sml" id="questb" style="width:100%">📜 人生クエスト<small>育てた人で挑む、5場面の短い物語</small></button>':''}
-    ${loadSlots().some(Boolean)?'<button class="sml" id="slotb" style="width:100%">セーブ枠からロード<small>手動でセーブしたデータ</small></button>':''}
+    ${oldN&&!sv?'<button class="sml" id="slotb" style="width:100%">以前の手動セーブ<small>スロットへ移して遊べます</small></button>':''}
     ${loadAlbum().length?`<label class="tutoff"><input type="checkbox" id="tutoffcb" ${tutOff()?'checked':''}> 説明（チュートリアル）をすべてスキップする<small>2周目以降向け。「あそびかた」はいつでも見られます</small></label>`:''}
     <button class="sml" id="volb" style="width:100%">🔊 音量<small>BGM・効果音の大きさ</small></button>
-    <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}ターンごとにオートセーブ・💾で手動セーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:12.5px;margin-top:-6px">${cloudNoteText()}</span></div>`;
+    <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}セーブスロット3つ・ターンごとにオートセーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:12.5px;margin-top:-6px">${cloudNoteText()}</span></div>`;
   $('panel').style.padding='0';
-  if($('cont'))$('cont').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';s=sv.s;migrate();carry=sv.carry||{h:0,logs:[],_fl:0};ctx=null;TK=null;UI.mode='home';renderAll()};
-  $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>openSheet('slots');if($('questb'))$('questb').onclick=()=>{UI.qrec=null;UI.qres=null;openSheet('quest')};$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
+  if($('cont'))$('cont').onclick=()=>{UI.slotMode='cont';UI.slotC=null;openSheet('slots')};
+  $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>{UI.slotMode='cont';UI.slotC=null;openSheet('slots')};if($('questb'))$('questb').onclick=()=>{UI.qrec=null;UI.qres=null;openSheet('quest')};$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
   $('volb').onclick=()=>openSheet('vol');
   if($('tutoffcb'))$('tutoffcb').onchange=e=>setTutOff(e.target.checked);
-  $('born').onclick=()=>{document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(startName())};
+  $('born').onclick=()=>startLife(startName());
 }
 
 /* ending */
