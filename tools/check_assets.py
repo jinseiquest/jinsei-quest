@@ -11,6 +11,12 @@
   服装差分の頭の幅：フォルダ名が「<本体フォルダ>_<服装>」（例 me_adult_shop・dad_middle_farm・me_univ_doctor）のとき、
     本体の頭部の最大幅（キャンバス比）を、本体フォルダの同じファイル（なければ normal）と比べて 4ポイント以内
     （3ポイント＋測り方の誤差。全体の高さ88%が合っていても、頭だけ小さく描かれて頭身がずれるのを拾う）
+  頭の縦・あご位置（bust_normal で測る。表情で口の形が変わるため）：
+    あご位置＝顔の肌のいちばん下（キャンバス比）。主人公（成人・中年）の 78〜79% ±4ポイント（74〜83%）
+    頭の縦＝あご位置－絵の上端。主人公の 67〜68% ±4ポイント（63〜72%）
+    （どちらも測り方の誤差 0.5 ポイントを足して判定。2人並ぶ会話画面で顔の大きさがそろうように）
+    子ども（フォルダ名が *_child）は頭が大きめなのが自然なので測らない。
+    眼鏡・帽子・首元などで自動の測定が外れるキャラは、CHIN_MANUAL（目視で測った値）か CHIN_SKIP（目視で確認済み）に書く
 """
 import os, sys
 from PIL import Image
@@ -21,6 +27,57 @@ TOL_HEAD = 4.0   # 頭の幅：3ポイント＋測り方の誤差
 AGE_WORDS = {'child', 'teen', 'univ', 'adult', 'middle', 'elder', 'veteran'}   # 年代の違い（服装差分ではない）
 _body_cache = {}
 _head_cache = {}
+CHIN_LO, CHIN_HI = 74.0 - .5, 83.0 + .5
+HEADV_LO, HEADV_HI = 63.0 - .5, 72.0 + .5
+# あご位置（%）を目視で測った値：首の肌が顔とつながっていて、自動では首の下まで測ってしまう
+CHIN_MANUAL = {'saori': 78.8, 'saori_elder': 78.8, 'saori_middle': 78.8, 'mom': 81.0}
+# 目視で確認済みのため測らない（開発者の確認：サングラス・眼鏡などで自動の測定が外れる／サイズは変えない）
+CHIN_SKIP = {'kamo', 'teacher_kuroki', 'teacher_shirakawa'}
+_chin_cache = {}
+
+
+def _is_skin(r, g, b, a):
+    return a > 200 and r > 165 and r >= g and g >= b - 5 and 18 < r - b < 150 and r - g < 75
+
+
+def chin_of(path):
+    """顔のあご位置と、絵の上端（どちらもキャンバス比 %）。
+    肌色のかたまりのうち、中央にあって幅と高さのあるもの（顔）の、いちばん下をあごとみなす。
+    眼鏡で顔が上下に分かれても、下の部分（ほお〜あご）の下端を取る"""
+    if path in _chin_cache:
+        return _chin_cache[path]
+    N = 256
+    im = Image.open(path).convert('RGBA').resize((N, N), Image.BOX)
+    px = im.load()
+    sk = [[_is_skin(*px[x, y]) for x in range(N)] for y in range(N)]
+    top = next((y for y in range(N) if any(px[x, y][3] > 20 for x in range(N))), 0)
+    seen = [[False] * N for _ in range(N)]
+    best = None
+    for y0 in range(N):
+        for x0 in range(N):
+            if not sk[y0][x0] or seen[y0][x0]:
+                continue
+            st, cnt = [(x0, y0)], 0
+            ya = yb = y0
+            xa = xb = x0
+            seen[y0][x0] = True
+            while st:
+                x, y = st.pop()
+                cnt += 1
+                ya, yb, xa, xb = min(ya, y), max(yb, y), min(xa, x), max(xb, x)
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < N and 0 <= ny < N and sk[ny][nx] and not seen[ny][nx]:
+                        seen[ny][nx] = True
+                        st.append((nx, ny))
+            if cnt < N * N * .004 or abs((xa + xb + 1) / 2 - N / 2) > N * .15 or ya > N * .75:
+                continue
+            if xb - xa + 1 < N * .24 or yb - ya + 1 < N * .12:
+                continue
+            if best is None or yb > best:
+                best = yb
+    r = None if best is None else ((best + 1) / N * 100, top / N * 100)
+    _chin_cache[path] = r
+    return r
 
 
 def body_h(path):
@@ -165,6 +222,21 @@ def check(path):
             bh, nh = body_h(path), body_h(nm)
             if abs(bh - nh) > TOL_BODY:
                 ng.append(f'本体の高さ {bh:.0f}%（normal {nh:.0f}%）')
+    if kind == 'bust' and '_normal' in f:
+        name = os.path.basename(os.path.dirname(path))
+        if not name.endswith('_child') and name not in CHIN_SKIP:
+            r = chin_of(path)
+            if name in CHIN_MANUAL:
+                r = (CHIN_MANUAL[name], r[1] if r else 12.0)
+            if not r:
+                ng.append('顔（あご）を測れない')
+            else:
+                chin, tp2 = r
+                hv = chin - tp2
+                if not CHIN_LO <= chin <= CHIN_HI:
+                    ng.append(f'あご位置 {chin:.0f}%（基準 74〜83%）')
+                if not HEADV_LO <= hv <= HEADV_HI:
+                    ng.append(f'頭の縦 {hv:.0f}%（基準 63〜72%）')
     bp = base_of(path)
     if bp:
         hw, bw = head_w(path), head_w(bp)
