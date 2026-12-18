@@ -5878,7 +5878,7 @@ function cardWarn(){
       {label:'借りないでやり繰りする',sub:'買い物・毎年の購入・サブスクや資産運用を見直す',run(){UI.cardFix=1;return[['me','determined','借金はしたくない。支出を見直そう']]}}]}]},
     ()=>{renderAll();if(UI.cardFix){UI.cardFix=0;UI.cardWatch=1;UI.shopFocus='sub';openSheet('shop')}else if(!planPrompt())coachCheck()});
   return true}
-function coachCheck(){let seen=false;try{seen=localStorage.getItem('jq-tut')}catch(e){}if(!seen&&!tutOff()&&s&&!s.dead&&s.age<=7&&!UI.sheet&&UI.coach==null&&UI.mode!=='talk'){setTimeout(startCoach,350);return}hintCheck()}
+function coachCheck(){let seen=false;try{seen=localStorage.getItem('jq-tut')}catch(e){}if(!seen&&!tutOff()&&s&&!s.dead&&s.age<=7&&!UI.sheet&&UI.coach==null&&UI.mode!=='talk'){setTimeout(tutAsk,350);return}hintCheck()}
 const planOn=()=>{try{return localStorage.getItem('jq-plan')!=='off'}catch(e){return true}};
 /* 今年の見直し：前年から状況が変わっていなければ確認を出さずに進める（見直しは下のメニューからいつでも開ける） */
 function planSig(){const dw=deficitWarn(),ad=s.age>=18;
@@ -7114,9 +7114,20 @@ function hintCheck(){if(tutOff()||!s||s.dead||UI.mode==='talk'||UI.sheet||UI.coa
   markHint(h.id);UI.coachList=[h];UI.coach=0;setTimeout(()=>{if(UI.coach===0&&UI.coachList&&UI.mode!=='talk'&&!UI.sheet)drawCoach();else{UI.coach=null;UI.coachList=null}},350);return true}
 function sheetHint(k){const h=SHEET_HINTS[k];if(!h||tutOff())return;const H=hintSeen();if(H['sh_'+k])return;markHint('sh_'+k);
   setTimeout(()=>{const sh=$('sheet'),sb=sh&&sh.querySelector('.sbody');if(!sb||UI.sheet!==k)return;const d=document.createElement('div');d.className='shint';d.innerHTML=`<b>💡 ${h.t}</b><span>${h.x}</span><button class="mini sub">OK</button>`;sb.prepend(d);d.querySelector('button').onclick=()=>d.remove()},0)}
+/* はじめての人生の入口：チュートリアルを見るか、スキップするかを1回だけたずねる（出す条件は、これまでの自動開始と同じ）。
+   スキップしても場面ごとのヒント（hintCheck）はそのまま出る。jq-tut が立つので2回目以降はたずねない */
+function tutAsk(){if(UI.mode==='title'||!s||s.dead||UI.coach!=null||UI.sheet||UI.mode==='talk')return;UI.coachList=null;UI.coach='ask';drawTutAsk()}
+function drawTutAsk(){let el=$('coach');if(!el){el=document.createElement('div');el.id='coach';document.body.appendChild(el)}
+  const vw=window.innerWidth,vh=window.innerHeight,bw=Math.min(330,vw-24);
+  el.innerHTML=`<div class="cdim"></div><div class="cbub" style="left:${(vw-bw)/2}px;top:${vh*.3}px;width:${bw}px"><div class="chd"><b>はじめに</b></div>
+    <p>このゲームは、生まれてから人生を終えるまでを1年ずつ歩いていくゲームです。決まったゴールはありません。<br><br>進め方の説明（チュートリアル）を見ますか？</p>
+    <div class="cbtn"><button class="fbtn back2" id="tskip">スキップする</button><button class="fbtn ok" id="tsee">説明を見る</button></div></div>`;
+  $('tsee').onclick=()=>{UI.coach=null;startCoach()};
+  $('tskip').onclick=()=>{UI.coach=null;el.remove();try{localStorage.setItem('jq-tut','1')}catch(e){}showTip('説明をスキップしました','「あそびかた」ボタンからいつでも見られます')}}
 function startCoach(){if(UI.mode==='title'||!s)return;UI.coachList=null;UI.coach=0;if(UI.sheet){UI.sheet=null;renderSheet()}drawCoach()}
 function endCoach(){const hint=!!UI.coachList;UI.coach=null;UI.coachList=null;const el=$('coach');if(el)el.remove();if(!hint)try{localStorage.setItem('jq-tut','1')}catch(e){}}
 function drawCoach(){
+  if(UI.coach==='ask')return drawTutAsk();
   let el=$('coach');if(UI.coach==null){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='coach';document.body.appendChild(el)}
   const LST=UI.coachList||COACH,hint=!!UI.coachList,i=UI.coach,C=LST[i];if(!C){endCoach();return}const tg=C.sel&&document.querySelector(C.sel);
