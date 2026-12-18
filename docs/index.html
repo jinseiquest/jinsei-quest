@@ -238,6 +238,11 @@ button{font:inherit;color:inherit}
 .sbar{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:6px 6px}
 .sbtn{all:unset;box-sizing:border-box;cursor:pointer;position:relative;min-width:0;overflow:visible;text-overflow:ellipsis;text-align:center;background:#0B2427;border:2px solid #ffffffaa;color:#fff;border-radius:12px;padding:5px 6px;font-family:var(--disp);font-size:13.5px;white-space:nowrap}
 .sbtn:focus-visible{outline:2px solid var(--gold)}
+.homefoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:0 2px}
+.homefoot .asv{font-size:11.5px;color:#ffffffb3;display:flex;align-items:center;gap:4px;min-width:0}
+.homefoot .asv i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#5FD39A;flex:none}
+.homefoot .tbk{all:unset;box-sizing:border-box;cursor:pointer;font-size:11.5px;color:#ffffffd9;border:1px solid #ffffff66;border-radius:999px;padding:2px 10px;white-space:nowrap;flex:none}
+.homefoot .tbk:focus-visible{outline:2px solid var(--gold)}
 .sbtn.on{background:var(--gold);color:var(--ink);border-color:#fff}
 /* training tiles */
 .thead{display:flex;justify-content:space-between;align-items:center;color:#fff;font-family:var(--disp);font-size:15.5px}
@@ -6821,7 +6826,7 @@ function renderAll(){
     <div class="grow"><span class="glbl">元気</span><div class="gauge"><u style="width:${s.genki}%;background:${gaugeCol(s.genki)}"></u></div><span class="gnum">${Math.round(s.genki)}</span>${genkiMax()<100?`<span class="warn">上限${genkiMax()}</span>`:''}${s.genki<25?'<span class="warn hi">危険</span>':s.genki<50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><span class="glbl">ストレス</span><div class="gauge"><u style="width:${s.stress||0}%;background:${gaugeCol(100-(s.stress||0))}"></u></div><span class="gnum">${Math.round(s.stress||0)}</span>${(s.stress||0)>=70?'<span class="warn hi">危険</span>':(s.stress||0)>=50?'<span class="warn">注意</span>':''}</div>
     <div class="grow"><button class="moodf" id="mebtn" aria-label="自分のステータスを見る" style="border-color:${M.c}">${portrait('me',moodExpr(),1)}</button><span class="moodl" onclick="openSheet('me')" style="cursor:pointer">やる気<br><span style="color:${M.c==='#E0B21E'?'#FFD34E':M.c}">${M.n}</span></span>${hudLifeHTML()}<button class="money" onclick="openSheet('me')">${s.age<18?`お小遣い ${fmtMoney(s.money)}`:`<span><i class="ml">所持金</i> <b>${fmtMoney(Math.round(s.money))}</b></span><br><span><i class="ml">純資産</i> ${fmtMoney(Math.round(assets()))}</span>${(()=>{const w=deficitWarn();return w&&w.lv===2?`<small class="dwarn">⚠ 年末 約${fmtMoney(w.amt)}不足</small>`:''})()}`}</button></div></div>`;
-  if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>openSheet('slots');if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
+  if($('mebtn'))$('mebtn').onclick=()=>openSheet('me');if($('slotbtn'))$('slotbtn').onclick=()=>{UI.ttlC=0;openSheet('slots')};if($('s-help'))$('s-help').onclick=startCoach;if($('fastbtn'))$('fastbtn').onclick=()=>{UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(e){}renderAll()};
   hudLifeFit();renderScene();renderPanel();renderSheet();
 }
 function tpUpdate(el,id,ex,cls){
@@ -6919,10 +6924,12 @@ function renderPanel(){
     <div class="cmdw"><button class="cmd c-inv ${invOK?'':'off'}" id="b-inv" ${invOK?'':'aria-disabled="true"'}>${ICON.inv}資産運用</button>${invOK&&(s.flags.nnPend||s.flags.nnAdvPend)?'<span class="badge2" style="background:#2E8A6E">未確定</span>':invOK&&!s.flags.invSeen?'<span class="badge2" style="background:#E0662A">NEW</span>':''}</div>
     <div class="cmdw"><button class="cmd c-job ${jobOK?'':'off'}" id="b-job" ${jobOK?'':'aria-disabled="true"'}>${ICON.job}${s.retired?'<span class="cl">暮らし・仕事</span>':'仕事'}</button>${seeking()?'<span class="badge2" style="background:#E0662A">求職中</span>':''}</div></div>
    ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・')+(jukuOn()?'（＋受験の塾）':''):jukuOn()?'受験の塾に通塾中':'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
-   <div class="sbar" style="--n:4"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="b-nk">仲間</button></div>`;
+   <div class="sbar" style="--n:4"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="b-nk">仲間</button></div>
+   <div class="homefoot"><span class="asv">${s.quest?'人生クエストは保存されません':'<i></i>オートセーブ中'}</span><button class="tbk" id="b-title">タイトルに戻る</button></div>`;
   $('b-rest').onclick=()=>{const L=[s.offer.indexOf(rest)];if(canClin)L.push(s.offer.indexOf(clin));openCf(L,ill&&canClin?1:0)};
   $('b-train').onclick=()=>{UI.mode='train';renderAll()};
   $('b-up').onclick=()=>openSheet('up');$('b-nk').onclick=()=>openSheet('nk');
+  $('b-title').onclick=()=>{UI.ttlC=1;openSheet('slots');setTimeout(()=>{const e=$('ttlbox');if(e)e.scrollIntoView({block:'center'})},30)};   /* 確認ダイアログ（セーブ・ロード画面の「タイトルに戻る」）を開いた状態で表示 */
   $('s-log').onclick=()=>openSheet('log');$('s-tlog').onclick=()=>openSheet('tlog');$('s-tal').onclick=()=>openSheet('tal');
   if($('s-les'))$('s-les').onclick=()=>openSheet('les');
   $('b-shop').onclick=()=>openSheet('shop');
