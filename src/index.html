@@ -503,6 +503,7 @@ body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .tl{display:grid;gap:2px;font-size:14px;font-weight:700}
 .tl div{display:grid;grid-template-columns:3.4em 1fr;gap:6px}
 .tl b{color:var(--muted);font-variant-numeric:tabular-nums}
+.tlm{font-style:normal;font-size:10px;font-weight:700;color:#fff;background:var(--coral);border-radius:6px;padding:1px 5px;margin-right:5px;vertical-align:2px}
 #bootld{position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#2c5a5f,#13282b 70%);color:#fff;transition:opacity .35s}
 /* 狭い画面（iPhone など）でHUDがはみ出さないように */
 .hudtop{gap:5px;min-width:0}.hudtop .tgls{gap:3px;flex:none}.hudtop .sndb{padding:2px 5px}
@@ -4799,7 +4800,7 @@ function kmAsk(t){const k=goalOf(),first=!s.flags.kmIntro;s.flags.kmIntro=1;
    締めの言葉には、その人生の事実から拾った一言を添える（表明があればそれに触れ、なければ成り行きを肯定する。表明と行動のズレには触れない） */
 const kmPhrase=l=>l===KM_NONE?'いまは決めずに歩いていこうと思った':`「${l}」を大切にしたいと思った`;
 function forkMix(F,T){const out=(F||[]).map(f=>({...f}));for(const[a,l]of(T||[]))if(a!=null)out.push({a,km:l});return out.sort((x,y)=>x.a-y.a||(x.km?1:0)-(y.km?1:0))}
-function forkSecHTML(L){return L.length?`<div class="sec"><h4>人生の分岐点</h4>${forkHTML(L)}<p class="note" style="margin:0">この人生で選んだ道と、選ばなかった道のその後。どちらにも、それぞれの人生がある。「もうひとつの道」は、次の人生で歩いてみるのもいい。${L.some(f=>f.km)?'「気持ち」の印は、そのとき大切にしたいと思ったこと。':''}</p></div>`:''}
+function forkSecHTML(L,inner){return L.length?`<div class="${inner?'nxb':'sec'}">${inner?'<b>人生の分岐点</b>':'<h4>人生の分岐点</h4>'}${forkHTML(L)}<p class="note" style="margin:0">この人生で選んだ道と、選ばなかった道のその後。どちらにも、それぞれの人生がある。「もうひとつの道」は、次の人生で歩いてみるのもいい。${L.some(f=>f.km)?'「気持ち」の印は、そのとき大切にしたいと思ったこと。':''}</p></div>`:''}
 /* 遺したもの：自分史・家族への手紙（買い物）と、イベント「自分史を書き上げた」（年表から拾う。古い記録にも効く） */
 const jibAge=H=>{const e=(H||[]).find(x=>x&&x.t==='自分史を書き上げた');return e?e.age:null};
 function leftTexts(m,j,kids){const L=[];if(j!=null&&(m==null||j!==m))L.push(`${j}歳で書き上げた自分史が、一冊の本として残った。`);
@@ -6484,8 +6485,8 @@ function kiniCands(){const F=[],P=[],seen=new Set();
   for(const f of forkPick(s.forks)){const t=forkAlt(f);if(t&&!seen.has(t)){seen.add(t);F.push({k:'f',id:f.k,t:t.replace(/……$/,'')+'……'})}}
   if(s.pwT)for(const[id,x]of Object.entries(s.paths||{}).sort((a,b)=>b[1].a-a[1].a)){let w=x.w;try{w=w||(PATH_WALKED[id]&&PATH_WALKED[id]())}catch(e){}if(!w&&!seen.has(x.n)){seen.add(x.n);P.push({k:'p',id,t:x.n})}}
   const out=[];while(out.length<3&&(F.length||P.length)){if(F.length)out.push(F.shift());if(out.length<3&&P.length)out.push(P.shift())}return out}
-function nextHTML(){const C=kiniCands();
-  return`<div class="sec nextl"><h4>次の人生へ</h4>
+function nextHTML(pre){const C=kiniCands();
+  return`<div class="sec nextl"><h4>次の人生へ</h4>${pre||''}
    ${C.length?`<div class="nxb"><b>気になる道を選んで、次の人生へ</b><p class="note" style="margin:0">目指さなくてもいい。気になる、というだけ。選んだ道は、次の人生の子どものころに「なぜか気になる道」として、うっすら浮かぶ。</p>
     <div class="sks">${C.map((c,i)=>`<button class="mini ${s.kiniSel===i?'':'sub'}" data-kini="${i}">${esc(c.t)}</button>`).join('')}</div>
     <div id="nxpv" ${C[s.kiniSel]?'':'hidden'}><p class="nxpv">${esc(bornLine(s.nextB))}</p><button class="big" id="nx1">この道を気にしながら、次の人生へ</button></div></div>`:''}
@@ -6499,7 +6500,7 @@ function bindNext(sh){const C=kiniCands(),go=(name,opt)=>{UI.slotBack='result';s
   $('nx4').onclick=()=>$('again').onclick()}
 /* 気になる道：子どものあいだだけ、ホームにうっすら出す（タップもできない・効果もない） */
 function kiniNote(){if(!s||s.dead||!s.kini||stage()!=='child')return'';return`<div class="joyn kini" aria-label="なぜか気になる道"><b>なぜか気になる道</b>${esc(s.kini.t)}</div>`}
-const pathsHTML=()=>{const P=Object.values(s.paths||{}).sort((a,b)=>a.a-b.a);return P.length?`<div class="sec"><h4>この人生で知った道</h4><div class="sks">${P.map(x=>`<span class="sk">${esc(x.n)}<small class="note">（${x.a}歳）</small></span>`).join('')}</div></div>`:''};
+const pathsHTML=inner=>{const P=Object.values(s.paths||{}).sort((a,b)=>a.a-b.a);return P.length?`<div class="${inner?'nxb':'sec'}">${inner?'<b>この人生で知った道</b>':'<h4>この人生で知った道</h4>'}<div class="sks">${P.map(x=>`<span class="sk">${esc(x.n)}<small class="note">（${x.a}歳）</small></span>`).join('')}</div></div>`:''};
 /* ---- お金で開く前向きな選択肢：足りなければ消さずにグレーにして「あと○万円」を見せる ---- */
 /* 生活費1年分の目安＝ふだんの1年の支出（年ごとの収支の記録の、直近3年の中央値。大きな買い物の年に跳ねないように）。記録がまだなければ130万円 */
 function livingCost(){const H=(s.finHist||[]).slice(-3).map(x=>x.cost).filter(v=>v>0).sort((x,y)=>x-y);return Math.max(100,Math.round(H.length?H[Math.floor((H.length-1)/2)]:130))}
@@ -7784,7 +7785,7 @@ function renderTitle(){
 /* 結果画面「資産の歩み」：18歳で引き継いだ額／成人後に自分で増やした純増／成人後の運用益（相続は別に表示） */
 function assetWalkHTML(){if(!s||s.age<19)return'';const F=s.finHist||[];let a18=s.flags.a18;if(a18==null){const f=F.find(x=>x.age===18);if(!f)return'';a18=f.net}
   const got=a18+(s.flags.giftLate||0),inh=s.flags.inhGot||0,gain=Math.round(s.invProfit||0),net=Math.round(assets()),self=net-got-inh-gain,K=s.kn,sg=v=>(v>=0?'+':'')+fmtMoney(Math.round(v));
-  return`<div class="sec"><h4>資産の歩み</h4><dl class="kv"><dt>18歳で引き継いだ額</dt><dd>${fmtMoney(Math.round(got))}</dd><dt>成人後に自分で増やした純増</dt><dd>${sg(self)}</dd><dt>成人後の運用益</dt><dd>${sg(gain)}</dd>${inh?`<dt>相続</dt><dd>${fmtMoney(inh)}</dd>`:''}<dt>最終資産</dt><dd>${fmtMoney(net)}</dd></dl>
+  return`<div class="awalk"><p class="note" style="margin:8px 0 2px"><b>資産の歩み</b></p><dl class="kv"><dt>18歳で引き継いだ額</dt><dd>${fmtMoney(Math.round(got))}</dd><dt>成人後に自分で増やした純増</dt><dd>${sg(self)}</dd><dt>成人後の運用益</dt><dd>${sg(gain)}</dd>${inh?`<dt>相続</dt><dd>${fmtMoney(inh)}</dd>`:''}<dt>最終資産</dt><dd>${fmtMoney(net)}</dd></dl>
    <p class="note" style="margin:0">「18歳で引き継いだ額」は、18歳のときの資産（お小遣いの貯金${K&&K.got?`・${K.k==='save'?'親が貯めてくれたお金':'こどもNISA'} ${fmtMoney(Math.round(K.got))}`:''}など）と、そのあと親から受け取った支度金。「自分で増やした純増」は、働いて稼いだお金から暮らしや買い物に使ったお金を引いた結果（運用益と相続は除く）。運用益には不動産の値動きも含む。</p></div>`}
 /* 結果画面：生涯で払った投資の税金／NISAで非課税になった額（目安。売却益・配当に加え、最後に持っていたNISAの含み益ぶんも含む） */
 function taxEndHTML(){if(!s||s.age<18)return'';const paid=s.taxPaid||0,un=s.nv?nisaGain()*DIV_TAX:0,saved=(s.taxSaved||0)+un;
@@ -7858,7 +7859,8 @@ function bindLifeCharts(root){root.querySelectorAll('.lchart').forEach(el=>{cons
 function lifeChartsHTML(){const tabs=s.age>=18||(s.finHist||[]).length?[['money','資産・年収・支出']]:[];if(!tabs.length)return'';const cur='money';
   return`<div class="sec"><h4>資産・年収・支出の推移</h4>${lifeChartSVG(cur)}</div>`}
 /* ===== 結果画面 =====
-   並び：表紙（立ち絵・名前・享年・生まれ＋事実だけの要約）→ しあわせの軌跡 → 思い出・転機 → 生き方ラベル → 締め → 保存・共有 → 次の人生 → くわしい記録。
+   並び：表紙（立ち絵・名前・享年・生まれ＋事実だけの要約＋生き方ラベル＋チャレンジ）→ 人生の歩み（一文）→ 思い出 → 遺したもの・締め → 保存・共有 → 次の人生（分岐点・知った道・次の人生の選び方）→ くわしい記録。
+   くわしい記録：称号 → 最終能力 → 才能 → 仲間 → お金の記録（推移グラフ・資産の歩み・数値）→ 履歴書 → 人生年表（節目の印つき）。
    上の「保存・共有へ」「次の人生へ」で、途中から先へ進める（最後まで読まなくていい） */
 /* 表紙の要約：事実だけ（評価の言葉は入れない） */
 const jobNameOf=e=>{const j=JOBS.find(x=>x.id===e.id);if(j)return j.name;const m=/（([^（）]+)）$/.exec(e.t||'');return m?m[1]:''};
@@ -7902,7 +7904,9 @@ const myRec=()=>loadAlbum().find(x=>x.date===s.albDate)||albumRec();
 /* 軌跡グラフの印：年表の節目（結婚・出産・就職や転職・独立や開業・家業・引退・配偶者との死別）。[年齢,文面] を年齢順に、最大8件。
    仕事は履歴書（s.cv.j）から、ほかは年表から拾う。多いときは優先度の低いもの（転職・2人目以降の出産）から外す */
 const EVM_MAX=8;
-function lifeMarks(){const H=s.highlights||[],J=((s.cv||{}).j)||[],M=[],add=(a,t,p)=>{if(a!=null&&!M.some(m=>m[0]===a&&m[1]===t))M.push([a,t,p])};
+function lifeMarks(){return lifeMarksRaw().map(x=>[x[0],x[1]])}   /* アルバム・共有画像に保存する形（[年齢,文面]）は変えない */
+/* [年齢,文面,年表の元の行] … 元の行は、人生年表に節目の印を付けるのに使う */
+function lifeMarksRaw(){const H=s.highlights||[],J=((s.cv||{}).j)||[],M=[],add=(a,t,p,src)=>{if(a!=null&&!M.some(m=>m[0]===a&&m[1]===t))M.push([a,t,p,src])};
   const indA=new Set(H.filter(h=>h&&/(を設立して、独立した|を起業した)$/.test(h.t||'')).map(h=>h.age));
   let prev=null,prevOut=false,first=true;
   for(const e of J){if(e.k==='out'){prevOut=true;continue}
@@ -7913,47 +7917,48 @@ function lifeMarks(){const H=s.highlights||[],J=((s.cv||{}).j)||[],M=[],add=(a,t
     first=false;prev=e.id;prevOut=false}
   const lsp=s.flags&&s.flags.lateSp;
   for(const h of H){if(!h||!h.t)continue;const x=h.t;let m;
-    if(/^(.+と)?結婚した$/.test(x))add(h.age,'結婚',8);
-    else if(m=/^第(一|\d+)子が誕生$/.exec(x))add(h.age,m[1]==='一'?'第一子誕生':`第${m[1]}子誕生`,m[1]==='一'?7:3);
-    else if(/(を設立して、独立した|を起業した)$/.test(x))add(h.age,'独立・開業',6);
-    else if(/FIRE（早期リタイア）$/.test(x))add(h.age,'FIRE',5);
-    else if(x==='引退'||/を引退$/.test(x))add(h.age,'引退',5);
-    else if((m=/^(.+)を見送った$/.exec(x))&&!/^(母|父)$/.test(m[1])&&(!lsp||lsp.name===m[1]))add(h.age,`${m[1]}を見送る`,9)}
+    if(/^(.+と)?結婚した$/.test(x))add(h.age,'結婚',8,x);
+    else if(m=/^第(一|\d+)子が誕生$/.exec(x))add(h.age,m[1]==='一'?'第一子誕生':`第${m[1]}子誕生`,m[1]==='一'?7:3,x);
+    else if(/(を設立して、独立した|を起業した)$/.test(x))add(h.age,'独立・開業',6,x);
+    else if(/FIRE（早期リタイア）$/.test(x))add(h.age,'FIRE',5,x);
+    else if(x==='引退'||/を引退$/.test(x))add(h.age,'引退',5,x);
+    else if((m=/^(.+)を見送った$/.exec(x))&&!/^(母|父)$/.test(m[1])&&(!lsp||lsp.name===m[1]))add(h.age,`${m[1]}を見送る`,9,x)}
   let L=M.slice();while(L.length>EVM_MAX){const lo=L.reduce((a,b)=>b[2]<a[2]||(b[2]===a[2]&&b[0]>a[0])?b:a);L=L.filter(x=>x!==lo)}
-  return L.sort((a,b)=>a[0]-b[0]).map(x=>[x[0],x[1]])}
+  return L.sort((a,b)=>a[0]-b[0]).map(x=>[x[0],x[1],x[3]])}
 const EVM_N='①②③④⑤⑥⑦⑧';
 function evmLegend(ms){return ms.length?`<p class="note evleg">${ms.map((m,i)=>`<span>${EVM_N[i]} ${m[0]}歳 ${esc(m[1])}</span>`).join('')}</p>`:''}
 /* 段階1：しあわせのグラフ（数値）は出さない。軌跡の一文は段階3で置き換えるまで今の仕組みのまま、節目は一覧で出す */
-function happyCurveHTML(src){src=src||lifeSrc();const t=(src.y||[]).length>1?trajOf(src.y,s.age):null,ms=(()=>{try{return lifeMarks()}catch(e){return[]}})();if(!t&&!ms.length)return'';
-  return`<div class="sec rtraj"><h4>人生の歩み</h4>${t?`<p class="tjl" style="color:${TJCOL[t.a]}">${esc(trajText(t))}</p>`:''}${ms.length?`<p class="note" style="margin:4px 0 2px">人生の節目</p><ul class="evlist">${ms.map(m=>`<li><b>${m[0]}歳</b>${esc(m[1])}</li>`).join('')}</ul>`:''}</div>`}
+/* 結果画面の前半：人生の歩みは一文だけ。節目は人生年表の行に印を付けて見せる（tlRows） */
+function happyCurveHTML(src){src=src||lifeSrc();const t=(src.y||[]).length>1?trajOf(src.y,s.age):null;if(!t)return'';
+  return`<div class="sec rtraj"><h4>人生の歩み</h4><p class="tjl" style="color:${TJCOL[t.a]}">${esc(trajText(t))}</p></div>`}
+/* 人生年表の行：節目（lifeMarks）に当たる行に印を付ける。仕事の節目など、年表に行がないものは、その年齢の位置に節目の行を足す */
+const TLM_JOB=/就職|働きはじめ|継い|入団|採用|転職|再就職|入社/;
+function tlRows(){const R0=mergeQuiet(s.highlights).map(h=>({age:h.age,t:h.t}));let ms=[];try{ms=lifeMarksRaw()}catch(e){}
+  for(const m of ms){const i=R0.findIndex(r=>!r.mk&&r.age===m[0]&&(m[2]?r.t===m[2]:TLM_JOB.test(r.t)));
+    if(i>=0)R0[i].mk=1;else{let j=R0.length;for(let k=0;k<R0.length;k++)if(R0[k].age>m[0]){j=k;break}R0.splice(j,0,{age:m[0],t:m[1],mk:1})}}
+  return R0}
 function resultHTML(){
-  const missed=Object.keys(TAL).filter(k=>tlevel(k)!=='known'&&T(k)>=4),CH=chalOf();
+  const missed=Object.keys(TAL).filter(k=>tlevel(k)!=='known'&&T(k)>=4),CH=chalOf(),AW=assetWalkHTML();   /* 資産の歩みに最終資産があるときは、下の数値には重ねて出さない */
   return`<div class="shd"><span>人生の記録</span></div><div class="sbody"><img class="rlogo" src="assets/title/title_logo.webp" alt="じんせいクエスト">
    <div class="rnav"><button class="mini sub" data-rjump="rsave">📷 保存・共有へ</button><button class="mini sub" data-rjump="rnext">次の人生へ ↓</button></div>
    <div class="rcover"><div class="rcfig">${portrait('me','normal')}</div><div class="rcinfo"><b class="rcname">${esc(s.name)}</b><div class="note">享年${s.age}・${esc(s.cause)}</div><div class="note">${esc((s.pref?s.pref.n+'・':'')+s.fam.name)}に生まれる${s.birth&&BIRTHS[s.birth]?`【${esc(BIRTHS[s.birth].name)}】`:''}</div></div>
-    <div class="rcfoot"><p class="rcsum">${esc(lifeSummary())}</p>${CH?`<p class="note" style="margin:0">チャレンジ「${esc(CH.name)}」：<b style="color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成':'未達成'}</b></p>`:''}</div></div>
+    <div class="rcfoot"><p class="rcsum">${esc(lifeSummary())}</p>${(s.lives||[]).length?`<div class="rclives">${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。図鑑の「生き方」で、これまでの人生のラベルを見返せる。</p></div>`:''}${CH?`<p class="note" style="margin:0">チャレンジ「${esc(CH.name)}」：<b style="color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成':'未達成'}</b>（${esc(CH.desc)}）</p>`:''}</div></div>
    ${happyCurveHTML()}
    ${memHTML()}
-   ${forkSecHTML(forkMix(forkPick(s.forks),kmTrail(s.goalHist)))}
    ${leftHTML(s.flags.memoir,jibAge(s.highlights),s.kids.length)}
-   ${pathsHTML()}
-   ${(s.lives||[]).length?`<div class="sec"><h4>この人生の生き方</h4>${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。図鑑の「生き方」で、これまでの人生のラベルを見返せる。</p></div>`:''}
    ${closeHTML()}
    <div class="sec rsave" id="rsave"><h4>保存・共有</h4><p class="note" style="margin:0">この人生は、人生アルバムに残った（タイトル画面の「人生アルバム」で見返せる）。</p>
     <div class="btns"><button class="mini" id="shimgr">📷 結果の画像を作る</button><button class="mini" id="shlinkr">友だちに送る</button></div></div>
-   <div id="rnext">${nextHTML()}<button class="big" id="questr" style="background:#6B4FA8;box-shadow:0 4px 0 #4A3478;display:block;margin-top:10px">📜 この人で人生クエストに挑む</button></div>
+   <div id="rnext">${nextHTML(forkSecHTML(forkMix(forkPick(s.forks),kmTrail(s.goalHist)),1)+pathsHTML(1))}<button class="big" id="questr" style="background:#6B4FA8;box-shadow:0 4px 0 #4A3478;display:block;margin-top:10px">📜 この人で人生クエストに挑む</button></div>
    <div class="rmore"><span>くわしい記録</span></div>
    <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は、タイトル画面の「図鑑」で確認できる。</p></div>
-   ${CH?`<div class="sec chalres ${s.chalDone?'ok':''}"><h4>チャレンジ：${esc(CH.name)}</h4><b style="font-family:var(--disp);font-size:24px;color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成！':'失敗……'}</b><p class="note" style="margin:0">${esc(CH.desc)}</p></div>`:''}
    <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.round(v)}</span></div>`}).join('')}
     <div class="sks">${Object.keys(s.skills).map(k=>`<span class="sk tap ${SKILLS[k].gold?'gold':''}" data-skinfo="${k}">${SKILLS[k].name}</span>`).join('')}${Object.keys(s.bad).map(k=>`<span class="sk bad tap" data-badinfo="${k}">${BAD[k].name}</span>`).join('')}</div></div>
    <div class="sec"><h4>本当の才能</h4><div class="tal">${Object.keys(TAL).map(k=>`<div class="${tlevel(k)==='known'?'known':''}"><b>${TAL[k]}${tlevel(k)==='known'?'':'（未発見）'}</b><span class="stars">${stars(T(k))}</span></div>`).join('')}</div>${missed.length?`<p class="note" style="margin:0">気づかなかった才能：${missed.map(k=>TAL[k]).join('・')}</p>`:''}</div>
    <div class="sec"><h4>仲間</h4>${NAKAMA.filter(id=>s.cs[id].met).map(id=>{const c=s.cs[id],h=Math.round(c.ev/20);return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>${PEOPLE[id].role}</small><div class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></div></div></div>`}).join('')||'<p class="note">なし</p>'}</div>
-   <div class="sec"><h4>資産・年収・支出の推移</h4>${lifeChartSVG('money')}</div>
-   <div class="sec"><h4>履歴書</h4>${cvHTML(cvData())}</div>
-   <div class="sec"><h4>人生年表</h4><div class="tl">${mergeQuiet(s.highlights).map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div></div>
-   ${assetWalkHTML()}
-   <div class="sec"><dl class="kv"><dt>最終資産</dt><dd>${fmtMoney(assets())}</dd><dt>所持金</dt><dd>${fmtMoney(Math.round(s.money))}</dd><dt>借金</dt><dd>${loanTotal()>0?fmtMoney(Math.round(loanTotal())):'なし'}</dd><dt>運用損益</dt><dd>${s.invProfit>=0?'+':''}${fmtMoney(Math.round(s.invProfit))}</dd>${taxEndHTML()}<dt>最後の職業</dt><dd>${s.job?s.job.name:'—'}</dd><dt>生まれ</dt><dd>${s.fam.name}</dd>${s.kg?`<dt>実家</dt><dd>${esc(kgProf())}</dd>`:''}</dl></div>
+   <div class="sec"><h4>お金の記録</h4>${lifeChartSVG('money')}${AW}<dl class="kv" style="margin-top:8px">${AW?'':`<dt>最終資産</dt><dd>${fmtMoney(assets())}</dd>`}<dt>所持金</dt><dd>${fmtMoney(Math.round(s.money))}</dd><dt>借金</dt><dd>${loanTotal()>0?fmtMoney(Math.round(loanTotal())):'なし'}</dd><dt>運用損益</dt><dd>${s.invProfit>=0?'+':''}${fmtMoney(Math.round(s.invProfit))}</dd>${taxEndHTML()}</dl></div>
+   <div class="sec"><h4>履歴書</h4>${cvHTML(cvData())}<dl class="kv" style="margin-top:8px"><dt>最後の職業</dt><dd>${s.job?s.job.name:'—'}</dd><dt>生まれ</dt><dd>${s.fam.name}</dd>${s.kg?`<dt>実家</dt><dd>${esc(kgProf())}</dd>`:''}</dl></div>
+   <div class="sec"><h4>人生年表</h4><div class="tl">${tlRows().map(h=>`<div${h.mk?' class="mk"':''}><b>${h.age}歳</b><span>${h.mk?'<i class="tlm">節目</i>':''}${esc(h.t)}</span></div>`).join('')}</div>${tlRows().some(h=>h.mk)?'<p class="note" style="margin:4px 0 0"><i class="tlm">節目</i>は、結婚・出産・就職や転職・独立・引退・大切な人との別れなど、人生の節目になった出来事。</p>':''}</div>
    <button class="big" id="again">タイトル画面に戻る</button></div>`;
 }
 /* 結果画面の操作：先へ飛ぶ・思い出を選ぶ（もう一度押すと外す）・共有 */
