@@ -1157,7 +1157,7 @@ function shopAfter(it){const id=it.id;if(s.flags['own_'+id]&&s.flags['ownAt_'+id
   if(id==='instrument'&&s.age>=18){const was=!!s.flags.instr;s.flags.instr=s.flags.instr??s.age;return was?[['nar','','楽器の弦を張りかえた。音が、少し明るくなった。']]:[{banner:'はじめの一歩'},['nar','','楽器店で、ずっと気になっていた楽器を手に入れた。'],['nar','',(s.ura&&s.ura.l_piano)?`子どものころ、ピアノ教室に通っていたっけ。……指が、少しだけ覚えている。`:'最初の音は、少し間の抜けた音だった。'],['sys','','「過ごし方」に「楽器を弾く」が加わった']]}
   if(id==='artclass'){const P=paintNew('mid');P.open=1}
   if(id==='drum'){expDay('洗濯物を干さなくなって、朝が少し長くなった。');return[{banner:'暮らしが変わった'},['nar','','洗濯物を入れて、ボタンを押した。干す場所も、空模様も、もう気にしなくていい。'],['nar','','ベランダの物干しざおが、少しさびしそうに見えた。']]}
-  if(id==='car'||id==='luxcar'){const a=areaOf(),lux=id==='luxcar';return[{banner:'行ける場所が増えた'},['nar','',lux?'ドアを閉めると、外の音がすっと消えた。':'鍵を受け取って、帰り道を少し遠回りした。'],
+  if(id==='car'||id==='luxcar'){s.flags.carBuy=s.age;const a=areaOf(),lux=id==='luxcar';return[{banner:'行ける場所が増えた'},['nar','',lux?'ドアを閉めると、外の音がすっと消えた。':'鍵を受け取って、帰り道を少し遠回りした。'],
     ['nar','',a==='rural'?'これまでの軽自動車から乗りかえた。行ける場所は同じでも、少し遠くまで行ってみたくなった。':a==='center'?'駐車場の契約書にサインした。電車でも暮らせる街だけど、休みの日の行き先が増えた。':'地図アプリで、行ったことのない町を探しはじめた。'],['sys','','「過ごし方」に「車で出かける」が加わった']]}
   if(BIG_SC[id])return BIG_SC[id]();
   return expScene(it)}
@@ -3201,7 +3201,7 @@ const EVENTS=[
      {label:'ふたりとも大事なんだ！',sub:'社交や魅力が高いと丸くおさまる……かも',run(c){if(rnd()<.2+s.stats.social/250+(has('charm')?.15:0)+(has('g_charisma')?.2:0)){s.flags.haremOK=(s.flags.haremOK||0)+1;stress(6);c.h+=1;hl('修羅場をくぐり抜けた');return[[a.id,'worried','……はあ。ほんと、しょうがない人'],[b.id,'embarrassed','……わたしも、離れられないし'],['sys','','なぜか丸くおさまった……（ハーレム継続）']]}
        dropLover(a.id);dropLover(b.id);c.h-=3;yaruki(-2);stress(12);if(s.partner&&rnd()<.5)s.pendingScandal=1;return[[a.id,'angry','ふざけないで！'],[b.id,'angry','……サイテー'],['sys','',`ふたりから平手打ちをくらい、両方とも去っていった……${s.partner?'。うわさが本命の耳に届くかもしれない':''}`]]}}]}},
  {id:'reunion',w:.5,cond:()=>s.age>=30,text:'同窓会で懐かしい仲間と再会した。',run(c){c.h+=1.5;yaruki(1)},re:()=>['h','みんな、変わってないなあ']},
- {id:'disaster',w:.2,cond:()=>s.age>=20,text:'災害で家が被害を受けた。',run(c){const v=Math.round(Math.max(100,s.money*.15)*(has('insured')?.5:1));s.money-=v;c.h-=2;yaruki(-1);c.logs.push(`修理などの費用 ${fmtMoney(v)}${has('insured')?'（保険で半額）':''}`)}},
+ {id:'disaster',w:.2,cond:()=>s.age>=20,text:'災害で家が被害を受けた。',run(c){if(s.flags.house)s.flags.disAt=s.age;const v=Math.round(Math.max(100,s.money*.15)*(has('insured')?.5:1));s.money-=v;c.h-=2;yaruki(-1);c.logs.push(`修理などの費用 ${fmtMoney(v)}${has('insured')?'（保険で半額）':''}`)}},
  {id:'poorgame',once:1,cond:()=>s.fam.id==='poor'&&s.age>=7&&s.age<=12,lines:()=>[['nar','','クラスのみんなが、流行りのゲーム機の話で盛り上がっている。'],['me','s','（うちには、ないんだよな……）'],['mom','s','ごめんね、{n}。うちはちょっと……']],choices:[
    {label:'いいよ、外で遊ぶから！',run(c){expose('sports',.5);c.h-=.3;return[['mom','h','……ありがとう。あなたは優しい子ね']]}},
    {label:'ずるい！ みんな持ってるのに！',run(c){c.h-=1.5;yaruki(-1);return[['mom','s','……ごめんね']]}}]},
@@ -3209,7 +3209,11 @@ const EVENTS=[
  {id:'helpout',once:1,cond:()=>s.fam.id==='poor'&&s.age>=14&&s.age<=17&&s.money>=3,lines:()=>[['mom','s','ごめんね、{n}……今月、ちょっと家計が苦しくて'],['me','n','（貯めてたお小遣い、どうしよう……）']],choices:[
    {label:'家に入れる',sub:'お小遣いの半分を渡す',run(c){const v=Math.floor(s.money/2*10)/10;s.money-=v;c.h+=1;kotsu('thrift',2);return[['mom','h','……ありがとう。大事に使うね'],['sys','',`お小遣いから${fmtMoney(v)}を家に入れた`]]}},
    {label:'自分のために使いたい',sub:'お小遣いは、自分のために取っておく',run(c){choFb(c,'お小遣いは、自分のために取っておいた');c.h-=.5;return[['mom','n','そうよね。いいのよ、気にしないで']]}}]},
- {id:'appliance',w:.6,cond:()=>s.age>=20,text:'冷蔵庫が壊れた。買い替えで15万円の出費。',run(c){s.money-=15;c.h-=.3},re:()=>['s','痛い出費だ……']},
+ /* 冷蔵庫の故障：持ち物の選び直しと同じ3択（直す／買い替える／しばらく我慢する）。お金がなくても我慢は選べる */
+ {id:'appliance',w:.6,cond:()=>s.age>=20&&!s.bedridden,lines:()=>[['nar','','冷蔵庫の中が、なんだかぬるい。……冷えていない。'],['me','worried','（そういえば、この冷蔵庫もずいぶん長いな）']],
+  choices:()=>[needMoney({label:'直す',sub:'修理費3万円・直れば、もうしばらく使える',run(c){s.money-=3;return[['nar','','修理の人が部品をひとつ替えると、低い音とともに、また冷えはじめた。']]}},3,'修理費 '),
+   needMoney({label:'買い替える',sub:'15万円・新しい冷蔵庫に',run(c){s.money-=15;return[['nar','','新しい冷蔵庫が届いた。野菜室が、前より広い。'],['me','h','（冷蔵庫の中が明るいと、なんだか気分がいいな）']]}},15,'本体 '),
+   {label:'しばらく我慢する',sub:'お金はかからない・小さなクーラーボックスと、こまめな買い物で',run(c){return[['nar','','押し入れから出したクーラーボックスに、保冷剤を詰めた。'],['nar','','しばらくは、その日に食べるぶんだけ買う暮らしだ。商店街のおばさんと、少し顔なじみになった。']]}}]},
  {id:'wedding',w:.6,cond:()=>s.age>=24&&s.age<=45,text:'友人の結婚式に招待された。ご祝儀は3万円。',run(c){s.money-=3;c.h+=1},re:()=>['h','おめでとう！ 幸せになれよ']},
  {id:'lend',once:1,w:.5,cond:()=>s.age>=25&&s.money>=100,text:'古い友人から「50万円貸してくれないか」と頼まれた。',choices:[
    {label:'貸す',sub:'-50万。返ってくるかは……',run(c){s.money-=50;if(rnd()<.5){s.money+=50;c.h+=1;return[['nar','','半年後、友人はきっちり返しに来た。「本当に助かった」']]}c.h-=1;return[['nar','','それきり、友人とは連絡が取れなくなった。']]}},
@@ -3649,9 +3653,9 @@ function elderFollowEv(){const E=s.flags.elderStart;if(!E||E.done||E.k==='none'|
    - 買っていない人生にも、電車・レンタカーなど別の景色がある（グレーの未購入選択肢は並べない）
    ================================================================= */
 /* 田舎は車が必須（維持費を払っている）ので、買わなくても日常の軽自動車がある扱い。免許を返納したらなし */
-const carRural=()=>!!(s&&regionOf().car&&s.age>=18&&s.edu!=='univ_in'&&!s.flags.henno);
+const carRural=()=>!!(s&&regionOf().car&&s.age>=18&&s.edu!=='univ_in'&&!s.flags.henno&&!s.flags.keiOff);   /* 軽自動車を手放したらなし */
 const hasCar=()=>!!(s&&s.flags&&!s.bedridden&&(s.flags.car||s.flags.luxcar||carRural()));
-const carNm=()=>s.flags.luxcar?'高級車':s.flags.car?'車':'軽自動車';
+const carNm=()=>(s.owns&&s.owns.car&&s.owns.car.st==='use'&&s.owns.car.nm)?s.owns.car.nm:s.flags.luxcar?'高級車':s.flags.car?'車':'軽自動車';
 const carWho=()=>{const k=kidsAt(0,12),sp=s.partner&&s.partner.st===2;return k?(sp?'fam':'kids'):sp?'sp':'solo'};
 function carMemo(k){const L=s.flags.carLog=s.flags.carLog||[];L.push([s.age,k]);if(L.length>30)L.shift()}
 /* 地域ごとの走りだし（都会は駐車場と渋滞、田舎は日常の延長） */
@@ -3673,7 +3677,7 @@ function driveAfter(o,c){const a=areaOf(),w=carWho(),first=!s.flags.drive1&&!(s.
   if(first){hl(`${s.flags.luxcar?'高級車':'車'}で、はじめて遠くまで出かけた`);L.unshift({banner:'行ける場所が増えた'})}
   return L}
 /* ドラム式洗濯乾燥機：1年の自由時間（干す・取りこむ手間）。小さい子どもがいる間は洗濯物が多いぶん少し多め */
-const drumFree=()=>s.flags.drum==null?0:(kidsAt(0,11)?6:4);
+const drumFree=()=>{if(s.flags.drum==null)return 0;const r=s.owns&&s.owns.drum;if(r&&r.st==='off'&&r.buy===s.flags.drum)return 0;return kidsAt(0,11)?6:4};   /* 使わないを選んだら、干す暮らしに戻る */
 /* 車・洗濯機の、そのあと（数年後に1回だけ文章で返す・数十年後のコールバック） */
 function convEv(){const E=id=>EVENTS.find(e=>e.id===id),ok=id=>{const e=E(id);return e&&!s.flags['ev_'+id]&&e.cond()};
   for(const[id,p]of[['drum_habit',.35],['car_callback',.3]])if(ok(id)&&rnd()<p){s.flags['ev_'+id]=1;return E(id)}return null}
@@ -3718,6 +3722,110 @@ EVENTS.push(
  {id:'drum_habit',once:1,banner:'日々のこと',w:0,cond:()=>s.flags.drum!=null&&s.age-s.flags.drum>=4&&!s.bedridden,
   lines:()=>[['nar','','朝、洗濯機のボタンを押して、そのまま出かけた。帰ったら、ふかふかのタオルが待っている。'],['nar','','……そういえば、洗濯物を干していたころのことを、もう思い出せない。'],['me','n','（雨の日に、あわてて取りこんでいたっけ）']],
   run(){expDay('洗濯物を干していたころのことを、もう思い出せない。')}});
+/* =================================================================
+   持ち物の「選び直し」：家電も車も家も、一度買って終わりではない
+   - 実際に買った大きな物（ドラム式洗濯乾燥機・車・マイホーム）と、田舎の軽自動車だけ。経過年数で起きる
+   - 1ターン前に小さな予兆 → 次のターンに3択（直す／買い替える・乗り換える／手放す・使わない）。1つの持ち物につき判断は2回まで
+   - 耐久度や愛着の数値は持たない。記録は 購入年齢・状態・最後に直した年齢・主な出来事 だけ。状態は言葉で見せる
+   - どの選択も正解にしない。お金がなくても「手放す・使わない」は必ず選べる
+   保存：s.owns={drum|car|house:{a0 購入年齢,buy,k 種類,nm 呼び名,st:'use'|'off'|'gone',fix 最後に直した年齢,n 判断の回数,due 目安の年齢,sign 予兆を出した年齢,ev:[[年齢,出来事]]}}
+   ================================================================= */
+const OWN_LIFE={drum:[9,11,6,8],car:[10,15,5,8],house:[20,30,15,20]};   /* 最初の目安・直したあとの次の目安（年） */
+function ownNew(k,buy,kind,nm){return{a0:buy,buy,k:kind||k,nm:nm||null,st:'use',fix:null,n:0,due:buy+ri(OWN_LIFE[k][0],OWN_LIFE[k][1]),sign:null,ev:[]}}
+const ownKind=()=>s.flags.luxcar?'lux':s.flags.car?'car':carRural()?'kei':null;
+const OWN_NM={car:'車',lux:'高級車',kei:'軽自動車'};
+function ownSync(){const O=s.owns=s.owns||{};
+  const dr=s.flags.drum;if(dr!=null&&(!O.drum||O.drum.buy!==dr))O.drum=ownNew('drum',dr);
+  const k=ownKind();
+  if(k&&k!=='kei'&&s.flags.carBuy==null)s.flags.carBuy=s.flags['ownAt_'+(k==='lux'?'luxcar':'car')]??s.age;
+  if(!k){if(O.car&&O.car.st==='use')O.car.st='gone'}
+  else{const keep=O.car&&O.car.st==='use'&&O.car.k===k,buy=k==='kei'?(keep?O.car.buy:s.age):s.flags.carBuy;if(!keep||O.car.buy!==buy)O.car=ownNew('car',buy,k)}
+  const hd=s.flags.house&&(s.durables||[]).find(d=>HOUSE[d.id]);
+  if(hd){const buy=hd.by??s.age;if(!O.house||O.house.buy!==buy||O.house.id!==hd.id){O.house=ownNew('house',buy);O.house.id=hd.id}}else if(O.house&&O.house.st==='use')O.house.st='gone';
+  return O}
+const ownNm=r=>r.nm||(r.k==='drum'?'洗濯乾燥機':r.k==='house'?'家':OWN_NM[r.k]||'車');
+/* 状態は言葉で（新しい／なじんできた／年季が入った）。最後に手を入れた年から数える */
+function ownWord(r){const y=s.age-Math.max(r.a0,r.fix??r.a0),[a,b]=r.k==='house'?[5,20]:[3,9];return y<a?'新しい':y<b?'なじんできた':'年季が入った'}
+function ownTag(id){const O=s.owns||{},r=/house|tower/.test(id)?O.house:/car/.test(id)?O.car:O[id];if(!r||r.st!=='use')return'';return` <span class="note">（${r.a0}歳から・${ownWord(r)}${r.fix!=null?`・${r.fix}歳で${r.k==='house'?'手を入れた':'修理'}`:''}）</span>`}
+function ownNext(r,k){r.n++;r.sign=null;if(r.n<2)r.due=s.age+ri(OWN_LIFE[k][2],OWN_LIFE[k][3])}
+const ownCur=()=>{const k=s.flags.ownK;return[k,(s.owns||{})[k]]};
+/* 車を手放す・下取り：ローンが残っていれば売却代金から返す */
+function ownDropCar(){let cash=0;const i=(s.durables||[]).findIndex(d=>d.id==='car'||d.id==='luxcar');
+  if(i>=0){const d=s.durables[i];cash=sellPrice(d);const L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan);if(L){cash-=L.bal;s.loans=s.loans.filter(l=>l!==L)}s.durables.splice(i,1)}
+  s.money+=cash;s.flags.car=0;s.flags.luxcar=0;delete s.flags.own_car;delete s.flags.own_luxcar;return cash}
+/* 今の暮らしに合った車（子育て中はミニバン、ひとり・老後は小さな車） */
+function carFit(){const k=kidsAt(0,15);return k?{nm:'ミニバン',p:320,t:'スライドドアのミニバン'}:(stage()==='elder'||s.retired)?{nm:'小さな車',p:180,t:'小回りのきく小さな車'}:{nm:'車',p:300,t:'いまの暮らしに合った車'}}
+function carSwap(c,fit,cost){const r=s.owns.car,kei=r.k==='kei';const tin=kei?0:ownDropCar();s.money-=cost;
+  if(kei){s.owns.car=ownNew('car',s.age,'kei','軽自動車')}
+  else{s.flags.car=1;s.flags.own_car=1;s.flags.carBuy=s.age;addDurable(ITEMS.find(i=>i.id==='car'),cost);const d=s.durables[s.durables.length-1];if(d)d.name=fit.nm;s.owns.car=ownNew('car',s.age,'car',fit.nm)}
+  s.owns.car.ev.push([s.age,'乗り換え']);return tin}
+function carBye(r){const y=s.age-r.a0,L=s.flags.carLog||[],has=k=>L.some(x=>x[0]>=r.a0&&x[1]===k),nm=ownNm(r),out=[['nar','',`${y}年乗った${nm}を、手放すことにした。`]];
+  if(has('fam'))out.push(['nar','','後ろの席のシートに、子どもが昔こぼしたジュースのしみが、うっすら残っていた。']);
+  if(has('kisei'))out.push(['nar','','実家までの道は、もう目をつぶっても走れるくらいだった。']);
+  if(has('camp'))out.push(['nar','','トランクのすみから、キャンプ場のペグが一本出てきた。']);
+  if(out.length===1)out.push(['nar','','ダッシュボードから、ずいぶん前の駐車券が一枚出てきた。']);
+  if(s.partner&&s.partner.st===2)out.push(['nar','',`${s.partner.name}が、最後にボンネットをそっとなでた。`]);
+  if(r.k==='kei')out.push(['nar','','これからは、バスと、近所の人の車に乗せてもらう暮らしだ。']);else out.push(['me','n','（電車とバスで、どこまで行けるか。それも、ちょっと楽しみだ）']);
+  r.st='off';r.ev.push([s.age,'手放した']);if(r.k==='kei')s.flags.keiOff=1;else ownDropCar();
+  hl(y>=5?`${y}年乗った${nm}を手放した`:`${nm}を手放した`);return out}
+/* 1ターンに起きる持ち物の出来事は1件まで（rollEvent の連鎖で1つだけ返す） */
+function ownEv(){if(!s||s.bedridden||s.age<18)return null;const O=ownSync(),E=id=>EVENTS.find(e=>e.id===id),go=(k,id)=>{s.flags.ownK=k;return E(id)};
+  for(const k of['drum','car','house']){const r=O[k];if(r&&r.st==='use'&&r.sign!=null&&s.age>r.sign){r.sign=null;if(k==='car'&&!hasCar())continue;return go(k,'own_'+k)}}
+  const c=O.car;if(c&&c.st==='use'&&c.n<2&&hasCar()&&c.sign==null){
+    if(!c.lk&&(s.kids||[]).some(b=>b>c.a0&&s.age-b<=1)&&!s.flags.custodyLost&&rnd()<.6){c.lk=1;return go('car','own_carkid')}
+    if(!c.lr&&s.retired&&s.age<=78&&s.age-c.a0>=2&&rnd()<.5){c.lr=1;return go('car','own_carret')}}
+  const h=O.house;if(h&&h.st==='use'&&h.sign==null&&s.flags.disAt!=null&&s.age-s.flags.disAt<=3&&s.age>=h.due-1&&!h.dPost){h.dPost=1;h.due+=5}   /* 災害の修理をしたばかりなら、大きな修繕の時期は先に延ばす（二重に払わない） */
+  for(const k of['drum','car','house']){const r=O[k];if(r&&r.st==='use'&&r.n<2&&r.sign==null&&s.age>=r.due-1&&(k!=='car'||hasCar())){r.sign=s.age;return go(k,'own_sign')}}
+  return null}
+const OWN_SIGN={drum:['最近、洗濯機の音が、少し大きくなった気がする。','洗濯機の乾燥が、前より少し時間がかかるようになった。'],
+ car:['最近、エンジンをかけるとき、少しだけ間があく気がする。','ブレーキを踏むと、小さくキュッと鳴るようになった。'],
+ house:['雨の夜、天井のすみに、小さなしみができているのに気づいた。','お風呂場のタイルの目地が、少し黒ずんできた。']};
+EVENTS.push(
+ {id:'own_sign',nodex:1,banner:'日々のこと',w:0,cond:()=>false,lines:()=>{const[k,r]=ownCur();return[['nar','',pick(OWN_SIGN[k])],['me','n',`（${ownNm(r)}も、${s.age-r.a0}年になるか）`]]}},
+ /* ドラム式洗濯乾燥機：慣れの一文（4年後）から、故障へ */
+ {id:'own_drum',nodex:1,banner:'暮らしの選び直し',w:0,cond:()=>false,
+  lines:()=>{const[,r]=ownCur(),y=s.age-r.a0;return[['nar','',s.flags.ev_drum_habit?'洗濯物を干していたころのことは、もう思い出せない——そう思っていた洗濯機が、ある朝、途中で止まった。':'ある朝、洗濯機が途中で止まった。'],['nar','','表示パネルに、見たことのないエラーの文字が出ている。'],['me','thinking',`（${y}年、毎日よく働いてくれたな。……さて、どうしよう）`]]},
+  choices:()=>[needMoney({label:'修理して使い続ける',sub:'修理費5万円・これまでどおり干さない暮らし（自由時間 +4日）',run(c){const[,r]=ownCur();s.money-=5;r.fix=s.age;r.ev.push([s.age,'修理']);ownNext(r,'drum');hl('洗濯機を修理して、使い続けることにした');
+      return[['nar','','修理の人が部品をひとつ替えると、洗濯機はまた、いつもの音で回りはじめた。'],['me','h','（もう少し、いっしょにがんばろう）']]}},5,'修理費 '),
+   needMoney({label:'買い替える',sub:'25万円・新しい洗濯乾燥機に',run(c){const[,r]=ownCur();s.money-=25;r.st='off';r.ev.push([s.age,'買い替え']);s.flags.drum=s.age;ownSync();
+      return[['nar','','新しい洗濯機は、前のよりずっと静かだった。'],['nar','','回っているのに気づかず、何度かふたを開けそうになった。']]}},25,'本体 '),
+   {label:'使わない（干す暮らしに戻る）',sub:'お金はかからない・干す手間が戻る（自由時間の +4日はなくなる）',run(c){const[,r]=ownCur();r.st='off';r.ev.push([s.age,'使わない']);delete s.flags.own_drum;expDay('ひさしぶりに、ベランダに洗濯物を干した。');
+      return[['nar','','ひさしぶりに、ベランダに洗濯物を干した。'],['nar','','風に揺れるシャツを見ていたら、少しなつかしい気持ちになった。'],['me','n','（雨の日は、またあわてて取りこむんだろうな）']]}}]},
+ /* 車（買った車・高級車・田舎の軽自動車） */
+ {id:'own_car',nodex:1,banner:'暮らしの選び直し',w:0,cond:()=>false,
+  lines:()=>{const[,r]=ownCur(),y=s.age-r.a0,nm=ownNm(r);return[['nar','',pick([`交差点で、${nm}のエンジンが止まった。なんとか路肩に寄せて、レッカーを呼んだ。`,`車検の見積もりに、大きな修理の項目がいくつも並んでいた。`])],['me','thinking',`（${y}年乗ってきた${nm}だ。……どうしようか）`]]},
+  choices:()=>{const[,r]=ownCur(),fc=({car:15,lux:40,kei:10})[r.k]||15,fit=r.k==='kei'?{nm:'軽自動車',p:150,t:'新しい軽自動車'}:carFit();
+   return[needMoney({label:'修理して乗り続ける',sub:`修理費${fmtMoney(fc)}・これまでの${ownNm(r)}に乗る`,run(c){s.money-=fc;r.fix=s.age;r.ev.push([s.age,'修理']);ownNext(r,'car');hl(`${ownNm(r)}を修理して、乗り続けることにした`);
+      return[['nar','','修理から戻ってきた車は、前と同じ音でエンジンがかかった。'],['me','h','（まだ、いっしょに走れるな）']]}},fc,'修理費 '),
+    needMoney({label:`${fit.nm==='車'?'今の暮らしに合った車':fit.nm}に乗り換える`,sub:`${fmtMoney(fit.p)}${r.k==='kei'?'':'（今の車は下取りに出す）'}・${fit.t}`,run(c){const tin=carSwap(c,fit,fit.p);hl(`${fit.nm}に乗り換えた`);
+      return[['nar','',`${fit.t}に乗り換えた。`],['nar','',kidsAt(0,15)?'スライドドアが開くと、子どもが歓声をあげて乗りこんだ。':'運転席の高さが、今の自分にちょうどよかった。'],...(tin>0?[['sys','',`下取り ${fmtMoney(Math.round(tin))}`]]:[])]}},fit.p,'車の代金 '),
+    {label:'手放す',sub:r.k==='kei'?'お金はかからない・車のない暮らし（バスや、近所の人の車に乗せてもらう）':'お金はかからない（売れれば少し戻る）・車のない暮らしになる',run(c){return carBye(r)}}]}},
+ /* 暮らしの変化をきっかけに（子どもの誕生・退職） */
+ {id:'own_carkid',nodex:1,banner:'暮らしの選び直し',w:0,cond:()=>false,
+  lines:()=>{const[,r]=ownCur();return[['nar','',`子どもが生まれて、${ownNm(r)}の後ろの席が、急にせまく感じるようになった。`],['me','thinking','（チャイルドシートを付けたら、荷物が載らないな……）']]},
+  choices:()=>{const[,r]=ownCur(),fit=r.k==='kei'?{nm:'軽自動車',p:150,t:'スライドドアの軽自動車'}:{nm:'ミニバン',p:320,t:'スライドドアのミニバン'};
+   return[{label:'このまま乗り続ける',sub:'お金はかからない・工夫して乗る',run(c){ownNext(r,'car');return[['nar','','荷物は屋根の上のボックスへ。工夫すれば、なんとかなるものだ。']]}},
+    needMoney({label:`${fit.nm}に乗り換える`,sub:`${fmtMoney(fit.p)}${r.k==='kei'?'':'（今の車は下取りに出す）'}`,run(c){const tin=carSwap(c,fit,fit.p);hl(`子どもが生まれて、${fit.nm}に乗り換えた`);return[['nar','',`${fit.t}に乗り換えた。ベビーカーが、そのまま積めた。`],...(tin>0?[['sys','',`下取り ${fmtMoney(Math.round(tin))}`]]:[])]}},fit.p,'車の代金 '),
+    {label:'手放す',sub:'お金はかからない・車のない子育てになる',run(c){return carBye(r)}}]}},
+ {id:'own_carret',nodex:1,banner:'暮らしの選び直し',w:0,cond:()=>false,
+  lines:()=>{const[,r]=ownCur();return[['nar','',`仕事をやめてから、${ownNm(r)}に乗るのは、週末の買い物くらいになった。`],['me','thinking','（これから先、どんな車が、どれくらい要るだろう）']]},
+  choices:()=>{const[,r]=ownCur(),fit=r.k==='kei'?{nm:'軽自動車',p:150,t:'新しい軽自動車'}:{nm:'小さな車',p:180,t:'小回りのきく小さな車'};
+   return[{label:'このまま乗り続ける',sub:'お金はかからない',run(c){ownNext(r,'car');return[['nar','','慣れた車がいちばんだ。シートの形まで、自分に合っている。']]}},
+    needMoney({label:`${fit.nm}に乗り換える`,sub:`${fmtMoney(fit.p)}${r.k==='kei'?'':'（今の車は下取りに出す）'}`,run(c){const tin=carSwap(c,fit,fit.p);hl(`退職を機に、${fit.nm}に乗り換えた`);return[['nar','',`${fit.t}に乗り換えた。狭い道も、すいすい走れる。`],...(tin>0?[['sys','',`下取り ${fmtMoney(Math.round(tin))}`]]:[])]}},fit.p,'車の代金 '),
+    {label:'手放す',sub:'お金はかからない・車のない暮らしになる',run(c){return carBye(r)}}]}},
+ /* マイホーム：20〜30年に一度の大きな修繕（住宅の維持費＝固定資産税・管理費とは別。災害の修理をしたばかりなら時期を延ばす） */
+ {id:'own_house',nodex:1,banner:'暮らしの選び直し',w:0,cond:()=>false,
+  lines:()=>{const[,r]=ownCur(),y=s.age-r.a0;return[['nar','',`この家に住んで${y}年。外壁のひびと、お風呂場の古さが気になってきた。`],['nar','','見積もりを取ってみると、まとまった額になった。'],['me','thinking','（直すか、住み替えるか、このまま住むか……）']]},
+  choices:()=>{const[,r]=ownCur(),cost=({city:500,sub:400,local:350,rural:300})[s.homeType]||400,kidsOut=(s.kids||[]).length&&!s.flags.custodyLost&&(s.kids||[]).every(b=>s.age-b>=22),hd=(s.durables||[]).find(d=>HOUSE[d.id]),
+    L=hd&&hd.loan&&(s.loans||[]).find(l=>l.id===hd.loan),net=hd?Math.round(sellPrice(hd)-(L?L.bal:0)):0;
+   return[needMoney({label:kidsOut?'リフォームする（子ども部屋を、趣味の部屋に）':'リフォームする',sub:`${fmtMoney(cost)}・外壁と水まわりを直す${kidsOut?'。空いた子ども部屋を、自分の部屋に':''}`,run(c){s.money-=cost;r.fix=s.age;r.ev.push([s.age,kidsOut?'趣味の部屋':'リフォーム']);ownNext(r,'house');
+      if(kidsOut){s.flags.hobbyRoom=s.age;if(s.paint&&s.paint.n>0)s.paint.open=1;hl('子ども部屋を、趣味の部屋に改装した');
+        return[['nar','','子ども部屋の壁紙を張りかえた。柱には、背比べの線が残っていた。そこだけは、そのままにしてもらった。'],['nar','',s.paint&&s.paint.n>0?'窓ぎわに、画材を置く棚をつくった。':'窓ぎわに、好きな本と椅子を置いた。'],['me','relieved','（この部屋の、二人目の主になった）']]}
+      hl('家をリフォームした');return[['nar','','足場が組まれて、ひと月。外壁の色が、少し明るくなった。'],['nar','','新しいお風呂に、いちばんに入った。'],['me','h','（あと何十年か、よろしく）']]}},cost,'工事費 '),
+    {label:'住み替える',sub:`家を売って賃貸へ（手取り 約${fmtMoney(net)}）。新しい家は、あとで買い物からも選べる`,run(c){r.st='off';r.ev.push([s.age,'住み替え']);const i=(s.durables||[]).findIndex(d=>HOUSE[d.id]);if(i>=0)sellDurable(i);
+      return[['nar','','荷物を箱に詰めていくと、家が少しずつ、ただの建物に戻っていった。'],['nar','','最後に、玄関の鍵を閉めた。'],['me','n','（……ありがとう）']]}},
+    {label:'そのまま住む',sub:'お金はかからない・年季の入った家で暮らす',run(c){r.ev.push([s.age,'そのまま']);ownNext(r,'house');expDay('年季の入った家に、そのまま住み続けることにした。');
+      return[['nar','','雨もりのところだけ、自分でコーキングした。'],['me','n','（多少古くても、ここがいちばん落ち着く）']]}}]}});
 /* =================================================================
    段階2：日常の小さな一場面（2026-12-19）
    行動のあとに、数秒で読める具体的な一場面を1行返す。特別な出来事のなかったターンは、この一場面が年表に残る（s.days）。
@@ -4370,7 +4478,8 @@ function rollEvent(){
   {const mf=midFollowEv();if(mf)return mf}
   {const pb=paintBridgeEv();if(pb)return pb}
   {const ef=elderFollowEv();if(ef)return ef}
-  {const cv=convEv();if(cv)return cv}   /* 車・洗濯機の、そのあと（馴化・数十年後の思い出） */   /* 段階2：退職後に始めたことの、その後 */   /* 段階2：描かなくなった人生に、絵が戻ってくる入口（1回だけ） */
+  {const cv=convEv();if(cv)return cv}
+  {const ow=ownEv();if(ow)return ow}   /* 持ち物の選び直し（予兆→3択）。1ターンに1件まで */   /* 車・洗濯機の、そのあと（馴化・数十年後の思い出） */   /* 段階2：退職後に始めたことの、その後 */   /* 段階2：描かなくなった人生に、絵が戻ってくる入口（1回だけ） */
   {const ie=indForcedEv();if(ie)return ie}
   {const ke=kgForcedEv()||kaiForcedEv();if(ke)return ke}
   {const re=reunionEv();if(re)return re}   /* 先生との再会 */
@@ -5964,7 +6073,7 @@ function costRows(){
   if(kidsCost())P.push(['子育て',kidsCost()]);
   if(s.chronic)P.push(['持病の通院・薬代',15,1]);if(s.bedridden)P.push(['療養・介護の費用',40,1]);
   if((s.lovers||[]).length)P.push(['浮気相手との交際費',(s.lovers||[]).length*60]);
-  if(regionOf().car&&s.edu!=='univ_in'&&!s.flags.car&&!s.flags.luxcar)P.push(['車の維持費（田舎は車が必須）',regionOf().car,1]);
+  if(regionOf().car&&s.edu!=='univ_in'&&!s.flags.car&&!s.flags.luxcar&&!s.flags.keiOff)P.push(['車の維持費（田舎は車が必須）',regionOf().car,1]);
   let up=0;if(s.flags.house)up+=({city:90,sub:45,local:35,rural:25})[s.homeType]||40;if(s.flags.car)up+=25;if(s.flags.luxcar)up+=80;if(s.flags.villa)up+=200;if(s.flags.tower)up+=300;
   if(up)P.push(['家・車の維持費',up]);
   if(subsCost())P.push(['サブスク',subsCost()]);
@@ -7902,9 +8011,9 @@ function renderSheet0(){
     if(s.age>=18)body+=`<details class="credd" ${UI.credOpen?'open':''}><summary>借入可能額（与信枠）を見る：家・車・投資用不動産をいくらまで買えるか</summary>${creditHTML()}</details>`;
     body+=`<div class="sec" id="subsec"><h4>継続購入（サブスク）</h4><p class="note" style="margin:0">申し込むと、毎年の終わりに自動で料金を払い、効果が続く。料金は年間支出に入る。いつでも解約できる。</p>${subs.map(it=>{const on=subOn(it.id),chg=on!==!!(s.subs&&s.subs[it.id]);return`<div class="skrow ${SHOP_IC.has(it.id)?'hasic':''} ${chg?'chg':''}"><div>${shopIc(it)}<b>${it.name}</b>${shopNewB(it)}${nareChip(it)} <span class="note">年${fmtMoney(it.price)}${FREE[it.id]?`・毎年${FREE[it.id]}日`:''}</span>${!on&&freeYearD()<(FREE[it.id]||0)?`<span class="note" style="color:#D9553A">　1年あたりの空き${freeYearD()}日では足りない</span>`:''}<small>${effDesc(it)}</small></div><button class="mini ${on?'on':''}" data-sub="${it.id}" ${!on&&freeYearD()<(FREE[it.id]||0)?'disabled':''}>${chg?(on?'申し込む（未確定）':'解約する（未確定）'):on?'継続中（解約する）':'申し込む'}</button></div>`}).join('')}</div>`;
     const own=ITEMS.filter(it=>it.once&&s.flags['own_'+it.id]&&!VAL[it.id]),D2=s.durables||[];
-    if(D2.length||own.length)body+=`<div class="sec"><h4>持っているもの</h4>${D2.length?`<p class="note" style="margin:0">家・車・時計・絵画・ワインなどは売却できる。値段は毎年の相場で変わり、売るときは手数料がかかる。ローンが残っていれば売却代金から一括返済する。</p>`:''}${D2.map((d,i)=>{const sp=sellPrice(d),L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),pl=sp-d.cost;return`<div class="skrow"><div><b>${d.name}</b> <span class="note">${(VAL[d.id]||{}).k||''}</span><small>買値 ${fmtMoney(Math.round(d.cost))} → ${HOUSE[d.id]&&d.land!=null?houseVal(d):`いまの評価 ${fmtMoney(Math.round(d.value))}`}<br>売値 ${fmtMoney(sp)}（<b style="color:${pl>=0?'#24997A':'#D9553A'}">${pl>=0?'+':''}${fmtMoney(Math.round(pl))}</b>）${L?`・ローン残 ${fmtMoney(Math.round(L.bal))}`:''}</small></div><button class="mini sell" data-dsell="${i}">売る</button></div>`}).join('')}
+    if(D2.length||own.length)body+=`<div class="sec"><h4>持っているもの</h4>${D2.length?`<p class="note" style="margin:0">家・車・時計・絵画・ワインなどは売却できる。値段は毎年の相場で変わり、売るときは手数料がかかる。ローンが残っていれば売却代金から一括返済する。</p>`:''}${D2.map((d,i)=>{const sp=sellPrice(d),L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),pl=sp-d.cost;return`<div class="skrow"><div><b>${d.name}</b>${ownTag(d.id)} <span class="note">${(VAL[d.id]||{}).k||''}</span><small>買値 ${fmtMoney(Math.round(d.cost))} → ${HOUSE[d.id]&&d.land!=null?houseVal(d):`いまの評価 ${fmtMoney(Math.round(d.value))}`}<br>売値 ${fmtMoney(sp)}（<b style="color:${pl>=0?'#24997A':'#D9553A'}">${pl>=0?'+':''}${fmtMoney(Math.round(pl))}</b>）${L?`・ローン残 ${fmtMoney(Math.round(L.bal))}`:''}</small></div><button class="mini sell" data-dsell="${i}">売る</button></div>`}).join('')}
       ${UI.dsell!=null&&D2[UI.dsell]?(()=>{const d=D2[UI.dsell],L=d.loan&&(s.loans||[]).find(l=>l.id===d.loan),net=sellPrice(d)-(L?L.bal:0);return`<div class="reconf"><b>${d.name}を${fmtMoney(sellPrice(d))}で売る？${L?`（ローン返済後の手取り ${fmtMoney(Math.round(net))}）`:''}${/house|tower/.test(d.id)?'<br>住まいを手放すことになる。':''}</b><span class="btns"><button class="mini" id="dsok">売る</button><button class="mini sub" id="dsno">やめる</button></span></div>`})():''}
-      ${own.length?`<div class="sks">${own.map(it=>`<span class="sk">${it.name}</span>`).join('')}</div>`:''}</div>`;
+      ${own.length?`<div class="sks">${own.map(it=>`<span class="sk">${it.name}${it.id==='drum'?ownTag('drum').replace(/<[^>]+>/g,''):''}</span>`).join('')}</div>`:''}</div>`;
     body+=`<div class="sec"><label class="plantg"><input type="checkbox" id="plantg" ${planOn()?'checked':''}> 毎年はじめに「今年はどうしようかな？」とたずねる<small style="display:block;font-weight:400;opacity:.8">前年から状況が変わらない年は、たずねずに前年と同じで進みます</small></label></div>`;
     const dirtyC=cIds.length>0,dD=draftDiff(),dirtyD=dD.length>0,dirtyAll=dirtyC||dirtyD;
     sh.innerHTML=head('買い物')+`<div class="sbody">${body}</div><div class="sfoot cartf"><div class="cartsum">${dirtyD?`<div class="draftsum">設定の変更（未確定）：${dD.map(x=>x.t).join('・')}${dD.some(x=>x.y)?`　年間支出 ${(()=>{const v=dD.reduce((a,x)=>a+x.y,0);return(v>=0?'+':'−')+fmtMoney(Math.abs(v))})()}`:''}</div>`:''}${dirtyC?`<b>${cIds.length}点・合計 ${fmtMoney(cTot)}</b>${lIds.length?`<br>ローン：${lIds.map(id=>{const{down,pay}=loanInfo(itm(id));return`${itm(id).name} 頭金${fmtMoney(down)}（ローン返済 年${fmtMoney(Math.round(pay))}）`}).join('・')}<br>`:'　'}${csOn?`<div class="csft"><div class="csh"><span>運用資産を売ってまかなう</span><button class="mini sub" id="csjump">内容を見る</button></div><dl><dt>売って受け取る額（手取り）</dt><dd>${fmtMoney(Math.round(csN*10)/10)}</dd>${csT>=.05?`<dt>かかる税金の目安</dt><dd style="color:#D9553A">−${fmtTax(csT)}</dd>`:''}</dl></div>`:''}${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}${csOn?` ＋ 売却の手取り ${fmtMoney(Math.round(csN*10)/10)}`:''} <span style="white-space:nowrap">→ 購入後 <b style="color:${mLeft<0?'#D9553A':'inherit'}">${fmtMoney(mLeft)}</b></span>${cFree?`　自由時間 ${Math.round(freeLeft()*10)/10} → <b>${Math.round(fLeft*10)/10}日</b>`:''}${(()=>{const lack=csNeedCash(CART)-s.money-csN;return lack>.05?`<br><span style="color:#D9553A">家・車などの代金・頭金に、あと ${fmtMoney(Math.ceil(lack))} 足りない（このままでは買えない）</span>`:mLeft<0?'<br><span style="color:#D9553A">足りない分は年末にカードローンになる（金利15%）</span>':''})()}`:dirtyD?'':'買いたい物の「選ぶ」「ローン」や「毎年」・サブスクを押して、「購入する／確定」で決定する'}</div><button class="fbtn back2" id="shclose">${BACKI}戻る</button><button class="fbtn reset" id="creset" ${dirtyAll?'':'disabled'}>リセット</button><button class="fbtn ok" id="cbuy" ${dirtyAll?'':'disabled'}>${dirtyC&&dirtyD?'購入して確定':dirtyC?'購入する':'確定'}</button></div>`;
