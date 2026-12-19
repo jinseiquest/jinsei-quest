@@ -5909,7 +5909,7 @@ function cardWarn(){
       {label:'借りないでやり繰りする',sub:'買い物・毎年の購入・サブスクや資産運用を見直す',run(){UI.cardFix=1;return[['me','determined','借金はしたくない。支出を見直そう']]}}]}]},
     ()=>{renderAll();if(UI.cardFix){UI.cardFix=0;UI.cardWatch=1;UI.shopFocus='sub';openSheet('shop')}else if(!planPrompt())coachCheck()});
   return true}
-function coachCheck(){let seen=false;try{seen=localStorage.getItem('jq-tut')}catch(e){}if(!seen&&!tutOff()&&s&&!s.dead&&s.age<=7&&!UI.sheet&&UI.coach==null&&UI.mode!=='talk'){setTimeout(tutAsk,350);return}hintCheck()}
+function coachCheck(){let seen=false;try{seen=localStorage.getItem('jq-tut')}catch(e){}if(s&&s.tutFresh)seen=false;if(!seen&&!tutOff()&&s&&!s.dead&&s.age<=7&&!UI.sheet&&UI.coach==null&&UI.mode!=='talk'){setTimeout(tutAsk,350);return}hintCheck()}
 const planOn=()=>{try{return localStorage.getItem('jq-plan')!=='off'}catch(e){return true}};
 /* 今年の見直し：前年から状況が変わっていなければ確認を出さずに進める（見直しは下のメニューからいつでも開ける） */
 function planSig(){const dw=deficitWarn(),ad=s.age>=18;
@@ -6035,8 +6035,10 @@ function recapShow(){document.querySelectorAll('.recap').forEach(e=>e.remove());
 /* 新しい人生：スロットを選んでから始める。どのスロットも空きなら、選ばずにスロット1で始める（はじめての人の手間を増やさない） */
 function startLife(name,opt={}){if(!lifeSlots().some(Boolean)){beginLife(0,name,opt);return}
   UI.slotMode='new';UI.slotNew={name,opt};UI.slotC=null;openSheet('slots')}
-function beginLife(i,name,opt){if(s&&s.dead){carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast}}UI.slotBack=null;curSlot=i;if(loadSave(i))clearSave(i);UI.sheet=null;UI.slotNew=null;UI.slotC=null;renderSheet();
-  document.body.classList.remove('ontitle');$('panel').style.padding='';newLife(name,opt)}
+function beginLife(i,name,opt){if(s&&s.dead){carry={h:0,logs:[],_fl:0};UI={mode:'title',sheet:null,fast:UI.fast}}UI.slotBack=null;curSlot=i;const had=loadSave(i);if(had)clearSave(i);UI.sheet=null;UI.slotNew=null;UI.slotC=null;renderSheet();
+  document.body.classList.remove('ontitle');$('panel').style.padding='';
+  /* 本当にまっさらなデータ（セーブも人生アルバムも空）で始めるときは、jq-tut が立っていても「はじめに」をもう1回だけたずねる */
+  const fresh=!had&&!lifeSlots().some(Boolean)&&!loadAlbum().length;newLife(name,opt);if(fresh&&s)s.tutFresh=1}
 setTimeout(()=>{try{retroTitles()}catch(e){}},0);
 /* ===== 主人公の名前の初期値：「読みの核」×「表記（ひらがな・カタカナ・漢字）」で作る =====
    核は男女どちらでも使える名前。登場人物（仲間・恋人候補・ロマンス詐欺の相手など）と読みが重なるものは入れない。
@@ -7219,6 +7221,7 @@ function shintPut(){const k=UI.shint,h=SHEET_HINTS[k];if(!h||UI.sheet!==k.replac
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hintagain]');if(!b)return;UI.shint=b.dataset.hintagain+(b.dataset.hintagain==='shop'&&s&&s.age<18?'_kid':'');shintPut();const sb=$('sheet')&&$('sheet').querySelector('.sbody');if(sb)sb.scrollTop=0});
 /* はじめての人生の入口：チュートリアルを見るか、スキップするかを1回だけたずねる（出す条件は、これまでの自動開始と同じ）。
    スキップしても場面ごとのヒント（hintCheck）はそのまま出る。jq-tut が立つので2回目以降はたずねない */
+function tutDone(){try{localStorage.setItem('jq-tut','1')}catch(e){}if(s)delete s.tutFresh}
 function tutAsk(){if(UI.mode==='title'||!s||s.dead||UI.coach!=null||UI.sheet||UI.mode==='talk')return;UI.coachList=null;UI.coach='ask';drawTutAsk()}
 function drawTutAsk(){let el=$('coach');if(!el){el=document.createElement('div');el.id='coach';document.body.appendChild(el)}
   const vw=window.innerWidth,vh=window.innerHeight,bw=Math.min(330,vw-24);
@@ -7226,9 +7229,9 @@ function drawTutAsk(){let el=$('coach');if(!el){el=document.createElement('div')
     <p>このゲームは、生まれてから人生を終えるまでを1年ずつ歩いていくゲームです。決まったゴールはありません。<br><br>進め方の説明（チュートリアル）を見ますか？</p>
     <div class="cbtn"><button class="fbtn back2" id="tskip">スキップする</button><button class="fbtn ok" id="tsee">説明を見る</button></div></div>`;
   $('tsee').onclick=()=>{UI.coach=null;startCoach()};
-  $('tskip').onclick=()=>{UI.coach=null;el.remove();try{localStorage.setItem('jq-tut','1')}catch(e){}showTip('説明をスキップしました','「あそびかた」ボタンからいつでも見られます')}}
+  $('tskip').onclick=()=>{UI.coach=null;el.remove();tutDone();showTip('説明をスキップしました','「あそびかた」ボタンからいつでも見られます')}}
 function startCoach(){if(UI.mode==='title'||!s)return;UI.coachList=null;UI.coach=0;if(UI.sheet){UI.sheet=null;renderSheet()}drawCoach()}
-function endCoach(){const hint=!!UI.coachList;UI.coach=null;UI.coachList=null;const el=$('coach');if(el)el.remove();if(!hint)try{localStorage.setItem('jq-tut','1')}catch(e){}}
+function endCoach(){const hint=!!UI.coachList;UI.coach=null;UI.coachList=null;const el=$('coach');if(el)el.remove();if(!hint)tutDone();}
 function drawCoach(){
   if(UI.coach==='ask')return drawTutAsk();
   let el=$('coach');if(UI.coach==null){if(el)el.remove();return}
@@ -7300,7 +7303,7 @@ function renderSheet0(){
   setTimeout(()=>{const sb=sh.querySelector('.sbody');if(sb&&keep)sb.scrollTop=keep},0);
   if(k==='tut'){const i=UI.tutP||0,P=TUT[i];sh.innerHTML=`<div class="shd"><span>あそびかた（${i+1}/${TUT.length}）</span></div><div class="sbody tut"><h3>${P[0]}</h3><p>${P[1]}</p><div class="tdots">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div></div><div class="sfoot">${i>0?`<button class="fbtn back2" id="tprev">${BACKI}前へ</button>`:`<button class="fbtn back2" id="shclose">閉じる</button>`}<button class="fbtn ok" id="tnext">${i<TUT.length-1?'次へ':'はじめる'}</button></div>`;
     if($('tprev'))$('tprev').onclick=()=>{UI.tutP--;renderSheet()};if($('shclose'))$('shclose').onclick=closeSheet;
-    $('tnext').onclick=()=>{if(UI.tutP<TUT.length-1){UI.tutP++;renderSheet()}else{try{localStorage.setItem('jq-tut','1')}catch(e){}closeSheet()}};return}
+    $('tnext').onclick=()=>{if(UI.tutP<TUT.length-1){UI.tutP++;renderSheet()}else{tutDone();closeSheet()}};return}
   if(k==='vol'){sh.innerHTML=`<div class="shd"><span>音量</span></div><div class="sbody">${volHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;bindVol(sh);$('shclose').onclick=closeSheet;return}
   if(k==='chal'){const d=dexLoad().challenges||{};
     sh.innerHTML=`<div class="shd"><span>チャレンジ</span></div><div class="sbody"><p class="note" style="margin:0"><b>上級者向けのモード</b>です。ふつうの人生とは別に、お題（目標）つきの人生に挑戦します。生まれる家や使える機能が決まっていることもあります。はじめての人は、タイトル画面の「生まれる」から遊んでください。</p>
