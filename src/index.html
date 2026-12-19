@@ -487,6 +487,7 @@ body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .rcover{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:12px;align-items:end;background:#fff;border-radius:16px;padding:12px;border:3px solid var(--cream2)}
 .rcfig{display:flex;justify-content:center;align-items:flex-end;max-height:200px;overflow:hidden}.rcfig img{max-height:200px;width:auto;max-width:100%;object-fit:contain}
 .rcinfo{display:grid;gap:2px;align-self:center}.rcfoot{grid-column:1/-1;border-top:1px dashed #E2D3B8;padding-top:8px}.rcname{font-family:var(--disp);font-weight:400;font-size:26px;line-height:1.2}.rcsum{margin:0;font-size:15px;line-height:1.7}
+.evleg{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px}.evleg span{white-space:nowrap}
 .rtraj .tjl{font-family:var(--disp);font-size:20px;line-height:1.45;margin:0 0 6px;text-align:center}
 .memc{display:grid;gap:6px}.memb{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:3.4em 1fr;gap:6px;align-items:baseline;padding:8px 12px;border-radius:12px;background:#fff;border:2px solid var(--cream2);font-size:15px;line-height:1.5}
 .memmore{margin-top:6px}.memmore summary{cursor:pointer;font-size:14px;color:#8A6A52;padding:4px 0}.memmore .memc{max-height:340px;overflow:auto;padding:2px}.memsel{margin:8px 0 0}
@@ -739,7 +740,7 @@ const MIG={
     if(window.CompressionStream){try{const z=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());return'z'+MIG.b64(z)}catch(e){}}
     return'p'+MIG.b64(u)},
   /* 人生の記録をリンク用に小さくする（キー名を省いて配列に） */
-  REC:['name','age','score','rank','cause','job','fam','date','partner','kids','inv','net','cash','invest','debt','stats','skills','talents','chal','birth','titles','found','hl','friends','look','labels','goal','goalHist','goalT','cv','tj2','mem'],
+  REC:['name','age','score','rank','cause','job','fam','date','partner','kids','inv','net','cash','invest','debt','stats','skills','talents','chal','birth','titles','found','hl','friends','look','labels','goal','goalHist','goalT','cv','tj2','mem','evm'],
   TALK:['sports','study','music','art','biz','people'],STK:['body','mind','sense','social'],
   recPack(r){return MIG.REC.map(k=>k==='stats'?MIG.STK.map(x=>(r.stats||{})[x]||0):k==='talents'?MIG.TALK.map(x=>(r.talents||{})[x]||0).join(''):k==='hl'?(r.hl||[]).flatMap(h=>[h.age,h.t]):k==='date'?Math.round((r.date||0)/1000):k==='look'?((r.look||{}).variant||''):k==='found'?MIG.TALK.map(x=>(r.found||[]).includes(x)?1:0).join(''):r[k])},
   recUnpack(a){const r={};MIG.REC.forEach((k,i)=>{const v=a[i];r[k]=k==='stats'?Object.fromEntries(MIG.STK.map((x,j)=>[x,(v||[])[j]||0])):k==='talents'?Object.fromEntries(MIG.TALK.map((x,j)=>[x,+String(v||'').charAt(j)||0])):k==='hl'?(v||[]).reduce((o,x,j)=>(j%2?o[o.length-1].t=x:o.push({age:x}),o),[]):k==='date'?(v||0)*1000:k==='look'?{variant:v||'me_adult'}:k==='found'?MIG.TALK.filter((x,j)=>String(v||'').charAt(j)==='1'):v});return r},
@@ -3983,7 +3984,7 @@ function rollEvent(){
   {const iv=ivForcedEv();if(iv)return iv}   /* 中盤の誘い */
   {const na=nnAdvEv();if(na)return na}   /* 七瀬のアドバイス（不動産・高配当株・取り崩し） */
   if(rnd()>(s.age>=65?.72:s.age>=40?.58:.45))return null;
-  const pool=EVENTS.filter(e=>!(e.once&&s.flags['ev_'+e.id])&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
+  const pool=EVENTS.filter(e=>!(e.once&&s.flags['ev_'+e.id])&&!(griefNow()&&GRIEF_SKIP.includes(e.id))&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
   if(!pool.length)return null;
   const e=wpick(pool).e;if(e.once)s.flags['ev_'+e.id]=1;return e;
 }
@@ -5229,6 +5230,7 @@ function autoRepLines(ok,A){const prev=s.autoRepIds||null,now=ok.map(r=>r.id);s.
     ['sys','',ok.map(tag).join('、')+(stop.length?`　／　やめた：${stop.map(nm).join('、')}`:'')]]}
 function transitions(pending,mk,pa){
   const a=s.age,first=s.half===0,L=[];pa=pa??a-1;const ages=[];for(let x=pa+1;x<=a;x++)ages.push(x);const hit=f=>ages.some(f);
+  griefTick(pa,ages);
   if(s.cardNote){const N=s.cardNote;s.cardNote=null;pending=(pending||[]).filter(t=>!/^お金が足りず、カードローンで/.test(t));
     L.push({fn:()=>cutin('カードローンで借金','金利15%','bad')},['sys','',`⚠【借金】お金が足りず、カードローン（金利15%）で ${fmtMoney(Math.round(N.amt))} 借りました。借金残高 ${fmtMoney(Math.round(N.bal))}${N.pay?`・返済は毎年 約${fmtMoney(Math.round(N.pay))}`:''}。`],
       ...(N.first?[['me','worried','……借金をしてしまった。金利15%は重い。早めに返さないと'],['sys','','借金はお金の画面（自分の顔→お金）で確認できます。買い物・毎年の購入・サブスクを見直すか、運用資産を取り崩して早めに返しましょう。']]:[]))}
@@ -5773,7 +5775,7 @@ function marketLines(mk){
       {label:'怖いから全部売る',sub:'下がった値段で売るので、損が確定する',run(){for(const k of['stock','fund']){const R=invSell(k,s.inv[k]||0);s.money+=R.cash}return[['nar','','株と投資信託をすべて売った。損失が確定した……'],...(met?[['nanase','worried','下がったときに売ると、損が確定しちゃうの。次は、じっと待つのも手よ']]:[])]}},
       {label:'じっと持ち続ける',sub:'回復を信じて待つ',run(){return met?[['nanase','confident','いい判断。市場は歴史的に、時間をかけて回復してきたの']]:[['me','n','……信じて待とう']]}}]})}
   if(mk.regime==='boom')L.push(['sys','','ニュース：好景気で株価が大きく上昇！']);
-  if(mk.special==='bagger')L.push({banner:'NEWS'},['nar','','持っていた株の会社が、新製品で大ヒット！'],['me','excited','株価が何倍にも……！'],{fn:()=>hl('持ち株が大化けした')});
+  if(mk.special==='bagger')L.push({banner:'NEWS'},...(griefNow()?[['nar','','持っていた株の会社が、新製品で大ヒットした。株価は何倍にもなっていた。']]:[['nar','','持っていた株の会社が、新製品で大ヒット！'],['me','excited','株価が何倍にも……！']]),{fn:()=>hl('持ち株が大化けした')});
   if(mk.special==='bankrupt')L.push({banner:'NEWS'},['nar','','持っていた株の会社が倒産した……'],['me','s','株が、ほぼ紙切れに……'],...(met?[['nanase','worried','1社に集中すると、こういうことがあるの。だから分散が大事なのよ']]:[]),{fn:()=>hl('持ち株の会社が倒産')});
   return L;
 }
@@ -5834,7 +5836,7 @@ function evalLines(){
   const pb=['civil','teacher'].includes(s.job.id),EV=pb?'勤務評定':'人事評価',BO=pb?'勤勉手当の上乗せ':'特別ボーナス';   /* 公務員・教員は言い方を変える */
   const L=[{banner:EV},{bg:'office'},['nar','',`2年に一度の${EV}。仕事で使う${STAT[ms]}は${v}（役職Lv${s.career}に求められる水準は${need}）`]];
   const kr=active('kiryu');
-  if(d>=15){const bo=Math.round(inc*.12);L.push({fn:()=>{cutin('評価S！',BO,'');const c=cur();s.money+=bo;s.cprog+=1;c.h+=1.5;yaruki(1)}},['sys','',`評価S！ ${BO} ${fmtMoney(bo)}。昇進にも近づいた`],['me','excited','やった！ がんばりが認められた！']);if(kr)L.push(kiryuS())}
+  if(d>=15){const bo=Math.round(inc*.12),gr=griefNow();L.push({fn:()=>{if(!gr)cutin('評価S！',BO,'');const c=cur();s.money+=bo;s.cprog+=1;c.h+=1.5;yaruki(1)}},['sys','',`評価S${gr?'。':'！'} ${BO} ${fmtMoney(bo)}。昇進にも近づいた`],...(gr?[]:[['me','excited','やった！ がんばりが認められた！']]));if(kr)L.push(kiryuS())}
   else if(d>=0)L.push({fn:()=>{cur().h+=.3}},['sys','','評価B。可もなく不可もなく、期待どおりの働きだった'],['me','normal','まずまずだな']);
   else if(d>=-15){const cut=Math.round(inc*.05);L.push({fn:()=>{const c=cur();s.money-=cut;c.h-=.8;yaruki(-1)}},['sys','',`評価C。${pb?'勤勉手当':'ボーナス'}が減らされた（-${fmtMoney(cut)}）`],['me','worried',`${STAT[ms]}が足りてないのか……鍛え直さないと`]);if(kr)L.push(kiryuC(STAT[ms]))}
   else{const cut=Math.round(inc*.1);L.push({fn:()=>{const c=cur();s.money-=cut;if(s.career>0)s.career--;c.h-=2;yaruki(-2);hl(EV+'で降格された')}},['sys','',`評価D。${s.career>0?'降格のうえ、':''}減給された（-${fmtMoney(cut)}）`],['me','sad','……今の自分じゃ、この仕事についていけていない']);}
@@ -5843,6 +5845,12 @@ function evalLines(){
 }
 const MEM={oomori:'「好きなことを大事にしなさい」──先生の言葉が、ずっと支えだった。',gen:'縁側で飲んだお茶の味を、きっと一生忘れない。',kiryu:'「次はお前が育てる番だ」──あの言葉に、何度救われたことか。',
   hinata:'秘密基地で笑い合った日々が、昨日のことのように浮かぶ。',ren:'あいつと競い合った日々が、自分を強くしてくれた。',chihiro:'あの帰り道の夕焼けを、今でも覚えている。',aoi:'「楽しんだもん勝ち」──葵の口ぐせが、耳に残っている。',nanase:'七瀬さんに教わったお金の知恵は、ずっと役に立った。'};
+/* 近親者（父・母・配偶者）との死別のあと：見送りを出すターンと、その次のターンのあいだは「喪の期間」。
+   喜ぶ金銭イベント（宝くじ・儲け話など）は抽選から外し、運用結果や人事評価のような外せない報告は、明るい表情・喜びの台詞を使わない文面にする（記録はふだんどおり） */
+const GRIEF_SKIP=['lottery','rare_lottery','rare_invent','rare_investor','kamo'];
+function kinDeathIn(ages){const D=s.deathAt||{},at=x=>x!=null&&ages.includes(x);return!!((at(D.dad)&&!s.flags.dadGone)||(at(D.mom)&&!s.flags.momGone)||(s.partner&&s.partner.st===2&&at(s.partner.deathAt)))}
+function griefTick(pa,ages){if(s.grief&&s.grief.a<pa)delete s.grief;if(kinDeathIn(ages))s.grief={a:s.age}}
+const griefNow=()=>!!(s&&s.grief);
 function lifeDeaths(ages){
   const L=[],D=s.deathAt||{};
   const at=x=>x!=null&&ages.includes(x);
@@ -5862,6 +5870,7 @@ function yearSummary(mk){
   const inv=mk&&mk.tot>0,g=Y.gain,tot=Y.bal+g,big=Math.max(30,(mk?mk.tot:0)*.08);
   if(!Y.hit&&!(inv&&Math.abs(g)>=big))return[];
   const yn=Y.years||1,gt=Math.round(g*yn),yt=yn>1?`この${yn}年間で、`:'';   /* 金額は会話ログの「運用成績」と同じ、このターンの合計 */
+  if(griefNow()){const P=[];if(Y.hit)P.push('仕事は、うまくいっていた。');if(inv&&Math.abs(g)>=big)P.push(`${yt}資産運用は ${fmtMoney(Math.abs(gt))} の${g<0?'マイナス':'プラス'}だった。`);return P.length?[['nar','',P.join('')]]:[]}
   let L;
   if(Y.hit&&inv&&g<0&&tot<0)L=['sad','仕事は大成功だったのに、資産運用が大きくマイナス……。トータルでは赤字の一年だ'];
   else if(Y.hit&&inv&&g<0)L=['worried','仕事は大成功！ でも資産運用はマイナスだった。差し引きでなんとかプラスか'];
@@ -6132,7 +6141,7 @@ async function recLink(r){const code=await MIG.encRec(r),base=location.origin+lo
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);const res=await fetch(base+'api/rec',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code}),signal:ctl.signal});clearTimeout(tm);if(res.ok){const j=await res.json();if(j&&j.id)return base+'r/'+j.id}}catch(e){}
   return base+'#rec='+code}
 /* 人生の結果を1枚の画像にして、SNSでシェアする（1080×1350・縦長） */
-function albumRec(){return{forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,tj2:lifeTraj(),mem:s.memPick||null,cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
+function albumRec(){return{forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,tj2:lifeTraj(),evm:(()=>{try{return lifeMarks()}catch(e){return[]}})(),mem:s.memPick||null,cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:mergeQuiet(s.highlights).slice(-14),cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
@@ -6181,11 +6190,16 @@ async function recImage(r){
     g.fillStyle='#3B2F2A';g.font=`700 30px ${BODY}`;g.fillText(fit(`${M.a}歳　${memText(M.t)}`,W-2*cx-48,`700 30px ${BODY}`),cx+24,y+74);y+=100}
   // しあわせのグラフ
   const ys=(r.ch&&r.ch.y)||[];y+=44;
-  if(ys.length>=2){const nT=(r.titles||[]).length?60:0,nH=Math.min(3,(r.hl||[]).length)*40,gh=clamp(H-170-y-nT-nH-66,60,110),gx=cx,gw=W-2*cx,mx=Math.max(120,...ys.map(p=>p[1])),mn=Math.min(0,...ys.map(p=>p[1])),X=i=>gx+i/(ys.length-1)*gw,Y=vv=>y+gh-(vv-mn)/(mx-mn||1)*gh;
+  if(ys.length>=2){const EM=(r.evm||[]).slice(0,EVM_MAX),nE=EM.length?(EM.length>4?78:48):0,nT=(r.titles||[]).length?60:0,nH=Math.min(3,(r.hl||[]).length)*40,gh=clamp(H-170-y-nT-nH-nE-66,60,110),gx=cx,gw=W-2*cx,mx=Math.max(120,...ys.map(p=>p[1])),mn=Math.min(0,...ys.map(p=>p[1])),X=i=>gx+i/(ys.length-1)*gw,Y=vv=>y+gh-(vv-mn)/(mx-mn||1)*gh;
     g.fillStyle='#fff';rr(gx-6,y-34,gw+12,gh+70,16);g.fill();g.fillStyle='#9A8573';g.font=`700 24px ${BODY}`;g.fillText('年ごとのしあわせ',gx+8,y-8);y+=14;
     g.beginPath();g.moveTo(X(0),Y(0));ys.forEach((p,i)=>g.lineTo(X(i),Y(p[1])));g.lineTo(X(ys.length-1),Y(0));g.closePath();g.fillStyle='#FFE1E9';g.fill();
     g.beginPath();ys.forEach((p,i)=>i?g.lineTo(X(i),Y(p[1])):g.moveTo(X(i),Y(p[1])));g.strokeStyle='#FF6F9C';g.lineWidth=5;g.lineJoin='round';g.stroke();
-    g.fillStyle='#9A8573';g.font=`700 20px ${BODY}`;g.fillText(`${ys[0][0]}歳`,gx,y+gh+24);g.textAlign='right';g.fillText(`${ys[ys.length-1][0]}歳`,gx+gw,y+gh+24);g.textAlign='left';y+=gh+52}
+    /* 節目の印（結果画面の軌跡グラフと同じ番号） */
+    {EM.forEach((m,i)=>{let ix=ys.findIndex(p=>p[0]>=m[0]);if(ix<0)ix=ys.length-1;const x=X(ix),py=Y(ys[ix][1]);
+      g.setLineDash([3,4]);g.strokeStyle='#8A6A52';g.lineWidth=2;g.beginPath();g.moveTo(x,py);g.lineTo(x,y+gh);g.stroke();g.setLineDash([]);
+      g.fillStyle='#8A6A52';g.beginPath();g.arc(x,py,13,0,7);g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke();g.fillStyle='#fff';g.font=`700 17px ${BODY}`;g.textAlign='center';g.fillText(String(i+1),x,py+6);g.textAlign='left'})}
+    g.fillStyle='#9A8573';g.font=`700 20px ${BODY}`;g.fillText(`${ys[0][0]}歳`,gx,y+gh+24);g.textAlign='right';g.fillText(`${ys[ys.length-1][0]}歳`,gx+gw,y+gh+24);g.textAlign='left';y+=gh+52;
+    if(EM.length){g.font=`700 21px ${BODY}`;g.fillStyle='#6A5A4C';const per=4,cw=gw/per;EM.forEach((m,i)=>{const row=Math.floor(i/per),col=i%per;g.fillText(fit(`${EVM_N[i]}${m[0]}歳 ${m[1]}`,cw-8,`700 21px ${BODY}`),gx+col*cw,y+12+row*30)});y+=nE}}
   // 称号
   const T=(r.titles||[]).slice(0,6);
   if(T.length){g.font=`700 26px ${BODY}`;let x=cx;for(const t of T){const w=g.measureText('★'+t).width+36;if(x+w>W-cx){x=cx;y+=52}if(y>H-200)break;g.fillStyle='#FFF1C9';rr(x,y,w,42,21);g.fill();g.strokeStyle='#E2A33A';g.lineWidth=3;g.stroke();g.fillStyle='#8A5A00';g.fillText('★'+t,x+18,y+31);x+=w+12}y+=60}
@@ -7738,7 +7752,7 @@ function lifeData(k,src){
 }
 /* 目盛りの範囲（ax=0：左、ax=1：右） */
 function lcRange(D,ax){const v=D.rows.flatMap(r=>r.v.filter((x,j)=>x!=null&&(D.ser[j].ax||0)===ax));if(!v.length)return null;const mx=Math.max(D.floor,...v),mn=Math.min(0,...v);return{mx,mn,sp:mx-mn||1}}
-function lifeChartSVG(k,src,key){
+function lifeChartSVG(k,src,key,marks){
   src=src||lifeSrc();key=key||k;const D=lifeData(k,src),rows=D.rows;LC[key]=D;
   if(rows.length<2)return`<p class="note" style="margin:0">${k==='happy'?'まだ記録がない。':'18歳から、毎年の記録がここに表示される。'}</p>`;
   const W=600,H=150,G=[lcRange(D,0),D.dual?lcRange(D,1):null];D.G=G;
@@ -7746,8 +7760,11 @@ function lifeChartSVG(k,src,key){
   const lines=D.ser.map((S,j)=>{const P=rows.map((r,i)=>r.v[j]==null?null:`${X(i).toFixed(1)},${Y(r.v[j],S.ax).toFixed(1)}`).filter(Boolean);if(P.length<2)return'';const pts=P.join(' '),z=Y(Math.max(G[S.ax||0].mn,0),S.ax);
     return(S.fill?`<polygon points="${P[0].split(',')[0]},${z} ${pts} ${P[P.length-1].split(',')[0]},${z}" fill="${S.fill}"/>`:'')+`<polyline points="${pts}" fill="none" stroke="${S.c}" stroke-width="3" ${S.dash?'stroke-dasharray="7 4"':''} stroke-linejoin="round"/>`}).join('');
   const g0=G[0],g1=G[1];
+  /* 節目の印：番号の丸を上の帯に置き、その年の点まで細い線でつなぐ（近い年どうしは段をずらす） */
+  let mk='';if(marks&&marks.length){let lastX=-99,lv=0;mk=marks.map((m,i)=>{let ix=rows.findIndex(r=>r.age>=m[0]);if(ix<0)ix=rows.length-1;const x=X(ix),v=rows[ix].v[0];lv=x-lastX<26?(lv+1)%3:0;lastX=x;const cy=10+lv*22;
+    return`<g class="evm"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${cy+10}" y2="${Y(v).toFixed(1)}" stroke="#8A6A52" stroke-width="1.5" stroke-dasharray="2 3"/><circle cx="${x.toFixed(1)}" cy="${cy}" r="10.5" fill="#8A6A52"/><text x="${x.toFixed(1)}" y="${cy+5}" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">${i+1}</text></g>`}).join('')}
   return`<div class="lchart" data-lc="${key}"><svg class="spark lcs" viewBox="-48 -10 ${W+(g1?96:56)} ${H+34}" role="img" aria-label="${D.ser.map(x=>x.n).join('・')}の推移">
-    <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#D8C8AA"/>${lines}
+    <line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="#D8C8AA"/>${lines}${mk}
     <text x="-6" y="${Y(g0.mx)+5}" font-size="14" fill="${g1?D.ser[0].c:'#7A6A5C'}" text-anchor="end">${D.tick(g0.mx)}</text><text x="-6" y="${Y(g0.mn)+5}" font-size="14" fill="${g1?D.ser[0].c:'#7A6A5C'}" text-anchor="end">${D.tick(g0.mn)}</text>
     ${g1?`<text x="${W+6}" y="${Y(g1.mx,1)+5}" font-size="14" fill="${D.ser[1].c}">${D.tick(g1.mx)}</text><text x="${W+6}" y="${Y(g1.mn,1)+5}" font-size="14" fill="${D.ser[1].c}">${D.tick(g1.mn)}</text>`:''}
     <text x="0" y="${H+26}" font-size="15" fill="#7A6A5C">${rows[0].age}歳</text><text x="${W}" y="${H+26}" font-size="15" fill="#7A6A5C" text-anchor="end">${rows[rows.length-1].age}歳</text>
@@ -7809,8 +7826,32 @@ function memHTML(){const C=memCands(),X=memAll();if(!C.length&&!X.length)return'
 /* この人生のアルバム記録（死んだときに保存したもの）を書き換える */
 function albumPatch(fn){const A=loadAlbum(),r=A.find(x=>x.date===s.albDate);if(!r)return null;fn(r);try{localStorage.setItem('shiawase-album',JSON.stringify(A))}catch(e){}cloudPut('album',{list:A});return r}
 const myRec=()=>loadAlbum().find(x=>x.date===s.albDate)||albumRec();
-function happyCurveHTML(src){src=src||lifeSrc();if(!(src.y||[]).length||src.y.length<2)return'';const t=trajOf(src.y,s.age);
-  return`<div class="sec rtraj"><h4>しあわせの軌跡</h4>${t?`<p class="tjl" style="color:${TJCOL[t.a]}">${esc(trajText(t))}</p>`:''}${lifeChartSVG('traj',src,'traj')}</div>`}
+/* 軌跡グラフの印：年表の節目（結婚・出産・就職や転職・独立や開業・家業・引退・配偶者との死別）。[年齢,文面] を年齢順に、最大8件。
+   仕事は履歴書（s.cv.j）から、ほかは年表から拾う。多いときは優先度の低いもの（転職・2人目以降の出産）から外す */
+const EVM_MAX=8;
+function lifeMarks(){const H=s.highlights||[],J=((s.cv||{}).j)||[],M=[],add=(a,t,p)=>{if(a!=null&&!M.some(m=>m[0]===a&&m[1]===t))M.push([a,t,p])};
+  const indA=new Set(H.filter(h=>h&&/(を設立して、独立した|を起業した)$/.test(h.t||'')).map(h=>h.age));
+  let prev=null,prevOut=false,first=true;
+  for(const e of J){if(e.k==='out'){prevOut=true;continue}
+    if(/^kg_/.test(e.id||''))add(e.a,'家業を継ぐ',6);
+    else if(indA.has(e.a)){}
+    else if(first)add(e.a,e.id==='freeter'?'働きはじめる':'就職',5);
+    else if(e.id!==prev||prevOut)add(e.a,prevOut?'再就職':'転職',2);
+    first=false;prev=e.id;prevOut=false}
+  const lsp=s.flags&&s.flags.lateSp;
+  for(const h of H){if(!h||!h.t)continue;const x=h.t;let m;
+    if(/^(.+と)?結婚した$/.test(x))add(h.age,'結婚',8);
+    else if(m=/^第(一|\d+)子が誕生$/.exec(x))add(h.age,m[1]==='一'?'第一子誕生':`第${m[1]}子誕生`,m[1]==='一'?7:3);
+    else if(/(を設立して、独立した|を起業した)$/.test(x))add(h.age,'独立・開業',6);
+    else if(/FIRE（早期リタイア）$/.test(x))add(h.age,'FIRE',5);
+    else if(x==='引退'||/を引退$/.test(x))add(h.age,'引退',5);
+    else if((m=/^(.+)を見送った$/.exec(x))&&!/^(母|父)$/.test(m[1])&&(!lsp||lsp.name===m[1]))add(h.age,`${m[1]}を見送る`,9)}
+  let L=M.slice();while(L.length>EVM_MAX){const lo=L.reduce((a,b)=>b[2]<a[2]||(b[2]===a[2]&&b[0]>a[0])?b:a);L=L.filter(x=>x!==lo)}
+  return L.sort((a,b)=>a[0]-b[0]).map(x=>[x[0],x[1]])}
+const EVM_N='①②③④⑤⑥⑦⑧';
+function evmLegend(ms){return ms.length?`<p class="note evleg">${ms.map((m,i)=>`<span>${EVM_N[i]} ${m[0]}歳 ${esc(m[1])}</span>`).join('')}</p>`:''}
+function happyCurveHTML(src){src=src||lifeSrc();if(!(src.y||[]).length||src.y.length<2)return'';const t=trajOf(src.y,s.age),ms=(()=>{try{return lifeMarks()}catch(e){return[]}})();
+  return`<div class="sec rtraj"><h4>しあわせの軌跡</h4>${t?`<p class="tjl" style="color:${TJCOL[t.a]}">${esc(trajText(t))}</p>`:''}${lifeChartSVG('traj',src,'traj',ms)}${evmLegend(ms)}</div>`}
 function resultHTML(){
   const missed=Object.keys(TAL).filter(k=>tlevel(k)!=='known'&&T(k)>=4),CH=chalOf();
   return`<div class="shd"><span>人生の記録</span></div><div class="sbody"><img class="rlogo" src="assets/title/title_logo.webp" alt="じんせいクエスト">
