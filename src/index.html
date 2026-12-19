@@ -481,6 +481,8 @@ body.ontitle .panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .big:focus-visible{outline:3px solid var(--gold)}
 .rank{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;background:#fff;border-radius:16px;padding:12px;border:3px solid var(--cream2)}
 .rank .R{font-family:var(--disp);font-size:64px;line-height:1;width:1.1em;text-align:center}
+.rank.shp{grid-template-columns:1fr;text-align:center}.rank .shl{font-family:var(--disp);font-size:26px;line-height:1.3;margin:2px 0}
+.afav{color:#E2A33A;margin-right:3px}
 .rank .sc{font-family:var(--disp);font-size:30px;color:var(--gold2);font-variant-numeric:tabular-nums;line-height:1.1}
 .spark{width:100%;height:auto;display:block;background:#fff;border-radius:12px}.lchart{position:relative;padding-top:30px}.lcs{touch-action:pan-y;cursor:crosshair}.lctip{position:absolute;top:0;z-index:2;background:rgba(58,42,30,.92);color:#fff;font-size:13.5px;line-height:1.5;padding:4px 9px;border-radius:8px;pointer-events:none;width:max-content;max-width:100%}.lctip b{color:#FFE066}.lctip span{font-weight:bold;filter:brightness(1.6)}.lctabs{display:flex;gap:6px;margin:0 0 6px;flex-wrap:wrap}.lcleg{margin:2px 0 0}.achart{display:grid;gap:4px;margin:6px 0}.ach{font-size:14.5px;color:var(--coral2)}
 .tl{display:grid;gap:2px;font-size:14px;font-weight:700}
@@ -747,7 +749,9 @@ Object.assign(MIG,{
   /* 合算できるもの（選ぶ必要がない） */
   mergeKeep(d){const J=MIG.J,c=MIG.cur,rk=r=>`${r.date}|${r.name}|${r.score}`,R={};
     const uni=(a,b,sort,n)=>{const seen=new Set(),o=[];for(const r of[...a,...b]){if(!r)continue;const k=rk(r);if(!seen.has(k)){seen.add(k);o.push(r)}}o.sort(sort);return o.slice(0,n)};
-    const al0=J(c('shiawase-album'),[]),al1=J(d['shiawase-album'],[]),al=uni(al0,al1,(a,b)=>b.score-a.score,60);R.album=al.length-al0.length;MIG.put('shiawase-album',al);
+    /* アルバム：新しい順に60件。お気に入りに固定した記録は、60件を超えても残す */
+    const trim=A=>{const fv=A.filter(r=>r.fav).length;let room=Math.max(1,60-fv);return A.filter(r=>r.fav||room-->0)};
+    const al0=J(c('shiawase-album'),[]),al1=J(d['shiawase-album'],[]),al=trim(uni(al0,al1,(a,b)=>(b.date||0)-(a.date||0),1e9));R.album=al.length-al0.length;MIG.put('shiawase-album',al);
     const fr0=J(c('jq-friends'),[]),fr=uni(fr0,J(d['jq-friends'],[]),(a,b)=>(b.recvAt||0)-(a.recvAt||0),60);MIG.put('jq-friends',fr);
     const b0=+c('shiawase-best')||0,b1=+d['shiawase-best']||0;R.best=b1>b0?b1:0;MIG.put('shiawase-best',String(Math.max(b0,b1)));
     const x0=J(c('jq-dex'),{}),x1=J(d['jq-dex'],{});R.titles=0;R.dex=0;
@@ -770,12 +774,12 @@ Object.assign(MIG,{
       let ng=0;if(theirs.length)SLOT_KEYS.forEach((k,i)=>{if(slots[i]){if(!MIG.put(k,slots[i]))ng=1}else{try{localStorage.removeItem(k)}catch(e){}}});
       if(ng)alert('セーブを保存できませんでした（容量不足）。');
       try{localStorage.setItem('jq-slotmig','1')}catch(e){}
-      const msg=[R.titles?`称号 ${R.titles}個`:'',R.dex?`図鑑 ${R.dex}件`:'',R.album?`アルバム ${R.album}件`:'',R.best?`最高記録 ${R.best.toLocaleString()}pt`:'',theirs.length?'セーブ（人生）':''].filter(Boolean);
+      const msg=[R.titles?`称号 ${R.titles}個`:'',R.dex?`図鑑 ${R.dex}件`:'',R.album?`アルバム ${R.album}件`:'',theirs.length?'セーブ（人生）':''].filter(Boolean);
       const b=MIG.box(`<b style="font-size:19.5px">データを引き継ぎました</b><span>${msg.length?`${msg.join('・')}を引き継ぎました。`:'新しく増えたデータはありませんでした（すでに引き継ぎ済みです）。'}<br><small style="color:#7A6E66">ホーム画面に追加している人は、このページで追加し直してください。</small></span><button style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">はじめる</button>`);
       b.querySelector('button').onclick=()=>location.reload()};
     if(!needSlots){finish(null);return}
     const b=MIG.box(`<b style="font-size:19.5px">データを引き継ぎます</b>
-      <span style="font-size:14.5px">称号・図鑑・アルバム・最高記録は、今のデータに合わせて足します。セーブ（人生）はスロットが${N}つなので、残す人生を選んでください。</span>
+      <span style="font-size:14.5px">称号・図鑑・アルバムは、今のデータに合わせて足します。セーブ（人生）はスロットが${N}つなので、残す人生を選んでください。</span>
       <div style="display:grid;gap:6px"><b style="text-align:left">セーブスロット（${N}つまで）</b>${cand.map((c,k)=>`<label style="display:flex;gap:8px;align-items:flex-start;text-align:left;border:1px solid #E5DDD3;border-radius:10px;padding:8px"><input type="checkbox" class="migsl" value="${k}" ${k<N?'checked':''} style="margin-top:4px"><span><small style="color:#E86A4F;font-weight:700">${c.from}</small><br>${MIG.saveLabel(c.x)}</span></label>`).join('')}<small id="migcnt" style="color:#7A6E66"></small></div>
       <button id="migok" style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">この内容で引き継ぐ</button>`);
     const inner=b.firstElementChild;inner.style.maxHeight='calc(var(--app-h,100svh) - 32px)';inner.style.overflowY='auto';
@@ -795,7 +799,7 @@ Object.assign(MIG,{
       MIG.unpack(s).then(r=>{if(!r||!r.name||r.score==null)throw 0;let L=[];try{L=JSON.parse(localStorage.getItem('jq-friends')||'[]')}catch(e){}
         const key=x=>x.date+'|'+x.name+'|'+x.score;L=L.filter(x=>key(x)!==key(r));r.recvAt=Date.now();L.unshift(r);try{localStorage.setItem('jq-friends',JSON.stringify(L.slice(0,60)))}catch(e){}
         const e0=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-        const b=MIG.box(`<b style="font-size:19.5px">友だちの人生の記録が届きました</b><span><b>${e0(r.name)}</b>（享年${e0(r.age)}・${e0(r.job||'—')}）<br>しあわせ ${Number(r.score).toLocaleString()}pt</span><button style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">アルバムで見る</button><a href="#" style="color:#7A6E66;font-size:14.5px">あとで見る</a>`);
+        const b=MIG.box(`<b style="font-size:19.5px">友だちの人生の記録が届きました</b><span><b>${e0(r.name)}</b>（享年${e0(r.age)}・${e0(r.job||'—')}）</span><button style="font-size:18px;padding:12px;border:0;border-radius:12px;background:#E86A4F;color:#fff">アルバムで見る</button><a href="#" style="color:#7A6E66;font-size:14.5px">あとで見る</a>`);
         b.querySelector('button').onclick=()=>{b.remove();if(window.openFriendAlbum)window.openFriendAlbum()};b.querySelector('a').onclick=ev=>{ev.preventDefault();b.remove()}}).catch(()=>{alert('記録を読み込めませんでした。リンクが途中で切れていないか確認してください。')});
       return}
     /* 新しいサイト：前のURLから届いたデータを、今のデータと合わせて引き継ぐ（上書きしない） */
@@ -4076,7 +4080,7 @@ const pastAges=()=>s.flags.pastAges||(s.flags.pastAge!=null?[s.flags.pastAge]:[]
 const pastOK=()=>{const A=pastAges(),last=A.length?Math.max(...A):null;return(s.pastMet||[]).length<PAST_MAX&&(last==null||s.age-last>=PAST_GAP)&&!A.some(a=>pastBand(a)===pastBand(s.age))&&pastPool().length>0};
 function pastStart(v,f){const P0=pastPool(),P1=f?P0.filter(f):P0,r=pick(P1.length?P1:P0);PAST_CUR=r;(s.pastMet=s.pastMet||[]).push(pastKey(r));s.flags.pastAges=[...pastAges(),s.age];s.flags.pastAge=s.age;s.pastV=v;PEOPLE.past.name=r.name+'さん';return r}
 const pastJob=r=>r.job&&r.job!=='—'?r.job:'いろいろな仕事';
-const pastGood=r=>['S','A','B'].includes(r.rank);
+const pastGood=r=>{const k=recShape(r);return k?!['wave','bitter'].includes(k):(r.score||0)>=6000};   /* 語り口の選び分け（表示はしない）。形のない古い記録だけ内部の点数で */
 const pastOld=r=>(r.age||0)>=60;   /* カルチャー教室の先生（お年寄り）として出るのは、60歳以上まで生きた人だけ */
 function pastHl(r){const H=(r.hl||[]).filter(h=>h&&h.t&&!/亡くな|訃報|見送/.test(h.t));return H.length?pick(H):null}
 function pastBest(r){const st=r.stats||{};return Object.keys(STAT).sort((a,b)=>(st[b]||0)-(st[a]||0))[0]||'mind'}
@@ -4085,13 +4089,13 @@ function pastSame(r){return r.name===s.name?[['me','surprised',`（${r.name}…�
 function pastSign(r){const yrs=(r.age||0);const life=`${r.fam?r.fam.replace(/^.*・/,'')+'に生まれ、':''}${pastJob(r)}として${yrs}歳まで生きた人`;
   return[{fx:{t:`✦ 前の人生の「${r.name}」`}},['sys','',`✦ 人生アルバムに残る、前の人生の「${r.name}」だ。──${life}。`]]}
 function pastEnd(r){return[['me','thinking','（……なんだろう。はじめて会った気がしない。ずっと前から、知っている人みたいだ）'],
-  ['sys','',`【前の人生】人生アルバムの「${r.name}」（享年${r.age}・${r.rank}ランク・${(r.score||0).toLocaleString()}pt）の人生と、すれ違った。`]]}
+  ['sys','',`【前の人生】人生アルバムの「${r.name}」（享年${r.age}・${recWord(r)}）の人生と、すれ違った。`]]}
 function pastGift(c,r,big){const k=pastBest(r),pk=KP[k];c.h+=big?3:2;yaruki(1);s.pts[pk]=(s.pts[pk]||0)+(big?18:12);hl(`前の人生の「${r.name}」に出会った`)}
 const pastBg=b=>BGFILES.has(b)?b:homeBg();
 EVENTS.push(
  {id:'past_star',once:1,w:.35,cond:()=>s.age>=12&&s.age<=75&&pastOK()&&pastPool().some(pastGood),lines:()=>{const r=pastStart('me_middle',pastGood),h=pastHl(r);
    return[{bg:pastBg('city_night')},['nar','','駅前の大型ビジョンに、ある人のインタビューが映っていた。足を止める人が多い。'],['sys','',`「しあわせな生き方」特集：${r.name}さん（${pastJob(r)}）`],...pastSame(r),...pastSign(r),
-    ['past','happy',`わたしの人生ですか？ ……そうですね、ひとことで言うなら「${RTITLE[r.rank]}」でした`],
+    ['past','happy',`わたしの人生ですか？ ……そうですね、ひとことで言うなら「${recWord(r)}」でした`],
     ...(h?[['past','normal',`${h.age}歳のころ、${h.t}。あのときのことは、今でもよく思い出します`]]:[]),
     ['past','excited',r.partner?`支えてくれた${r.partner}${r.kids?'と子どもたち':''}のおかげです。ひとりじゃ、ここまで来られなかった`:'好きなことを、好きなだけやってきました。それだけです'],
     ['past','h','若い人たちへ？ 「しあわせは、毎日の中にある」。それだけ伝えたいですね'],...pastEnd(r)]},run(c){pastGift(c,PAST_CUR||{},0)}},
@@ -4343,10 +4347,10 @@ const LIVES=[
  ['athlete','体ひとつで','体力をきわめた人生',()=>s.stats.body>=88],
  ['longlife','健康長寿','90歳をこえて生きた人生',()=>s.age>=90],
  ['memories','思い出を重ねて','晩年まで、思い出の場所や家族との時間を重ねた人生',()=>(s.flags.memN||0)>=3],
- ['short','太く短く','短くても、しあわせをぎゅっと詰めこんだ人生',()=>s.age<65&&['S','A','B','C'].includes(rankOf(s.happy))],
+ ['short','太く短く','短くても、しあわせをぎゅっと詰めこんだ人生',()=>s.age<65&&s.happy>=5000],
  ['wild','波乱万丈','浮き沈みの激しい人生',()=>s.highlights.filter(h=>/離婚|別れた|債務整理|倒産|リストラ|事故|入院|詐欺|スキャンダル|破産/.test(h.t)).length>=3],
  ['free','自由人','組織にしばられずに生きた人生',()=>isFreeter()||!!(s.flags.fired&&s.flags.firedAge<=45)||!s.flags.hadJob&&s.age>=30],
- ['solo','ひとり上手','ひとりの時間を、しあわせに生きた人生',()=>!s.flags.wasMarried&&!(s.partner&&s.partner.st===2)&&!s.kids.length&&['S','A','B','C'].includes(rankOf(s.happy))],
+ ['solo','ひとり上手','ひとりの時間を、しあわせに生きた人生',()=>!s.flags.wasMarried&&!(s.partner&&s.partner.st===2)&&!s.kids.length&&s.happy>=5000],
  ['ordinary','ふつうの幸せ','特別なことはなくても、日々を重ねた人生',()=>true]];
 const LIFE_BY=Object.fromEntries(LIVES.map(x=>[x[0],x]));
 function lifeLabels(){const got=[];for(const[id,,,f]of LIVES){if(id==='ordinary')continue;let ok=false;try{ok=f()}catch(e){}if(ok)got.push(id);if(got.length>=4)break}
@@ -4574,7 +4578,7 @@ function questDone(){const r=QS&&QS.r,res=QS&&QS.result;QS=null;s=null;carry={h:
   UI={mode:'title',sheet:null,fast:UI.fast};renderAll();UI.qrec=r;UI.qres=res;openSheet('quest')}
 function questHud(){const Q=QS.q;return`<div class="qhud"><div><b>📜 人生クエスト</b><span>${esc(Q.name)}</span></div><div class="qhr"><small>${esc(QS.r.name)}・${esc(QS.r.job||'—')}</small><em>場面 ${Math.max(1,QS.turn)}／${Q.turns.length}</em></div>${muteBtn('sndb on')}</div>`}
 function questSheetHTML(){const r=UI.qrec,d=dexLoad(),q=d.quests||{},R=UI.qres;
-  const pick1=r?`<div class="mehead"><span class="mebig">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><div><b class="mename">${esc(r.name)}</b><div class="note">享年${r.age}・${esc(r.job||'—')}・${r.rank}ランク</div>${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${Object.keys(STAT).map(k=>`${STAT[k]}${(r.stats||{})[k]||0}`).join('・')}</div></div></div>`:'';
+  const pick1=r?`<div class="mehead"><span class="mebig">${portrait('me','h',1,r.look)}</span><div><b class="mename">${esc(r.name)}</b><div class="note">享年${r.age}・${esc(r.job||'—')}・${esc(recWord(r))}</div>${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${Object.keys(STAT).map(k=>`${STAT[k]}${(r.stats||{})[k]||0}`).join('・')}</div></div></div>`:'';
   return`<div class="shd"><span>人生クエスト</span></div><div class="sbody">
    ${R?`<div class="sec goalres"><h4>結末：${esc(R.name)}${R.isNew?'<i class="newt">NEW</i>':''}</h4><p style="margin:0">${esc(R.text)}</p>${R.got.length?`<div class="sks">${R.got.map(t=>`<span class="sk gold">${esc(t)}<i class="newt">NEW</i></span>`).join('')}</div>`:''}<p class="note" style="margin:6px 0 0">成功した場面：${R.ok}／5。結末は、いちばん多く成功した道（人の力・知恵・行動力）で変わる。</p></div>`:''}
    <p class="note" style="margin:0">人生アルバムの人で挑む、5つの場面の短い物語（3〜5分）。<b>元の人生には影響しない番外編</b>で、亡くなった人でも挑める。判定には、その人の能力が使われ、行動に合った仕事・特殊能力・生き方ラベルがあると有利になる。「相性」は、その人がどれくらい成功できそうかの目安。手に入るのは、クエストの称号とエピソード（図鑑の「クエスト」）だけ。</p>
@@ -4608,7 +4612,7 @@ const TITLES=[
  ['wana','甘い罠','ストレスの罠にハマる',()=>s.flags.trapAge!=null],
  ['nakama','仲間に囲まれて','4人以上の仲間と深い絆を結ぶ',()=>NAKAMA.filter(id=>s.cs[id].step>=3).length>=4],
  ['tenju','天寿をまっとう','95歳以上まで生きる',()=>s.age>=95],
- ['futoku','太く短く','50歳未満で、しあわせ4000pt以上',()=>s.age<50&&s.happy>=4000],
+ ['futoku','太く短く','50歳未満で、しあわせをたっぷり積み重ねた',()=>s.age<50&&s.happy>=4000],
  ['kenko','元気なご長寿','80歳以上で健康80以上',()=>s.age>=80&&s.health>=80],
  ['ichigei','一芸の達人','能力のどれかをSにし、ほかのどれかはD以下',()=>{const v=Object.values(s.stats);return v.some(x=>x>=90)&&v.some(x=>x<60)}],
  ['allround','オールラウンダー','4つの能力をすべてA以上にする',()=>Object.values(s.stats).every(x=>x>=80)],
@@ -5935,8 +5939,8 @@ async function cloudInit(){
     // アルバム：両方を合わせる
     const loc=loadAlbum(),cl=al&&al.exists&&Array.isArray(al.data().list)?al.data().list:[];
     const key=r=>`${r.date}|${r.name}|${r.score}`,seen=new Set(),A=[];for(const r of[...cl,...loc]){const k=key(r);if(!seen.has(k)){seen.add(k);A.push(r)}}
-    A.sort((a,b)=>b.score-a.score);const A2=A.slice(0,60);lsSet('shiawase-album',A2);
-    // 最高記録・図鑑
+    const A2=albumTrim(A);lsSet('shiawase-album',A2);
+    // 図鑑（best は内部でだけ保持）
     const m=me&&me.exists?me.data():{};best=Math.max(+best||0,+m.best||0);try{localStorage.setItem('shiawase-best',best)}catch(e){}
     const d=dexLoad(),cd=m.dex||{};for(const c in cd){d[c]=d[c]||{};for(const id in cd[c])if(!d[c][id])d[c][id]=cd[c][id]}try{localStorage.setItem(DEX_KEY,JSON.stringify(d))}catch(e){}
     // 途中セーブ：新しいほう
@@ -6005,12 +6009,34 @@ function randName(){let al=[];try{al=loadAlbum().map(r=>r&&String(r.name||'').tr
   const v=pick(sets),kana=v.filter(isKanaName),kan=v.filter(n=>!isKanaName(n));return pick(kana.length&&(!kan.length||rnd()>=NAME_KANJI)?kana:kan)}
 /* 開始時の名前：空欄（空白だけも含む）なら、ここでランダムに決める */
 const startName=()=>{const v=(($('nm')&&$('nm').value)||'').trim().slice(0,8);return v||randName()};
-function loadAlbum(){try{return JSON.parse(localStorage.getItem('shiawase-album')||'[]')}catch(e){return[]}}
-const rankOf=t=>t>=8500?'S':t>=7000?'A':t>=6000?'B':t>=5000?'C':t>=4000?'D':t>=3000?'E':t>=2000?'F':'G';
-const RTITLE={S:'伝説のしあわせ者',A:'しあわせな人生',B:'満ち足りた人生',C:'悪くない人生',D:'ささやかな人生',E:'ほろ苦い人生',F:'波乱の人生',G:'嵐のような人生'};
+/* 人生アルバム：新しい順（記録日時の降順）。上限60件。お気に入りに固定した記録は、上限を超えても消えない（新しく終えた人生は必ず残る） */
+const ALBUM_MAX=60;
+const albumSort=A=>(Array.isArray(A)?A:[]).filter(Boolean).sort((a,b)=>(b.date||0)-(a.date||0));
+function albumTrim(A){A=albumSort(A);const fv=A.filter(r=>r.fav).length;let room=Math.max(1,ALBUM_MAX-fv);return A.filter(r=>r.fav||room-->0)}
+function loadAlbum(){try{return albumSort(JSON.parse(localStorage.getItem('shiawase-album')||'[]'))}catch(e){return[]}}
+function albumFav(i){const A=loadAlbum(),r=A[i];if(!r)return;r.fav=!r.fav;try{localStorage.setItem('shiawase-album',JSON.stringify(A))}catch(e){}cloudPut('album',{list:A})}
+/* ===== しあわせの「形」ラベル =====
+   合計点やランクではなく、年ごとのしあわせの曲線の形で、人生の種類を表す（上下の序列はない）。
+   各年の値は、その年齢のふつうの値（自動プレイで測った年齢ごとの平均 SH_BASE）と比べて見る（年をとるほど自然に下がる分を差し引くため）。
+   18歳からの年を使う。境目の値は、自動プレイ（3通りの遊び方・1000人生）で6種類がそれぞれ15〜18%になるように決めた */
+const SH_BASE=[66,66,66,65,65,65,65,64,64,63,62,62,62,61,62,59,57,55,52,49,47,43,44,45,45,45,47,49,49,48,48,48,48,46,43,42,41,39,37,35,36,37,36,35,34,33,32,29,26,25,24,23,23,22,21,20,20,19,18,17,16,17,18,19,19,20,21,21,20,19,18,18,18,18,18,18,18,17,16,15,15];
+const SHAPES={run:['駆け抜けた人生','短い時間を、まっすぐに駆け抜けた'],wave:['波乱の人生','大きな波を、いくつも越えてきた'],late:['後半に花開いた人生','年を重ねるほど、しあわせが厚くなっていった'],
+  early:['若い日がまぶしかった人生','若いころに、しあわせがぎゅっと集まっていた'],bitter:['ほろ苦い人生','つらい時期も抱えながら、歩きとおした'],calm:['穏やかな人生','大きな波の少ない、なだらかな日々だった'],full:['満ち足りた人生','起伏はあっても、しあわせが途切れなかった']};
+const shBase=a=>SH_BASE[Math.min(SH_BASE.length-1,Math.max(0,a|0))]||15;
+function shapeOf(Y,age){Y=(Y||[]).filter(x=>Array.isArray(x)&&x.length>1);if(!Y.length)return null;const A=Y.filter(x=>x[0]>=18),n=A.length;if((age||0)<30||n<8)return'run';
+  const neg=A.filter(x=>x[1]<0).length/n;if(neg>=.45)return'wave';
+  const pos=A.map(x=>Math.max(0,x[1])),tot=pos.reduce((a,b)=>a+b,0),bs=A.map(x=>shBase(x[0])),h=n>>1,exp=bs.slice(h).reduce((a,b)=>a+b,0)/bs.reduce((a,b)=>a+b,0),sh=tot>0?pos.slice(h).reduce((a,b)=>a+b,0)/tot:exp;
+  if(sh-exp>=.18)return'late';if(exp-sh>=.08)return'early';
+  let run=0,mx=0;for(const x of A){run=x[1]<0?run+1:0;mx=Math.max(mx,run)}if(neg>=.25||mx>=5)return'bitter';
+  const v=A.map(x=>x[1]/shBase(x[0])),sm=v.map((_,i)=>{const w=v.slice(Math.max(0,i-2),i+3);return w.reduce((a,b)=>a+b,0)/w.length}),mu=sm.reduce((a,b)=>a+b,0)/n;
+  const cv=mu>0?Math.sqrt(sm.reduce((a,b)=>a+(b-mu)**2,0)/n)/mu:9;return cv<.45?'calm':'full'}
+const lifeShape=()=>shapeOf(lifeSrc().y,s.age);
+const recShape=r=>r&&(r.shape||(r.ch&&shapeOf(r.ch.y,r.age)))||null;
+/* 記録をひとことで（形ラベル → なければ生き方ラベル） */
+const recWord=r=>{const k=recShape(r);return k?SHAPES[k][0]:(r&&(r.labels||[])[0])||'ひとつの人生'};
 function saveAlbum(){
   const r=albumRec();
-  const A=loadAlbum();A.push(r);A.sort((a,b)=>b.score-a.score);try{localStorage.setItem('shiawase-album',JSON.stringify(A.slice(0,60)))}catch(e){}cloudPut('album',{list:A.slice(0,60)})
+  const A=albumTrim([r,...loadAlbum()]);try{localStorage.setItem('shiawase-album',JSON.stringify(A))}catch(e){}cloudPut('album',{list:A})
 }
 function loadFriends(){try{return JSON.parse(localStorage.getItem('jq-friends')||'[]')}catch(e){return[]}}
 window.openFriendAlbum=()=>{UI.albTab='friends';openSheet('album')};
@@ -6018,7 +6044,7 @@ function albumHTML(){
   const fr=UI.albTab==='friends',A=fr?loadFriends():loadAlbum();
   const tabs=`<div class="lessons albtabs"><button class="lchip ${fr?'':'on'}" data-albtab="mine">自分の人生</button><button class="lchip ${fr?'on':''}" data-albtab="friends">友だちの人生${loadFriends().length?`（${loadFriends().length}）`:''}</button></div>`;
   if(!A.length)return tabs+(fr?'<p class="note" style="margin:0">まだ友だちの記録はありません。友だちのアルバムで「友だちに送る」を押してもらい、届いたリンクを開くと、ここに追加されます。</p>':'<p class="note" style="margin:0">まだ記録がありません。人生を最後まで生きると、その人がここに残ります。</p>');
-  return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）。「人生クエスト」で、友だちの人でも物語に挑める。</p>':'<p class="note" style="margin:0">記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。「人生クエスト」を押すと、その人で短い物語に挑める。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me',r.score>=5000?'h':'n',1,r.look)}</span><span class="ainfo"><b>${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${RTITLE[r.rank]}</span></span><span class="ar"><span class="ltr l${r.rank}">${r.rank}</span><em>${r.score.toLocaleString()}pt</em></span></summary>
+  return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）。「人生クエスト」で、友だちの人でも物語に挑める。</p>':'<p class="note" style="margin:0">新しい順に、最大60人まで残る（あふれると古い記録から整理される）。「お気に入りに固定」した記録は、整理されずに残る。記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。「人生クエスト」を押すと、その人で短い物語に挑める。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me','h',1,r.look)}</span><span class="ainfo"><b>${!fr&&r.fav?'<span class="afav" aria-label="お気に入り">★</span>':''}${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${esc(recWord(r))}</span></span></summary>
     <div class="adet">${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}${(K=>K.length&&K.every(x=>x[0]==null)?`<div class="note">気持ちの移り変わり：${esc(kmText(K))}</div>`:'')(recKm(r))}<div class="astat">${Object.keys(STAT).map(k=>`<span>${STAT[k]} <b class="ltr l${letter(r.stats[k])}">${letter(r.stats[k])}</b></span>`).join('')}</div>
     <div class="sks">${r.skills.map(x=>`<span class="sk">${x}</span>`).join('')||'<span class="note">特殊能力なし</span>'}</div>
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
@@ -6027,18 +6053,18 @@ function albumHTML(){
     ${(L=>L.length?`<div class="ach">人生の分岐点</div>${forkHTML(L)}`:'')(forkMix(r.forks,recKm(r)))}${(L=>L.length?`<div class="ach">遺したもの</div>${L.map(x=>`<p class="note" style="margin:0 0 6px">${esc(x)}</p>`).join('')}`:'')(leftTexts(r.memoir,r.jib??jibAge(r.hl),r.kids))}
     ${r.cv?`<div class="ach">履歴書</div>${cvHTML(r.cv)}`:''}
     <div class="tl">${mergeQuiet(r.hl).map(h=>`<div><b>${h.age}歳</b><span>${esc(h.t)}</span></div>`).join('')}</div>
-    <div class="btns" style="justify-content:flex-end"><button class="mini qgo" data-quest="${i}">📜 人生クエスト</button>${fr?`<button class="mini" data-shimg="${i}">画像を作る</button><button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini" data-shimg="${i}">画像を作る</button><button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
+    <div class="btns" style="justify-content:flex-end"><button class="mini qgo" data-quest="${i}">📜 人生クエスト</button>${fr?`<button class="mini" data-shimg="${i}">画像を作る</button><button class="mini sub" data-frdel="${i}">この記録を消す</button>`:`<button class="mini ${r.fav?'':'sub'}" data-fav="${i}">${r.fav?'★ お気に入り（固定中）':'☆ お気に入りに固定'}</button><button class="mini" data-shimg="${i}">画像を作る</button><button class="mini" data-share="${i}">友だちに送る</button>`}</div></div></details>`).join('');
 }
 /* 記録のリンク。サーバー（Cloudflare）が使えれば /r/xxxx の短いリンク、だめなら記録そのものを入れたリンク */
 async function recLink(r){const code=await MIG.encRec(r),base=location.origin+location.pathname.replace(/[^/]*$/,'');
   try{const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),4000);const res=await fetch(base+'api/rec',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code}),signal:ctl.signal});clearTimeout(tm);if(res.ok){const j=await res.json();if(j&&j.id)return base+'r/'+j.id}}catch(e){}
   return base+'#rec='+code}
 /* 人生の結果を1枚の画像にして、SNSでシェアする（1080×1350・縦長） */
-function albumRec(){return{forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,rank:rankOf(s.happy),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
+function albumRec(){return{forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,shape:lifeShape(),cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:mergeQuiet(s.highlights).slice(-14),cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
-const RCOLS={S:'#E2A33A',A:'#E8664F',B:'#F08A3C',C:'#24997A',D:'#4F8FD9',E:'#5B6FC2',F:'#7B5BC2',G:'#7A6A5C'};
+const SHCOLS={run:'#E8664F',wave:'#7B5BC2',late:'#E2A33A',early:'#F08A3C',bitter:'#5B6FC2',calm:'#24997A',full:'#4F8FD9'};
 function loadImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
 async function recImage(r){
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
@@ -6064,9 +6090,8 @@ async function recImage(r){
   // 名前・ランク
   const tx=cx+260;g.fillStyle='#3B2F2A';g.font=`52px ${DISP}`;g.fillText(fit(r.name,420,`52px ${DISP}`),tx,y+62);
   g.font=`700 30px ${BODY}`;g.fillStyle='#7A6A5C';g.fillText(fit(`享年${r.age}・${r.cause||''}`,440,`700 30px ${BODY}`),tx,y+108);
-  g.fillStyle='#C98A12';g.font=`64px ${DISP}`;g.fillText(`${Math.round(r.score).toLocaleString()}pt`,tx,y+186);
-  const rc=RCOLS[r.rank]||'#E8664F';g.fillStyle=rc;rr(W-200,y,110,130,22);g.fill();g.fillStyle='#fff';g.font=`96px ${DISP}`;g.textAlign='center';g.fillText(r.rank,W-145,y+104);g.textAlign='left';
-  y+=236;g.fillStyle=rc;g.font=`44px ${DISP}`;g.textAlign='center';g.fillText(RTITLE[r.rank]||'',W/2,y+10);g.textAlign='left';
+  const shk=recShape(r),rc=SHCOLS[shk]||'#E8664F';g.fillStyle=rc;g.font=`44px ${DISP}`;g.fillText(fit(recWord(r),W-tx-90,`44px ${DISP}`),tx,y+180);
+  y+=236;if(shk){g.fillStyle='#7A6A5C';g.font=`700 30px ${BODY}`;g.textAlign='center';g.fillText(SHAPES[shk][1],W/2,y+10);g.textAlign='left'}
   y+=40;
   // 生き方ラベル（中央にならべる・青いチップ）
   const LB=(r.labels||[]).slice(0,4);
@@ -6192,7 +6217,7 @@ async function shareImage(r){
   /* 保存・表示は blob URL（data:URL の download は iPhone の Safari で効かないため）。閉じるときに解放する */
   const urls=cvs.map((c,i)=>blobs[i]?URL.createObjectURL(blobs[i]):c.toDataURL('image/png')),freeUrls=()=>urls.forEach(u=>{if(u.startsWith('blob:'))URL.revokeObjectURL(u)});
   const NM=['まとめ','あゆみ','お金','能力と仲間'],files=blobs.map((b,i)=>b?new File([b],`jinsei-quest-${r.name}-${r.age}-${i+1}.png`,{type:'image/png'}):null).filter(Boolean);
-  const text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・しあわせ${Math.round(r.score).toLocaleString()}pt（${RTITLE[r.rank]}） #じんせいクエスト`;
+  const text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・${recWord(r)} #じんせいクエスト`;
   document.querySelectorAll('.shimg').forEach(e=>e.remove());
   const canAll=files.length&&navigator.canShare&&navigator.canShare({files}),canOne=files.length&&navigator.canShare&&navigator.canShare({files:[files[0]]});
   const canCopy=!!(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write&&window.isSecureContext);
@@ -6221,7 +6246,7 @@ async function shareImage(r){
     if(ov.isConnected){b.disabled=false;spawnFx({t:'保存しました'});se('ok')}};
   ov.querySelectorAll('[data-sh1]').forEach(b=>b.onclick=()=>go([files[+b.dataset.sh1]]));
 }
-async function shareRecord(r){const url=await recLink(r),text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・しあわせ${r.score.toLocaleString()}pt（${RTITLE[r.rank]}）`;
+async function shareRecord(r){const url=await recLink(r),text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・${recWord(r)}`;
   if(navigator.share){try{await navigator.share({title:'じんせいクエスト',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+'\n'+url);spawnFx({t:'リンクをコピーしました'});se('ok')}catch(e){prompt('このリンクを友だちに送ってください',url)}}
 /* FIREの目安：（年間の支出 − 配偶者の収入（支出の半分まで） − 家賃収入 − 配当金）×25年分 */
@@ -7202,12 +7227,14 @@ function renderSheet(){
     if(tab==='quests')list=`<p class="note" style="margin:0;grid-column:1/-1">人生アルバムの人で挑む「人生クエスト」の結末（エピソード）と、クエストの称号。タイトル画面の「人生クエスト」から挑める。</p><div class="sks" style="grid-column:1/-1">${QTITLES.map(([id,n,hint])=>`<span class="sk ${has('qtitles',id)?'gold':''}" title="${esc(hint)}">${has('qtitles',id)?esc(n):'？？？'}</span>`).join('')}</div>`+QUESTS.map(Q=>['p','w','f','x'].map(k=>{const r=(d.quests||{})[Q.id+'_'+k],E=Q.ends[k];return`<div class="dx ${r?'got':''} ${k==='x'?'':'gold'}"><b>${r?esc(E[0]):'？？？'}</b><small>${esc(Q.name)}・${QROUTE[k]}${r?`<br>${esc(E[1].replace(/\{n\}/g,r.l||'あの人'))}（${esc(r.l||'')}）`:''}</small></div>`}).join('')).join('');
     if(tab==='lives')list=`<p class="note" style="margin:0;grid-column:1/-1">人生の終わりに、その人生がどんな人生だったかを表す「生き方ラベル」がつく（1人に2〜4個）。優劣ではなく、人生の種類。</p>`+LIVES.map(([id,name,desc])=>`<div class="dx ${has('lives',id)?'got':''}"><b>${has('lives',id)?esc(name):'？？？'}</b><small>${esc(desc)}</small></div>`).join('');
     if(tab==='events')list=EVS.map(id=>{const r=(d.events||{})[id];return`<div class="dx ${r?'got':''}"><b>${r?esc(r.l||'出来事'):'？？？'}</b></div>`}).join('');
-    sh.innerHTML=`<div class="shd"><span>図鑑</span></div><div class="sbody"><div class="dtabs">${Object.entries(TABS).map(([k2,[n,tot,got]])=>`<button class="dtab ${k2===tab?'on':''}" data-dt="${k2}">${n}<small>${got}/${tot}</small></button>`).join('')}</div>
+    sh.innerHTML=`<div class="shd"><span>図鑑</span></div><div class="sbody"><div class="dtabs">${Object.entries(TABS).map(([k2,[n,tot,got]])=>`<button class="dtab ${k2===tab?'on':''}" data-dt="${k2}">${n}<small>${got}</small></button>`).join('')}</div>
       <p class="note" style="margin:0">何度も人生を送るほど、図鑑が埋まっていく。？？？はまだ出会っていないもの。</p><div class="dxl">${list}</div></div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;
     sh.querySelectorAll('[data-dt]').forEach(b=>b.onclick=()=>{UI.dexTab=b.dataset.dt;renderSheet()});$('shclose').onclick=closeSheet;return}
   if(k==='album'){sh.innerHTML=`<div class="shd"><span>人生アルバム</span></div><div class="sbody">${albumHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;$('shclose').onclick=()=>{UI.albTab=null;closeSheet()};
     sh.querySelectorAll('[data-albtab]').forEach(b=>b.onclick=()=>{UI.albTab=b.dataset.albtab;renderSheet()});bindLifeCharts(sh);
     sh.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>shareRecord(loadAlbum()[+b.dataset.share]));
+    sh.querySelectorAll('[data-fav]').forEach(b=>b.onclick=()=>{const i=+b.dataset.fav;albumFav(i);const r=loadAlbum()[i];b.className='mini '+(r&&r.fav?'':'sub');b.textContent=r&&r.fav?'★ お気に入り（固定中）':'☆ お気に入りに固定';
+      const sm=b.closest('details').querySelector('.ainfo b');const st=sm.querySelector('.afav');if(r&&r.fav&&!st)sm.insertAdjacentHTML('afterbegin','<span class="afav" aria-label="お気に入り">★</span>');if(!(r&&r.fav)&&st)st.remove();se('ok')});
     sh.querySelectorAll('[data-quest]').forEach(b=>b.onclick=()=>{UI.qrec=(UI.albTab==='friends'?loadFriends():loadAlbum())[+b.dataset.quest];UI.qres=null;openSheet('quest')});
     sh.querySelectorAll('[data-shimg]').forEach(b=>b.onclick=()=>shareImage((UI.albTab==='friends'?loadFriends():loadAlbum())[+b.dataset.shimg]));
     sh.querySelectorAll('[data-frdel]').forEach(b=>b.onclick=()=>{if(!confirm('この友だちの記録を消しますか？'))return;const L=loadFriends();L.splice(+b.dataset.frdel,1);try{localStorage.setItem('jq-friends',JSON.stringify(L))}catch(e){}renderSheet()});
@@ -7554,7 +7581,7 @@ function renderTitle(){
     ${oldN&&!sv?'<button class="sml" id="slotb" style="width:100%">以前の手動セーブ<small>スロットへ移して遊べます</small></button>':''}
     ${loadAlbum().length?`<label class="tutoff"><input type="checkbox" id="tutoffcb" ${tutOff()?'checked':''}> 説明（チュートリアル）をすべてスキップする<small>2周目以降向け。「あそびかた」はいつでも見られます</small></label>`:''}
     <button class="sml" id="volb" style="width:100%">🔊 音量<small>BGM・効果音の大きさ</small></button>
-    <span class="note" style="color:#fffc">${best?`最高記録 ${best.toLocaleString()}pt・`:''}セーブスロット3つ・ターンごとにオートセーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:12.5px;margin-top:-6px">${cloudNoteText()}</span></div>`;
+    <span class="note" style="color:#fffc">セーブスロット3つ・ターンごとにオートセーブ</span>${!onClaude&&/^https?:/.test(location.protocol)?'<a class="note" href="guide/" style="color:#FFD34E;font-weight:700">📖 攻略ガイドを見る</a>':''}<span class="note" id="cloudnote" style="color:#fffa;font-size:12.5px;margin-top:-6px">${cloudNoteText()}</span></div>`;
   $('panel').style.padding='0';
   if($('cont'))$('cont').onclick=()=>{UI.slotMode='cont';UI.slotC=null;openSheet('slots')};
   $('album').onclick=()=>openSheet('album');if($('slotb'))$('slotb').onclick=()=>{UI.slotMode='cont';UI.slotC=null;openSheet('slots')};if($('questb'))$('questb').onclick=()=>{UI.qrec=null;UI.qres=null;openSheet('quest')};$('dexb').onclick=()=>openSheet('dex');$('chalb').onclick=()=>{if(!loadAlbum().length){document.querySelectorAll('.whytip').forEach(e=>e.remove());const d=document.createElement('div');d.className='whytip';d.style.cssText='left:16px;right:16px;bottom:120px';d.innerHTML='<b>チャレンジ</b>は、人生を1回最後まで終える（亡くなって「人生の結果」画面まで進む）と遊べるようになります。<br>「生まれる」から、まずはふつうの人生を楽しんでみよう。';$('game').appendChild(d);d.onclick=()=>d.remove();setTimeout(()=>d.remove(),5000);return}openSheet('chal')};
@@ -7597,7 +7624,12 @@ const LC={};
 /* src：{y:[[年齢,pt],…], f:[[年齢,年収,支出,純資産],…]}（アルバムにも同じ形で保存する） */
 const lifeSrc=()=>({y:(s.yearly||[]).map(r=>[r.age,r.h]),f:(s.finHist||[]).filter(r=>r.age>=18).map(r=>[r.age,r.inc,r.cost,r.net])});
 const mTick=v=>Math.abs(v)>=10000?`${(v/10000).toFixed(Math.abs(v)>=100000?0:1)}億`:`${Math.round(v)}万`;
+/* しあわせの推移（積み重ね）：結果画面の先頭に出す曲線。目盛り・点数は出さず、形だけを見せる */
+function happyCurveHTML(src){src=src||lifeSrc();if(!(src.y||[]).length||src.y.length<2)return'';return`<div class="sec"><h4>しあわせの推移</h4>${lifeChartSVG('cum',src,'cum')}</div>`}
 function lifeData(k,src){
+  if(k==='cum'){let c=0;const W2=d=>d==null?'':d<0?'しあわせが減った年':d>=60?'しあわせが大きく増えた年':d>=25?'しあわせが増えた年':'ゆるやかな年';
+    return{rows:(src.y||[]).map(r=>({age:r[0],d:r[1],v:[c+=r[1]]})),ser:[{n:'',c:'#FF7A59',fill:'#FFE7DE'}],fmt:()=>'',tick:()=>'',floor:1,extra:r=>W2(r.d),
+      note:'生まれてからのしあわせの積み重ね。傾きが急な時期ほど、しあわせが濃く集まっていた。'}}
   if(k==='happy')return{rows:(src.y||[]).map(r=>({age:r[0],v:[r[1]]})),ser:[{n:'しあわせ',c:'#FF7A59',fill:'#FFE7DE'}],fmt:v=>`${v>=0?'+':''}${v}pt`,tick:v=>`${v}pt`,floor:60};
   const F=src.f||[];
   return{rows:F.map(r=>({age:r[0],v:[r[3],r[1],r[2]]})),ser:[{n:'純資産',c:'#24997A',fill:'#D6F2E9',ax:0},{n:'年収',c:'#4F8FD9',ax:1},{n:'支出',c:'#D9553A',dash:1,ax:1}],fmt:v=>v==null?'—':fmtMoney(v),tick:mTick,floor:1,dual:1,
@@ -7636,22 +7668,22 @@ function bindLifeCharts(root){root.querySelectorAll('.lchart').forEach(el=>{cons
 function lifeChartsHTML(){const tabs=[['happy','しあわせ'],...(s.age>=18||(s.finHist||[]).length?[['money','資産・年収・支出']]:[])],cur=tabs.some(x=>x[0]===UI.lcTab)?UI.lcTab:'happy';
   return`<div class="sec"><h4>人生のグラフ</h4><div class="lctabs">${tabs.map(([k,n])=>`<button class="mini ${k===cur?'on':'sub'}" data-lctab="${k}">${n}</button>`).join('')}</div>${lifeChartSVG(cur)}</div>`}
 function resultHTML(){
-  const tot=s.happy,R=tot>=8500?'S':tot>=7000?'A':tot>=6000?'B':tot>=5000?'C':tot>=4000?'D':tot>=3000?'E':tot>=2000?'F':'G';
-  const title={S:'伝説のしあわせ者',A:'しあわせな人生',B:'満ち足りた人生',C:'悪くない人生',D:'ささやかな人生',E:'ほろ苦い人生',F:'波乱の人生',G:'嵐のような人生'}[R];
+  const shk=lifeShape(),SH=shk?SHAPES[shk]:null;
   const ys=s.yearly,W=600,Hh=110,max=Math.max(120,...ys.map(y=>y.h)),min=Math.min(0,...ys.map(y=>y.h));
   const x=i=>i/(Math.max(1,ys.length-1))*W,y=v=>Hh-(v-min)/(max-min)*Hh;
   const pts=ys.map((p,i)=>`${x(i).toFixed(1)},${y(p.h).toFixed(1)}`).join(' ');
   const missed=Object.keys(TAL).filter(k=>tlevel(k)!=='known'&&T(k)>=4);
   return`<div class="shd"><span>人生の記録</span></div><div class="sbody"><img class="rlogo" src="assets/title/title_logo.webp" alt="じんせいクエスト">
-   <div class="rank"><div class="R l${R}">${R}</div><div><div class="note">${esc(s.name)}・享年${s.age}・${s.cause}</div><div class="sc">${tot.toLocaleString()}pt</div><div style="font-family:var(--disp);font-size:18.5px">${title}</div>${s.newBest?'<div class="note" style="color:var(--mint2)">最高記録を更新！</div>':`<div class="note">最高記録 ${best.toLocaleString()}pt</div>`}</div></div><div class="btns" style="justify-content:center"><button class="mini" id="shimgr2">📷 結果の画像を作る</button></div>
-   ${(s.lives||[]).length?`<div class="sec"><h4>この人生の生き方</h4>${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。全${LIVES.length}種類を、図鑑の「生き方」で集められる。</p></div>`:''}
+   <div class="rank shp"><div><div class="note">${esc(s.name)}・享年${s.age}・${s.cause}</div>${SH?`<div class="shl" style="color:${SHCOLS[shk]}">${SH[0]}</div><div class="note">${SH[1]}</div>`:''}</div></div>
+   ${happyCurveHTML()}<div class="btns" style="justify-content:center"><button class="mini" id="shimgr2">📷 結果の画像を作る</button></div>
+   ${(s.lives||[]).length?`<div class="sec"><h4>この人生の生き方</h4>${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。図鑑の「生き方」で、これまでの人生のラベルを見返せる。</p></div>`:''}
    ${forkSecHTML(forkMix(forkPick(s.forks),kmTrail(s.goalHist)))}
    ${pathsHTML()}
    ${leftHTML(s.flags.memoir,jibAge(s.highlights),s.kids.length)}
    ${closeHTML()}
    ${nextHTML()}
    ${chalOf()?`<div class="sec chalres ${s.chalDone?'ok':''}"><h4>チャレンジ：${esc(chalOf().name)}</h4><b style="font-family:var(--disp);font-size:24px;color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成！':'失敗……'}</b><p class="note" style="margin:0">${esc(chalOf().desc)}</p></div>`:''}
-   <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は全${TITLES.length}種類。タイトル画面の「図鑑」で確認できる。</p></div>
+   <div class="sec"><h4>獲得した称号</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">今回は称号を獲得できなかった。</p>'}<p class="note" style="margin:0">${s.dexNew?`この人生で、図鑑に${s.dexNew}件の新しい記録が加わった。`:'図鑑に新しい記録はなかった。'}称号は、タイトル画面の「図鑑」で確認できる。</p></div>
    <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.round(v)}</span></div>`}).join('')}
     <div class="sks">${Object.keys(s.skills).map(k=>`<span class="sk tap ${SKILLS[k].gold?'gold':''}" data-skinfo="${k}">${SKILLS[k].name}</span>`).join('')}${Object.keys(s.bad).map(k=>`<span class="sk bad tap" data-badinfo="${k}">${BAD[k].name}</span>`).join('')}</div></div>
    <div class="sec"><h4>本当の才能</h4><div class="tal">${Object.keys(TAL).map(k=>`<div class="${tlevel(k)==='known'?'known':''}"><b>${TAL[k]}${tlevel(k)==='known'?'':'（未発見）'}</b><span class="stars">${stars(T(k))}</span></div>`).join('')}</div>${missed.length?`<p class="note" style="margin:0">気づかなかった才能：${missed.map(k=>TAL[k]).join('・')}</p>`:''}</div>
