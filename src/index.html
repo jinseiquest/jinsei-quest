@@ -5889,7 +5889,7 @@ function coachCheck(){let seen=false;try{seen=localStorage.getItem('jq-tut')}cat
 const planOn=()=>{try{return localStorage.getItem('jq-plan')!=='off'}catch(e){return true}};
 /* 今年の見直し：前年から状況が変わっていなければ確認を出さずに進める（見直しは下のメニューからいつでも開ける） */
 function planSig(){const dw=deficitWarn(),ad=s.age>=18;
-  return[ad?1:0,s.age<=15?(s.fam.slots||0):0,ad&&!s.flags.noInvest?1:0,s.job?s.job.name:'',s.retired?1:0,s.fire?1:0,s.himo?1:0,s.edu||'',stage(),s.flags.shopNew?1:0,dw&&dw.lv===2?1:0,s.partner?s.partner.st:0,(s.kids||[]).length,s.age>=18?(s.autoKeep?1:0):0].join('|')}
+  return[ad?1:0,s.age<=15?(s.fam.slots||0):0,ad&&!s.flags.noInvest?1:0,s.job?s.job.name:'',s.retired?1:0,s.fire?1:0,s.himo?1:0,s.edu||'',stage(),s.flags.shopNew||shopFreshNow().length?1:0,dw&&dw.lv===2?1:0,s.partner?s.partner.st:0,(s.kids||[]).length,s.age>=18?(s.autoKeep?1:0):0].join('|')}
 function planPrompt(){
   if(!s||s.dead||UI.coach!=null||s.planAge===s.age||s.age<7)return false;
   s.planAge=s.age;const tn=!!s.flags.tnPend;s.flags.tnPend=0;if(!planOn()&&!tn)return false;
@@ -6951,7 +6951,10 @@ function hudHappyHTML(){const C=chalOf();if(C&&/s\.happy/.test(String(C.goal)))r
    s.shopKnown がない（新しい人生・古いセーブ）ときは、いま並ぶ品目を全部「既知」にして、告知が一度にたくさん出ないようにする */
 function shopVis(){return ITEMS.filter(it=>s.age>=(it.minAge||0)&&!(!it.sub&&it.once&&s.flags['own_'+it.id])&&(()=>{try{return!it.cond||it.cond()}catch(e){return false}})()).map(it=>it.id)}
 function shopScan(){if(!s||s.dead||s.quest)return;const V=shopVis();if(!Array.isArray(s.shopKnown)){s.shopKnown=V;return}
-  const K=new Set(s.shopKnown),nw=V.filter(id=>!K.has(id));if(!nw.length)return;s.shopKnown.push(...nw);s.shopFresh=[...new Set([...(s.shopFresh||[]),...nw])];s.flags.shopNew=1}
+  const K=new Set(s.shopKnown),nw=V.filter(id=>!K.has(id));if(!nw.length)return;s.shopKnown.push(...nw);s.shopFresh=[...new Set([...(s.shopFresh||[]),...nw])];const FA=s.shopFreshAge=s.shopFreshAge||{};for(const id of nw)FA[id]=s.age}
+/* 告知するのは、解禁から2年以内の品目だけ（しばらく買い物を開かなかったときに、昔から買えた品目まで並ばないように）。解禁の年齢がない古い記録は告知する */
+const SHOP_FRESH_Y=2;
+const shopFreshNow=()=>s?(s.shopFresh||[]).filter(id=>{const a=(s.shopFreshAge||{})[id];return(a==null||a>=s.age-SHOP_FRESH_Y)&&ITEMS.some(it=>it.id===id)}):[];
 const shopNewB=it=>UI.shopAnn&&UI.shopAnn.includes(it.id)?'<span class="shnew">NEW</span>':'';
 function renderAll(){
   if(SND.ctx&&SND.on)bgm(stageBgm());
@@ -7060,7 +7063,7 @@ function renderPanel(){
     <div class="cmdw"><button class="cmd ${ill?'c-clinic pulse2':'c-rest'} ${!ill&&s.genki<40?'pulse':''}" id="b-rest">${ill?ICON.clinic+'通院':ICON.rest+'休む'}</button>${ill?'<span class="badge2">治療中</span>':''}</div>
     <div class="cmdw"><button class="cmd c-train" id="b-train">${ICON.sugo}過ごし方</button>${anyC.length?`<span class="chip">${portrait(anyC[0].ch,'h',1)}</span>`:''}</div>
     <div class="cmdw"><button class="cmd c-up ${canUpgrade()?'pulse4':''}" id="b-up">${ICON.up}能力アップ</button>${canUpgrade()?'<span class="badge2" style="background:#E0662A">経験点あり</span>':''}</div>
-    <div class="cmdw"><button class="cmd c-shop" id="b-shop">${ICON.shop}買い物</button>${s.flags.shopNew?'<span class="badge2" style="background:#E0662A">NEW</span>':''}</div>
+    <div class="cmdw"><button class="cmd c-shop" id="b-shop">${ICON.shop}買い物</button>${s.flags.shopNew||shopFreshNow().length?'<span class="badge2" style="background:#E0662A">NEW</span>':''}</div>
     <div class="cmdw"><button class="cmd c-inv ${invOK?'':'off'}" id="b-inv" ${invOK?'':'aria-disabled="true"'}>${ICON.inv}資産運用</button>${invOK&&(s.flags.nnPend||s.flags.nnAdvPend)?'<span class="badge2" style="background:#2E8A6E">未確定</span>':invOK&&!s.flags.invSeen?'<span class="badge2" style="background:#E0662A">NEW</span>':''}</div>
     <div class="cmdw"><button class="cmd c-job ${jobOK?'':'off'}" id="b-job" ${jobOK?'':'aria-disabled="true"'}>${ICON.job}${s.retired?'<span class="cl">暮らし・仕事</span>':'仕事'}</button>${seeking()?'<span class="badge2" style="background:#E0662A">求職中</span>':''}</div></div>
    ${s.age<=15?`<button class="lesbar" id="s-les"><span class="lic">習</span><span class="ltx"><b>習い事</b><small>${s.fam.slots?(s.lessons.length?s.lessons.map(id=>LESSONS.find(l=>l.id===id).name).join('・')+(jukuOn()?'（＋受験の塾）':''):jukuOn()?'受験の塾に通塾中':'まだ選んでいない'):'家計が苦しく通えない'}</small></span><span class="lrt">${s.fam.slots?`あと${s.fam.slots-s.lessons.length}枠 ›`:'›'}</span></button>`:''}
@@ -7261,7 +7264,7 @@ function propPlanText(){const B=UI.pBuy||{},S2=UI.pSell||{},r=[];
 function loanInfo(it){const pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;return{pr,L,down,pay:annuity(pr-down,L.rate,L.years)}}
 /* ローン購入の実行（買い物画面の「購入する／確定」から呼ぶ） */
 function loanBuy(it){const{pr,L,down}=loanInfo(it);s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])buyCut(it.id,pr);addDurable(it,pr,lid);return it.joy?joy(it.id,it.joy):0}
-function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop')UI.shopMsg=UI.shopInfo=null;if(k==='tut')UI.tutP=0;if(k==='up'){UI.draft=newDraft();UI.warned=0}if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=(s.shopFresh||[]).filter(id=>ITEMS.some(it=>it.id===id));s.shopFresh=[];UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
+function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop')UI.shopMsg=UI.shopInfo=null;if(k==='tut')UI.tutP=0;if(k==='up'){UI.draft=newDraft();UI.warned=0}if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=shopFreshNow();s.shopFresh=[];s.shopFreshAge={};UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
 function closeSheet(){const k=UI.sheet;UI.sheet=null;UI.shint=null;if(k==='shop')UI.shopAnn=null;renderSheet();if(s&&!s.dead&&UI.mode!=='talk')save();renderAll();if(UI.cardWatch&&s&&!s.dead&&UI.mode!=='talk'){UI.cardWatch=0;const d=deficitWarn();if(d&&d.lv===2)showTip('まだ足りない見込みです',d.t+'。資産運用の「取り崩し」や、さらに支出を減らすことも考えよう');else showTip('やり繰りできそうです','このままなら、年末にカードローンで借りずにすみそうです')}if(UI.planOpen&&s&&!s.dead&&UI.mode!=='talk'&&['shop','inv','les'].includes(k)){planMenu();return}if(s&&!s.dead&&UI.mode!=='talk'&&k!=='tut')coachCheck();
   if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false}}
 function renderSheet(){renderSheet0();shintPut()}
@@ -7744,15 +7747,16 @@ function lifeChartsHTML(){const tabs=[['happy','しあわせ'],...(s.age>=18||(s
 const jobNameOf=e=>{const j=JOBS.find(x=>x.id===e.id);if(j)return j.name;const m=/（([^（）]+)）$/.exec(e.t||'');return m?m[1]:''};
 function lifeSummary(){const L=[],A=s.age,H=s.highlights||[],J=((s.cv||{}).j||[]),In=J.filter(e=>e.k==='in'),add=(a,x)=>L.push([a,x]);   /* [年齢,文]。年齢順に並べる */
   if(In.length){const f=In[0],fn=jobNameOf(f),ids=new Set(In.map(e=>e.id)),last=In[In.length-1],ln=jobNameOf(last);
-    if(In.length===1||ids.size===1)add(f.a,fn?`${f.a}歳から、${fn}として働いた。`:`${f.a}歳から働いた。`);
-    else{add(f.a,fn?`${f.a}歳で${fn}として働きはじめ、その後${In.length-1}回、仕事が変わった。`:`${f.a}歳で働きはじめ、その後${In.length-1}回、仕事が変わった。`);if(ln&&ln!==fn)add(last.a,`最後の仕事は、${ln}。`)}
-    const o=J[J.length-1];if(s.retired&&o&&o.k==='out')add(o.a,`${o.a}歳で仕事を離れた。`)}
+    const o=J[J.length-1],end=o&&o.k==='out'?o.a:null,per=end!=null?(end>f.a?`${f.a}歳から${end}歳まで`:`${f.a}歳のとき`):`${f.a}歳から`;   /* 働いていた期間：最後に辞めていれば、その年齢まで */
+    if(In.length===1)add(f.a,fn?`${per}、${fn}として働いた。`:`${per}、働いた。`);
+    else if(ids.size===1){add(f.a,fn?`${f.a}歳で${fn}として働きはじめ、その後${In.length-1}回、働きなおした。`:`${f.a}歳で働きはじめ、その後${In.length-1}回、働きなおした。`);if(end!=null)add(end,`${end}歳で仕事を離れた。`)}
+    else{add(f.a,fn?`${f.a}歳で${fn}として働きはじめ、その後${In.length-1}回、仕事が変わった。`:`${f.a}歳で働きはじめ、その後${In.length-1}回、仕事が変わった。`);if(ln&&ln!==fn)add(last.a,`最後の仕事は、${ln}。`);if(end!=null)add(end,`${end}歳で仕事を離れた。`)}}
   const mar=H.find(h=>h&&/^(.+と)?結婚した/.test(h.t||''));if(mar)add(mar.age,`${mar.age}歳で結婚した。`);
   const dv=H.find(h=>h&&/離婚した/.test(h.t||''));if(dv)add(dv.age,`${dv.age}歳で離婚した。`);
   if(s.kids.length){const k0=s.kids[0];add(typeof k0==='number'?k0+.5:(mar?mar.age+.5:A-1),`子ども${s.kids.length}人の親になった。`)}
   return L.sort((x,y)=>x[0]-y[0]).map(x=>x[1]).join('')+`${A}歳、${s.cause}により生涯を閉じた。`}
 /* 心に残った思い出：年表から候補を選ぶ（静かな年・手続き・別れや災難は入れない）。子ども・若いころ・おとな・晩年から1つずつ、残りはしあわせが高かった年から。最大6つ */
-const MEM_NG=/永眠|生まれる$|出会った（|資産運用|NISA|完済|いま大切にしたいこと|^引退|詐欺|失った|見つかった|診断|お別れ|見送った|被害|ハニートラップ|借金|破産|リストラ|解雇|離婚|入院|事故|滞納|退職|ローン|亡くな|永眠|病気|ケガ|けが|倒産|クビ/;
+const MEM_NG=/永眠|生まれる$|出会った（|資産運用|NISA|完済|いま大切にしたいこと|^引退|詐欺|失った|見つかった|診断|お別れ|見送った|被害|ハニートラップ|借金|破産|債務|リストラ|解雇|離婚|別れた|入院|退院|事故|滞納|退職|休職|ローン|亡くな|病気|病|ケガ|けが|骨折|手術|治療|療養|闘病|介護|寝たきり|不調|倒れ|発症|再発|完治|回復|倒産|クビ|失業|無職|スキャンダル|バレ|罠/;   /* 病気・療養・入院など、つらい出来事やその回復は候補に出さない（「ほかの思い出から選ぶ」では選べる） */
 function memCands(){if(s.memCand)return s.memCand;const Y={};for(const r of s.yearly||[])Y[r.age]=r.h;
   const seen=new Set(),kd=x=>/卒業式/.test(x)?'卒業式':/祭り/.test(x)?'祭り':x;   /* 同じ種類（卒業式・お祭り）は、いちばん良かった1つだけ */
   const L=(s.highlights||[]).filter(h=>h&&h.t&&!isQuiet(h)&&!MEM_NG.test(h.t));
