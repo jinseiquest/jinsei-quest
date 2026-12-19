@@ -1326,6 +1326,8 @@ const homeT=()=>{if(!s.home||!TOWNS[s.home.t])homeInit();return TOWNS[s.home.t]}
 const townN=()=>homeT().n+'市';
 const prefPre=()=>{const n=(s.pref&&s.pref.n)||'';return/都$/.test(n)?'都':/道$/.test(n)?'道':/府$/.test(n)?'府':'県'};
 /* 実家を離れたか：18歳以降に選んだ住むエリアが、出身地の区分と同じなら「地元に残った」 */
+const homeArea=()=>({'都会':'suburb','地方都市':'local','田舎':'rural'})[(s.pref&&s.pref.t)||'地方都市'];
+const noteArea=k=>{if(s&&k&&k!==homeArea())s.flags.leftHome=1};   /* 住むエリアを生まれた地域の外に移したことがある（締めの「生まれた町」用） */
 const stayHome=()=>!s||s.age<18||!s.area||s.area===({'都会':'suburb','地方都市':'local','田舎':'rural'})[(s.pref&&s.pref.t)||'地方都市'];
 function schoolNames(){const T0=homeT(),H=s.home,P=prefPre(),topHs=`${T0.city?'市':P}立${T0.top}高等学校`,ds=T0.dist[H.d];
   return{es:`${T0.n}市立${ds}小学校`,jh:s.mid==='public'?`${topHs}附属中学校`:s.mid==='private'?`${NAMES.priv[H.p]}中学校`:`${T0.n}市立${ds}中学校`,
@@ -1628,7 +1630,7 @@ function areaInc(j,a){const A=AREAS[a||areaOf()];j=j||(s&&s.job);if(!j)return A.
 /* しあわせへの影響：都会の刺激、郊外の子育て、田舎の自然（若いうちは物足りない） */
 function areaFun(){const A=regionOf(),k=areaOf();let v=A.fun;if(k==='center'&&s.age>=65)v=.2;if(A.kid&&(s.kids||[]).some(b=>s.age-b<18))v+=A.kid;if(k==='rural')v+=s.age<35?-.3:s.age>=55?.6:.3;return v}
 function areaLines(keep){const ob=medObliged()&&s.job&&['doctor','resident'].includes(s.job.id),okA=Object.keys(AREAS).filter(k=>jobOK(s.job&&!s.retired?s.job:null,k)&&(!ob||k==='local'||k==='rural'));   /* 地域枠の約束のあいだは地方だけ */if(keep&&!okA.includes(areaOf()))keep=false;
-  return[['me','thinking','どこに住もうかな……'],{choice:(keep?[{label:'今のエリアのまま',sub:`${AREAS[areaOf()].n}`,run(){return[]}}]:[]).concat(okA.filter(k=>!keep||k!==areaOf()).map(k=>{const A=AREAS[k];return{label:`${A.n}（${A.ex}）`,sub:`${s.job&&!s.retired?`いまの仕事の年収×${areaInc(s.job,k).toFixed(2)}・`:''}家賃 ひとり月${A.rent[0]}万／家族月${A.rent[2]}万　◎${A.pro}　△${A.con}`,run(c){s.area=k;if(keep)fork('move',`${A.n}に引っ越した`,'前に住んでいた街の近所の人たちは、いまも変わらず、同じ道を歩いているらしい');else if(s.age>=18)fork('home',stayHome()?'地元の近くで暮らすことにした':`地元を離れて、${A.n}で暮らしはじめた`,stayHome()?pick(['同じころ都会に出た同級生は、いまは小さな出版社をやっているらしい','あのとき街を出た幼なじみは、遠くの港町で、自分の店を開いたらしい']):pick(['地元に残った幼なじみは、いまも実家の近くで、商店街の店を手伝っているらしい','地元に残った同級生は、いまでは街の祭りの世話役をしているらしい']));c.logs.push(`${A.n}に住むことにした`);return[['sys','',`${A.n}で暮らすことになった。◎${A.pro}　△${A.con}`]]}}}))}]}
+  return[['me','thinking','どこに住もうかな……'],{choice:(keep?[{label:'今のエリアのまま',sub:`${AREAS[areaOf()].n}`,run(){return[]}}]:[]).concat(okA.filter(k=>!keep||k!==areaOf()).map(k=>{const A=AREAS[k];return{label:`${A.n}（${A.ex}）`,sub:`${s.job&&!s.retired?`いまの仕事の年収×${areaInc(s.job,k).toFixed(2)}・`:''}家賃 ひとり月${A.rent[0]}万／家族月${A.rent[2]}万　◎${A.pro}　△${A.con}`,run(c){noteArea(k);s.area=k;if(keep)fork('move',`${A.n}に引っ越した`,'前に住んでいた街の近所の人たちは、いまも変わらず、同じ道を歩いているらしい');else if(s.age>=18)fork('home',stayHome()?'地元の近くで暮らすことにした':`地元を離れて、${A.n}で暮らしはじめた`,stayHome()?pick(['同じころ都会に出た同級生は、いまは小さな出版社をやっているらしい','あのとき街を出た幼なじみは、遠くの港町で、自分の店を開いたらしい']):pick(['地元に残った幼なじみは、いまも実家の近くで、商店街の店を手伝っているらしい','地元に残った同級生は、いまでは街の祭りの世話役をしているらしい']));c.logs.push(`${A.n}に住むことにした`);return[['sys','',`${A.n}で暮らすことになった。◎${A.pro}　△${A.con}`]]}}}))}]}
 const incMul=()=>(kaiOn()&&s.age<s.kai.due?1.3:1)*areaInc()*indPay()*(has('negotiator')?1.05:1)*(has('g_ace')?1.2:1)*(has('g_deal')?1.15:1)*(has('g_star')?1.1:1)*(s.flags&&s.flags.globalCo?1.6:1);
 const SKILLS={
  mood:{name:'ムードメーカー',desc:'やる気が下がりにくい。人間関係のしあわせ+',cost:{c:40}},
@@ -4803,10 +4805,32 @@ const leftHTML=(m,j,kids)=>{const L=leftTexts(m,j,kids);return L.length?`<div cl
 function closeFact(){const T=kmTrail(s.goalHist).filter(x=>x[1]!==KM_NONE),last=T[T.length-1],A=s.age;
   if(last){const y=A-last[0];return y>0?`${last[0]}歳で「${last[1]}」と決めてから、${y}年。`:`${last[0]}歳で「${last[1]}」と決めた。`}
   if(married())return`決めずに歩いた${A}年。最後まで、となりに${s.partner.name}がいた。`;
+  if(s.kids.length&&!s.flags.custodyLost&&s.flags.grand)return`${A}年の終わりには、${s.kids.length>1?`子ども${s.kids.length}人`:'子ども'}の声に、孫の声が重なっていた。`;   /* 子どもの文の延長（孫がいるときだけ） */
   if(s.kids.length&&!s.flags.custodyLost)return`決めずに歩いた${A}年。気づけば、子ども${s.kids.length}人の声がそばにあった。`;
   const fr=NAKAMA.filter(id=>s.cs[id]&&s.cs[id].met&&!s.cs[id].dead&&s.cs[id].ev>=60).sort((x,y)=>s.cs[y].ev-s.cs[x].ev)[0];
   if(fr)return`決めずに歩いた${A}年。${PEOPLE[fr].name}たちとの時間が、いつのまにか道になっていた。`;
-  return`決めずに歩いた${A}年。そのときどきの一歩が、ちゃんと道になっていた。`}
+  for(const f of CLOSE_MORE){let x=null;try{x=f(A)}catch(e){}if(x)return x}
+  return`決めずに歩いた${A}年。そのときどきの一歩が、道になっていた。`}
+/* 締めの1行目・追加の拾い方（目標・伴侶・子・仲間のどれにも当たらない人生向け。上から順に、最初に当たったもの）。
+   その人生の事実（職歴・家業・趣味や習い事・才能・仕事を離れてからの年数・生まれた町）だけを拾い、評価の言葉は入れない */
+function cvStints(){const J=((s.cv||{}).j||[]),out=[];let cur=null;for(const e of J){if(e.k==='in'){if(cur)out.push({...cur,b:e.a});cur={id:e.id,a:e.a,e}}else if(e.k==='out'&&cur){out.push({...cur,b:e.a});cur=null}}
+  if(cur)out.push({...cur,b:s.age,open:1});return out.map(x=>({...x,y:x.b-x.a}))}
+const CLOSE_HOBBY={hobby:(a,n)=>`${a}歳のころに始めた趣味の時間が、${n}年続いた。`,hobby_sp:(a,n)=>`${a}歳のころから、体を動かす時間を${n}年続けた。`,read:(a,n)=>`${a}歳のころから、本を開く時間が${n}年続いた。`,
+  community:(a,n)=>`${a}歳のころから、${n}年、地域の世話を引き受けてきた。`,walk:(a,n)=>`${a}歳のころから、公園を歩く時間が${n}年続いた。`,cafe:(a,n)=>`喫茶店のいつもの席に、${n}年通った。`};
+const CLOSE_MORE=[
+  /* 仕事に生きた人生：家業を20年以上・ひとつの仕事を25年以上・合わせて35年以上 */
+  A=>{const S=cvStints(),kg=S.filter(x=>/^kg_/.test(x.id)).reduce((a,x)=>a+x.y,0);if(s.kg&&s.kg.n&&kg>=20)return`家業の${s.kg.n}とともに、${kg}年を過ごした。`;
+    const L=S.slice().sort((x,y)=>y.y-x.y)[0];if(L&&L.y>=25){const n=jobNameOf(L.e);if(n)return`${n}として働いた${L.y}年が、暮らしの真ん中にあった。`}
+    const tot=S.reduce((a,x)=>a+x.y,0);if(tot>=35&&S.length>=2)return`${S[0].a}歳から、いくつかの仕事をわたりながら、${tot}年働いた。`;return null},
+  /* 趣味・習い事・才能に生きた人生：大人になってからの趣味を8年以上 → 子どものころの習い事を6年以上 → 気づいた才能（★4以上） */
+  A=>{const U=s.ura||{},H=Object.keys(CLOSE_HOBBY).filter(k=>U[k]&&U[k].n>=8&&U[k].a0!=null).sort((x,y)=>U[y].n-U[x].n)[0];if(H)return CLOSE_HOBBY[H](U[H].a0,U[H].n);
+    const Ls=LESSONS.map(l=>[l,U['l_'+l.id]]).filter(([,u])=>u&&u.n>=6&&u.a0!=null).sort((x,y)=>y[1].n-x[1].n)[0];if(Ls)return`${Ls[1].a0}歳で始めた${Ls[0].name}を、${Ls[1].n}年続けた。`;
+    const tk=Object.keys(TAL).filter(k=>tlevel(k)==='known'&&T(k)>=4).map(k=>{const h=(s.highlights||[]).find(x=>x&&((x.t||'').includes(`「${TAL[k]}」の才能`)||(x.t||'').includes(`覚醒（${TAL[k]}）`)));return h?[k,h.age]:null}).filter(Boolean).sort((x,y)=>x[1]-y[1])[0];
+    if(tk&&A-tk[1]>=10)return`${tk[1]}歳で気づいた「${TAL[tk[0]]}」の才能と、それからの${A-tk[1]}年を歩いた。`;return null},
+  /* 早く仕事を離れた人生：最後に仕事を離れたのが55歳以下で、そのあと15年以上 */
+  A=>{const S=cvStints(),l=S[S.length-1];if(l&&!l.open&&l.b<=55&&A-l.b>=15)return`${l.b}歳で仕事を離れてからの${A-l.b}年が、自分の時間になった。`;return null},
+  /* 生まれた町で生きた人生：住むエリアを生まれた地域から移さず、海外にも出ずに60歳以上 */
+  A=>{const abroad=!!(s.kai&&s.kai.ch&&s.kai.ch!=='no');if(A>=60&&!s.flags.leftHome&&stayHome()&&!abroad){const T0=homeT();return`${T0.n}で生まれて、${A}年。見なれた町の景色が、ずっとそばにあった。`}return null}];
 function closeHTML(){return`<div class="sec goalres"><p class="cf" style="margin:0">${esc(closeFact())}</p><p style="margin:4px 0 0">歩みたい人生を、ちゃんと歩んできた。それで十分だった。</p></div>`}
 /* 生まれ（出生条件）の抽選：地域・街・家庭・教育方針・才能・最初の能力・体質・特別な生まれ・実家の家業・こどもNISA。
    人生の出来事とは切り離して、ひとまとめの記録（B）にする。newLife は B から人生を作るので、
@@ -6599,7 +6623,7 @@ function kokushiLines(){const M=s.med,p=kokuP(),ok=rnd()<p,first=!M.tries;M.trie
 /* 国試浪人のとき・医師の道を離れたあと：仕事メニューから受け直す */
 function kokushiRetryLines(){return[['me','determined','（もう一度、国家試験を受けよう）'],{fn:()=>{s.med.st='ronin';s.med.next=s.age+1}},['sys','','次の医師国家試験（1年後）に向けて準備を始めた。「国試の勉強」で仕上がりが上がる']]}
 function kenshuStart(){const M=s.med,j=JOBS.find(x=>x.id==='resident');M.st='kenshu';M.kAt=s.age;if(!M.hospN){M.hosp=M.hosp||'city';M.hospN=pick(NAMES.co.hosp)}
-  if(M.kind==='chiiki'){M.oblig=s.age+MED_OBLIG;s.area='local'}
+  if(M.kind==='chiiki'){M.oblig=s.age+MED_OBLIG;noteArea('local');s.area='local'}
   s.edu='univ';s.job=j;s.career=0;s.cprog=0;s.jobAt={id:'resident',a:s.age};s.indJob=null;ensureInd(j,true);s.jobCo={id:'resident',co:M.hospN,t:`${M.hospN} 研修医として採用（初期臨床研修）`};s.jobNew=1}
 /* 研修医の2年（transitions から） */
 function kenshuLines(a){const M=s.med,L=[];if(!(M&&M.st==='kenshu'&&s.job&&s.job.id==='resident'))return L;const d=a-M.kAt;
