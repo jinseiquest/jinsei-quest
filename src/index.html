@@ -5012,7 +5012,7 @@ function spanNoteLines(){const sp=s.flags.spanNote;if(!sp)return null;s.flags.sp
   const fl=sp>=3?'気がつけば、一年があっという間に過ぎていく。':working()?'社会に出てから、月日が経つのが早い。':'大人になってから、月日が経つのが早い。';
   return[['nar','',fl],['sys','',`時間の流れが変わった。これからは1ターンで${sp}年ずつ進む`]]}
 function act(o){
-  if(UI.mode==='talk'||!o)return;UI.planOpen=null;
+  if(UI.mode==='talk'||!o)return;UI.planOpen=null;UI.atHome=0;
   ctx={h:carry.h,logs:[...carry.logs],act:o.name,_fl:carry.logs.length};carry={h:0,logs:[],_fl:0};
   s.yrTags=s.yrTags||{};s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;
   const c=ctx,chId=o.ch,bg=bgFor(o),fl=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?['h','今日は家族の時間だ']:null)||FLAV[o.id]||(o.tag==='lesson'?['n','今日はレッスンの日だ']:['n','よし、やるぞ！']);
@@ -5942,7 +5942,7 @@ if(s&&s.kg===undefined){if(s.age<12&&!s.dead)kgDraw();else s.kg=null}   /* 家�
   /* 伝説の師匠：記録を始める前のセーブは、人生のハイライトから弟子入りした年齢と才能を復元する */
   if(!s.flags.master){const h=(s.highlights||[]).find(x=>/^伝説の師匠に弟子入り/.test(x.t||''));if(h){const nm=(h.t.match(/（(.+)）/)||[])[1],k=Object.keys(TAL).find(x=>TAL[x]===nm)||s.flags.masterTal;if(k)s.flags.master={tal:k,age:h.age}}}
 if(!s.ped)s.ped='normal';if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};nisaInit();s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false};if(!s.kn&&s.fam){if(s.age>=18)s.kn={k:'none',m:0,p:0,v:0,done:1,old:1};else{s.kn=knDraw(s.fam.id);const A=s.age;for(let a=0;a<A;a++){s.age=a;knYear()}s.age=A}}}
-function toHome(){newTurn();save();renderAll();
+function toHome(){newTurn();save();renderAll();UI.atHome=1;
   if(s&&!s.dead&&s.age<=15&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
     return talk({bg:homeBg(),lines:[['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
   if(cardWarn())return;
@@ -7222,7 +7222,7 @@ const COACH=[
  {sel:'#s-help',t:'あとはやりながら',x:'ほかの機能は、使えるようになったときに<b>その場で短く説明</b>するね。<br>説明はここからいつでも見返せる。さあ、人生を楽しんで！'}];
 /* その場の説明（ヒント）：機能が初めて使えるようになったときに1回だけ出す。2周目以降はタイトル画面の設定で全部オフにできる */
 const HINTS=[
- {id:'up',when:()=>canUpgrade(),sel:'#b-up',t:'能力アップ',x:'経験点がたまった！ <b>能力アップ</b>で能力に変えよう。<br>＋1／＋5で振り分けて、最後に<b>「確定」</b>。使わない能力は年とともに衰えるよ。'},
+ /* 能力アップの吹き出し（id:'up'）は、経験点の案内（expGuide）に置き換えた */
  {id:'nk',when:()=>NAKAMA.some(id=>s.cs[id]&&s.cs[id].met),sel:'#b-nk',t:'仲間',x:'新しい人と出会った！ 出会った人の評価は、ここ（<b>仲間</b>）で確認できる。<br>過ごし方の<b>顔マーク</b>の行動を選ぶと一緒に過ごせて、評価が上がると特別なイベントが起きるよ。'},
  {id:'me',when:()=>s.age>=8,sel:'#mebtn',t:'ステータス',x:'自分の顔をタップすると、能力・健康・人間関係・お金をまとめて確認できるよ。'},
  {id:'stress',when:()=>(s.stress||0)>=50,sel:'.hudr>.grow:nth-child(3)',t:'ストレスに注意',x:'ストレスがたまってきた。<b>60</b>を超えると心や体をこわしやすく、<b>65</b>を超えると判断力が鈍って、浮気の誘いや詐欺にハマることも。<br>休むや、過ごし方の遊び・趣味・家族で発散しよう。'},
@@ -7248,6 +7248,7 @@ function setTutOff(v){try{localStorage.setItem('jq-tutoff',v?'1':'0')}catch(e){}
 function hintSeen(){try{return JSON.parse(localStorage.getItem('jq-hints')||'{}')}catch(e){return{}}}
 function markHint(id){const h=hintSeen();h[id]=1;try{localStorage.setItem('jq-hints',JSON.stringify(h))}catch(e){}}
 function hintCheck(){if(tutOff()||!s||s.dead||UI.mode==='talk'||UI.sheet||UI.coach!=null)return false;let tut=false;try{tut=localStorage.getItem('jq-tut')}catch(e){}if(!tut)return false;
+  if(UI.atHome&&expGuideDue()&&document.querySelector('#b-up')){UI.coachList=null;UI.coach='exp';UI.expReplay=0;setTimeout(()=>{if(UI.coach==='exp'&&UI.mode!=='talk'&&!UI.sheet)drawCoach();else UI.coach=null},350);return true}
   const H=hintSeen(),h=HINTS.find(x=>!H[x.id]&&(()=>{try{return x.when()}catch(e){return false}})()&&document.querySelector(x.sel));if(!h)return false;
   markHint(h.id);UI.coachList=[h];UI.coach=0;setTimeout(()=>{if(UI.coach===0&&UI.coachList&&UI.mode!=='talk'&&!UI.sheet)drawCoach();else{UI.coach=null;UI.coachList=null}},350);return true}
 function sheetHint(k){if(k==='shop'&&s&&s.age<18)k='shop_kid';const h=SHEET_HINTS[k];if(!h||tutOff())return;const H=hintSeen();if(H['sh_'+k])return;markHint('sh_'+k);UI.shint=k;shintPut()}
@@ -7266,10 +7267,37 @@ function drawTutAsk(){let el=$('coach');if(!el){el=document.createElement('div')
     <div class="cbtn"><button class="fbtn back2" id="tskip">スキップする</button><button class="fbtn ok" id="tsee">説明を見る</button></div></div>`;
   $('tsee').onclick=()=>{UI.coach=null;startCoach()};
   $('tskip').onclick=()=>{UI.coach=null;el.remove();tutDone();showTip('説明をスキップしました','「あそびかた」ボタンからいつでも見られます')}}
+/* ===== 経験点→能力アップの案内（ブラウザで1回だけ：jq-hints の expGuide） =====
+   出すとき：その人生で初めて経験点を得たあと、会話・イベント・シートが閉じてホーム画面に戻ったとき（hintCheck の先頭。toHome が立てる UI.atHome を見て、行動〜年の出来事の途中では出さない）。
+   出さないとき：説明オフ（jq-tutoff）・すでに見た（expGuide）・前の版で能力アップの吹き出しを見た（up）・アルバムに人生の記録がある（周回プレイヤー）。
+   役割分け：この案内＝経験点がどう貯まるかと、能力アップ画面への誘導。
+            能力アップ画面の操作（＋1／＋5・確定・特殊能力）＝画面を初めて開いたときのヒント（SHEET_HINTS.up）。
+            あそびかたの「能力の上げかた」ページ＝全体の説明。そこから、この案内をいつでも見直せる（見直しは記録を変えない）。 */
+const EXP_G='expGuide';
+const ptsNow=()=>s?Object.keys(PL).filter(k=>(s.pts[k]||0)>0).map(k=>`${PL[k]} ${Math.floor(s.pts[k])}`):[];
+function expGuideDue(){if(!s||s.dead||s.quest||!ptsNow().length)return false;const H=hintSeen();if(H[EXP_G]||H.up)return false;try{if(loadAlbum().length)return false}catch(e){}return true}
+function expGuideShow(){UI.expReplay=1;UI.coachList=null;UI.coach='exp';if(UI.sheet){UI.sheet=null;renderSheet()}drawCoach()}
+function drawExpGuide(){let el=$('coach');if(!el){el=document.createElement('div');el.id='coach';document.body.appendChild(el)}
+  const rep=!!UI.expReplay;if(!rep)markHint(EXP_G);
+  const live=!!(s&&!s.dead&&!s.quest&&UI.mode!=='title'),tg=live&&document.querySelector('#b-up'),r=tg?tg.getBoundingClientRect():null,pad=6;
+  const vw=window.innerWidth,vh=window.innerHeight,bw=Math.min(330,vw-24),below=r?(r.top+r.height/2<vh*.5):false;
+  const left=r?Math.max(12,Math.min(vw-bw-12,r.left+r.width/2-bw/2)):(vw-bw)/2,ax=r?Math.max(18,Math.min(bw-18,r.left+r.width/2-left)):0;
+  const pos=r?(below?`top:${r.bottom+pad+16}px`:`bottom:${vh-r.top+pad+16}px`):`top:${vh*.22}px`,P=live?ptsNow():[];
+  let html=r?`<div class="cspot" style="left:${r.left-pad}px;top:${r.top-pad}px;width:${r.width+pad*2}px;height:${r.height+pad*2}px"></div>`:'<div class="cdim"></div>';
+  html+=`<div class="cbub ${r?(below?'dn':'up'):''}" style="left:${left}px;${pos};width:${bw}px;--ax:${ax}px">
+    <div class="chd"><b>経験点がたまった！</b><span>${rep?'あそびかた':'💡 はじめての説明'}</span></div>
+    <p>過ごし方の<b>勉強・練習・遊び・仕事</b>や、習い事・買い物・出来事で、<b>経験点</b>がたまっていくよ（体・知・感・心の4種類）。${P.length?`<br>いまの経験点：<b>${P.join('・')}</b>`:''}<br>経験点は、そのままでは能力にならない。<b>能力アップ</b>で能力に変えよう。年は進まないので、いつ開いても大丈夫。</p>
+    <div class="cbtn"><button class="fbtn back2" id="xlater">${live?'あとで':'閉じる'}</button>${live?'<button class="fbtn ok" id="xopen">能力アップを開く</button>':''}</div></div>`;
+  if(r)html+=`<div class="carr ${below?'dn':'up'}" style="left:${r.left+r.width/2-14}px;${below?`top:${r.bottom+pad-2}px`:`top:${r.top-pad-18}px`}">${below?'▲':'▼'}</div>`;
+  el.innerHTML=html;
+  const end=()=>{UI.coach=null;UI.expReplay=0;el.remove()};
+  $('xlater').onclick=()=>{end();if(!rep)setTimeout(hintCheck,200)};
+  if($('xopen'))$('xopen').onclick=()=>{end();se('click');openSheet('up')}}
 function startCoach(){if(UI.mode==='title'||!s)return;UI.coachList=null;UI.coach=0;if(UI.sheet){UI.sheet=null;renderSheet()}drawCoach()}
 function endCoach(){const hint=!!UI.coachList;UI.coach=null;UI.coachList=null;const el=$('coach');if(el)el.remove();if(!hint)tutDone();}
 function drawCoach(){
   if(UI.coach==='ask')return drawTutAsk();
+  if(UI.coach==='exp')return drawExpGuide();
   let el=$('coach');if(UI.coach==null){if(el)el.remove();return}
   if(!el){el=document.createElement('div');el.id='coach';document.body.appendChild(el)}
   const LST=UI.coachList||COACH,hint=!!UI.coachList,i=UI.coach,C=LST[i];if(!C){endCoach();return}const tg=C.sel&&document.querySelector(C.sel);
@@ -7337,8 +7365,8 @@ function renderSheet0(){
   sh.hidden=false;
   const k=UI.sheet,prevSb=sh.querySelector('.sbody'),keep=UI.lastSheet===k&&prevSb?prevSb.scrollTop:0;UI.lastSheet=k;
   setTimeout(()=>{const sb=sh.querySelector('.sbody');if(sb&&keep)sb.scrollTop=keep},0);
-  if(k==='tut'){const i=UI.tutP||0,P=TUT[i];sh.innerHTML=`<div class="shd"><span>あそびかた（${i+1}/${TUT.length}）</span></div><div class="sbody tut"><h3>${P[0]}</h3><p>${P[1]}</p><div class="tdots">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div></div><div class="sfoot">${i>0?`<button class="fbtn back2" id="tprev">${BACKI}前へ</button>`:`<button class="fbtn back2" id="shclose">閉じる</button>`}<button class="fbtn ok" id="tnext">${i<TUT.length-1?'次へ':'はじめる'}</button></div>`;
-    if($('tprev'))$('tprev').onclick=()=>{UI.tutP--;renderSheet()};if($('shclose'))$('shclose').onclick=closeSheet;
+  if(k==='tut'){const i=UI.tutP||0,P=TUT[i];sh.innerHTML=`<div class="shd"><span>あそびかた（${i+1}/${TUT.length}）</span></div><div class="sbody tut"><h3>${P[0]}</h3><p>${P[1]}</p>${P[0]==='能力の上げかた'?'<p><button class="mini" id="texp">経験点の案内をもう一度見る</button></p>':''}<div class="tdots">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div></div><div class="sfoot">${i>0?`<button class="fbtn back2" id="tprev">${BACKI}前へ</button>`:`<button class="fbtn back2" id="shclose">閉じる</button>`}<button class="fbtn ok" id="tnext">${i<TUT.length-1?'次へ':'はじめる'}</button></div>`;
+    if($('tprev'))$('tprev').onclick=()=>{UI.tutP--;renderSheet()};if($('shclose'))$('shclose').onclick=closeSheet;if($('texp'))$('texp').onclick=()=>{se('click');expGuideShow()};
     $('tnext').onclick=()=>{if(UI.tutP<TUT.length-1){UI.tutP++;renderSheet()}else{tutDone();closeSheet()}};return}
   if(k==='vol'){sh.innerHTML=`<div class="shd"><span>音量</span></div><div class="sbody">${volHTML()}</div><div class="sfoot"><button class="fbtn back2" id="shclose">${BACKI}戻る</button></div>`;bindVol(sh);$('shclose').onclick=closeSheet;return}
   if(k==='chal'){const d=dexLoad().challenges||{};
