@@ -1057,7 +1057,7 @@ const ITEMS=[
  {id:'car',loan:'car',cat:'大きな買い物',name:'車',price:300,minAge:18,once:1,desc:'休みの日に遠くまで出かけられる・毎年 ストレス −1（維持費 年25万）',done:'最初の休みに、少し遠くまで走ってみた。',use(){s.flags.car=1}},
  {id:'watch',cat:'大きな買い物',name:'高級腕時計',price:500,minAge:25,once:1,joy:30,hlT:'節目に、自分へ腕時計を贈った',desc:'節目の自分への贈り物（年表に残る。その後の暮らしにも出てくる）',done:'腕に巻くたびに、ここまでの日々を思い出す。',use(){}},
  {id:'kaden',cat:'大きな買い物',name:'時短家電（食洗機・ロボット掃除機）',price:30,minAge:22,once:1,hlT:'家電を新しくして、家事の時間が減った',desc:'家事の手間が減る・毎年 自由時間 +6日',done:'食器を入れてボタンを押す。それだけで、夜に少し時間ができた。',use(){s.flags.kaden=s.age}},
- {id:'luxcar',loan:'luxcar',cat:'大きな買い物',name:'高級車',price:1500,minAge:25,once:1,desc:'乗るたびに気分が上がる車（持ち物）・遠出ができる・毎年 ストレス −1（車と同じ。維持費 年80万）',done:'エンジンをかけると、少し背すじがのびた。',use(){s.flags.luxcar=1}},
+ {id:'luxcar',loan:'luxcar',cat:'大きな買い物',name:'高級車',price:1500,minAge:25,once:1,desc:'持ち物として記録に残る車・ふだんの車としても使える（維持費 年80万）',done:'エンジンをかけると、少し背すじがのびた。',use(){s.flags.luxcar=1}},
 /* マイホームは年齢ではなく「働き始めたら」買い物リストに出る（学生・浪人生は出ない）。買えるかは頭金とローン審査で決まる */
  {id:'house_city',loan:'house',cat:'マイホーム',name:'マイホーム（都会）',price:10000,once:1,cond:()=>!s.flags.house&&workedOK(),desc:'自分の家に住む・家賃がかからない・毎年 ストレス −1（維持費 年90万）・通勤がラク',done:'新しい家の鍵を受けとった。',use(){s.flags.house=1;s.homeType='city'}},
  {id:'house_sub',loan:'house',cat:'マイホーム',name:'マイホーム（郊外）',price:7500,once:1,cond:()=>!s.flags.house&&workedOK(),desc:'自分の家に住む・家賃がかからない・毎年 ストレス −1（維持費 年45万）',done:'新しい家の鍵を受けとった。',use(){s.flags.house=1;s.homeType='sub'}},
@@ -5233,7 +5233,7 @@ function turnH(c){
   if(s.retired)h+=.3;
   if(spT()==='cheerful')h+=.4;
   if(s.age>=18&&s.edu!=='univ_in')h+=areaFun();
-  if(s.flags.house)h+=houseJoy();if(s.flags.car)h+=.3;if(s.flags.luxcar)h+=.5;if(s.flags.villa)h+=1.2;if(s.flags.tower)h+=1.5;
+  if(s.flags.house)h+=houseJoy();if(s.flags.car)h+=.3;if(s.flags.villa)h+=1.2;if(s.flags.tower)h+=1.5;
   h+=c.h;
   return Math.max(-6,h)*10;
 }
@@ -5835,7 +5835,7 @@ function houseYear(d,f){const H=HOUSE[d.id];d.land=Math.max(0,d.land*(1+Math.max
    マイホームは −1 に、暮らしの時期ごとの補正（子育て中の郊外 −1・都会 +1／75歳からの都会・地方都市 −1／免許返納後の田舎 +1） */
 function ownStress(){let d=0;const F=s.flags;
   if(F.house){const t=s.homeType;d-=1;if(!F.custodyLost&&(s.kids||[]).some(b=>s.age-b<15)){if(t==='sub')d-=1;else if(t==='city')d+=1}if(s.age>=75&&(t==='city'||t==='local'))d-=1;if(t==='rural'&&F.henno)d+=1}
-  if(F.luxcar||F.car)d-=1;   /* 段階2：高級車は「持ち物」。攻略上の上乗せはつけない（車と同じ） */if(F.villa)d-=3;if(F.tower)d-=2;return d}
+  if(F.car)d-=1;   /* 段階2：高級車は「持ち物」。攻略上のメリットはつけない（ストレス減もなし） */if(F.villa)d-=3;if(F.tower)d-=2;return d}
 /* マイホームのしあわせ：地域の基本（+12/11/10/9pt）に、暮らしの時期ごとの小さな補正を足す（内部の値。表示・判定には使わない） */
 function houseJoy(){const t=s.homeType;let v=({city:1.2,sub:1.1,local:1,rural:.9})[t]||1;
   if(!s.flags.custodyLost&&(s.kids||[]).some(b=>s.age-b<15)){if(t==='sub')v+=.2;else if(t==='city')v-=.2}
@@ -6301,8 +6301,8 @@ function planSig(){const dw=deficitWarn(),ad=s.age>=18;
 function planPrompt(){
   if(!s||s.dead||UI.coach!=null||s.planAge===s.age||s.age<7)return false;
   s.planAge=s.age;const tn=!!s.flags.tnPend;s.flags.tnPend=0;
-  /* 段階2：毎年の見直しをオフにしていても、暮らしの節目（卒業・就職・結婚・退職・子の独立など）では予定の確認を1回だけ出す */
-  if(!planOn()&&!tn){const p0=s.planSig,g0=planSig();s.planSig=g0;if(!(s.age>=18&&p0&&p0!==g0&&planMs(p0,g0)))return false;UI.planOpen={done:{},why:planWhy(p0,g0),ms:true};planMenu();return true}
+  /* 「今年の見直し」を出さない設定のときは、暮らしの節目の画面も出さない（設定に従う） */
+  if(!planOn()&&!tn){s.planSig=planSig();return false}
   if(s.age<18&&s.money<1)return false;
   const prev=s.planSig,sig=planSig(),same=prev===sig;s.planSig=sig;
   /* 変化のない年は無言で進める。その人生で初めてのときだけ、しくみを1回案内する */
@@ -6530,7 +6530,7 @@ function albumRec(){return{born:s.born?JSON.parse(JSON.stringify(s.born)):null, 
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:mergeQuiet(s.highlights).slice(-14),cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
 function loadImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
-async function recImage(r){
+async function recImage(r,tot){
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const DISP="'M PLUS Rounded 1c',sans-serif",BODY="'Noto Sans JP',sans-serif";
   try{await Promise.all(['700 56px "M PLUS Rounded 1c"','500 30px "Noto Sans JP"','600 30px "Noto Sans JP"'].map(f=>document.fonts.load(f,'じんせい人生0123')))}catch(e){}
@@ -6543,7 +6543,7 @@ async function recImage(r){
   g.fillStyle='#ffffff10';for(let y=20;y<H;y+=36)for(let x=(y/36%2)*18+12;x<W;x+=36){g.beginPath();g.arc(x,y,2.4,0,7);g.fill()}
   // ロゴ
   if(logo){const lw=620,lh=Math.min(200,lw*logo.height/logo.width);g.drawImage(logo,(W-lw)/2,22,lw,lh)}
-  g.fillStyle='#FFD34E';g.font=`40px ${DISP}`;g.textAlign='right';g.fillText('1/4',W-40,64);g.textAlign='left';
+  g.fillStyle='#FFD34E';g.font=`40px ${DISP}`;g.textAlign='right';g.fillText(`1/${tot||3}`,W-40,64);g.textAlign='left';
   const top=logo?236:60;
   // カード
   g.fillStyle='#FFF8EC';rr(48,top,W-96,H-top-110,36);g.fill();g.strokeStyle='#F2C14E';g.lineWidth=6;g.stroke();
@@ -6558,12 +6558,8 @@ async function recImage(r){
   /* しあわせの軌跡（ひとつの文）。文のない人生（16歳未満）は出さない */
   const tj=recTraj(r);y+=226;
   if(tj){g.textAlign='center';g.fillStyle='#9A8573';g.font=`700 24px ${BODY}`;g.fillText('人生の歩み',W/2,y);g.fillStyle=TJCOL[tj.a]||'#E8664F';g.font=`38px ${DISP}`;g.fillText(fit(trajText(tj),W-2*cx,`38px ${DISP}`),W/2,y+48);g.textAlign='left';y+=78}else y+=20;
-  // 生き方ラベル（中央にならべる・青いチップ）
-  const LB=(r.labels||[]).slice(0,4);
-  if(LB.length){g.font=`700 28px ${BODY}`;const ws=LB.map(t=>g.measureText(t).width+40),tot=ws.reduce((a,b)=>a+b,0)+14*(LB.length-1);let x=(W-Math.min(tot,W-2*cx))/2;
-    LB.forEach((t,i)=>{if(x+ws[i]>W-cx)return;g.fillStyle='#E6F1FC';rr(x,y,ws[i],46,23);g.fill();g.strokeStyle='#6FA3DA';g.lineWidth=3;g.stroke();g.fillStyle='#24527F';g.fillText(t,x+20,y+33);x+=ws[i]+14});y+=66}
   // データ
-  const KM=recKm(r),rows=[...(KM.length?[['気持ちの移り変わり',kmText(KM,0)]]:[]),['仕事',r.job||'—'],['家族',[r.partner?`配偶者（${r.partner}）`:'独身',r.kids?`子ども${r.kids}人`:''].filter(Boolean).join('・')],['最終資産',fmtMoney(r.net||0)]];
+  const KM=recKm(r),rows=[...(KM.length?[['気持ちの移り変わり',kmText(KM,0)]]:[]),['仕事',r.job||'—'],['家族',[r.partner?`配偶者（${r.partner}）`:'独身',r.kids?`子ども${r.kids}人`:''].filter(Boolean).join('・')]];
   if(r.chal)rows.push(['チャレンジ',r.chal]);
   g.font=`700 30px ${BODY}`;
   const rh=rows.length>=6?46:52,rs=rows.length>=6?54:62;
@@ -6576,12 +6572,17 @@ async function recImage(r){
   const EM=(r.evm||[]).slice(0,EVM_MAX);y+=20;
   if(EM.length){const gx=cx,gw=W-2*cx,per=2,cw=gw/per,rows=Math.ceil(EM.length/per),bh=rows*38+54;g.fillStyle='#fff';rr(gx-6,y-6,gw+12,bh,16);g.fill();g.fillStyle='#9A8573';g.font=`700 24px ${BODY}`;g.fillText('人生の節目',gx+8,y+24);
     g.font=`700 22px ${BODY}`;g.fillStyle='#6A5A4C';EM.forEach((m,k)=>{const row=Math.floor(k/per),col=k%per;g.fillText(fit(`${m[0]}歳　${m[1]}`,cw-20,`700 22px ${BODY}`),gx+8+col*cw,y+62+row*38)});y+=bh+20}
-  // 称号
+  const LB=(r.labels||[]).slice(0,4);
   const T=(r.titles||[]).slice(0,6);
-  if(T.length){g.font=`700 26px ${BODY}`;let x=cx;for(const t of T){const w=g.measureText('★'+t).width+36;if(x+w>W-cx){x=cx;y+=52}if(y>H-200)break;g.fillStyle='#FFF1C9';rr(x,y,w,42,21);g.fill();g.strokeStyle='#E2A33A';g.lineWidth=3;g.stroke();g.fillStyle='#8A5A00';g.fillText('★'+t,x+18,y+31);x+=w+12}y+=60}
+  const RES=(LB.length?66:0)+(T.length?60:0);   /* 生き方ラベルは振り返り（思い出・節目・年表）のあと、締め（フッター）の前に置く */
   // 年表（印象的なできごとを3つ）
-  const hl=(r.hl||[]).filter(h=>h&&h.t&&!(M&&h.age===M.a&&memText(h.t)===memText(M.t)));let pickHl=hl.length<=3?hl:[hl[0],hl[Math.floor(hl.length/2)],hl[hl.length-1]];const roomHl=Math.max(0,Math.floor((H-170-y)/40)+1);if(roomHl<pickHl.length)pickHl=roomHl>=2?[pickHl[1],pickHl[pickHl.length-1]].filter(Boolean).slice(0,roomHl):pickHl.slice(Math.floor(pickHl.length/2),Math.floor(pickHl.length/2)+roomHl);
-  g.font=`700 26px ${BODY}`;for(const h of pickHl){if(y>H-170)break;g.fillStyle='#C98A12';g.fillText(`${h.age}歳`,cx+8,y+26);g.fillStyle='#3B2F2A';g.fillText(fit(h.t,W-2*cx-120,`700 26px ${BODY}`),cx+110,y+26);y+=40}
+  const hl=(r.hl||[]).filter(h=>h&&h.t&&!(M&&h.age===M.a&&memText(h.t)===memText(M.t)));let pickHl=hl.length<=3?hl:[hl[0],hl[Math.floor(hl.length/2)],hl[hl.length-1]];const roomHl=Math.max(0,Math.floor((H-170-RES-y)/40)+1);if(roomHl<pickHl.length)pickHl=roomHl>=2?[pickHl[1],pickHl[pickHl.length-1]].filter(Boolean).slice(0,roomHl):pickHl.slice(Math.floor(pickHl.length/2),Math.floor(pickHl.length/2)+roomHl);
+  g.font=`700 26px ${BODY}`;for(const h of pickHl){if(y>H-170-RES)break;g.fillStyle='#C98A12';g.fillText(`${h.age}歳`,cx+8,y+26);g.fillStyle='#3B2F2A';g.fillText(fit(h.t,W-2*cx-120,`700 26px ${BODY}`),cx+110,y+26);y+=40}
+  // 称号
+  if(T.length){g.font=`700 26px ${BODY}`;let x=cx;for(const t of T){const w=g.measureText('★'+t).width+36;if(x+w>W-cx){x=cx;y+=52}if(y>H-200-(LB.length?66:0))break;g.fillStyle='#FFF1C9';rr(x,y,w,42,21);g.fill();g.strokeStyle='#E2A33A';g.lineWidth=3;g.stroke();g.fillStyle='#8A5A00';g.fillText('★'+t,x+18,y+31);x+=w+12}y+=60}
+  // 生き方ラベル（思い出・節目の振り返りのあとに置く。中央にならべる・青いチップ）
+  if(LB.length&&y+46<=H-120){g.font=`700 28px ${BODY}`;const ws=LB.map(t=>g.measureText(t).width+40),tot=ws.reduce((a,b)=>a+b,0)+14*(LB.length-1);let x=(W-Math.min(tot,W-2*cx))/2;
+    LB.forEach((t,i)=>{if(x+ws[i]>W-cx)return;g.fillStyle='#E6F1FC';rr(x,y,ws[i],46,23);g.fill();g.strokeStyle='#6FA3DA';g.lineWidth=3;g.stroke();g.fillStyle='#24527F';g.fillText(t,x+20,y+33);x+=ws[i]+14});y+=66}
   // フッター
   g.fillStyle='#fff';g.font=`34px ${DISP}`;g.textAlign='center';g.fillText('じんせいクエスト〜お金と幸せをめぐる冒険〜',W/2,H-56);
   const u=/^https?:/.test(location.href)&&!/localhost|127\.0\.0\.1/.test(location.host)?location.host+location.pathname.replace(/index\.html$/,''):'';
@@ -6595,13 +6596,13 @@ function shTools(g){
   const chips=(list,x0,y,maxX,opt={})=>{g.font=`700 ${opt.fs||26}px ${SH_BODY}`;let x=x0;const h=(opt.fs||26)+16;for(const t of list){const w=g.measureText(t).width+32;if(x+w>maxX){x=x0;y+=h+10}if(opt.maxY&&y+h>opt.maxY)break;g.fillStyle=opt.bg||'#FFF1C9';rr(x,y,w,h,h/2);g.fill();g.strokeStyle=opt.bd||'#E2A33A';g.lineWidth=3;g.stroke();g.fillStyle=opt.fg||'#8A5A00';g.fillText(t,x+16,y+h-13);x+=w+10}return y+h};
   const sec=(t,x,y)=>{g.fillStyle='#E8664F';g.font=`32px ${SH_DISP}`;g.fillText(t,x,y);return y+20};
   return{rr,fit,chips,sec}}
-function shPage(r,no,title){
+function shPage(r,no,title,tot){
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),T=shTools(g);
   const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#2C6A70');bg.addColorStop(1,'#13282B');g.fillStyle=bg;g.fillRect(0,0,W,H);
   g.fillStyle='#ffffff10';for(let y=20;y<H;y+=36)for(let x=(y/36%2)*18+12;x<W;x+=36){g.beginPath();g.arc(x,y,2.4,0,7);g.fill()}
   g.fillStyle='#fff';g.font=`52px ${SH_DISP}`;g.fillText(title,60,104);
   g.font=`700 30px ${SH_BODY}`;g.fillStyle='#ffffffc0';g.fillText(T.fit(`${r.name}の人生（享年${r.age}）`,640,`700 30px ${SH_BODY}`),62,150);
-  g.textAlign='right';g.fillStyle='#FFD34E';g.font=`40px ${SH_DISP}`;g.fillText(`${no}/4`,W-60,104);g.textAlign='left';
+  g.textAlign='right';g.fillStyle='#FFD34E';g.font=`40px ${SH_DISP}`;g.fillText(`${no}/${tot||3}`,W-60,104);g.textAlign='left';
   g.fillStyle='#FFF8EC';T.rr(48,184,W-96,H-184-110,36);g.fill();g.strokeStyle='#F2C14E';g.lineWidth=6;g.stroke();
   g.fillStyle='#fff';g.font=`34px ${SH_DISP}`;g.textAlign='center';g.fillText('じんせいクエスト〜お金と幸せをめぐる冒険〜',W/2,H-56);
   const u=/^https?:/.test(location.href)&&!/localhost|127\.0\.0\.1/.test(location.host)?location.host+location.pathname.replace(/index\.html$/,''):'';
@@ -6625,14 +6626,14 @@ function shAxisChart(g,T,x,y,w,h,rows,series,opt={}){
   const lw=series.reduce((a,S)=>a+g.measureText(S.n).width+52,0);lx=x+w/2-lw/2;
   for(const S of series){g.fillStyle=S.c;g.fillRect(lx,ly-10,30,6);g.fillStyle='#5A4A3C';g.fillText(S.n,lx+38,ly);lx+=g.measureText(S.n).width+52}
   return y+h+60}
-function shPage2(r){const P=shPage(r,2,'人生のあゆみ'),{g,T}=P;let y=P.y;
+function shPage2(r,tot){const P=shPage(r,2,'人生のあゆみ',tot||3),{g,T}=P;let y=P.y;
   y=T.sec('人生年表',P.x0,y+10)+24;
   const hl=(r.hl||[]).filter(h=>h&&h.t),room=Math.max(1,Math.floor((P.H-160-y)/46)),L=hl.length<=room?hl:Array.from({length:room},(_,i)=>hl[Math.round(i*(hl.length-1)/Math.max(1,room-1))]);
   g.strokeStyle='#F2C14E';g.lineWidth=4;g.beginPath();g.moveTo(P.x0+76,y-8);g.lineTo(P.x0+76,y+L.length*46-22);g.stroke();
   for(const h of L){g.fillStyle='#C98A12';g.font=`700 26px ${SH_BODY}`;g.textAlign='right';g.fillText(`${h.age}歳`,P.x0+60,y+18);g.textAlign='left';g.beginPath();g.arc(P.x0+76,y+9,8,0,7);g.fillStyle='#E8664F';g.fill();g.fillStyle='#3B2F2A';g.fillText(T.fit(h.t,P.x1-P.x0-110,`700 26px ${SH_BODY}`),P.x0+100,y+18);y+=46}
   if(!L.length){g.fillStyle='#9A8573';g.font=`700 26px ${SH_BODY}`;g.fillText('記録がありません',P.x0,y+20)}
   return P.cv}
-function shPage3(r){const P=shPage(r,3,'お金の記録'),{g,T}=P;let y=P.y;
+function shPage3(r,no,tot){const P=shPage(r,no||4,'お金の記録',tot||4),{g,T}=P;let y=P.y;
   const F=((r.ch&&r.ch.f)||[]).map(f=>({age:f[0],inc:f[1],cost:f[2],net:f[3]}));
   y=T.sec('資産・年収・支出の推移',P.x0,y+10)+24;
   const man=v=>Math.abs(v)>=10000?(v/10000).toFixed(1)+'億':Math.round(v)+'万';
@@ -6646,7 +6647,7 @@ function shPage3(r){const P=shPage(r,3,'お金の記録'),{g,T}=P;let y=P.y;
   y+=6;g.font=`700 28px ${SH_BODY}`;
   for(const [k,v] of rows){if(y>P.H-190)break;g.fillStyle='#F3E7D2';T.rr(P.x0,y,P.x1-P.x0,50,14);g.fill();g.fillStyle='#9A8573';g.font=`700 28px ${SH_BODY}`;g.fillText(k,P.x0+22,y+35);g.fillStyle='#3B2F2A';g.textAlign='right';g.fillText(T.fit(v,P.x1-P.x0-400,`700 28px ${SH_BODY}`),P.x1-22,y+35);g.textAlign='left';y+=58}
   return P.cv}
-async function shPage4(r){const P=shPage(r,4,'能力と仲間'),{g,T}=P;let y=P.y;
+async function shPage4(r,no,tot){const P=shPage(r,no||3,'能力と仲間',tot||3),{g,T}=P;let y=P.y;
   y=T.sec('最終能力',P.x0,y+10)+24;
   const LC={S:'#E2A33A',A:'#E8664F',B:'#F08A3C',C:'#24997A',D:'#4F8FD9',E:'#5B6FC2',F:'#7B5BC2',G:'#9A8573'};
   const ks=Object.keys(STAT),cw=(P.x1-P.x0-30)/2;
@@ -6671,14 +6672,15 @@ async function shPage4(r){const P=shPage(r,4,'能力と仲間'),{g,T}=P;let y=P.
   return P.cv}
 /* 仲間の顔は、その人生の終わりの年齢に合った絵を使う */
 function variantOfFor(id,r){const sv=s;try{s={age:r.age,cs:{},flags:{},partner:null,kids:[],stats:{},skills:{},retired:true,edu:'univ',dead:true};return variantOf(id)}catch(e){return id}finally{s=sv}}
-async function recImages(r){const p1=await recImage(r);return[p1,shPage2(r),shPage3(r),await shPage4(r)]}
-async function shareImage(r){
+/* 標準の共有画像は3枚（まとめ・あゆみ・能力と仲間）。資産は載せない。お金の記録は、希望したときだけ4枚目として足す */
+async function recImages(r,money){const n=money?4:3,p1=await recImage(r,n);return[p1,shPage2(r,n),await shPage4(r,3,n),...(money?[shPage3(r,4,4)]:[])]}
+async function shareImage(r,money){
   if(!r)return;spawnFx({t:'画像をつくっています…'});
-  let cvs;try{cvs=await recImages(r)}catch(e){console.error(e);spawnFx({t:'画像をつくれませんでした'});return}
+  let cvs;try{cvs=await recImages(r,money)}catch(e){console.error(e);spawnFx({t:'画像をつくれませんでした'});return}
   const blobs=await Promise.all(cvs.map(c=>new Promise(res=>c.toBlob(res,'image/png'))));
   /* 保存・表示は blob URL（data:URL の download は iPhone の Safari で効かないため）。閉じるときに解放する */
   const urls=cvs.map((c,i)=>blobs[i]?URL.createObjectURL(blobs[i]):c.toDataURL('image/png')),freeUrls=()=>urls.forEach(u=>{if(u.startsWith('blob:'))URL.revokeObjectURL(u)});
-  const NM=['まとめ','あゆみ','お金','能力と仲間'],files=blobs.map((b,i)=>b?new File([b],`jinsei-quest-${r.name}-${r.age}-${i+1}.png`,{type:'image/png'}):null).filter(Boolean);
+  const NM=['まとめ','あゆみ','能力と仲間','お金の記録'],files=blobs.map((b,i)=>b?new File([b],`jinsei-quest-${r.name}-${r.age}-${i+1}.png`,{type:'image/png'}):null).filter(Boolean);
   const text=`じんせいクエストで「${r.name}」の人生を生きたよ！ 享年${r.age}・${recWord(r)} #じんせいクエスト`;
   document.querySelectorAll('.shimg').forEach(e=>e.remove());
   const canAll=files.length&&navigator.canShare&&navigator.canShare({files}),canOne=files.length&&navigator.canShare&&navigator.canShare({files:[files[0]]});
@@ -6689,10 +6691,12 @@ async function shareImage(r){
   ov.innerHTML=`<div class="shbox"><div class="shhd"><b>結果の画像（${urls.length}枚）</b><span class="note">横にスクロール</span></div>
     <div class="shlist">${urls.map((u,i)=>`<figure><img src="${u}" alt="${i+1}枚目：${NM[i]}"><figcaption>${i+1}. ${NM[i]}<span>${canOne?`<button class="mini" data-sh1="${i}">送る</button>`:''}${canCopy&&blobs[i]?`<button class="mini sub" data-shcp="${i}">コピー</button>`:''}<a class="mini sub" data-shsv="${i}" download="${esc(files[i]?files[i].name:'jinsei-quest.png')}" href="${u}">保存</a></span></figcaption></figure>`).join('')}</div>
     <p class="note">${canAll?`「${urls.length}枚まとめて送る」を押すと送り先を選ぶ画面が開き、SNSやメッセージのアプリを選んで${urls.length}枚をいっしょに送れます。画像ごとの「送る」で1枚ずつ送ることもできます。`:(canCopy?'「コピー」で画像をそのまま貼り付けられます。':'')+'画像を長押し（右クリック）して保存するか、「保存」を押して、SNSに投稿してください。'}${!noDl&&urls.length>1?`「${urls.length}枚まとめて保存」で、全部の画像を一度にダウンロードできます。`:''}</p>
+    <p class="note shmoney" style="margin:6px 0 0">${money?'4枚目に「お金の記録」（資産・年収など）を入れています。':'標準の画像には、資産の金額は入りません。'}<button class="mini sub" id="shmon" style="margin-left:6px">${money?'お金の記録を外す':'お金の記録のカードも作る'}</button></p>
     <div class="shbtns">${canAll?`<button class="fbtn ok" id="shgo">${urls.length}枚まとめて送る</button>`:''}${!noDl&&urls.length>1?`<button class="fbtn ${canAll?'back2 shrow':'ok'}" id="shsvall">${urls.length}枚まとめて保存</button>`:''}<button class="fbtn back2" id="shx">閉じる</button></div></div>`;
   $('game').appendChild(ov);
   const close=()=>{ov.remove();freeUrls()};
   ov.onclick=e=>{if(e.target===ov)close()};$('shx').onclick=close;
+  $('shmon').onclick=()=>{close();shareImage(r,!money)};
   const view=i=>{const v=document.createElement('div');v.className='shview';v.setAttribute('role','dialog');v.setAttribute('aria-label','画像を保存');
     v.innerHTML=`<img src="${urls[i]}" alt="${i+1}枚目：${NM[i]}"><p>画像を長押しして「写真に追加」で保存してください</p><button class="fbtn back2">もどる</button>`;
     v.querySelector('button').onclick=()=>v.remove();ov.appendChild(v)};
@@ -8283,10 +8287,11 @@ function resultHTML(){
   return`<div class="shd"><span>人生の記録</span></div><div class="sbody"><img class="rlogo" src="assets/title/title_logo.webp" alt="じんせいクエスト">
    <div class="rnav"><button class="mini sub" data-rjump="rsave">📷 保存・共有へ</button><button class="mini sub" data-rjump="rnext">次の人生へ ↓</button></div>
    <div class="rcover"><div class="rcfig">${portrait('me','normal')}</div><div class="rcinfo"><b class="rcname">${esc(s.name)}</b><div class="note">享年${s.age}・${esc(s.cause)}</div><div class="note">${esc((s.pref?s.pref.n+'・':'')+s.fam.name)}に生まれる${s.birth&&BIRTHS[s.birth]?`【${esc(BIRTHS[s.birth].name)}】`:''}</div></div>
-    <div class="rcfoot"><p class="rcsum">${esc(lifeSummary())}</p>${(s.lives||[]).length?`<div class="rclives">${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。図鑑の「生き方」で、これまでの人生のラベルを見返せる。</p></div>`:''}${CH?`<p class="note" style="margin:0">チャレンジ「${esc(CH.name)}」：<b style="color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成':'未達成'}</b>（${esc(CH.desc)}）</p>`:''}</div></div>
+    <div class="rcfoot"><p class="rcsum">${esc(lifeSummary())}</p>${CH?`<p class="note" style="margin:0">チャレンジ「${esc(CH.name)}」：<b style="color:${s.chalDone?'var(--mint2)':'var(--coral2)'}">${s.chalDone?'達成':'未達成'}</b>（${esc(CH.desc)}）</p>`:''}</div></div>
    ${happyCurveHTML()}
    ${memHTML()}
    ${leftHTML(s.flags.memoir,jibAge(s.highlights),s.kids.length)}
+   ${(s.lives||[]).length?`<div class="sec rclives"><h4>生き方ラベル</h4>${lifeChips(s.lives,s.livesNew)}<p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。図鑑の「生き方」で、これまでの人生のラベルを見返せる。</p></div>`:''}
    ${closeHTML()}
    <div class="sec rsave" id="rsave"><h4>保存・共有</h4><p class="note" style="margin:0">この人生は、人生アルバムに残った（タイトル画面の「人生アルバム」で見返せる）。</p>
     <div class="btns"><button class="mini" id="shimgr">📷 結果の画像を作る</button><button class="mini" id="shlinkr">友だちに送る</button></div></div>
