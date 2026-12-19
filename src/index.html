@@ -1859,7 +1859,7 @@ function ybLines(k){const fk='yb_'+k;if(s.flags[fk])return[];s.flags[fk]=1;const
   const L=[{bg:D.bg},{banner:`${D.n} 卒業`},['nar','',k==='un'?`${sn}の卒業式。ゼミの部屋で、卒業アルバムに一言ずつ書き合った。`:`${sn}の卒業式。最後のホームルームで、寄せ書きの色紙が回ってきた。`]];
   if(!W.length)L.push(['nar','','色紙のすみに、自分で小さく「ありがとう」と書いた。'],['me','n','（……いろいろ、あったな）']);
   else{for(const id of W)L.push([id,'h',ybMsg(id,k)]);L.push(['me','h',k==='un'?'（……この一冊は、ずっと手元に置いておこう）':'（……この色紙は、大事にしよう）'])}
-  L.push({fn:()=>{s.highlights.push({age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`});s.highlights=hlFix(s.highlights)}});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
+  L.push({fn:()=>{const e={age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`},i=k==='hs'?UI.ybAt:null;UI.ybAt=null;if(i!=null&&i<=s.highlights.length)s.highlights.splice(i,0,e);else s.highlights.push(e);s.highlights=hlFix(s.highlights)}});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
 /* ---- 青春イベント（学年ごとの候補から抽選） ---- */
 /* 彼女へのプレゼント：好感度のある固有キャラの恋人なら、その好感度。モブの恋人は null */
 function gfEv(){const P=s&&s.partner;if(!P||P.st!==1||!P.id)return null;const c=s.cs&&s.cs[P.id];return c&&c.met&&c.ev!=null?c:null}
@@ -5333,8 +5333,9 @@ function transitions(pending,mk,pa){
   if(s.kn&&!s.kn.done&&!s.kn.told&&s.kn.k!=='none'&&a>=12&&a<18)L.push(...knTellLines());
   if(s.kn&&!s.kn.done&&a>=18)L.push(...knGetLines());
   {const t=SHOP_TIERS.filter(x=>a>=x).pop();if(t&&(s.flags.shopTier||0)<t){s.flags.shopTier=t;const nw=ELDER_ITEMS.filter(it=>it.minAge===t&&(!it.cond||it.cond()));if(nw.length){s.flags.shopNew=1;L.push(['sys','',`【買い物】${t}歳から買えるものが増えた：${nw.map(it=>it.name).join('・')}`])}}}
+  if(first&&a===18&&!s.flags.yb_hs)L.push({fn:()=>{UI.ybAt=s.highlights.length}});   /* 年表では、卒業式を進路の記録より前に置く（進路の場面の始まりの位置を覚えておく） */
+  if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());   /* 進路（高3の秋〜受験）を先に、卒業式はそのあと（選んだ道の場面は choose が直後に差し込むので、卒業式は進路が決まってから出る） */
   if(first&&a===18)L.push(...ybLines('hs'));   /* 高校の卒業（寄せ書き） */
-  if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());
   if(medStu()&&a!==s.flags.univEnd)L.push(...medSchoolLines(a));
   if(first&&s.edu==='univ_in'&&a===s.flags.univEnd&&(s.med?medStu():true))L.push(...ybLines('un'));   /* 大学の卒業（卒業アルバム） */
   if(first&&medStu()&&a===s.flags.univEnd){s.edu='univ';s.flags.medQuit=0;if(s.cv.m)s.cv.m.e=a;else if(s.cv.u)s.cv.u.e=a;L.push(['sys','','― 医学部 卒業 ―'],{fn:()=>hl(`${medUnivN()}医学部を卒業`)},['me','h','6年間、長かった……。でも、ここからが本番だ'],...(s.med.adult?[]:startGift('grad')),...kokushiLines())}
@@ -6547,7 +6548,7 @@ function pathLines(){
     return[['me','determined','大学でも、競技を続けたい！'],{clear:1},{bg:'gym'},{judge:{title:'スポーツ推薦の選考',st:'body',val:()=>s.stats.body,need:60,ok(c){exam.judge.ok(c)},ng(c){s.flags.univHow=null;c.h-=1},okL:()=>[['nar','','監督「ぜひ、うちで力を貸してくれ」'],...exam.judge.okL()],
       ngL:()=>[['me','s','……推薦は、見送りか'],{choice:[{label:'一般受験で大学を受ける',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定`,run(){return[{clear:1},{bg:'exam'},exam]}},{label:'就職する',run(){s.flags.univMiss=1;return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}}]}]}}]}});
   if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力の経験点+15）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';forkUniv();exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
-  return[{bg:'home'},['mom','n',`${hsShort()||'高校'}の卒業、おめでとう。……この先、どうするか決めた？`],...kgAsk18(),{choice:[
+  return[{bg:'home'},['nar','','高校3年の秋。進路を決める時期がやってきた。'],['mom','n','そろそろ、進路を決めないとね。……{n}は、この先どうしたい？'],...kgAsk18(),{choice:[
     ...kgOpt18(),...rec,
     {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.round(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・合格すると知力の経験点+15`,run(){forkUniv();return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
     {path:'med',pathN:'医師（医学部）',label:'医学部を受験する',sub:'医師への入口。国公立・私立・地域枠から選ぶ（6年制・いちばんの難関は入試）',run(){return medPathLines(exam)}},
