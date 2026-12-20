@@ -248,6 +248,7 @@ button{font:inherit;color:inherit}
 .tile .tchi{flex:none;width:20px;height:20px;border-radius:50%;overflow:hidden;background:#fff;border:1px solid var(--cream2,#E8DCC8)}
 .tile .tchi img,.tile .tchi svg{width:100%;height:100%;display:block;object-fit:cover}
 .tile .gn{font-size:12.5px;font-weight:900;font-variant-numeric:tabular-nums}
+.tile .tgn{font-size:12px;color:#2E7D5B;line-height:1.3;max-width:100%;overflow-wrap:anywhere}.tile .tgn .nw{white-space:nowrap}
 .tile .hn{font-size:12px;font-weight:700;color:#5A4632;line-height:1.3}
 .tile .fr{font-size:12px;font-weight:700;color:var(--muted)}
 .tile .fr.hi{color:#E0392B;width:auto;max-width:100%;margin:0;height:auto;display:inline}
@@ -8628,8 +8629,11 @@ function tileHint(o){const A=s&&s.acts||{};
   if(o.id==='drive')return carWho&&carWho()!=='solo'?'家族と遠出する':'ひとりで遠出する';
   if(o.tag==='lesson')return'先生に教わる';
   return TILE_HINT[o.id]||''}
+/* タイルの経験点（2026-12-20 作者の実プレイから）：決定前の確認画面（effOf）と同じ値を、タップ前にも数字で出す。一言ヒントは残す */
+function tileGain(o){if(o.play||o.rest||o.clinic||!o.g)return'';const g=gainOf(o,!!o.ch),E=Object.entries(g).filter(([,v])=>v>0);if(!E.length)return'';
+  return`<span class="gn tgn">経験点 ${E.map(([k,v])=>`<span class="nw">${PL[k]}+${v}</span>`).join('<wbr> ')}</span>`}
 function tileHTML(o){const i=s.offer.indexOf(o),ic=cfIcon(o),f=failRate(o),pl=!!(o.play||o.rest||o.clinic);
-  return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${o.ch===sceneTeacher(o)?'':`<span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>`}${PEOPLE[sceneTeacher(o)].name}</span>`:''}${pl?`<span class="hn">${esc(tileHint(o))}</span>`:`<span class="hn">${esc(o.note||tileHint(o))}</span>${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}<span class="fr ${f>=20?'hi':''}">元気-${o.cost}${f?`・<wbr>${f>=20?'⚠':''}ケガ${f}%`:''}</span>`}</button>`}
+  return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${o.ch===sceneTeacher(o)?'':`<span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>`}${PEOPLE[sceneTeacher(o)].name}</span>`:''}${pl?`<span class="hn">${esc(tileHint(o))}</span>`:`<span class="hn">${esc(o.note||tileHint(o))}</span>${tileGain(o)}${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}<span class="fr ${f>=20?'hi':''}">元気-${o.cost}${f?`・<wbr>${f>=20?'⚠':''}ケガ${f}%`:''}</span>`}</button>`}
 function cfIcon(o){return o.rest?['休','var(--sky)']:o.clinic?['医','var(--lilac)']:o.play?(o.pmode?['♥','var(--pink)']:['遊','var(--mint)']):o.tag==='himo'?['頼','#C25B8A']:TAG_ICON[o.tag]||['？','#888']}
 function cfName(o){return o.rest?'家で休む':o.clinic?(s.ill?'通院する':'病院で診てもらう'):o.name}
 /* 決定前に見せる「基本の効果」（元気・ストレス・絆・費用など）。運しだいの結果は出さない */
