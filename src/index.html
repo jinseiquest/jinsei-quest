@@ -676,7 +676,7 @@ body{line-break:strict;overflow-wrap:break-word}
 .fork>div{min-width:0}.fork .fo{margin-top:4px;font-size:13px;line-height:1.5;color:#4F6FA3;overflow-wrap:anywhere}
 .fork .fn{margin-top:4px;padding-left:10px;border-left:3px solid #E8DCC4;font-size:13px;line-height:1.5;color:var(--muted)}
 .fork.km{background:#FFF8EA;border:1.5px dashed #F2C46B}.fork .kmt{display:inline-block;font-size:11px;font-weight:700;color:#A4691A;background:#FCE7BE;border-radius:6px;padding:0 6px;margin-right:6px;vertical-align:1px}
-.goalres .cf{font-size:14px;color:var(--muted)}
+.goalres .cf,.goalres .tgap,.goalres .shl{font-size:14px;color:var(--muted)}
 .dname .dpast{margin-left:6px;font-size:11.5px;font-family:var(--body);font-weight:700;opacity:.9;vertical-align:1px}
 .cvlead{margin:0 0 6px;font-size:12.5px;color:var(--muted);text-align:center}
 .csrow{display:block}.csrow .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
@@ -4177,7 +4177,9 @@ function homeNotice(){if(!s||s.dead)return null;
 function noticeSeen(){if(!s)return;const n=homeNotice();if(!n)return;const[k,id]=n.k.split(':');
   if(k==='money')s.flags.mnLast=s.age;
   if(k==='seed')(s.flags.seedSeen=s.flags.seedSeen||[]).push(id);else if(k==='act')s.flags.actNew=(s.flags.actNew||[]).filter(x=>x!==id)}
-/* 「次の節目まで、このまま過ごす」 */
+/* 「次の節目まで、このまま過ごす」（子ども時代は「次に決めることまで進める」。2026-12-20 第3弾E） */
+const autoKid=()=>!!s&&s.age<18&&(stage()==='child'||stage()==='teen');
+const autoNm=()=>autoKid()?'進める':'このまま';
 const AUTO_HL=/就職|入社|内定|結婚|生まれ|誕生|亡くな|見送|別れ|離婚|破局|退職|定年|引退|卒業|入学|進学|合格|独立|FIRE|債務|借金|転職|昇進|開業|再就職|療養|病気|入院|事故|倒産|解雇|リストラ/;
 function autoSnap(){return{sig:planSig(),hl:s.highlights.length,ill:s.ill?s.ill.name:null,card:((s.loans||[]).find(l=>l.name==='カードローン')||{}).bal||0,nk:(homeNotice()||{}).k||null,kids:(s.kids||[]).length}}
 /* 「このまま」を使えない・止める理由（どの知らせか と、どうすれば使えるか）。元気の基準は、ホームの知らせと同じ30 */
@@ -4194,7 +4196,7 @@ function autoBlock(){if(!s||s.dead)return null;const n=homeNotice(),o=lastOpt();
 function autoStart(){const o=lastOpt();if(!o||UI.mode==='talk')return;const b=autoBlock();if(b){UI.autoWhy={t:b.t,fix:b.fix,pre:1};mToast(`使えません：${b.t}`);renderAll();return}
   UI.autoWhy=null;UI.auto={n:0,a0:s.age};noticeSeen();autoStep()}
 function autoStop(why,fix){if(!UI.auto)return;const A=UI.auto;UI.auto=null;clearTimeout(UI.autoT);const yrs=s?s.age-A.a0:0;
-  UI.autoWhy={t:why,fix:fix||'',yrs,a0:A.a0};mToast(`このまま過ごす：${why}ので、止まりました`);renderAll()}   /* 選択肢に重ならない小さな知らせ＋ホームに理由を残す */
+  UI.autoWhy={t:why,fix:fix||'',yrs,a0:A.a0};mToast(`${autoKid()?'次に決めることまで進める':'このまま過ごす'}：${why}ので、止まりました`);renderAll()}   /* 選択肢に重ならない小さな知らせ＋ホームに理由を残す */
 function autoStep(){const A=UI.auto;if(!A||!s||s.dead)return;if(UI.sheet){autoStop('画面を開いた');return}
   const o=lastOpt();if(!o){autoStop('いつもの過ごし方が、いまは選べない');return}
   A.snap=autoSnap();A.n++;act(o)}
@@ -5505,6 +5507,7 @@ function dexTick(){
 const fireLastAge=()=>{const F=s.flags;return F.fireLast??F.firedAge??null};
 const fireReal=()=>{const F=s.flags;if(!F.fired||!s.retired||!s.fire)return false;const la=fireLastAge();if(la==null||la>=65)return false;
   const dl=F.fireLast!=null?!!F.fireDebtL:!!F.fireDebt,sl=F.fireLast!=null?!!F.fireSaimuL:!!(F.saimu&&(F.saimuAt??0)>=la);return!dl&&!sl};
+/* 生き方ラベルは、選んだ行動・暮らし方・長く続けたこと・人との関わり方だけで決める。寿命や生まれの環境は使わない（2026-12-20 第3弾D：「太く短く」「健康長寿」を廃止） */
 const LIVES=[
  ['fire','FIRE達成者','早期リタイア（FIRE）をして、借金をせずに暮らした人生',fireReal],
  ['tycoon','大富豪','最終資産が3億円をこえた人生',()=>assets()>=30000],
@@ -5521,9 +5524,8 @@ const LIVES=[
  ['scholar','学びの人','知力をきわめた人生',()=>s.stats.mind>=88],
  ['artist','芸の人','感性をきわめた人生',()=>s.stats.sense>=88],
  ['athlete','体ひとつで','体力をきわめた人生',()=>s.stats.body>=88],
- ['longlife','健康長寿','90歳をこえて生きた人生',()=>s.age>=90],
+ ['care','体をいたわって','散歩や運動で、体をいたわる時間を重ねた人生（散歩・体を動かす趣味が通算15年）',()=>{const U=s.ura||{};return((U.walk||{}).n||0)+((U.hobby_sp||{}).n||0)>=15}],   /* 2026-12-20 第3弾D：寿命（90歳をこえた）で決まる「健康長寿」の代わりに、選んだ過ごし方で */
  ['memories','思い出を重ねて','晩年まで、思い出の場所や家族との時間を重ねた人生',()=>(s.flags.memN||0)>=3],
- ['short','太く短く','短くても、たくさんの出来事を重ねた人生（65歳になる前に、年表に30以上の出来事）',()=>!!s.dead&&s.age<65&&s.highlights.length>=30],   /* 寿命の意味なので、人生の終わりにだけ（lifeLabels は endGame でしか呼ばない） */
  ['wild','波乱万丈','浮き沈みの激しい人生',()=>hardN()>=3],   /* 人生の歩みの一文も同じ数え方（hardN）で「いくつもの波を越え」を入れる */
  ['free','自由人','組織にしばられずに生きた人生',()=>isFreeter()||!!(s.flags.fired&&s.flags.firedAge<=45)||!s.flags.hadJob&&s.age>=30],
  ['solo','ひとり上手','ひとりの時間を、好きなことに使った人生（結婚・子どもなしで、趣味や習い事などに打ちこんだ年が通算10年）',()=>!s.flags.wasMarried&&!(s.partner&&s.partner.st===2)&&!s.kids.length&&ownTimeY()>=10],
@@ -5791,7 +5793,6 @@ const TITLES=[
  ['wana','甘い罠','ストレスの罠にハマる',()=>s.flags.trapAge!=null],
  ['nakama','仲間に囲まれて','4人以上の仲間と深い絆を結ぶ',()=>NAKAMA.filter(id=>s.cs[id].step>=3).length>=4],
  ['tenju','天寿をまっとう','95歳以上まで生きる',()=>s.age>=95],
- ['futoku','太く短く','50歳になる前に生涯を閉じ、年表に25以上の出来事を刻んだ',()=>!!s.dead&&s.age<50&&s.highlights.length>=25],
  ['kenko','元気なご長寿','80歳以上で健康80以上',()=>s.age>=80&&s.health>=80],
  ['ichigei','一芸の達人','能力のどれかをSにし、ほかのどれかはD以下',()=>{const v=Object.values(s.stats);return v.some(x=>x>=90)&&v.some(x=>x<60)}],
  ['allround','オールラウンダー','4つの能力をすべてA以上にする',()=>Object.values(s.stats).every(x=>x>=80)],
@@ -5808,7 +5809,7 @@ const TITLES=[
  ['challenge','挑戦者','チャレンジモードのお題を達成する',()=>!!s.chalDone]];
 /* 称号は「人生の途中で一度でも達成したもの」も数える。毎年チェックして s.tg に記録する。
    最期の状態で決まるもの（〜で人生を終える・最期を迎える・〜まで生きる）だけは、最期にだけ判定する */
-const TITLE_END=new Set(['fire','oku','daifugo','jiyu','oshidori','tenju','futoku','challenge']);   /* 人生の終わりにだけ判定（寿命を意味する称号＝年齢の上限があるもの・最終資産など） */
+const TITLE_END=new Set(['fire','oku','daifugo','jiyu','oshidori','tenju','challenge']);   /* 人生の終わりにだけ判定（寿命を意味する称号＝年齢の上限があるもの・最終資産など） */
 function trackTitles(){if(!s||s.dead)return;s.tg=s.tg||{};for(const[id,,,cond]of TITLES){if(TITLE_END.has(id)||s.tg[id])continue;let ok=false;try{ok=cond()}catch(e){}if(ok)s.tg[id]=s.age}}
 /* 称号の判定ミス（2026-12-01まで：結婚相手と死別・離婚すると結婚の称号が付かなかった）を、アルバムの記録からさかのぼって直す */
 function retroTitles(){try{if(localStorage.getItem('jq-retro-titles2'))return;const A=loadAlbum();let ch=0;
@@ -5819,13 +5820,17 @@ function earnTitles(){trackTitles();const got=[];for(const[id,name,,cond]of TITL
 const evLabel=L=>{const x=L.find(l=>Array.isArray(l)&&l[2]);return x?fill(x[2]).slice(0,34):''};
 /* 結婚・恋人まわりのイベントは、同じターンの先の場面（別れ・離婚など）で前提が崩れていたら、出さずに飛ばす */
 const EV_LIVE=new Set(['anniv','meet','omiai','proposal','baby','divorce','friendwed','tempt','golden','silver','kg_sp','trap_affair']);
+/* 子ども時代の小さな出来事（2026-12-20 第3弾E）：学校の行事（青春イベント。進路の話は除く）は、その年にもう選ぶ場面があったら、選択肢を出さずに描写だけにする。
+   部活・友だち（仲間のイベント・出会い）・進路・家の事情（受験・推薦など）・いじめ・師匠などは、これまでどおり毎回選ぶ */
+const kidSmallEv=e=>!!s&&s.age<18&&e.banner==='青春'&&e.id!=='y_shinro';
+function kidQuiet(L){if(!s||s.dead||s.age>=18||!L.choice)return false;if(L.small&&s.chYr===s.age)return true;s.chYr=s.age;return false}
 function eventLines(e){
   const end={flush:1},L=[];
   if(EV_LIVE.has(e.id)&&e.cond)L.push({fn:()=>{let ok=true;try{ok=!!e.cond()}catch(x){ok=false}if(!ok&&TK){const j=TK.lines.indexOf(end,TK.i);if(j>=0)TK.lines.splice(TK.i,j-TK.i+1)}}});
   L.push({banner:e.banner||(e.rare?'超レアイベント':'EVENT')});if(e.rare)L.push({fn:()=>se('win')});
   if(e.lines)L.push(...e.lines());else L.push(['nar','',typeof e.text==='function'?e.text():e.text]);
   if(!e.nodex)dexAdd('events',e.id,evLabel(L));   /* 先生との再会は図鑑の数に入れない */
-  if(e.choices)L.push({choice:typeof e.choices==='function'?e.choices():e.choices});
+  if(e.choices)L.push({choice:typeof e.choices==='function'?e.choices():e.choices,...(kidSmallEv(e)?{small:1}:{})});
   else if(e.run){L.push({fn:()=>e.run(cur())});const r=e.re&&e.re();if(r)L.push(['me',r[0],r[1]])}   /* 選択肢を lines の中に持つイベントは run なし */
   L.push(end);
   return L;
@@ -5989,7 +5994,26 @@ function closeThreadLine(){let T=[];try{T=lifeThreads()}catch(e){return null}con
 const memQuote=t=>{t=String(t||'').trim().replace(/^[…・\s]+/,'');const i=t.search(/。|……|！|？/);if(i>=4)t=t.slice(0,i);return t.replace(/[。、…！？!?\s]+$/,'').replace(/「/g,'『').replace(/」/g,'』')};   /* 引用は最初の一文だけ（2026-12-20） */
 const memClose=m=>`いちばん心に残っているのは、${m.a}歳の「${memQuote(m.t)}」。`;
 function closeLine(){if(s.memPick&&s.memPick.t)return memClose(s.memPick);return closeThreadLine()||closeFact()}
-function closeHTML(){return`<div class="sec goalres"><p class="cf" style="margin:0">${esc(closeLine())}</p><p style="margin:4px 0 0">歩みたい人生を、ちゃんと歩んできた。それで十分だった。</p></div>`}
+/* 素質とのずれ（2026-12-20 第3弾C）：15年以上続けた活動の分野の生まれ持った素質が★2以下なら、そのことを事実として一文で書く（評価・★は出さない）。
+   締めの1行目（cl）と同じ言い回しは重ねない */
+const GAP_TH={paint:['art','絵筆','描きつづけた'],music:['music','楽器','楽器を弾きつづけた'],sport:['sports','体を動かすこと','体を動かしつづけた'],read:['study','本','本を開きつづけた'],community:['people','地域の世話','地域の世話をつづけた']};
+const GAP_END={paint:'それでも、最後まで絵筆は手もとにあった。',music:'それでも、最後まで楽器は手もとにあった。',sport:'それでも、最後まで体を動かすことをやめなかった。',read:'それでも、最後まで本は手もとにあった。',community:'それでも、最後まで地域の人たちのそばにいた。'};
+function talGapLine(cl){let TH=[];try{TH=lifeThreads()}catch(e){return null}
+  const x=TH.filter(h=>GAP_TH[h.k]&&h.y>=15&&T(GAP_TH[h.k][0])<=2).sort((a,b)=>b.y-a.y)[0];if(!x)return null;const m=GAP_TH[x.k],A=s.age;
+  const u=(s.ura||{})[x.k],last=x.last??(u&&u.a1),end=x.end||(last!=null&&A-last<=3);
+  let e=end?GAP_END[x.k]:last!=null?`それでも、${last}歳まで${m[2]}。`:'それでも、やめなかった。';if(cl&&(cl.includes(m[1])||(last!=null&&cl.includes(`${last}歳`))))e='それでも、やめなかった。';
+  return`向いているとは言えない道を、${x.y}年歩いた。${e}`}
+/* 若くして終わった人生（2026-12-20 第3弾D）：ラベルではなく、締めに事実の一文。残ったもの（子ども・描いた絵・伴侶・仲間・仕事）から、締めの1行目と重ならないものを1つ */
+const SHORT_AGE=50;
+function shortLine(cl){const A=s.age;if(!s.dead||A>=SHORT_AGE)return null;const C=[],P=s.paint,kids=(s.kids||[]).length;cl=cl||'';
+  if(kids&&!s.flags.custodyLost)C.push([kids>1?`${kids}人の子`:'子ども',`${kids>1?`${kids}人の子どもが`:'子どもが'}、その先を歩いていく。`]);
+  if(P&&P.n>=3){const shown=P.fx&&(P.fx.show!=null||P.fx.gift!=null||P.fx.ask!=null||P.fx.teach!=null)||(s.highlights||[]).some(h=>h&&/絵が(一枚)?飾られた/.test(h.t||''));C.push(['絵',shown?'描きためた絵は、町のどこかに残っている。':'描きためた絵が、部屋に残った。'])}
+  if(married())C.push([s.partner.name,`となりには、${s.partner.name}がいた。`]);
+  {const L=NAKAMA.filter(id=>s.cs[id]&&s.cs[id].met&&!s.cs[id].dead&&s.cs[id].step>=2).sort((x,y)=>s.cs[y].ev-s.cs[x].ev);if(L.length){const n=PEOPLE[L[0]].name;C.push([n,`${n}${L.length>1?'たち':''}と過ごした時間は、${n}${L.length>1?'たち':''}の中に残っている。`])}}
+  {const S=cvStints(),w=S.reduce((a,x)=>a+x.y,0),l=S[S.length-1],fn=l?jobNameOf(l.e):'';if(w>=5)C.push([fn||'働いた',fn&&S.length===1?`${fn}として働いた${w}年があった。`:`働いた${w}年があった。`])}
+  const c=C.find(x=>!cl.includes(x[0]));return`${A}年。短かったけれど、${c?c[1]:'見た景色も、会った人も、たしかにあった。'}`}
+function closeHTML(){const cl=closeLine(),g=talGapLine(cl),sh=shortLine(cl);
+  return`<div class="sec goalres">${g?`<p class="tgap" style="margin:0 0 4px">${esc(g)}</p>`:''}<p class="cf" style="margin:0">${esc(cl)}</p>${sh?`<p class="shl" style="margin:4px 0 0">${esc(sh)}</p>`:''}<p style="margin:4px 0 0">歩みたい人生を、ちゃんと歩んできた。それで十分だった。</p></div>`}
 /* 生まれ（出生条件）の抽選：地域・街・家庭・教育方針・才能・最初の能力・体質・特別な生まれ・実家の家業・こどもNISA。
    人生の出来事とは切り離して、ひとまとめの記録（B）にする。newLife は B から人生を作るので、
    「同じ生まれで、別の人生」（前回の s.born）や「次の生まれ」（結果画面で1回だけ抽選して保存した s.nextB）をそのまま使える */
@@ -6262,7 +6286,8 @@ function act(o){
       if(rnd()<pr){const mb=pickMob(),nm=MOBS[mb].name;s.partner=mobPartner(mb);c.h+=3;yaruki(2);hl(`婚活で${nm}さんと出会った`);L.push(['nar','',`婚活パーティーで、${nm}さんと意気投合した。`],[mb,'embarrassed',`はじめまして、${nm}です。……なんだか、話しやすい人ですね`],['me','embarrassed','（話していて、すごく楽しい……）'],...coupleLines(mb))}
       else L.push(['nar','','婚活パーティーに参加した。'],['me','worried',pick(['なかなか、ピンとくる人はいないな……','……今日も空回りしてしまった','焦らず、続けてみよう'])],['sys','',`今回はご縁がなかった（成功率 約${Math.round(pr*100)}%・社交が高いほど上がる）`])}
     if(o.venture){s.money-=10;const p2=.04+T('biz')*.05;if(rnd()<p2){const v=ri(5,40)*10;s.money+=v;c.logs.push(`学生起業が当たった！ ${fmtMoney(v)}の利益（元手10万円）`);c.h+=2;yaruki(1);if(v>=200)hl('学生起業で成功した')}else c.logs.push(`学生起業：今回は売上が立たず、元手の10万円が消えた（成功率 約${Math.round(p2*100)}%・商才が高いほど上がる）`)}
-    if(o.tag==='lesson'&&fun(o.t)<-.6)L.push(['me','s',`（${o.name}、正直つらいな……）`]);
+    const tsu=o.tag==='lesson'&&fun(o.t)<-.6;if(tsu)L.push(['me','s',`（${o.name}、正直つらいな……）`]);
+    {const th=talHint(o,tsu);if(th)L.push(['me',th[0],th[1]])}   /* 続けている活動の手ざわりで、才能をそれとなく伝える（結果画面で急に評価されたと感じないように。2026-12-20 第3弾C） */
     if(rnd()<.08)kotsu(pick(SK_OPEN()));
     const narOf=A=>{const x=A.find(x=>Array.isArray(x)&&x[0]==='nar'&&x[2]);return x?x[2]:null};
     let pfx=0;if(o.id==='drive'&&!griefNow()){const dl=driveAfter(o,c);L.push(...dl);c.doT=narOf(dl);pfx=1}
@@ -6293,6 +6318,17 @@ function act(o){
   {const sn=spanNoteLines();if(sn)L.splice(1,0,...sn)}
   talk({bg,lines:L,right:chId||null,wear:o.id==='work'&&s.job&&!s.retired&&(s.job.id==='doctor'||s.job.id==='resident')?'doctor':null},endTurn);
 }
+/* 才能の手ざわり（2026-12-20 第3弾C）：才能の分野の過ごし方を通算2年続けたころから、4年に1度（分野をまたいでも2年に1度まで）、その分野の才能に合ったひとこと。
+   ★や「向いていない」という評価の言葉は使わず、上達の速さと、続けている気持ちを書く */
+const TAL_DO={art:'描いている',music:'音を出している',sports:'体を動かしている',study:'机に向かっている',people:'人と話している',biz:'商売のことを考えている'};
+const TAL_FEEL={
+ lo:[d=>['n',`（なかなか上手くならない。でも、${d}時間は好きだ）`],d=>['n','（まわりのほうが、ずっと早く上達していく。……それでも、やめたいとは思わない）'],d=>['n',`（思うようにはいかない。それでも、${d}と時間を忘れる）`]],
+ mid:[d=>['n','（少しずつ、手になじんできた気がする）'],d=>['n','（上手いとは言えないけれど、前よりはできている）']],
+ hi:[d=>['h','（思ったより、すんなりできる。……向いているのかな）'],d=>['excited','（「どうやったの？」と聞かれた。自分では、ふつうにやっただけなのに）'],d=>['h','（やればやるだけ、できることが増えていく）']]};
+function talHint(o,tsu){const t=o&&o.t;if(!t||!TAL[t]||!TAL_DO[t]||o.work||o.rest||o.play||o.clinic)return null;
+  const D=s.talDo=s.talDo||{},H=s.talHintAt=s.talHintAt||{};D[t]=(D[t]||0)+span();
+  if(D[t]<2||(H[t]!=null&&s.age-H[t]<4)||(H._!=null&&s.age-H._<2))return null;const v=T(t),K=v<=2?'lo':v>=4?'hi':'mid';if(K==='lo'&&tsu)return null;   /* 「正直つらい」と同じ年には重ねない */
+  H[t]=H._=s.age;return pick(TAL_FEEL[K])(TAL_DO[t])}
 function stressOf(o){
   if(o.id==='work'&&s.job)return 6+s.job.stress*3+s.career*1.5+(s.career>=3&&!s.job.dream?2:0);
   if(['bedread','family'].includes(o.id)||['hobby','walk','community','drive'].includes(o.tag))return o.id==='create'?-5:-7;
@@ -7544,7 +7580,7 @@ function albumHTML(){
   return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）。「人生クエスト」で、友だちの人でも物語に挑める。</p>':'<p class="note" style="margin:0">新しい順に、最大60人まで残る（あふれると古い記録から整理される）。「お気に入りに固定」した記録（59人まで）は、整理されずに残る。記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。「人生クエスト」を押すと、その人で短い物語に挑める。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me','h',1,r.look)}</span><span class="ainfo"><b>${!fr&&r.fav?'<span class="afav" aria-label="お気に入り">★</span>':''}${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${esc(recWord(r))}</span></span></summary>
     <div class="adet">${r.line?`<p class="note aline" style="margin:0 0 6px;color:#3F6E8C;font-weight:700">${esc(r.line)}</p>`:''}${(r.th||[]).length?`<div class="ths" style="margin-bottom:6px">${r.th.map(t=>`<div class="th"><b class="thn">${esc(t[0])}</b><ol class="thc"><li><i>${t[1]}歳</i><span>${esc(t[2])}</span></li><li class="thd"><i></i><span>${esc(t[3])}</span></li>${[[t[4],t[5]],[t[6],t[7]],...(t[8]||[])].filter(x=>x[1]).sort((a,b)=>a[0]-b[0]).map(x=>`<li><i>${x[0]}歳</i><span>${esc(x[1])}</span></li>`).join('')}</ol></div>`).join('')}</div>`:''}${r.mem&&r.mem.t?`<div class="amem"><small>心に残った思い出</small><b>${r.mem.a}歳</b>　${esc(memText(r.mem.t))}</div>`:''}${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}${(K=>K.length&&K.every(x=>x[0]==null)?`<div class="note">気持ちの移り変わり：${esc(kmText(K))}</div>`:'')(recKm(r))}<div class="astat">${Object.keys(STAT).map(k=>`<span>${STAT[k]} <b class="ltr l${letter(r.stats[k])}">${letter(r.stats[k])}</b></span>`).join('')}</div>
     <div class="sks">${r.skills.map(x=>`<span class="sk">${x}</span>`).join('')||'<span class="note">特殊能力なし</span>'}</div>
-    <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
+    <div class="note">生まれ持った素質：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
     ${r.ch&&(r.ch.f||[]).length>1?`<div class="achart"><b class="ach">資産・年収・支出の推移</b>${lifeChartSVG('money',r.ch,(fr?'f':'a')+i+'m')}</div>`:''}
     ${(L=>L.length?`<div class="ach">人生の分岐点</div>${forkHTML(L)}`:'')(forkMix(r.forks,recKm(r)))}${(L=>L.length?`<div class="ach">遺したもの</div>${L.map(x=>`<p class="note" style="margin:0 0 6px">${esc(x)}</p>`).join('')}`:'')(leftTexts(r.memoir,r.jib??jibAge(r.hl),r.kids))}
@@ -7692,7 +7728,7 @@ async function shPage4(r,no,tot){const P=shPage(r,no||3,'能力と仲間',tot||3
     g.fillStyle='#EFE4CF';T.rr(x+180,yy+32,cw-260,16,8);g.fill();g.fillStyle=LC[L];T.rr(x+180,yy+32,Math.max(16,(cw-260)*Math.min(1,v/100)),16,8);g.fill();
     g.fillStyle='#5A4A3C';g.font=`700 26px ${SH_BODY}`;g.textAlign='right';g.fillText(String(v),x+cw-18,yy+50);g.textAlign='left'});
   y+=Math.ceil(ks.length/2)*92+16;
-  y=T.sec('才能',P.x0,y+40)+20;
+  y=T.sec('生まれ持った素質',P.x0,y+40)+20;
   const tl=Object.keys(TAL).map(k=>{const f=(r.found||[]).includes(k),n=(r.talents||{})[k]||0;return`${TAL[k]} ${'★'.repeat(n)}${'☆'.repeat(Math.max(0,5-n))}${f?'':'（未発見）'}`});
   y=T.chips(tl,P.x0,y,P.x1,{fs:24,bg:'#EEF5FF',bd:'#8FB4E8',fg:'#2D5A92'})+18;
   if((r.skills||[]).length){y=T.sec('特殊能力',P.x0,y+56)+20;y=T.chips(r.skills,P.x0,y,P.x1,{fs:24,bg:'#E9F7F1',bd:'#7CC9AA',fg:'#1F6E54',maxY:y+190})+18}
@@ -8166,16 +8202,21 @@ function nextLine(){
   if(L.banner){TK.banner=L.banner;TK.bwho=L.who||null;if(PEOPLE[L.who]){TK.right=L.who;TK.rEx='n'}else TK.right=null;if(L.banner!=='EVENT'&&L.banner!=='NEWS')se('event');if(L.banner==='訃報'||/イベント$/.test(L.banner))cutin(L.banner,'',L.banner==='訃報'?'sad':'evt');return nextLine()}
   if(L.fx){spawnFx(L.fx);return nextLine()}
   if(L.flush){const c=cur(),nl=c.logs.slice(c._fl||0);c._fl=c.logs.length;const ins=nl.map(t=>['sys','',t]);if(c.afterLines){ins.push(...c.afterLines);c.afterLines=null}TK.lines.splice(TK.i,0,...ins);return nextLine()}
+  if(L.choice&&kidQuiet(L)){const O=L.choice.filter(o=>!o.hide&&!o.disabled),o=pick(O),c=cur();(UI.tlog=UI.tlog||[]).push({n:'',w:'pick',t:'（'+o.label+'）'});
+    TK.lines.splice(TK.i,0,...((o.run&&o.run(c))||[]),{flush:1});return nextLine()}   /* 1年に選ぶ場面は1回まで：2つめからの小さな出来事は、どれかひとつの成り行きを描写だけで（第3弾E） */
   if(L.choice&&UI.auto)autoStop('選択肢のある出来事が来た');
   if(L.judge&&!L.prep&&UI.auto)autoStop('本番の判定が来た');
   if(L.choice){if(L.choice.some(o=>o.hide))L={...L,choice:L.choice.filter(o=>!o.hide)};for(const o of L.choice)if(o.path&&pathFound(o.path,o.pathN||o.label))o.newPath=1;TK.mode='choice';TK.chAt=Date.now();TK.line=L;TK.meEx='determined';TK.sp='me';return renderAll()}
   if(L.judge&&L.judge.st&&!L.prep){L.prep=1;const J=L.judge,st=J.st,nm=STAT[st],v0=Math.floor(s.stats[st]);
     const pre=[['sys','',`【${J.title}】${nm}${v0}で判定（必要 ${J.need}・やる気と運も加わる）`]];
     const D0=UI.draft;UI.draft=newDraft();draftStat(st,999);const gain=UI.draft.st[st]||0;UI.draft=D0;
-    const jm=judgeMode(),jv=Math.round(J.val?J.val():v0),ask=gain>0&&(jm==='ask'||(jm==='need'&&jv<J.need));
-    if(gain>0&&jm==='use'){UI.draft=newDraft();draftStat(st,999);commitDraft();UI.draft=D0;if(/^能力アップ：/.test(carry.logs[carry.logs.length-1]||''))carry.logs.pop();pre.push(['sys','',`未使用の経験点で、${nm}が${gain}上がった（${v0}→${Math.floor(s.stats[st])}）`])}
-    if(ask)pre.push({choice:[{label:`未使用の経験点で${nm}を上げてから挑む`,sub:`${nm} ${v0} → ${v0+gain}（+${gain}）`,run(){const D1=UI.draft;UI.draft=newDraft();draftStat(st,999);commitDraft();UI.draft=D1;if(/^能力アップ：/.test(carry.logs[carry.logs.length-1]||''))carry.logs.pop();return[['sys','',`${nm}が${gain}上がった（${v0}→${Math.floor(s.stats[st])}）`]]}},
-      {label:'このまま挑む',sub:'経験点はあとで使う'}]});
+    const jm=judgeMode(),jv=Math.round(J.val?J.val():v0),reach=jv+gain>=J.need,kid=s.age<18,M=kid?s.flags.jMem:null;let ask=gain>0&&(jm==='ask'||(jm==='need'&&jv<J.need)),use=gain>0&&jm==='use';
+    /* 子ども時代（2026-12-20 第3弾E）：本番の前の「経験点を使うか」は一度だけたずね、次からはその答えで進む。
+       「使わない」と答えたあとは、経験点を使えば必要な値に届くかどうかが前と変わった年だけ、もう一度たずねる */
+    if(ask&&M){if(M.v==='use'){ask=false;use=true}else if(M.reach===reach){ask=false;pre.push(['sys','',`前に決めたとおり、経験点は使わずに挑む（あとで能力アップに使える）`])}}
+    if(use){UI.draft=newDraft();draftStat(st,999);commitDraft();UI.draft=D0;if(/^能力アップ：/.test(carry.logs[carry.logs.length-1]||''))carry.logs.pop();pre.push(['sys','',`未使用の経験点で、${nm}が${gain}上がった（${v0}→${Math.floor(s.stats[st])}）`])}
+    if(ask)pre.push({choice:[{label:`未使用の経験点で${nm}を上げてから挑む`,sub:`${nm} ${v0} → ${v0+gain}（+${gain}）`,run(){if(kid)s.flags.jMem={v:'use',reach};const D1=UI.draft;UI.draft=newDraft();draftStat(st,999);commitDraft();UI.draft=D1;if(/^能力アップ：/.test(carry.logs[carry.logs.length-1]||''))carry.logs.pop();return[['sys','',`${nm}が${gain}上がった（${v0}→${Math.floor(s.stats[st])}）`]]}},
+      {label:'このまま挑む',sub:'経験点はあとで使う',run(){if(kid)s.flags.jMem={v:'keep',reach};return[]}}]});
     TK.i--;TK.lines.splice(TK.i,0,...pre);return nextLine()}
   if(L.judge){TK.mode='judge';TK.line=L;TK.jroll=null;return renderAll()}
   TK.mode='line';TK.line=L;
@@ -8541,7 +8582,7 @@ function renderPanel(){
   const rest=s.offer.find(o=>o.rest),clin=s.offer.find(o=>o.clinic),anyC=s.offer.filter(o=>o.ch&&!o.rest&&!o.clinic);
   const ill=!!s.ill,canClin=!!clin&&ill,invOK=s.age>=18&&!s.flags.noInvest,jobOK=jobPanelOK();
   const lo=lastOpt(),hn=homeNotice();
-  p.innerHTML=`${hn?`<p class="hnote ${hn.d?'warn':''}" role="status">${hn.d?'⚠ ':'🌱 '}${esc(hn.t)}</p>`:''}${lo?`<div class="usual"><button class="usualb" id="b-usual"><b>いつも通り過ごす</b><small>${usualChg()?`「${esc(usualChg().from)}」→「${esc(cfName(lo))}」に変わった`:esc(cfName(lo))}${hn||usualChg()?'（内容を確かめる）':`・${span()}年すすむ`}</small></button><button class="autob" id="b-auto" ${autoBlock()?'aria-disabled="true"':''}>次の節目まで<br>このまま過ごす</button></div>${(()=>{const b=UI.autoWhy;if(!b)return'';return`<p class="autowhy" role="status"><b>${b.pre?'「このまま」が使えない理由':'「このまま」が止まった理由'}</b>：${esc(b.t)}${b.yrs>0?`（${b.a0}歳から${b.yrs}年進んだ）`:''}${b.fix?`<br>${esc(b.fix)}`:''}</p>`})()}`:''}<div class="cmds">
+  p.innerHTML=`${hn?`<p class="hnote ${hn.d?'warn':''}" role="status">${hn.d?'⚠ ':'🌱 '}${esc(hn.t)}</p>`:''}${lo?`<div class="usual"><button class="usualb" id="b-usual"><b>いつも通り過ごす</b><small>${usualChg()?`「${esc(usualChg().from)}」→「${esc(cfName(lo))}」に変わった`:esc(cfName(lo))}${hn||usualChg()?'（内容を確かめる）':`・${span()}年すすむ`}</small></button><button class="autob" id="b-auto" ${autoBlock()?'aria-disabled="true"':''}>${autoKid()?'次に決めることまで<br>進める':'次の節目まで<br>このまま過ごす'}</button></div>${(()=>{const b=UI.autoWhy;if(!b)return'';return`<p class="autowhy" role="status"><b>${b.pre?`「${autoNm()}」が使えない理由`:`「${autoNm()}」が止まった理由`}</b>：${esc(b.t)}${b.yrs>0?`（${b.a0}歳から${b.yrs}年進んだ）`:''}${b.fix?`<br>${esc(b.fix)}`:''}</p>`})()}`:''}<div class="cmds">
     <div class="cmdw"><button class="cmd ${ill?'c-clinic pulse2':'c-rest'} ${!ill&&s.genki<40?'pulse':''}" id="b-rest">${ill?ICON.clinic+'通院':ICON.rest+'休む'}</button>${ill?'<span class="badge2">治療中</span>':''}</div>
     <div class="cmdw"><button class="cmd c-train" id="b-train">${ICON.sugo}過ごし方</button>${anyC.length?`<span class="chip">${portrait(anyC[0].ch,'h',1)}</span>`:''}</div>
     <div class="cmdw"><button class="cmd c-up ${canUpgrade()?'pulse4':''}" id="b-up">${ICON.up}能力アップ</button>${canUpgrade()?`<span class="badge2" style="background:#E0662A">${growAuto()?'特殊能力を取れる':'経験点あり'}</span>`:''}</div>
@@ -9548,7 +9589,7 @@ function resultHTML(){
    <div class="sec"><h4>${(s.titles||[]).length?'獲得した称号':'称号'}</h4>${(s.titles||[]).length?`<div class="sks">${s.titles.map(x=>`<span class="sk gold">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`).join('')}</div>`:'<p class="note" style="margin:0">この人生には、称号のつく出来事はなかった。</p>'}<p class="note" style="margin:0">${(s.dexNewL||[]).length?(()=>{const N=[...new Set(s.dexNewL)];return`この人生で図鑑に加わったもの：${esc(N.slice(0,15).join('・'))}${N.length>15?'　ほか':''}。`})():''}称号は、タイトル画面の「図鑑」で確認できる。</p></div>
    <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.floor(v)}</span></div>`}).join('')}
     <div class="sks">${Object.keys(s.skills).map(k=>`<span class="sk tap ${SKILLS[k].gold?'gold':''}" data-skinfo="${k}">${SKILLS[k].name}</span>`).join('')}${Object.keys(s.bad).map(k=>`<span class="sk bad tap" data-badinfo="${k}">${BAD[k].name}</span>`).join('')}</div></div>
-   <div class="sec"><h4>本当の才能</h4><div class="tal">${Object.keys(TAL).map(k=>`<div class="${tlevel(k)==='known'?'known':''}"><b>${TAL[k]}${tlevel(k)==='known'?'':'（未発見）'}</b><span class="stars">${stars(T(k))}</span></div>`).join('')}</div>${missed.length?`<p class="note" style="margin:0">気づかなかった才能：${missed.map(k=>TAL[k]).join('・')}</p>`:''}</div>
+   <div class="sec"><h4>生まれ持った素質</h4><div class="tal">${Object.keys(TAL).map(k=>`<div class="${tlevel(k)==='known'?'known':''}"><b>${TAL[k]}${tlevel(k)==='known'?'':'（未発見）'}</b><span class="stars">${stars(T(k))}</span></div>`).join('')}</div>${missed.length?`<p class="note" style="margin:0">気づかなかった才能：${missed.map(k=>TAL[k]).join('・')}</p>`:''}</div>
    <div class="sec"><h4>仲間</h4>${spCard()}${NAKAMA.filter(id=>s.cs[id].met&&!(s.partner&&s.partner.st===2&&s.partner.id===id)).map(id=>{const c=s.cs[id],h=Math.round(c.ev/20);return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>${PEOPLE[id].role}</small><div class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></div></div></div>`}).join('')||(spCard()?'':'<p class="note">なし</p>')}</div>
    <div class="sec"><h4>お金の記録</h4>${lifeChartSVG('money')}${AW}<dl class="kv" style="margin-top:8px">${AW?'':`<dt>最終資産</dt><dd>${fmtMoney(assets())}</dd>`}<dt>所持金</dt><dd>${fmtMoney(Math.round(s.money))}</dd><dt>借金</dt><dd>${loanTotal()>0?fmtMoney(Math.round(loanTotal())):'なし'}</dd><dt>運用損益</dt><dd>${s.invProfit>=0?'+':''}${fmtMoney(Math.round(s.invProfit))}</dd>${taxEndHTML()}</dl></div>
    <div class="sec"><h4>履歴書</h4>${cvHTML(cvData())}<dl class="kv" style="margin-top:8px"><dt>最後の職業</dt><dd>${s.job?s.job.name:'—'}</dd><dt>生まれ</dt><dd>${s.fam.name}</dd>${s.kg?`<dt>実家</dt><dd>${esc(kgProf())}</dd>`:''}</dl></div>
