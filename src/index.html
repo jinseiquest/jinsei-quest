@@ -1159,6 +1159,7 @@ function moneyUseHTML(){if(!s||s.age<18)return'';const m=reserveMo();
 function shopAfter(it){const id=it.id;if(s.flags['own_'+id]&&s.flags['ownAt_'+id]==null)s.flags['ownAt_'+id]=s.age;
   if(id==='fund_found')s.flags.fundAt=s.age;
   if(id==='art'&&s.age>=18){const P=paintNew('buy'),was=paintOpen();P.open=1;return was?[['nar','','新しい絵の具と筆をそろえた。次は、何を描こうか。']]:[{banner:'はじめの一歩'},['nar','','画材店で、スケッチブックと絵の具を買った。'],['nar','',P.a0<s.age-10?`${paintPast()}。……あのころの絵の具の匂いがした。`:'真っ白なページを前に、少しだけ胸が高鳴った。'],['sys','','「過ごし方」に「絵を描く」が加わった']]}
+  if(id==='instrument'&&s.age<18)s.flags.instrKid=s.flags.instrKid??s.age;   /* 子どものころに買った楽器：18歳から「楽器を弾く」 */
   if(id==='instrument'&&s.age>=18){const was=!!s.flags.instr;s.flags.instr=s.flags.instr??s.age;return was?[['nar','','楽器の弦を張りかえた。音が、少し明るくなった。']]:[{banner:'はじめの一歩'},['nar','','楽器店で、ずっと気になっていた楽器を手に入れた。'],['nar','',(s.ura&&s.ura.l_piano)?`子どものころ、ピアノ教室に通っていたっけ。……指が、少しだけ覚えている。`:'最初の音は、少し間の抜けた音だった。'],['sys','','「過ごし方」に「楽器を弾く」が加わった']]}
   if(id==='artclass'){const P=paintNew('mid');P.open=1}
   if(id==='drum'){expDay('洗濯物を干さなくなって、朝が少し長くなった。');return[{banner:'暮らしが変わった'},['nar','','洗濯物を入れて、ボタンを押した。干す場所も、空模様も、もう気にしなくていい。'],['nar','','ベランダの物干しざおが、少しさびしそうに見えた。']]}
@@ -1632,6 +1633,37 @@ function hlFix(H){const B=(H||[]).map(h=>h&&h.age===16&&HS_IN.test(h.t||'')?{...
   for(let i=0;i<B.length;i++){const g=B[i];if(!g||!/の卒業式。/.test(g.t||''))continue;const j=B.findIndex(h=>h&&h.age===g.age&&/に進学|に合格|に入学/.test(h.t||''));if(j>=0&&j<i){B.splice(i,1);B.splice(j,0,g)}}return B}
 function mergeQuiet(H){H=hlFix(H);const q=(H||[]).filter(isQuiet);if(q.length<2)return(H||[]).slice();const rest=q.slice(1).map(h=>h.age+'歳').join('・');
   return H.filter(h=>!isQuiet(h)||h===q[0]).map(h=>h===q[0]?{...h,t:`${h.t}（${rest}も）`}:h)}
+/* =================================================================
+   段階3：続けたことの記録（2026-12-20）。習い事 → 部活 → 大学 → 大人・老後の過ごし方を、同じ活動なら一本の継続として数える
+   s.lines[k]={a0:はじめた年齢, via0:きっかけ, runs:[[始めた年齢,最後の年齢],…], n:年数, last:最後の年齢}。1年ごと（cvTick）に記録する。
+   習い事・部活は、通っている（入っている）年も数える。絵は s.paint（専用の記録）に、習い事・美術部の年も足す
+================================================================= */
+const LINE_DEF={
+ music:{n:'音楽',src:(T,a,L,c)=>T.l_piano||(a<=15&&L.includes('piano'))?'l_piano':(c&&c.id==='brass'&&stage()==='teen')||(T.club&&c&&c.id==='brass')?'brass':(T.create&&s.flags.altCreate)?'band':T.music?'music':null,
+   s0:{l_piano:'ピアノ教室に通いはじめた',brass:'吹奏楽部に入った',band:'バンド活動をはじめた',music:'楽器を弾きはじめた'},
+   re:/吹奏楽|演奏|発表会|弾き|バンド|合奏|一曲/,ng:/買|手放|売|絵|出会|先生/,day:'music',
+   ret:g=>`${g}年ぶりに、また楽器を手にした`,meet:'音楽に出会い',again:a=>`${a}歳でまた楽器を手にとり`,lead:(a0,e)=>`${a0}歳で出会った音楽を${e?'最後まで':''}つづけ`},
+ sport:{n:'体を動かすこと',src:(T,a,L,c)=>T.l_soccer||(a<=15&&L.includes('soccer'))?'l_soccer':T.l_swim||(a<=15&&L.includes('swim'))?'l_swim':(c&&c.id==='sport'&&stage()==='teen')||T.training||(T.club&&c&&c.id==='sport')?'club':T.univsport?'univsport':T.hobby_sp?'hobby_sp':T.gym?'gym':null,
+   s0:{l_soccer:'サッカー教室に通いはじめた',l_swim:'スイミングに通いはじめた',club:'運動部に入った',univsport:'体育会で競技をはじめた',hobby_sp:'体を動かす趣味をはじめた',gym:'ジムに通いはじめた'},
+   re:/大会|完走|マラソン|山頂|試合|優勝|泳ぎきった|ゴール/,ng:/吹奏楽|美術|絵|科学|生徒会|受験|出会|先生/,day:'hobby_sp',
+   ret:g=>`${g}年ぶりに、また体を動かしはじめた`,meet:'体を動かす楽しさを知り',again:a=>`${a}歳でまた体を動かしはじめ`,lead:(a0,e)=>`${a0}歳から体を動かすことを${e?'最後まで':''}つづけ`}};
+const LINE_K=new Set(['paint',...Object.keys(LINE_DEF)]);
+const LINE_URA={music:['l_piano','music'],sport:['l_soccer','l_swim','hobby_sp']};   /* thOthers で別に数えない過ごし方 */
+function lineRec(k,via){const S=s.lines=s.lines||{},P=S[k]=S[k]||{a0:s.age,via0:via,runs:[],n:0,last:null};if(P.last===s.age)return;
+  const r=P.runs[P.runs.length-1];if(!r||s.age-r[1]>2)P.runs.push([s.age,s.age]);else r[1]=s.age;P.n++;P.last=s.age}
+function linesTick(T){T=T||{};const a=s.age,L=s.lessons||[],c=s.club;
+  for(const k in LINE_DEF){let v=null;try{v=LINE_DEF[k].src(T,a,L,c)}catch(e){}if(v)lineRec(k,v)}
+  /* 絵：絵画教室に通っている年・美術部の年も「描いた年」に数える（記録だけ。出来事は出さない） */
+  if(((a<=15&&L.includes('paint'))||(c&&c.id==='artc'&&stage()==='teen'))&&!(s.paint&&s.paint.last===a))paintRec(a<=15&&L.includes('paint')?'l_paint':'club')}
+/* 古いセーブ：過ごし方の通算（s.ura）から、おおまかな継続を組み立てる */
+function linesMigrate(){if(!s||s.lines||!s.ura)return;const S={};
+  for(const k in LINE_URA){const E=LINE_URA[k].map(x=>[x,s.ura[x]]).filter(([,u])=>u&&u.a0!=null).sort((x,y)=>x[1].a0-y[1].a0);if(!E.length)continue;
+    const R=[];for(const[,u]of E){const a1=u.a1??u.a0,r=R[R.length-1];if(r&&u.a0<=r[1]+2)r[1]=Math.max(r[1],a1);else R.push([u.a0,a1])}
+    const via={l_piano:'l_piano',music:'music',l_soccer:'l_soccer',l_swim:'l_swim',hobby_sp:'hobby_sp'}[E[0][0]];
+    S[k]={a0:E[0][1].a0,via0:via,runs:R,n:E.reduce((x,[,u])=>x+(u.n||0),0),last:Math.max(...R.map(r=>r[1]))}}
+  s.lines=S}
+/* 楽器を弾く：大人の買い物で楽器を買った・老後に習いはじめたほか、子どものころに習った・弾いた・楽器を買ったことがあれば、18歳から出る */
+const musicOpen=()=>!!(s&&(s.flags.instr!=null||s.flags.instrKid!=null||(s.lines&&s.lines.music&&s.lines.music.n>0)||(s.ura&&(s.ura.l_piano||s.ura.music))));
 function cvTick(){
   if(!s.home)homeInit();const cv=s.cv=s.cv||{j:[]},J=cv.j,last=J[J.length-1],F=s.flags;
   if((s.edu==='univ_in'||s.edu==='univ')&&!cv.u)cv.u={n:pick(NAMES.univ),a:F.univEnd?F.univEnd-4:s.age};
@@ -1639,11 +1671,12 @@ function cvTick(){
   /* 同じ職種で別の会社に移ったとき（s.jobNew）も、退職→入社として残す。リストラ（laidOff）は「会社都合により退職」 */
   if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.polLost&&lastId==='politician'?'lost':F.polUp&&lastId==='politician'?'up':F.medQuit?'med':F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t,...(x.ind?{ind:x.ind}:{}),...(x.cult?{cult:x.cult}:{})})}delete s.jobNew;delete F.laidOff;delete F.polLost;delete F.polUp;delete F.medQuit;if(curId&&CV_LIC[curId]&&curId!=='doctor')licAdd(curId,CV_LIC[curId])}delete s.jobCo;
   if((s.yrTags||{}).qualify)s.qualN=(s.qualN||0)+1;   /* 資格の勉強をした年数（転職で通りやすくなる） */
-  const U=s.ura=s.ura||{},inc=k=>{const u=U[k]=U[k]||{n:0,a0:s.age};u.n++;u.a1=s.age},T=s.yrTags||{};
+  const U=s.ura=s.ura||{},inc=k=>{const u=U[k]=U[k]||{n:0,a0:s.age};u.n++;u.a1=s.age},T=s.yrTagsY||s.yrTags||{};
   for(const k of['walk','outside','read','community','hobby','paint','music','konkatsu','baito','venture','circle','cafe'])if(T[k])inc(k);
   if(T.family&&!T.secret)inc('family');if(T.hobby_sp)inc('hobby_sp');
   for(const k in T)if(/^l_/.test(k))inc(k);
-  if(T.juku)inc('juku');   /* 中学受験の塾（先生との再会で、黒木先生の塾に通っていたかを見る） */
+  if(T.juku)inc('juku');
+  try{linesTick(T)}catch(e){}delete s.yrTagsY;   /* 中学受験の塾（先生との再会で、黒木先生の塾に通っていたかを見る） */
   if(s.age>=18&&!isStudent()&&!s.job&&!s.retired&&!s.himo)inc('nojob');
   if(s.himo)inc('himo');if(s.ill||s.bedridden)inc('ill');if(s.edu==='ronin')inc('ronin');
   for(const[f,k]of[['pet','petAt'],['momGone','momGoneAt'],['car','carAt'],['luxcar','carAt']])if(F[f]&&F[k]==null)F[k]=s.age;
@@ -2870,7 +2903,7 @@ function baseOptions(){
     L.push(O('qualify','資格の勉強','study','study',{m:16},20),O('gym','ジム','gym','sports',{b:15},20,{health:3}),
       O('hobby_sp','スポーツの趣味','gym','sports',{b:12,c:3},14,{money:-15,fun:.8,health:2}),O('hobby','文化系の趣味','hobby',bestCult(),{s:12,m:4},12,{money:-15,fun:.8}),O('social','人付き合い','people','people',{c:15},15,{fun:.3}));
     if(paintOpen())L.push(O('paint','絵を描く','hobby','art',{s:13,m:3},12,{money:-5,fun:.8}));   /* 段階2：絵のルート（描いてきた流れのまま／再開・入門したとき） */
-    if(s.flags.instr!=null)L.push(O('music','楽器を弾く','hobby','music',{s:12,m:2},12,{fun:.8}));   /* 段階2：楽器を買うと加わる（入口だけ。専用の出来事は他分野の段階で） */
+    if(musicOpen())L.push(O('music','楽器を弾く','hobby','music',{s:12,m:2},12,{fun:.8}));   /* 段階2：楽器を買うと加わる（入口だけ。専用の出来事は他分野の段階で） */
     if(hasCar())L.push(O('drive','車で出かける','drive',null,{s:6,c:4},12,{money:-2,fun:.8}));   /* 車があると加わる（買う前は並べない） */
     /* デート／家族と過ごすは「遊ぶ」の行動に一本化（playMode）。ホームでは「過ごし方」の中に並ぶ */
     if(!s.partner&&s.age<=60)L.push(O('konkatsu','婚活','people','people',{c:10},15,{money:-10,konkatsu:1}));
@@ -2879,7 +2912,7 @@ function baseOptions(){
   if(st==='elder'){L.push(O('hobby','文化系の趣味（園芸・俳句など）','hobby',bestCult(),{s:10,m:3},10,{fun:1.6}),O('hobby_sp','体を動かす趣味（体操・山歩き）','gym','sports',{b:8,c:2},12,{fun:1.2,health:3}),O('walk','散歩','walk','sports',{b:8},10,{health:4}),O('read','読書・学び直し','study','study',{m:12,s:2},10,{fun:.5}),
       O('community','地域活動','community','people',{c:12},14,{fun:1}));
     if(paintOpen())L.push(O('paint','絵を描く','hobby','art',{s:10,m:3},10,{fun:1.4}));
-    if(s.flags.instr!=null)L.push(O('music','楽器を弾く','hobby','music',{s:9,m:2},10,{fun:1.4}));
+    if(musicOpen())L.push(O('music','楽器を弾く','hobby','music',{s:9,m:2},10,{fun:1.4}));
     if(hasCar())L.push(O('drive','車で出かける','drive',null,{s:5,c:3},10,{fun:1.4}));
     if(s.partner||s.kids.length)L.push(O('family',datingOnly()?'恋人と過ごす':'家族と過ごす','family',null,{c:4},8,{fun:2.4+(s.flags.grand?1:0),bond:10}))}
   /* おねだりは本命か浮気・不倫相手がいれば、年齢に関係なく（老後も）できる */
@@ -3651,7 +3684,7 @@ EVENTS.push(
  {id:'elder_start',once:1,w:1.4,cond:()=>stage()==='elder'&&s.retired&&!s.bedridden&&s.age<=80&&!s.flags.elderStart,
   lines:()=>[['nar','','時間はある。……さて、何か始めてみようか。'],['me','thinking','（この年で、新しいことか。でも、やってみたいことは、まだある）']],
   choices:()=>[{label:'水彩画の会に入る',sub:'「過ごし方」に「絵を描く」が加わる',hide:paintOpen(),run(c){const P=paintNew('flyer');P.open=1;P.ppl.circle=P.ppl.circle??s.age;s.flags.elderStart={k:'paint',a:s.age};return[['nar','','公民館の水彩画の会に、はじめて顔を出した。'],['me','h','……筆を持つなんて、いつ以来だろう']]}},
-   {label:'楽器を習う',sub:'「過ごし方」に「楽器を弾く」が加わる',hide:s.flags.instr!=null,run(c){s.flags.instr=s.age;s.flags.elderStart={k:'music',a:s.age};return[['nar','','近所の音楽教室の「シニアクラス」に申しこんだ。'],['me','embarrassed','（指が動くか心配だけど……楽しみだ）']]}},
+   {label:'楽器を習う',sub:'「過ごし方」に「楽器を弾く」が加わる',hide:musicOpen(),run(c){s.flags.instr=s.age;s.flags.elderStart={k:'music',a:s.age};return[['nar','','近所の音楽教室の「シニアクラス」に申しこんだ。'],['me','embarrassed','（指が動くか心配だけど……楽しみだ）']]}},
    {label:'大学の公開講座に通う',sub:'「読書・学び直し」が深まる',run(c){s.flags.elderStart={k:'read',a:s.age};s.pts.m+=10;return[['nar','','大学の公開講座に申しこんだ。テーマは、ずっと気になっていた地元の歴史だ。'],['me','h','（この年で、もう一度「学生」か）']]}},
    {label:'地域の見守りボランティアを始める',sub:'地域活動が深まる',run(c){s.flags.elderStart={k:'community',a:s.age};s.pts.c+=10;return[['nar','','朝の通学路で、子どもたちを見守るボランティアを始めた。'],['me','h','「おはよう」「いってらっしゃい」']]}},
    {label:'いまの暮らしを続ける',sub:'新しいことは始めない',run(c){s.flags.elderStart={k:'none',a:s.age};return[['me','relieved','（いまの毎日で、十分だ）']]}}]},
@@ -4896,7 +4929,12 @@ function dexTick(){
 /* ===== 生き方ラベル：人生の終わりに「どんな人生だったか」を表す（優劣ではなく、人生の種類）。1人に2〜4個 ===== */
 /* FIREを「達成」と呼べるのは、65歳より前に仕事を離れ、そのあと暮らしのお金を借りず（カードローン）、債務整理もしなかった人生だけ。
    65歳以降に辞めたのは「引退」、借金のあるFIREは「早期退職」として、ラベル・称号は付けない（事実と矛盾させない） */
-const fireReal=()=>!!s.flags.fired&&(s.flags.firedAge??99)<65&&!s.flags.fireDebt&&!s.flags.saimu;
+/* FIRE達成（ラベル・称号）：その人生の最後のFIRE（最後に仕事を離れたのがFIRE）が65歳より前で、そのあとに暮らしのお金の借入も債務整理もない。
+   それより前に借金や債務整理があっても、立て直して再びFIREできれば付く（2026-12-20 作者決定）。
+   fireLast・fireDebtL・fireSaimuL がない古いセーブは、最初のFIRE（firedAge）と、これまでの記録（fireDebt・債務整理の年齢）から見る */
+const fireLastAge=()=>{const F=s.flags;return F.fireLast??F.firedAge??null};
+const fireReal=()=>{const F=s.flags;if(!F.fired||!s.retired||!s.fire)return false;const la=fireLastAge();if(la==null||la>=65)return false;
+  const dl=F.fireLast!=null?!!F.fireDebtL:!!F.fireDebt,sl=F.fireLast!=null?!!F.fireSaimuL:!!(F.saimu&&(F.saimuAt??0)>=la);return!dl&&!sl};
 const LIVES=[
  ['fire','FIRE達成者','早期リタイア（FIRE）をして、借金をせずに暮らした人生',fireReal],
  ['tycoon','大富豪','最終資産が3億円をこえた人生',()=>assets()>=30000],
@@ -5365,12 +5403,13 @@ const CLOSE_MORE=[
    人生の歩みの一文（はじめた年齢・年数・たどりついたこと）と同じ数字や言い回しを繰り返さないよう、最後にどうだったか（最後まで続いたか・いつ離れたか）を書く。
    どちらも作れない人生（短い人生など）は、これまでの一言（closeFact） */
 function closeThreadLine(){let T=[];try{T=lifeThreads()}catch(e){return null}const A=s.age;
-  /* 人生の歩みの一文に出てくる糸（書き出しの活動・並べた活動・結びの家族や仲間）は後回しにして、重なりを減らす */
-  const main=T.find(t=>t.k!=='family'&&t.k!=='friends'&&t.lead),sub=main&&main.k==='work'?T.find(t=>t!==main&&t.k!=='family'&&t.k!=='friends'&&t.lead&&t.y>=10):null,
-    fam=T.find(t=>t.k==='family'),fr=T.find(t=>t.k==='friends'),L=lifeLine(T)||'',used=new Set([main,sub,fam&&!fam.dv?fam:null,!(fam&&!fam.dv)&&!(s.kids||[]).length?fr:null].filter(Boolean));
-  for(const t of T.slice().sort((x,y)=>(used.has(x)?1:0)-(used.has(y)?1:0)||y.y-x.y)){let x=null;
+  /* いちばん長く続けたことから（仕事がいちばん長ければ仕事）。一文の結びで書いた家族・仲間は飛ばし、一文と同じ年齢・言い回しは繰り返さない */
+  const fam=T.find(t=>t.k==='family'),fr=T.find(t=>t.k==='friends'),L=lifeLine(T)||'',used=new Set([fam&&!fam.dv?fam:null,!(fam&&!fam.dv)&&!(s.kids||[]).length?fr:null].filter(Boolean));
+  for(const t of T.slice().sort((x,y)=>y.y-x.y)){let x=null;
     if((t.k==='family'||t.k==='friends')&&used.has(t))continue;   /* 一文の結びで、もう書いている */
-    if(t.k==='paint'){const P=s.paint;if(/最後まで描き/.test(L))x=null;else if(/最後まで/.test(t.dur||''))x='最後まで、絵筆は手もとにあった。';else if(P&&P.last!=null&&A-P.last>=5&&!L.includes(`${P.last}歳`))x=`${P.last}歳で描いた一枚が、最後の絵になった。`}
+    if(t.k==='paint'){if(t.end)x=/最後まで描き/.test(L)?'最後の年まで、描くことをやめなかった。':'最後まで、絵筆は手もとにあった。';else if(t.last!=null&&A-t.last>=5&&!L.includes(`${t.last}歳`))x=`${t.last}歳で描いた一枚が、最後の絵になった。`}
+    else if(t.k==='music'){if(t.end)x=/音楽を最後まで/.test(L)?'最後の年まで、楽器にふれていた。':'最後まで、楽器は手もとにあった。';else if(t.last!=null&&!L.includes(`${t.last}歳`))x=`${t.last}歳まで、楽器を弾いていた。`}
+    else if(t.k==='sport'){if(t.end)x=/最後までつづけ/.test(L)?'最後の年まで、体を動かしていた。':'最後まで、体を動かすことをつづけた。';else if(t.last!=null&&!L.includes(`${t.last}歳`))x=`${t.last}歳まで、体を動かしつづけた。`}
     else if(t.k==='work'){const J=((s.cv||{}).j)||[],o=J[J.length-1];if(o&&o.k==='out'){const g=A-o.a;if(g>=3&&!L.includes(`${o.a}歳で仕事を離れ`))x=`${o.a}歳で仕事を離れてから、${g}年を過ごした。`}else if(A>=60)x='最後の年まで、働く場所があった。'}
     else if(t.k==='family'){if(t.dv)x=null;else if(t.wd){const w=hlFind(/を見送った$/,t.a0).find(h=>h.t===`${t.nm}を見送った`),g=w?A-w.age:0;if(g>=2)x=`${t.nm}を見送ってからの${g}年も、歩きつづけた。`}else if(married())x=`最後まで、となりに${s.partner.name}がいた。`}
     else if(t.k==='friends'){const id=NAKAMA.find(i=>PEOPLE[i].name===t.names[0]);if(id&&s.cs[id]&&!s.cs[id].dead)x=`最後まで、${t.names[0]}とのつきあいがつづいた。`}
@@ -5714,7 +5753,7 @@ function yearlyTick(c){
     if(s.partner&&s.partner.st===2&&!s.partner.trait&&s.age-(s.partner.marriedAt??s.age-1)>=1){const k=rollTrait(),T0=SP_TRAITS[k];s.partner.trait=k;c.logs.push(`暮らしてみて分かった：${s.partner.name}は、${T0.v}（${T0.d}）`);if(T0.good)c.h+=1;else c.h-=.5}
     if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+(has('h_today')?1.5:0)+(has('h_time')?1:0)+freePerYear()/30+(spT()==='supporter'?1:spT()==='moody'?-1.5:0);if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;s.bond=clamp(s.bond+bd,0,100);if(s.bond<25&&rnd()<.3)logOnce(c,'家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
     borrowDeficit(c);
-    if(s.money<-1000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
+    if(s.money<-1000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;if(s.flags.fireLast!=null)s.flags.fireSaimuL=1;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
     /* 「お金がたまってきた」の案内：大きな節目だけ（前回から12年あける・人生で3回まで）。一度案内した品・一度でも買った品（手放したものも）は案内しない（2026-12-20） */
     if(!griefFresh()&&(s.flags.remN||0)<3&&s.age-(s.flags.remAt??-99)>=12){const can=ITEMS.filter(it=>it.once&&!s.flags['own_'+it.id]&&!s.flags['rem_'+it.id]&&s.flags['ownAt_'+it.id]==null&&(s.lastBuy||{})[it.id]==null&&!((it.id==='car'||it.id==='luxcar')&&s.flags.carBuy!=null)&&priceOf(it)>=300&&s.age>=(it.minAge||0)&&(!it.cond||it.cond())&&s.money>=priceOf(it));
      if(can.length){can.forEach(it=>s.flags['rem_'+it.id]=1);s.flags.remAt=s.age;s.flags.remN=(s.flags.remN||0)+1;const top=can[can.length-1];s.flags.shopNew=1;c.logs.push(`お金がたまってきた。「買い物」で${top.name}（${fmtMoney(priceOf(top))}）${can.length>1?'など':''}が買えるようになったよ`)}}
@@ -6328,8 +6367,8 @@ function borrowDeficit(c){
   if(L){L.bal+=need;L.pay=Math.round(annuity(L.bal,L.rate,5)*10)/10;if(!student&&L.start>s.age+1)L.start=s.age+1}else{addLoan('カードローン',need,.15,5,start)}
   s.money+=need;c.logs.push(`お金が足りず、カードローンで${fmtMoney(need)}借りた（金利15%${student?'・働き始めてから返済':''}）`);
   L=(s.loans||[]).find(l=>l.name==='カードローン');
-  {const first=!s.flags.cardEver;s.flags.cardEver=1;if(s.fire&&s.retired)s.flags.fireDebt=1;   /* FIREのあとに暮らしのお金を借りた（結果画面の「FIRE達成」は付けない） */const N=s.cardNote||{amt:0};s.cardNote={amt:N.amt+need,bal:L?L.bal:need,pay:L?L.pay:0,first:N.first||first}}
-  if(L&&L.bal>Math.max(1000,estIncome()*3)){s.loans=s.loans.filter(x=>x!==L);s.flags.saimu=1;s.flags.saimuAt=s.age;c.h-=3;yaruki(-2);c.logs.push(`カードローンが返せなくなり、債務整理をした。信用を失い、${s.age+10}歳になるまでは借金もローンもできない……`);hl('借金で債務整理')}
+  {const first=!s.flags.cardEver;s.flags.cardEver=1;if(s.fire&&s.retired)s.flags.fireDebt=1;if(s.flags.fireLast!=null)s.flags.fireDebtL=1;   /* FIREのあとに暮らしのお金を借りた（結果画面の「FIRE達成」は付けない） */const N=s.cardNote||{amt:0};s.cardNote={amt:N.amt+need,bal:L?L.bal:need,pay:L?L.pay:0,first:N.first||first}}
+  if(L&&L.bal>Math.max(1000,estIncome()*3)){s.loans=s.loans.filter(x=>x!==L);s.flags.saimu=1;s.flags.saimuAt=s.age;if(s.flags.fireLast!=null)s.flags.fireSaimuL=1;c.h-=3;yaruki(-2);c.logs.push(`カードローンが返せなくなり、債務整理をした。信用を失い、${s.age+10}歳になるまでは借金もローンもできない……`);hl('借金で債務整理')}
 }
 /* カードローンで借りられる残り枠。年収があり、返済の合計が年収の35%におさまる範囲だけ（金利15%・5年返済で年に元本の約3割を返す） */
 const creditLeft=()=>{if(s.age<18||noCredit())return 0;const inc=estIncome();if(inc<=0)return 0;const card=((s.loans||[]).find(l=>l.name==='カードローン')||{bal:0}).bal;const room=Math.max(0,inc*.35-loanPays());return Math.max(0,Math.min(Math.max(30,inc*.3),room/.3)-card)};
@@ -6451,7 +6490,7 @@ function agingStats(c){
     70:'感覚も少しずつ鈍くなってきた。趣味を続けると、感性の衰えがゆるやかになる。',
     75:'人とのつながりが心の若さを保つ。家族や仲間と過ごさないと、社交も衰えていく。'};
   if(MS[a])c.logs.push(MS[a]);
-  s.yrTags={};
+  s.yrTagsY=s.yrTags;s.yrTags={};   /* その年にしたこと：この直後の cvTick（過ごし方の通算・続けたことの記録）で使う */
 }
 /* 評価Cのときの桐生さんのひとこと（同じセリフが続かないよう、順番に回す） */
 const KIRYU_C=[['worried','このままだと厳しいぞ。地力をつけろ'],['normal','数字は正直だ。……まあ、焦るな。積み上げりゃ追いつく'],['determined','足りねえのは{st}か。仕事のあとに少しずつでいい、鍛えとけ'],
@@ -6528,7 +6567,7 @@ function yearSummary(mk){
     else return[['nar','',[`${yt}資産運用は ${a} のプラスだった。`,`運用の残高が、${yt?yt.replace(/、$/,'で'):'この一年で'} ${a} 増えていた。`,`${yt}運用益は ${a}。画面の数字を見るのにも、すっかり慣れた。`,`${yt}資産運用は、${a} 増えた。相場が静かな${yn>1?'時期':'年'}だった。`][(n-2)%4]]]}
   return[['me',L[0],L[1]]];
 }
-function migrate(){try{indMigrate()}catch(e){}try{houseMigrate()}catch(e){}
+function migrate(){try{indMigrate()}catch(e){}try{linesMigrate()}catch(e){}try{houseMigrate()}catch(e){}
   try{if(s&&s.flags){const J=(s.cv&&s.cv.j)||[];if(J.some(e=>e.id==='athlete'))s.flags.exPro=1;   /* 元プロ（コーチの道）と、受験に届かず働きはじめた人（学び直し）を、記録から補う */
     if((s.forks||[]).some(f=>f.k==='path'&&/^(受験の結果を受けとめて|医学部には届かず)/.test(f.c||'')))s.flags.univMiss=1}}catch(e){}
 if(s&&s.kg===undefined){if(s.age<12&&!s.dead)kgDraw();else s.kg=null}   /* 家業：前の版のセーブは、11歳までなら抽選する（手伝いの伏線から見られるように） */
@@ -6794,7 +6833,7 @@ function albumHTML(){
   const tabs=`<div class="lessons albtabs"><button class="lchip ${fr?'':'on'}" data-albtab="mine">自分の人生</button><button class="lchip ${fr?'on':''}" data-albtab="friends">友だちの人生${loadFriends().length?`（${loadFriends().length}）`:''}</button></div>`;
   if(!A.length)return tabs+(fr?'<p class="note" style="margin:0">まだ友だちの記録はありません。友だちのアルバムで「友だちに送る」を押してもらい、届いたリンクを開くと、ここに追加されます。</p>':'<p class="note" style="margin:0">まだ記録がありません。人生を最後まで生きると、その人がここに残ります。</p>');
   return tabs+(fr?'<p class="note" style="margin:0">友だちから届いた記録（届いた順）。「人生クエスト」で、友だちの人でも物語に挑める。</p>':'<p class="note" style="margin:0">新しい順に、最大60人まで残る（あふれると古い記録から整理される）。「お気に入りに固定」した記録（59人まで）は、整理されずに残る。記録を開いて「友だちに送る」を押すと、LINEなどでリンクを送れる。「人生クエスト」を押すと、その人で短い物語に挑める。</p>')+A.map((r,i)=>`<details class="alb"><summary><span class="hd">${portrait('me','h',1,r.look)}</span><span class="ainfo"><b>${!fr&&r.fav?'<span class="afav" aria-label="お気に入り">★</span>':''}${esc(r.name)}</b><small>享年${r.age}・${esc(r.job||'—')}${r.net!=null?`・資産${fmtMoney(r.net)}`:''}</small><span class="atl">${esc(recWord(r))}</span></span></summary>
-    <div class="adet">${r.line?`<p class="note aline" style="margin:0 0 6px;color:#3F6E8C;font-weight:700">${esc(r.line)}</p>`:''}${(r.th||[]).length?`<div class="ths" style="margin-bottom:6px">${r.th.map(t=>`<div class="th"><b class="thn">${esc(t[0])}</b><ol class="thc"><li><i>${t[1]}歳</i><span>${esc(t[2])}</span></li><li class="thd"><i></i><span>${esc(t[3])}</span></li>${[[t[4],t[5]],[t[6],t[7]]].filter(x=>x[1]).sort((a,b)=>a[0]-b[0]).map(x=>`<li><i>${x[0]}歳</i><span>${esc(x[1])}</span></li>`).join('')}</ol></div>`).join('')}</div>`:''}${r.mem&&r.mem.t?`<div class="amem"><small>心に残った思い出</small><b>${r.mem.a}歳</b>　${esc(memText(r.mem.t))}</div>`:''}${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}${(K=>K.length&&K.every(x=>x[0]==null)?`<div class="note">気持ちの移り変わり：${esc(kmText(K))}</div>`:'')(recKm(r))}<div class="astat">${Object.keys(STAT).map(k=>`<span>${STAT[k]} <b class="ltr l${letter(r.stats[k])}">${letter(r.stats[k])}</b></span>`).join('')}</div>
+    <div class="adet">${r.line?`<p class="note aline" style="margin:0 0 6px;color:#3F6E8C;font-weight:700">${esc(r.line)}</p>`:''}${(r.th||[]).length?`<div class="ths" style="margin-bottom:6px">${r.th.map(t=>`<div class="th"><b class="thn">${esc(t[0])}</b><ol class="thc"><li><i>${t[1]}歳</i><span>${esc(t[2])}</span></li><li class="thd"><i></i><span>${esc(t[3])}</span></li>${[[t[4],t[5]],[t[6],t[7]],...(t[8]||[])].filter(x=>x[1]).sort((a,b)=>a[0]-b[0]).map(x=>`<li><i>${x[0]}歳</i><span>${esc(x[1])}</span></li>`).join('')}</ol></div>`).join('')}</div>`:''}${r.mem&&r.mem.t?`<div class="amem"><small>心に残った思い出</small><b>${r.mem.a}歳</b>　${esc(memText(r.mem.t))}</div>`:''}${(r.labels||[]).length?`<div class="sks lifel">${r.labels.map(x=>`<span class="sk life">${esc(x)}</span>`).join('')}</div>`:''}${(K=>K.length&&K.every(x=>x[0]==null)?`<div class="note">気持ちの移り変わり：${esc(kmText(K))}</div>`:'')(recKm(r))}<div class="astat">${Object.keys(STAT).map(k=>`<span>${STAT[k]} <b class="ltr l${letter(r.stats[k])}">${letter(r.stats[k])}</b></span>`).join('')}</div>
     <div class="sks">${r.skills.map(x=>`<span class="sk">${x}</span>`).join('')||'<span class="note">特殊能力なし</span>'}</div>
     <div class="note">才能：${Object.keys(TAL).map(k=>`${TAL[k]}${'★'.repeat(r.talents[k])}${r.found.includes(k)?'':'（未発見）'}`).join('　')}</div>
     ${r.net!=null?`<dl class="kv amoney"><dt>最終資産</dt><dd>${fmtMoney(r.net)}</dd><dt>所持金</dt><dd>${fmtMoney(r.cash)}</dd><dt>運用資産</dt><dd>${fmtMoney(r.invest||0)}</dd><dt>借金</dt><dd${r.debt>0?' style="color:#E0392B"':''}>${r.debt>0?fmtMoney(r.debt):'なし'}</dd></dl>`:''}${(r.titles||[]).length?`<div class="sks">${r.titles.map(x=>`<span class="sk gold">${esc(x)}</span>`).join('')}</div>`:''}<div class="note">${r.chal?`チャレンジ：${esc(r.chal)}<br>`:''}${r.birth?`【${esc(r.birth)}】`:''}${esc(r.fam)}生まれ・${r.partner?'既婚':'独身'}${r.kids?`・子${r.kids}人`:''}・${esc(r.cause)}${r.friends.length?`<br>親しかった人：${r.friends.join('、')}`:''}</div>
@@ -6810,7 +6849,7 @@ async function recLink(r){const code=await MIG.encRec(r),base=location.origin+lo
   return base+'#rec='+code}
 /* 人生の結果を1枚の画像にして、SNSでシェアする（1080×1350・縦長） */
 function albumRec(){return{born:s.born?JSON.parse(JSON.stringify(s.born)):null,   /* 生まれの条件（段階1：共有の準備。今は保存だけ。リンクでは REC の末尾に足したので古いリンクも読める） */
-  forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,tj2:lifeTraj(),line:(()=>{try{return lifeLine()}catch(e){return''}})(),th:(()=>{try{return lifeThreads().slice(0,4).sort((a,b)=>a.a0-b.a0).map(t=>[t.n,t.a0,t.s0,t.dur,t.turn?t.turn[0]:null,t.turn?t.turn[1]:'',t.reach?t.reach[0]:null,t.reach?t.reach[1]:''])}catch(e){return[]}})(),evm:(()=>{try{return lifeMarks()}catch(e){return[]}})(),mem:s.memPick||null,cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
+  forks:forkPick(s.forks),memoir:s.flags.memoir??null,jib:jibAge(s.highlights),name:s.name,age:s.age,score:s.happy,tj2:lifeTraj(),line:(()=>{try{return lifeLine()}catch(e){return''}})(),th:(()=>{try{return lifeThreads().slice(0,4).sort((a,b)=>a.a0-b.a0).map(t=>[t.n,t.a0,t.s0,t.dur,t.turn?t.turn[0]:null,t.turn?t.turn[1]:'',t.reach?t.reach[0]:null,t.reach?t.reach[1]:'',(t.more||[]).filter(x=>x&&x[1]).map(x=>[x[0],x[1]])])}catch(e){return[]}})(),evm:(()=>{try{return lifeMarks()}catch(e){return[]}})(),mem:s.memPick||null,cause:s.cause,job:s.job?s.job.name:'',fam:(s.pref?s.pref.n+'・':'')+s.fam.name,date:Date.now(),
     partner:s.partner&&s.partner.st===2?(s.partner.id?s.partner.name:'配偶者'):'',kids:s.kids.length,look:{variant:variantOf('me')},inv:Math.round(s.invProfit||0),net:Math.round(assets()),cash:Math.round(s.money),invest:Math.round(invTotal()),debt:Math.round(loanTotal()),
     stats:Object.fromEntries(Object.keys(STAT).map(k=>[k,Math.round(s.stats[k])])),skills:Object.keys(s.skills).map(k=>SKILLS[k].name),
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:mergeQuiet(s.highlights).slice(-14),cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
@@ -7077,7 +7116,8 @@ function fireNow(){
   s.retired=true;s.fire=true;
   s.pension=Math.round(((s.flags.pensionLate?1.4:1)*120+s.career*25+(j.base>=500?60:0)-(j.id==='freeter'?40:0))*clamp(.55+yrs/90,.55,1));
   const lump=j.dream?0:Math.round(j.base*s.career*.4*clamp(yrs/40,.2,1));s.money+=lump;
-  s.flags.fired=1;if(s.flags.firedAge==null)s.flags.firedAge=s.age;if(s.age<65&&(loanTotal()>0&&(s.loans||[]).some(l=>l.name==='カードローン')||s.money<0))s.flags.fireDebt=1;cur().logs.push(`${s.age>=65?'仕事を辞めた。':'仕事を辞めてFIREした。'}${lump?`退職金${fmtMoney(lump)}。`:''}${s.age>=65?`年金は年${fmtMoney(s.pension)}、今年から受け取る`:`年金は65歳から年${fmtMoney(s.pension)}`}。`);hl(s.age>=65?`${s.age}歳で仕事を辞めた`:`${s.age}歳でFIRE（早期リタイア）`);
+  s.flags.fired=1;if(s.flags.firedAge==null)s.flags.firedAge=s.age;{const dbt=loanTotal()>0&&(s.loans||[]).some(l=>l.name==='カードローン')||s.money<0;if(s.age<65&&dbt)s.flags.fireDebt=1;
+    s.flags.fireLast=s.age;s.flags.fireDebtL=dbt?1:0;s.flags.fireSaimuL=0}   /* 最後のFIRE：その時点で借りていたら、そのFIREは「借りながら」 */cur().logs.push(`${s.age>=65?'仕事を辞めた。':'仕事を辞めてFIREした。'}${lump?`退職金${fmtMoney(lump)}。`:''}${s.age>=65?`年金は年${fmtMoney(s.pension)}、今年から受け取る`:`年金は65歳から年${fmtMoney(s.pension)}`}。`);hl(s.age>=65?`${s.age}歳で仕事を辞めた`:`${s.age}歳でFIRE（早期リタイア）`);
   {const r=workEndRef();if(r)cur().logs.push(r)}   /* 段階2：これまでの仕事を1行でふり返る */
 }
 function retire(){
@@ -8155,7 +8195,7 @@ function renderSheet0(){
       if(ng.length)UI.shopMsg=`購入できなかった：${ng.join('、')}${soldTxt?`<br>${soldTxt}（売却したお金は所持金に入っている）`:''}`;else if(soldTxt)UI.shopInfo=soldTxt;
       if(fb.length){UI.shopInfo=(UI.shopInfo?UI.shopInfo+'<br>':'')+fb.join('<br>');UI.lastSheet=null}const nD=applyDrafts();UI.cart={};se('coin');
       /* 車を買った年から「車で出かける」を過ごし方に並べる（年の初めに作った一覧を、同じ年のまま作り直す。仲間の居場所はそのまま） */
-      if(got.length&&(s.bought.car||s.bought.luxcar||s.flags.carBuy===s.age)&&s.turnKey===s.age&&s.chMap)newTurn();if(nD&&!got.length)spawnFx({t:'設定を確定した'});if(got.length)spawnFx({t:`${got.length}点 購入！`});save();
+      if(got.length&&(s.bought.car||s.bought.luxcar||s.flags.carBuy===s.age||s.bought.instrument||s.bought.art||s.bought.artclass)&&s.turnKey===s.age&&s.chMap)newTurn();   /* 楽器・画材・絵画教室も、買った年から過ごし方に並べる */if(nD&&!got.length)spawnFx({t:'設定を確定した'});if(got.length)spawnFx({t:`${got.length}点 購入！`});save();
       /* 段階2：体験・入口の場面がある品目は、その場で場面を見せる（ほかの品目の結果は最後にまとめて） */
       if(SC.length&&UI.mode!=='talk'){const rest=fb.map(x=>x.replace(/<[^>]+>/g,'')).filter(x=>!SC.some(l=>Array.isArray(l)&&x.includes(l[2])));UI.shopInfo=null;UI.sheet=null;renderSheet();talk({bg:homeBg(),lines:[...SC,...(rest.length?[['sys','',rest.join('　')]]:[])]},()=>{save();renderAll()});return}
       renderSheet();renderAll()};
@@ -8519,26 +8559,40 @@ function thPaint(){const P=s.paint;if(!P||!(P.n>0))return null;const R=(P.runs||
   let turn=null,gmax=0;for(let i=1;i<R.length;i++){const g=R[i][0]-R[i-1][1];if(g>=4&&g>gmax){gmax=g;turn=thStep(R[i][0],`${g}年ぶりに、また描きはじめた`,`${R[i][0]}歳でもう一度絵筆をとり`,hlFind(/年ぶりに、また絵を描きはじめた/,R[i][0],R[i][0]+3)[0])}}
   let reach=null;for(const[k,t,v]of TH_PREACH){const a=P.fx[k];if(a==null)continue;reach=thStep(a,t,v,hlFind(/絵/,a,a)[0]);break}
   {const h=hlFind(/絵が(一枚)?飾られた/)[0];if(h&&(!reach||reach[0]<h.age)&&!(reach&&/教える/.test(reach[1])))reach=thStep(h.age,h.t,'絵が飾られるまでになり',h)}
-  const end=s.dead&&P.last!=null&&s.age-P.last<=4;
-  return{k:'paint',n:'絵',a0:P.a0,y,s0:TH_PSTART[P.via0]||'絵を描きはじめた',dur:end?`最後まで描きつづけた（通算${y}年）`:`通算${y}年、描いた`,turn:turn&&[turn[0],turn[1],null,turn[3]],reach:reach&&turn&&reach[0]<turn[0]?[reach[0],reach[1],null,reach[3]]:reach,reachIn:!!(reach&&reach[2]&&turn&&reach[0]<turn[0]),lead:turn?`${P.a0}歳で絵に出会い、${reach&&reach[2]&&reach[0]<turn[0]?reach[2]+'、':''}${turn[2]}`:`${P.a0}歳で出会った絵を${end?'最後まで':''}描きつづけ`}}
+  const end=s.dead&&P.last!=null&&s.age-P.last<=4,late=lateStep('paint',Math.max(reach?reach[0]:0,turn?turn[0]:0));
+  return{k:'paint',more:late?[late]:[],end,last:P.last,n:'絵',a0:P.a0,y,s0:TH_PSTART[P.via0]||'絵を描きはじめた',dur:end?`最後まで描きつづけた（通算${y}年）`:`通算${y}年、描いた`,turn:turn&&[turn[0],turn[1],null,turn[3]],reach:reach&&turn&&reach[0]<turn[0]?[reach[0],reach[1],null,reach[3]]:reach,reachIn:!!(reach&&reach[2]&&turn&&reach[0]<turn[0]),lead:turn?`${P.a0}歳で絵に出会い、${reach&&reach[2]&&reach[0]<turn[0]?reach[2]+'、':''}${turn[2]}`:`${P.a0}歳で出会った絵を${end?'最後まで':''}描きつづけ`}}
+/* 晩年まで続いた事実：老後の一場面（s.days）のうち、その活動のもの（いちばん新しいもの） */
+function lateStep(dayKey,after){const D=(ELDER_DAY[dayKey]||[]).map(x=>Array.isArray(x)?x[0]:x),L=(s.days||[]).filter(d=>d&&d.age>=60&&D.includes(d.t)&&(after==null||d.age>after));
+  const d=L[L.length-1];return d?thStep(d.age,d.t.replace(/。$/,''),null):null}
+/* 音楽・体を動かすこと：習い事 → 部活 → 大人の過ごし方を一本の糸に */
+function thLine(k){const D=LINE_DEF[k],P=(s.lines||{})[k];if(!P||!P.runs||!P.runs.length)return null;const R=P.runs,y=R.reduce((a,r)=>a+r[1]-r[0]+1,0);
+  let turn=null,gmax=0;for(let i=1;i<R.length;i++){const g=R[i][0]-R[i-1][1];if(g>=4&&g>gmax){gmax=g;turn=thStep(R[i][0],D.ret(g),null)}}
+  const H=hlFind(D.re,P.a0,null,D.ng),rh=H[H.length-1],reach=rh?thStep(rh.age,rh.t,null,rh):null;
+  const end=s.dead&&P.last!=null&&s.age-P.last<=3,late=lateStep(D.day,Math.max(reach?reach[0]:0,turn?turn[0]:0));
+  return{k,n:D.n,a0:P.a0,y,last:P.last,end,s0:D.s0[P.via0]||D.s0[Object.keys(D.s0)[0]],dur:end?`最後までつづけた（通算${y}年）`:`通算${y}年、つづけた`,turn,reach,more:late?[late]:[],
+    lead:turn?`${P.a0}歳で${D.meet}、${D.again(turn[0])}`:D.lead(P.a0,end)}}
 /* 仕事 */
 function thWork(){const J=((s.cv||{}).j)||[],In=J.filter(e=>e&&e.k==='in');if(!In.length)return null;const f=In[0],fn=jobNameOf(f)||'仕事',H=s.highlights||[];
   const o=J[J.length-1],end=o&&o.k==='out'?o.a:null,y=Math.max(1,s.workY||((end??s.age)-f.a)),ids=new Set(In.map(e=>e.id));
-  let turn=null;{const ind=hlFind(/(を設立して、独立した|を起業した)$/)[0],kg=hlFind(/を継いだ|を継ぐことになった|の跡を継/)[0],fi=hlFind(/FIRE（早期リタイア）$/)[0],lay=hlFind(/リストラ|会社都合/)[0];
-    if(ind)turn=thStep(ind.age,ind.t,`${ind.age}歳で独立し`,ind);
-    else if(kg)turn=thStep(kg.age,kg.t,`${kg.age}歳で家業を継ぎ`,kg);
-    else if(fi&&fireReal())turn=thStep(fi.age,'仕事を離れ、FIREした',`${fi.age}歳で仕事を離れ`,fi);
-    else if(s.flags.fired&&s.flags.firedAge<65&&s.flags.firedAge>=f.a)turn=thStep(s.flags.firedAge,'早めに仕事を離れた',`${s.flags.firedAge}歳で仕事を離れ`);
-    else if(lay)turn=thStep(lay.age,lay.t,`${lay.age}歳で職を離れ`,lay);
-    else{const c=In.find((e,i)=>i>0&&e.id!==In[i-1].id);if(c){const cn=jobNameOf(c);if(cn)turn=thStep(c.a,`${cn}に移った`,`${c.a}歳で${cn}に移り`)}}}
+  const C=[],addC=(a,t,v,hh,pr)=>{if(a==null||a<f.a)return;const o=C.find(x=>x[0]===a);if(o){if(pr>o[4])C.splice(C.indexOf(o),1,[a,t,v,hh,pr]);return}C.push([a,t,v,hh,pr])};
+  {const ind=hlFind(/(を設立して、独立した|を起業した)$/)[0],kg=hlFind(/を継いだ|を継ぐことになった|の跡を継/)[0],lay=hlFind(/リストラ|会社都合/)[0],FI=hlFind(/FIRE（早期リタイア）$/),la=fireLastAge(),fr=fireReal();
+    if(ind)addC(ind.age,ind.t,`${ind.age}歳で独立し`,ind,5);
+    if(kg)addC(kg.age,kg.t,`${kg.age}歳で家業を継ぎ`,kg,5);
+    for(const x of FI){const real=fr&&x.age===la;addC(x.age,real?'仕事を離れ、FIREした':'早めに仕事を離れた',`${x.age}歳で仕事を離れ`,real?x:null,6)}
+    if(!FI.length&&s.flags.fired&&s.flags.firedAge<65)addC(s.flags.firedAge,'早めに仕事を離れた',`${s.flags.firedAge}歳で仕事を離れ`,null,6);
+    if(lay)addC(lay.age,lay.t,`${lay.age}歳で職を離れ`,lay,4);
+    /* 離職と再就職：いったん仕事を離れて、あとでまた働きはじめた */
+    for(let i=1;i<J.length;i++){const e=J[i],p=J[i-1];if(e.k==='in'&&p.k==='out'&&e.a>p.a){const nm=jobNameOf(e);addC(p.a,'仕事を離れた',null,null,1);addC(e.a,`${nm?nm+'として':''}再就職した`,`${e.a}歳で再就職し`,null,3)}}
+    if(!C.length){const c=In.find((e,i)=>i>0&&e.id!==In[i-1].id);if(c){const cn=jobNameOf(c);if(cn)addC(c.a,`${cn}に移った`,`${c.a}歳で${cn}に移り`,null,2)}}}
+  C.sort((a,b)=>a[0]-b[0]);const turn=C.length?thStep(C[0][0],C[0][1],C[0][2],C[0][3]):null,more=C.slice(1,4).map(x=>thStep(x[0],x[1],x[2],x[3]));
   let reach=null;const last=In[In.length-1],ln=jobNameOf(last);
   if(s.job&&s.job.dream&&s.career>=3)reach=thStep(end??s.age,`${s.job.name}として、頂点までのぼった`,`${s.job.name}として頂点までのぼり`);
   else if(s.flags.maxCareer||s.career>=5)reach=thStep(end??s.age,'最高の役職までのぼった','最高の役職までのぼり');
   else if(s.kg&&(s.kg.st==='own'||s.kg.st==='passed'||s.kg.st==='closed')&&s.kg.own!=null)reach=thStep(s.kg.endAt??s.age,s.kg.st==='passed'?`実家の${s.kg.n}を守り、次へ渡した`:`実家の${s.kg.n}を守った`,`実家の${s.kg.n}を守り`);
   else if(s.flags.work75)reach=thStep(75,'75歳まで働きつづけた','75歳まで働きつづけ');
-  else if(end!=null)reach=thStep(end,'仕事を離れた',null);
+  else if(end!=null&&!C.some(x=>x[0]===end))reach=thStep(end,'仕事を離れた',null);   /* 同じ年齢の転機（FIRE・早めに離れた）があれば、重ねない */
   const lead=ids.size>=3?`${ids.size}つの仕事を渡り歩き`:ids.size===1&&y>=15?`${fn}として${y}年働き`:`${y}年働き`;
-  return{k:'work',n:'仕事',a0:f.a,y,s0:`${fn}として働きはじめた`,dur:`通算${y}年、働いた${ids.size>1?`（${ids.size}つの仕事）`:''}`,turn,reach,lead}}
+  return{k:'work',n:'仕事',a0:f.a,y,s0:`${fn}として働きはじめた`,dur:`通算${y}年、働いた${ids.size>1?`（${ids.size}つの仕事）`:''}`,turn,reach,more,lead,end}}
 /* 家族（結婚から） */
 function thFamily(){const MS=hlFind(/^(.+と)?結婚した$/),mh=MS[MS.length-1],re2=MS.length>1;if(!mh)return null;   /* 再婚していれば、いまの（最後の）結婚から */const nm=(/^(.+)と結婚した$/.exec(mh.t)||[])[1]||'連れ合い';
   const dv=hlFind(/離婚した/,mh.age)[0],wd=hlFind(new RegExp('^'+nm.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'を見送った$'),mh.age)[0],endA=dv?dv.age:wd?wd.age:s.age,y=Math.max(1,endA-mh.age);
@@ -8554,20 +8608,20 @@ function thFriends(){const L=NAKAMA.filter(id=>s.cs[id]&&s.cs[id].step>=3).map(i
   return{k:'friends',n:'仲間',a0:f.a,y,s0:`${PEOPLE[f.id].name}と出会った`,dur:`${y}年、つきあいがつづいた`,turn:null,reach:L.length>=2?thStep(L[L.length-1].a,`${L.length}人の仲間と、深い絆を結んだ`,null):null,names:L.map(x=>PEOPLE[x.id].name)}}
 /* そのほかの続けた活動（過ごし方の通算）。見出しは活動の名前で（裏履歴書の称号ではなく） */
 const TH_ACT={music:['楽器',/楽器|演奏|発表会|ピアノ|バンド|弾ききった/],hobby_sp:['体を動かす趣味',/マラソン|完走|大会|登山|山頂/],read:['読書・学び',/講座|冊子|本を|図書館/],community:['地域の活動',/地域|町内|祭り|見守り|世話役/],walk:['散歩',/散歩/],circle:['サークル',/サークル/],cafe:['喫茶店通い',/喫茶/],drive:['ドライブ',/ドライブ|遠出/],hobby:['趣味の時間',/趣味/],outside:['外遊び',/外遊び|秘密基地/]};
-function thOthers(){const U=s.ura||{},out=[];for(const k in U){const u=U[k];if(!u||!(u.n>=6))continue;let n,re;
+function thOthers(){const U=s.ura||{},out=[],skip=new Set(Object.values(LINE_URA).flat());for(const k in U){const u=U[k];if(!u||!(u.n>=6)||skip.has(k))continue;let n,re;
     if(TH_ACT[k])[n,re]=TH_ACT[k];else if(/^l_/.test(k)&&k!=='l_paint'){const L=LESSONS.find(l=>'l_'+l.id===k);if(!L)continue;n=`習い事（${L.name}）`;re=new RegExp(L.name)}else continue;
     const H=hlFind(re,u.a0,null,/絵/),reach=H.length?thStep(H[H.length-1].age,H[H.length-1].t,null,H[H.length-1]):null,turn=H.length>1?thStep(H[0].age,H[0].t,null,H[0]):null;
     out.push({k,n,a0:u.a0,y:u.n,s0:`${n}を始めた`,dur:`通算${u.n}年、つづけた`,turn,reach,lead:`${n}を${u.n}年つづけ`})}
   return out}
 /* 並べる糸：続けた年数＋到達・転機のある糸を重く。家族・仕事は、続けた年数がそのまま重み */
 function lifeThreads(){if(!s)return[];const T=[];const add=x=>{if(x)T.push(x)};
-  try{add(thPaint())}catch(e){}try{add(thWork())}catch(e){}try{add(thFamily())}catch(e){}try{add(thFriends())}catch(e){}try{T.push(...thOthers())}catch(e){}
-  for(const t of T)t.sc=t.y+(t.reach&&t.reach[2]?8:t.reach?3:0)+(t.turn?2:0)+(t.k==='paint'&&t.y>=5?6:0);
+  try{add(thPaint())}catch(e){}for(const k in LINE_DEF)try{add(thLine(k))}catch(e){}try{add(thWork())}catch(e){}try{add(thFamily())}catch(e){}try{add(thFriends())}catch(e){}try{T.push(...thOthers())}catch(e){}
+  for(const t of T)t.sc=t.y+(t.reach&&t.reach[2]?8:t.reach?3:0)+(t.turn?2:0)+(LINE_K.has(t.k)&&t.y>=5?6:0);
   return T.filter(t=>t.k==='work'||t.k==='family'||t.y>=5).sort((a,b)=>b.sc-a.sc)}
 /* 表示：上位4本を、始めた年齢の順に */
 function threadsHTML(T){T=(T||lifeThreads()).slice(0,4).sort((a,b)=>a.a0-b.a0);if(!T.length)return'';
   const li=(a,t)=>`<li${a?'':' class="thd"'}><i>${esc(a)}</i><span>${esc(t)}</span></li>`;
-  return`<div class="ths">${T.map(t=>`<div class="th"><b class="thn">${esc(t.n)}</b><ol class="thc">${li(t.a0+'歳',t.s0)}${li('',t.dur)}${[t.turn,t.reach].filter(x=>x&&x[1]).sort((a,b)=>a[0]-b[0]).map(x=>li(x[0]+'歳',x[1])).join('')}</ol></div>`).join('')}</div>`}
+  return`<div class="ths">${T.map(t=>`<div class="th"><b class="thn">${esc(t.n)}</b><ol class="thc">${li(t.a0+'歳',t.s0)}${li('',t.dur)}${[t.turn,t.reach,...(t.more||[])].filter(x=>x&&x[1]).sort((a,b)=>a[0]-b[0]).map(x=>li(x[0]+'歳',x[1])).join('')}</ol></div>`).join('')}</div>`}
 /* 人生の歩みの一文：続けたこと（いちばん長く続いた糸）→ 転機・到達 → 関わった人。数値や評価の言葉は使わない。
    「波乱万丈」のラベルが付く人生（大きな出来事が3つ以上）は、かならず「いくつもの波を越え」を入れて、ラベルと食い違わないようにする */
 function lifeLine(T){if(!s)return'';T=T||lifeThreads();if(s.age<12)return`${s.age}年の歩み`;
@@ -8582,7 +8636,7 @@ function lifeLine(T){if(!s)return'';T=T||lifeThreads();if(s.age<12)return`${s.ag
   const nc=()=>P.join('、').split('、').length;   /* 句の数（書き出しの句の中の読点も数える） */
   if(nc()>3&&sub&&main.reach&&main.reach[2]&&P.includes(main.reach[2]))P.splice(P.indexOf(main.reach[2]),1);
   if(nc()>3&&sub&&sub.reach&&sub.reach[2]&&P.includes(sub.reach[2]))P.splice(P.lastIndexOf(sub.reach[2]),1);
-  if(!rc){if(hardN()>=3)P.push('いくつもの波を越え');else if(main&&main.turn&&main.turn[2])P.push(main.turn[2])}
+  if(!rc){if(hardN()>=3)P.push('いくつもの波を越え');else if(main&&main.turn&&main.turn[2]){if(sub){if(nc()<3)P.splice(1,0,main.turn[2])}else P.push(main.turn[2])}}   /* 仕事の転機は、仕事の句のすぐあとに */
   let last;const kids=(s.kids||[]).length;
   if(fam&&!fam.dv)last=fam.wd?`${fam.nm}を見送るまで${fam.y}年をともにした`:`${fam.nm}と${fam.y}年を連れそった`;
   else if(kids)last=`${kids}人の子を育てた`;
@@ -8602,24 +8656,30 @@ function lifeSummary(){const L=[],A=s.age,H=s.highlights||[],J=((s.cv||{}).j||[]
   H.filter(h=>h&&/離婚した/.test(h.t||'')).forEach(d=>add(d.age,`${d.age}歳で離婚した。`));
   if(s.kids.length){const k0=s.kids[0];add(typeof k0==='number'?k0+.5:(mar?mar.age+.5:A-1),`子ども${s.kids.length}人の親になった。`)}
   /* 段階3：FIRE・借金・債務整理は事実として書く（FIREの言い方は、借金や債務整理を経たかどうかで変える） */
-  if(s.flags.fired&&(s.flags.firedAge??99)<65){const w0=(((s.cv||{}).j)||[]).find(e=>e&&e.k==='in');if(fireReal())add(s.flags.firedAge+.3,`${s.flags.firedAge}歳でFIREした。`);else if(w0&&w0.a<=s.flags.firedAge)add(s.flags.firedAge+.3,`${s.flags.firedAge}歳で、早めに仕事を離れた。`)}
-  {const cd=H.find(h=>h&&/カードローン/.test(h.t||''));if(s.flags.fireDebt&&!s.flags.saimu)add((s.flags.firedAge??A)+.6,'暮らしのお金を借りながら過ごした時期があった。');else if(cd&&!s.flags.saimu&&s.flags.cardEver)add(cd.age,`${cd.age}歳で、暮らしのお金を借りた。`)}
+  /* FIREは、最後のFIREが「FIRE達成」の条件を満たすときだけ「FIREした」。それ以外の早期リタイアは「早めに仕事を離れた」 */
+  {const w0=(((s.cv||{}).j)||[]).find(e=>e&&e.k==='in'),FI=H.filter(h=>h&&/^\d+歳でFIRE（早期リタイア）$/.test(h.t||'')).map(h=>h.age),la=fireLastAge(),fr=fireReal();
+    const ages=FI.length?[...new Set(FI)]:(s.flags.fired&&(s.flags.firedAge??99)<65?[s.flags.firedAge]:[]);
+    for(const a of ages){if(fr&&a===la)add(a+.3,`${a}歳でFIREした。`);else if(w0&&w0.a<=a)add(a+.3,`${a}歳で、早めに仕事を離れた。`)}}
+  {const cd=H.find(h=>h&&/カードローン/.test(h.t||''));if((s.flags.fireDebt||s.flags.fireDebtL)&&!s.flags.saimu)add((s.flags.fireDebt?s.flags.firedAge:fireLastAge()??A)+.6,'暮らしのお金を借りながら過ごした時期があった。');else if(cd&&!s.flags.saimu&&s.flags.cardEver)add(cd.age,`${cd.age}歳で、暮らしのお金を借りた。`)}
   if(s.flags.saimu)add(s.flags.saimuAt??A,`${s.flags.saimuAt??''}歳で債務整理をして、やり直した。`.replace(/^歳で/,''));
   /* 仕事・家族のほかに長く続けた活動（いちばん長いもの1つ）：始めた年齢と、到達した事実 */
   try{const t=lifeThreads().find(x=>x.k!=='work'&&x.k!=='family'&&x.k!=='friends');if(t)add(t.a0+.2,t.reach&&t.reach[1]&&!/仕事を離れた/.test(t.reach[1])?`${t.a0}歳から${t.n==='絵'?'絵を描き':t.n+'をつづけ'}、${t.reach[0]}歳で${t.reach[1].replace(/。$/,'')}。`:`${t.a0}歳から、${t.n==='絵'?'絵を描きつづけた':t.n+'を'+t.y+'年つづけた'}。`)}catch(e){}
-  return L.sort((x,y)=>x[0]-y[0]).map(x=>x[1]).join('')+`${A}歳、${s.cause}により生涯を閉じた。`}
+  /* 同じ年齢の「仕事を離れた」と「FIREした／早めに仕事を離れた」は1つに */
+  const L2=L.filter(([a,x])=>{const m=/^(\d+)歳で仕事を離れた。$/.exec(x);return!m||!L.some(([,y])=>y===`${m[1]}歳でFIREした。`||y===`${m[1]}歳で、早めに仕事を離れた。`)});
+  return L2.sort((x,y)=>x[0]-y[0]).map(x=>x[1]).join('')+`${A}歳、${s.cause}により生涯を閉じた。`}
 /* 心に残った思い出：年表から候補を選ぶ（静かな年・手続き・別れや災難は入れない）。子ども・若いころ・おとな・晩年から1つずつ、残りはしあわせが高かった年から。最大6つ */
-const MEM_NG=/永眠|不倫|浮気|生まれる$|出会った（|資産運用|NISA|完済|いま大切にしたいこと|^引退|詐欺|失った|見つかった|診断|お別れ|見送った|被害|ハニートラップ|借金|破産|債務|リストラ|解雇|離婚|別れた|入院|退院|事故|滞納|退職|休職|ローン|亡くな|病気|病|ケガ|けが|骨折|手術|治療|療養|闘病|介護|寝たきり|不調|倒れ|発症|再発|完治|回復|倒産|クビ|失業|無職|スキャンダル|バレ|罠/;   /* 病気・療養・入院など、つらい出来事やその回復は候補に出さない（「ほかの思い出から選ぶ」では選べる） */
+const MEM_NG=/永眠|不倫|浮気|生まれる$|出会った（|資産運用|NISA|完済|いま大切にしたいこと|大切にしたいことを|^引退|詐欺|失った|見つかった|診断|お別れ|見送った|被害|ハニートラップ|借金|破産|債務|リストラ|解雇|離婚|別れた|入院|退院|事故|滞納|退職|休職|ローン|亡くな|病気|病|ケガ|けが|骨折|手術|治療|療養|闘病|介護|寝たきり|不調|倒れ|発症|再発|完治|回復|倒産|クビ|失業|無職|スキャンダル|バレ|罠/;   /* 病気・療養・入院など、つらい出来事やその回復は候補に出さない（「ほかの思い出から選ぶ」では選べる） */
 function memCands(){if(s.memCand)return s.memCand;const Y={};for(const r of s.yearly||[])Y[r.age]=r.h;
   const seen=new Set(),kd=x=>/卒業式/.test(x)?'卒業式':/祭り/.test(x)?'祭り':x;   /* 同じ種類（卒業式・お祭り）は、いちばん良かった1つだけ */
-  const fr=fireReal(),L=(s.highlights||[]).filter(h=>h&&h.t&&!isQuiet(h)&&!MEM_NG.test(h.t)&&(fr||!/FIRE/.test(h.t)));   /* 借金を伴った早期リタイアは「FIRE」の思い出として出さない */
+  const fr=fireReal(),la=fireLastAge(),L=(s.highlights||[]).filter(h=>h&&h.t&&!isQuiet(h)&&!MEM_NG.test(h.t)&&(!/FIRE/.test(h.t)||(fr&&h.age===la)));   /* 借金を伴った早期リタイアは「FIRE」の思い出として出さない */
   const sc=h=>((Y[h.age]??shBase(h.age))-shBase(h.age))/40,st=a=>a<13?0:a<23?1:a<60?2:3,B=L.slice().sort((a,b)=>sc(b)-sc(a)||a.age-b.age).filter(h=>!seen.has(kd(h.t))&&seen.add(kd(h.t))),out=[];
   /* 段階3：長く続けた活動（絵・楽器・仕事など）の節目（到達した事実・転機）を、2つまで先に入れる */
-  try{for(const t of lifeThreads().slice(0,4)){if(out.length>=2)break;for(const st0 of[t.reach,t.turn]){const hh=st0&&st0[3];if(hh&&hh.t&&!MEM_NG.test(hh.t)&&!out.includes(hh)){out.push(hh);seen.add(kd(hh.t));break}}}}catch(e){}
+  try{for(const t of lifeThreads().slice(0,4)){if(out.length>=2)break;for(const st0 of[t.reach,t.turn,...(t.more||[])]){const hh=st0&&st0[3];if(hh&&hh.t&&!MEM_NG.test(hh.t)&&(!/FIRE/.test(hh.t)||(fr&&hh.age===la))&&!out.includes(hh)){out.push(hh);seen.add(kd(hh.t));break}}}}catch(e){}
+  const nTh=out.length;   /* 長く続けたことの節目は、先頭に（年齢順に並べ直さない） */
   for(let k=0;k<4;k++){if(out.some(o=>st(o.age)===k))continue;const h=B.find(x=>st(x.age)===k&&!out.includes(x));if(h)out.push(h)}
   for(const h of B){if(out.length>=6)break;if(!out.includes(h)&&!out.some(o=>Math.abs(o.age-h.age)<2))out.push(h)}
   for(const h of B){if(out.length>=6)break;if(!out.includes(h))out.push(h)}
-  return s.memCand=out.sort((a,b)=>a.age-b.age).map(h=>({a:h.age,t:memText(h.t)}))}
+  return s.memCand=[...out.slice(0,nTh),...out.slice(nTh).sort((a,b)=>a.age-b.age)].map(h=>({a:h.age,t:memText(h.t)}))}
 /* 思い出として見せる文面：年表の記録にあるゲームの用語（特殊能力・伝授・覚醒など）を、出来事として読める文に置きかえる（年表そのものは変えない） */
 const MEM_TX=[[/^(.+?)から隠し特殊能力「(.+?)」を伝授された$/,'$1が打ち明けてくれた後悔の話から、「$2」を教わった'],[/^超特殊能力「(.+?)」を獲得$/,'「$1」と呼べる力が、自分の中に育った'],
   [/^隠れた才能が覚醒（(.+?)）$/,'眠っていた「$1」の才能が、目を覚ました'],[/^遅咲きの「(.+?)」の才能$/,'遅咲きの「$1」の才能に気づいた'],[/^特殊能力「(.+?)」を(獲得|身につけた)$/,'「$1」が身についた'],[/^(.+)（経験点[^）]*）$/,'$1']];
@@ -8659,7 +8719,7 @@ function lifeMarksRaw(){const H=s.highlights||[],J=((s.cv||{}).j)||[],M=[],add=(
     if(/^(.+と)?結婚した$/.test(x))add(h.age,'結婚',8,x);
     else if(m=/^第(一|\d+)子が誕生$/.exec(x))add(h.age,m[1]==='一'?'第一子誕生':`第${m[1]}子誕生`,m[1]==='一'?7:3,x);
     else if(/(を設立して、独立した|を起業した)$/.test(x))add(h.age,'独立・開業',6,x);
-    else if(/FIRE（早期リタイア）$/.test(x))add(h.age,'FIRE',5,x);
+    else if(/FIRE（早期リタイア）$/.test(x))add(h.age,fireReal()&&h.age===fireLastAge()?'FIRE':'早期リタイア',5,x);
     else if(x==='引退'||/を引退$/.test(x))add(h.age,'引退',5,x);
     else if((m=/^(.+)を見送った$/.exec(x))&&!/^(母|父)$/.test(m[1])&&(!lsp||lsp.name===m[1]))add(h.age,`${m[1]}を見送る`,9,x)});
   let L=M.slice();while(L.length>EVM_MAX){const lo=L.reduce((a,b)=>b[2]<a[2]||(b[2]===a[2]&&b[0]>a[0])?b:a);L=L.filter(x=>x!==lo)}
