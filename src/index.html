@@ -5361,7 +5361,25 @@ const CLOSE_MORE=[
   A=>{const S=cvStints(),l=S[S.length-1];if(l&&!l.open&&l.b<=55&&A-l.b>=15)return`${l.b}歳で仕事を離れてからの${A-l.b}年が、自分の時間になった。`;return null},
   /* 生まれた町で生きた人生：住むエリアを生まれた地域から移さず、海外にも出ずに60歳以上 */
   A=>{const abroad=!!(s.kai&&s.kai.ch&&s.kai.ch!=='no');if(A>=60&&!s.flags.leftHome&&stayHome()&&!abroad){const T0=homeT();return`${T0.n}で生まれて、${A}年。見なれた町の景色が、ずっとそばにあった。`}return null}];
-function closeHTML(){return`<div class="sec goalres"><p class="cf" style="margin:0">${esc(closeFact())}</p><p style="margin:4px 0 0">歩みたい人生を、ちゃんと歩んできた。それで十分だった。</p></div>`}
+/* 段階3（案A）：締めの1行目は、選んだ思い出 → いちばん長く続けたことの「終わりの姿」の順に作る。
+   人生の歩みの一文（はじめた年齢・年数・たどりついたこと）と同じ数字や言い回しを繰り返さないよう、最後にどうだったか（最後まで続いたか・いつ離れたか）を書く。
+   どちらも作れない人生（短い人生など）は、これまでの一言（closeFact） */
+function closeThreadLine(){let T=[];try{T=lifeThreads()}catch(e){return null}const A=s.age;
+  /* 人生の歩みの一文に出てくる糸（書き出しの活動・並べた活動・結びの家族や仲間）は後回しにして、重なりを減らす */
+  const main=T.find(t=>t.k!=='family'&&t.k!=='friends'&&t.lead),sub=main&&main.k==='work'?T.find(t=>t!==main&&t.k!=='family'&&t.k!=='friends'&&t.lead&&t.y>=10):null,
+    fam=T.find(t=>t.k==='family'),fr=T.find(t=>t.k==='friends'),L=lifeLine(T)||'',used=new Set([main,sub,fam&&!fam.dv?fam:null,!(fam&&!fam.dv)&&!(s.kids||[]).length?fr:null].filter(Boolean));
+  for(const t of T.slice().sort((x,y)=>(used.has(x)?1:0)-(used.has(y)?1:0)||y.y-x.y)){let x=null;
+    if((t.k==='family'||t.k==='friends')&&used.has(t))continue;   /* 一文の結びで、もう書いている */
+    if(t.k==='paint'){const P=s.paint;if(/最後まで描き/.test(L))x=null;else if(/最後まで/.test(t.dur||''))x='最後まで、絵筆は手もとにあった。';else if(P&&P.last!=null&&A-P.last>=5&&!L.includes(`${P.last}歳`))x=`${P.last}歳で描いた一枚が、最後の絵になった。`}
+    else if(t.k==='work'){const J=((s.cv||{}).j)||[],o=J[J.length-1];if(o&&o.k==='out'){const g=A-o.a;if(g>=3&&!L.includes(`${o.a}歳で仕事を離れ`))x=`${o.a}歳で仕事を離れてから、${g}年を過ごした。`}else if(A>=60)x='最後の年まで、働く場所があった。'}
+    else if(t.k==='family'){if(t.dv)x=null;else if(t.wd){const w=hlFind(/を見送った$/,t.a0).find(h=>h.t===`${t.nm}を見送った`),g=w?A-w.age:0;if(g>=2)x=`${t.nm}を見送ってからの${g}年も、歩きつづけた。`}else if(married())x=`最後まで、となりに${s.partner.name}がいた。`}
+    else if(t.k==='friends'){const id=NAKAMA.find(i=>PEOPLE[i].name===t.names[0]);if(id&&s.cs[id]&&!s.cs[id].dead)x=`最後まで、${t.names[0]}とのつきあいがつづいた。`}
+    else if(t.n&&t.k){const u=(s.ura||{})[t.k];if(u&&u.a1!=null)x=A-u.a1<=3?`最後まで、${t.n}の時間がつづいた。`:`${u.a1}歳まで、${t.n}の時間がつづいた。`}
+    if(x)return x}
+  return null}
+const memClose=m=>`いちばん心に残っているのは、${m.a}歳の「${String(m.t).replace(/[。、]+$/,'').replace(/「/g,'『').replace(/」/g,'』')}」。`;
+function closeLine(){if(s.memPick&&s.memPick.t)return memClose(s.memPick);return closeThreadLine()||closeFact()}
+function closeHTML(){return`<div class="sec goalres"><p class="cf" style="margin:0">${esc(closeLine())}</p><p style="margin:4px 0 0">歩みたい人生を、ちゃんと歩んできた。それで十分だった。</p></div>`}
 /* 生まれ（出生条件）の抽選：地域・街・家庭・教育方針・才能・最初の能力・体質・特別な生まれ・実家の家業・こどもNISA。
    人生の出来事とは切り離して、ひとまとめの記録（B）にする。newLife は B から人生を作るので、
    「同じ生まれで、別の人生」（前回の s.born）や「次の生まれ」（結果画面で1回だけ抽選して保存した s.nextB）をそのまま使える */
@@ -8561,8 +8579,9 @@ function lifeLine(T){if(!s)return'';T=T||lifeThreads();if(s.age<12)return`${s.ag
   let rc=0;const rp=t=>{if(t&&t.reachIn)rc++;if(t&&t.reach&&t.reach[2]){P.push(t.reach[2]);rc++}};   /* reachIn：到達が書き出しの句に入っている */
   rp(main);if(sub){P.push(sub.lead);rp(sub)}
   /* 長くなりすぎないよう、句は3つまで（仕事の到達 → 続けた活動の到達の順に省く） */
-  if(P.length>3&&sub&&main.reach&&main.reach[2])P.splice(P.indexOf(main.reach[2]),1);
-  if(P.length>3&&sub&&sub.reach&&sub.reach[2])P.splice(P.lastIndexOf(sub.reach[2]),1);
+  const nc=()=>P.join('、').split('、').length;   /* 句の数（書き出しの句の中の読点も数える） */
+  if(nc()>3&&sub&&main.reach&&main.reach[2]&&P.includes(main.reach[2]))P.splice(P.indexOf(main.reach[2]),1);
+  if(nc()>3&&sub&&sub.reach&&sub.reach[2]&&P.includes(sub.reach[2]))P.splice(P.lastIndexOf(sub.reach[2]),1);
   if(!rc){if(hardN()>=3)P.push('いくつもの波を越え');else if(main&&main.turn&&main.turn[2])P.push(main.turn[2])}
   let last;const kids=(s.kids||[]).length;
   if(fam&&!fam.dv)last=fam.wd?`${fam.nm}を見送るまで${fam.y}年をともにした`:`${fam.nm}と${fam.y}年を連れそった`;
@@ -8691,7 +8710,7 @@ function bindResult(sh){
   const memOf=x=>x.dataset.mem!=null?memCands()[+x.dataset.mem]:memAll()[+x.dataset.memx];
   sh.querySelectorAll('[data-mem],[data-memx]').forEach(b=>b.onclick=()=>{const c=memOf(b);if(!c)return;s.memPick=memOn(c)?null:{a:c.a,t:c.t};
     sh.querySelectorAll('[data-mem],[data-memx]').forEach(x=>{const on=memOn(memOf(x));x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});
-    const ms=sh.querySelector('.memsel');if(ms)ms.textContent=memSelTxt();albumPatch(r=>{r.mem=s.memPick||null});se('ok')});
+    const ms=sh.querySelector('.memsel');if(ms)ms.textContent=memSelTxt();const cf=sh.querySelector('.goalres .cf');if(cf)cf.textContent=closeLine();albumPatch(r=>{r.mem=s.memPick||null});se('ok')});
   $('shimgr').onclick=()=>shareImage(myRec());$('shlinkr').onclick=()=>shareRecord(myRec())}
 
 /* keyboard */
