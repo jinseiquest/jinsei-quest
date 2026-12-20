@@ -4124,10 +4124,11 @@ const pcGet=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},pc
 const judgeMode=()=>pcGet('jq-judge','need');   /* need：必要なときだけたずねる／ask：毎回／use：たずねずに使う／keep：たずねずにそのまま */
 const autoUpOn=()=>pcGet('jq-autoup','off')==='on';   /* 子ども〜若者期：そのターンに得た経験点を、自動で能力に振り分ける */
 /* 大人期（社会に出てから）は、過ごした内容から能力が自動で伸びる（能力アップ画面で能力に経験点を振らない） */
+const GROW_RATE=.5;   /* 大人期の自動の伸びは、たまった経験点の半分ぶん（経験点は特殊能力用にそのまま残るため。2026-12-20 作者決定） */
 const growAuto=()=>!!s&&['adult','elder'].includes(stage());
 function growTick(c){const p0=c&&c.pts0;if(!p0||!s||s.dead)return;const ad=growAuto(),yo=!ad&&autoUpOn();if(!ad&&!yo)return;
   const d={};for(const k in s.pts)d[k]=Math.max(0,s.pts[k]-(p0[k]||0));if(ad)s.grow=s.grow||{b:0,m:0,s:0,c:0};const up=[];
-  for(const st of Object.keys(STAT)){const pk=KP[st];let pool=ad?(s.grow[pk]||0)+d[pk]:Math.min(d[pk],s.pts[pk]);const v0=Math.round(s.stats[st]);let v=v0;
+  for(const st of Object.keys(STAT)){const pk=KP[st];let pool=ad?(s.grow[pk]||0)+d[pk]*GROW_RATE:Math.min(d[pk],s.pts[pk]);const v0=Math.round(s.stats[st]);let v=v0;
     while(v<statCap(st)&&pool>=costAt(st,v)){const k=costAt(st,v);pool-=k;if(!ad)s.pts[pk]-=k;v++}
     if(ad)s.grow[pk]=v>=statCap(st)?0:Math.round(pool*10)/10;
     if(v>v0){s.stats[st]=v;up.push(`${STAT[st]}+${v-v0}（${v0}→${v}）`)}}
