@@ -1838,7 +1838,8 @@ const SCH_T_INTRO={
  saeki:[['nar','','高校の担任は、進路指導に熱心なことで有名な先生だった。'],['saeki','n','担任の佐伯だ。三年なんてあっという間だぞ。自分の進む道を、今から考えておけ'],['saeki','h','……困ったことがあったら、いつでも来い'],['me','n','（ちょっと怖そうだけど……悪い人じゃなさそうだ）']],
  shirakawa:[['nar','','ゼミの担当は、白川教授。つかみどころのない先生だと評判だ。'],['shirakawa','h','白川です。まあ、気楽にやりましょう。面白いことは、たいてい寄り道の先にあるから'],['me','o','（……なんだか、不思議な先生だ）']]};
 function schTeacher(o){if(!o||!s)return null;const st=stage();
-  if(st==='child'&&o.id==='study'){const c=s.cs&&s.cs.oomori;return c&&c.met&&!c.dead&&!c.gone?'oomori':null}   /* 小学校の勉強の担当は大森先生（仲間としての登場・評価は別） */
+  if(st==='child'&&o.id==='study'){const c=s.cs&&s.cs.oomori;return c&&c.met&&!c.dead&&!c.gone?'oomori':null}
+  if(o.id==='juku')return'kuroki';   /* 中学受験の塾の担当は黒木先生（学習塾の先生）。大森先生は塾には出ない（2026-12-20） */   /* 小学校の勉強の担当は大森先生（仲間としての登場・評価は別） */
   if(st==='teen'&&(o.id==='study'||(o.id==='club'&&s.age<=15)))return s.age<=15?'takahashi':'saeki';
   if(st==='univ'&&o.id==='research')return'shirakawa';return null}
 const sceneTeacher=o=>lesTeacher(o)||schTeacher(o);
@@ -2170,7 +2171,7 @@ const TCH_ST=new Set(['child','teen','ronin','univ']);
 const tchKind=o=>o.tag==='lesson'?'les':o.rest?'rest':o.tag==='club'?'club':o.id==='baito'||o.id==='venture'?'baito':o.id==='craft'||o.id==='create'?'art':o.tag==='study'?'study':'play';
 function tchCands(id,k,w){const st=stage();return(TCH[id]||[]).map((e,i)=>({e,i})).filter(({e})=>e.w===w&&(!e.k||e.k.includes(k))&&(!e.st||e.st.includes(st)))}
 const tchFam=()=>!s.flags.momGone&&rnd()<.75?'mom':'dad';
-function tchWho(o,k,w,chId){const T=lesTeacher(o)||schTeacher(o)||((o.id==='juku'||(stage()==='ronin'&&k==='study'))&&s.flags.tIntro_kuroki&&rnd()<.6?'kuroki':null);
+function tchWho(o,k,w,chId){const T=lesTeacher(o)||schTeacher(o)||(stage()==='ronin'&&k==='study'&&s.flags.tIntro_kuroki&&rnd()<.6?'kuroki':null);
   if(chId)return T&&T!==chId?T:null;   /* 仲間を連れている年は、その行動の先生だけ（友人・家族は出さない） */
   const F=YB_FR.filter(id=>frOK(id)&&s.age>=PEOPLE[id].ages[0]&&tchCands(id,k,w).length);
   if(T&&!(k==='club'&&F.length&&rnd()<.5))return T;   /* 部活は顧問と友人が半々 */
@@ -2951,6 +2952,7 @@ function ivForcedEv(){if(!s||!ivOK()||s.age<30||s.age>55)return null;const E=id=
 function ivMark(){s.flags.ivN=(s.flags.ivN||0)+1;s.flags.ivAt=s.age}
 const tnDue=()=>{if(!s||s.age<30)return null;for(const m of[30,40,50])if(s.age>=m&&s.age<=m+1&&!s.flags['tn'+m])return m;return null};   /* 節目（30・40・50歳）のターン */
 const nanaseOK=()=>{const c=s.cs.nanase;return!!(c&&c.met&&!c.gone&&!c.dead)};
+const mateNG=(id,o)=>id==='oomori'&&o.id==='juku';   /* 大森先生は小学校の担任なので、中学受験の塾（juku）には一緒に行かない */
 function active(id){if(FRIENDS.includes(id))return fActive(id);const P=PEOPLE[id],c=s.cs[id];return c.met&&!c.gone&&s.age>=P.ages[0]&&(s.age<=P.ages[1]||!!(s.partner&&s.partner.id===id))&&(!P.cond||P.cond())}
 function newTurn(){
   dexTick();
@@ -2964,8 +2966,8 @@ function newTurn(){
     for(const[id,oid]of Object.entries(s.chMap)){
       if(!active(id))continue;
       const tg=FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags;
-      let o=opts.find(x=>x.id===oid&&!x.ch&&tg.includes(x.tag));   /* 古いセーブで大森先生が習い事に割り当たっていても、外れるように */
-      if(!o)o=opts.find(x=>(FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags).includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest);   // その行動がなくなったときだけ、近い行動へ
+      let o=opts.find(x=>x.id===oid&&!x.ch&&tg.includes(x.tag)&&!mateNG(id,x));   /* 古いセーブで大森先生が習い事に割り当たっていても、外れるように */
+      if(!o)o=opts.find(x=>(FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags).includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest&&!mateNG(id,x));   // その行動がなくなったときだけ、近い行動へ
       if(o)o.ch=id;
     }
   }else{
@@ -2976,7 +2978,7 @@ function newTurn(){
       if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
       if(s.partner&&s.partner.id===id)continue;
       if(rnd()>(s.age>=28&&secondLove().includes(id)?.85:PEOPLE[id].love&&!s.partner?.72:.55))continue;
-      const cand=opts.filter(o=>PEOPLE[id].tags.includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest);
+      const cand=opts.filter(o=>PEOPLE[id].tags.includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest&&!mateNG(id,o));
       if(cand.length)pick(cand).ch=id;
     }
   }
@@ -5530,7 +5532,7 @@ function act(o){
     fl=griefNow()&&!o.rest&&!o.clinic?['n',pick(GRIEF_FL)]:fl0;
   const L=[{bg},['me',fl[0],fl[1]]];let tMeet=0,res='ok';
   ybAdd(chId);ybAdd(sceneTeacher(o));   /* 段階ごとの記録（寄せ書き） */
-  {const tc=lesTeacher(o);if(tc){const fk='tIntro_'+tc,u=s.ura&&s.ura[o.id];if(!s.flags[fk]&&u&&u.a0!=null&&u.a0<s.age)s.flags[fk]=1;   /* 前の年から通っていた古いセーブは出会い済みとする */
+  {const tc=lesTeacher(o)||(o.id==='juku'?'kuroki':null);if(tc){const fk='tIntro_'+tc,u=s.ura&&s.ura[o.id];if(!s.flags[fk]&&u&&u.a0!=null&&u.a0<s.age)s.flags[fk]=1;   /* 前の年から通っていた古いセーブは出会い済みとする */
     if(!s.flags[fk]){L.splice(1,1,...tMeetLines(tc));tMeet=1}}}   /* 習い事：はじめての場面は先生との出会い、その後は教室の先生が声をかける */
   {const tc=schTeacher(o);if(tc&&tc!=='oomori'&&!s.flags['tIntro_'+tc]){L.push(...tMeetLines(tc));tMeet=1}}   /* 中学・高校・大学：その段階の先生が出る */
   if(chId)L.push(...(griefNow()?[['nar','',`${PEOPLE[chId].name}は、いつもより口数少なく、そばにいてくれた。`]]:pickBanter(chId)));   /* 死別のあとは元気な掛け声を出さない */
