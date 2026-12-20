@@ -5101,6 +5101,7 @@ function rollEvent(){
   {const an=annivEv();if(an)return an}   /* 周年の出来事は、ほかの出来事より先に（条件を満たしたターンに必ず） */
   {const tr=stressTrap();if(tr)return tr}
   if(s.flags.ltPend)return LTREST_EV;
+  {const om=omenEv();if(om)return om}   /* 病気の前触れ（第2弾B2） */
   if(s.flags.seedGo&&!griefFresh()){const sg=midEv();if(sg)return sg}   /* やってみたいことを叶えに行った年は、その場面を先に（ほかの誘いは次の年へ） */
   if(griefFresh())return null;   /* 家族の訃報があったターンは、ほかの出来事（運動会・宝くじ・ドライブなど）を並べない（2026-12-20） */
   {const mf=midFollowEv();if(mf)return mf}
@@ -6131,32 +6132,81 @@ function jobIncome(c){
     if(hit&&(j.id==='founder'||j.id==='serial')&&T('biz')>=4&&rnd()<.08){s.flags.ipo=1;s.money+=5000;c.logs.push('会社が上場！ 5000万円を手にした');hl('会社を上場させた')}}
   return r;
 }
+/* ===== 死因の付け方（2026-12-20 第2弾B） =====
+   事故は前触れなし。そのかわり、候補をその人の暮らし（直近の過ごし方・住まい・仕事・年齢）から重みづけして選び、最後の一日をその人の活動とつなげる。
+   病気は、多くの場合1〜2ターン前に前触れ（s.omen）が出て、通院・休むを選べる（出ないこともある） */
+const recentDo=(id,y)=>!!(s.lastDo&&s.lastDo[id]!=null&&s.age-s.lastDo[id]<=y);
+function accCands(){const a=s.age,C=[],rural=areaOf()==='rural',J=working()?s.job.id:null,kidY=(s.kids||[]).some(b=>s.age-b>=3&&s.age-b<=12);
+  C.push({c:'交通事故',k:'road',w:(a<25?1.3:1)*(recentDo('drive',2)||regionOf().car?1.4:1)});
+  C.push({c:a>=65?'自宅での転倒':'家の中の事故',k:'home',w:a<50?.25:a<65?.45:a<75?1.1:2});
+  if(a>=60)C.push({c:'入浴中の事故',k:'bath',w:a<70?.35:a<80?.8:1.3});
+  /* 山：いま山あいに住んでいる人／ここ数年、山歩き・キャンプに出かけている人だけ */
+  {const hike=(stage()==='elder'&&recentDo('hobby_sp',3))||(has('camp')&&recentDo('drive',3))||(rural&&(recentDo('hobby_sp',3)||recentDo('walk',3)));if(rural||hike)C.push({c:'山での遭難',k:'mtn',w:hike?.6:.15})}
+  if(recentDo('hobby_sp',2)||recentDo('gym',2)||J==='athlete')C.push({c:'運動中の事故',k:'sport',w:J==='athlete'?.8:.25});
+  if(J&&['factory','kg_farm','cook'].includes(J))C.push({c:J==='kg_farm'?'農作業中の事故':'仕事中の事故',k:'work',w:J==='kg_farm'?.6:.35});
+  if(kidY)C.push({c:'交通事故',k:'kid',w:.5});
+  return C}
+function pickAcc(){const C=accCands(),T=C.reduce((x,y)=>x+y.w,0);let r=rnd()*T;for(const x of C){r-=x.w;if(r<=0)return x}return C[0]}
+/* 最後の一日：この年に選んでいた過ごし方から */
+const DAY_ROAD={paint:'写生に出かけた帰り道',work:'仕事を終えた帰り道',hobby_sp:'体を動かしに出かけた帰り道',gym:'ジムの帰り道',social:'友人と会った帰り道',friends:'友人と会った帰り道',community:'地域の集まりの帰り道',
+  drive:'車で出かけた帰り道',music:'楽器の練習に向かう途中',qualify:'図書館からの帰り道',read:'図書館からの帰り道',study:'図書館からの帰り道',hobby:'趣味の教室の帰り道',walk:'いつもの散歩道'};
+const DAY_HOME={paint:'描きかけの絵を眺めてから、灯りを消した夜だった',work:'仕事から帰って、ほっとひと息ついた夜だった',music:'少しだけ楽器を弾いてから、片づけた夜だった',read:'読みかけの本に、しおりをはさんだ夜だった',
+  hobby:'趣味の道具を片づけていた夕方だった',community:'地域の集まりから帰ってきた夕方だった',walk:'散歩から帰ってきた夕方だった'};
+function lastDayLine(k){const o=CUR_O||{},id=o.play&&o.pmode==='fam'?'fam':o.rest||o.clinic?'rest':o.id;
+  if(k==='kid')return'子どもを迎えに行く途中だった。';
+  if(k==='road')return`その日は、${id==='fam'?'家族で出かけた帰り道':DAY_ROAD[id]||'買い物に出かけた途中'}だった。`;
+  if(k==='home'||k==='bath')return`その日は、${id==='fam'?'家族と過ごして、にぎやかだった一日の終わりだった':id==='rest'?'ゆっくり休んだ一日の終わりだった':DAY_HOME[id]||'いつもと変わらない一日の終わりだった'}。`;
+  if(k==='mtn')return id==='drive'?'その日は、車に道具を積んで、山へ出かけた。よく晴れた朝だった。':'その日は、いつもの山道を歩きに出かけた。よく晴れた朝だった。';
+  if(k==='sport')return s.job&&s.job.id==='athlete'&&!s.retired?'その日も、いつものように練習に出かけた。':'その日も、いつものように体を動かしに出かけた。';
+  if(k==='work')return s.job&&s.job.id==='kg_farm'?'その日も、朝早くから畑に出ていた。':'その日も、いつも通り仕事に向かった。';
+  if(k==='sudden')return CUR_O&&CUR_O.id&&DAY_HOME[CUR_O.id]?`その日は、${DAY_HOME[CUR_O.id]}。「少し疲れた」と言って、早めに床についた。`:'その夜は、「少し疲れた」と言って、早めに床についた。';
+  return''}
+/* 病気の前触れ */
+const OMEN={heart:{nm:'心臓の病',ill:'心臓の病気',t:['階段を上がると、胸がしめつけられるように苦しくなる。少し休むと治まるけれど……','夜中に、胸の苦しさで目が覚めた。']},
+  brain:{nm:'脳卒中',ill:'脳の血管の病気',t:['健康診断の結果に、「血圧：要精密検査」と赤い字で書かれていた。','ときどき、指先がしびれる。言葉が、すっと出てこないこともある。']},
+  lung:{nm:'肺炎',ill:'肺の病気',t:['咳が、もう何週間も止まらない。疲れも、なかなか抜けない。','息が切れて、駅の階段を途中で休んだ。']}};
+const omenOn=()=>!!(s&&s.omen&&!s.omen.done);
+function omenEv(){const O=s.omen;if(!omenOn()||s.bedridden)return null;
+  if(s.age-O.a>=5){O.done=s.age;return null}   /* 何年も何もなければ、前触れは消える */
+  const due=O.n===0?s.age>O.a:O.n===1&&O.st!=='ign2'&&s.age>O.seen&&rnd()<.6;if(!due)return null;
+  const D=OMEN[O.k],t=D.t[Math.min(O.n,1)];O.n++;O.seen=s.age;
+  return{id:'omen',nodex:1,banner:'体のこと',lines:()=>[['nar','',t],['me','worried',O.n>1?'（……まだ、治らない）':'（……疲れが、たまってるのかな）']],
+    choices:()=>[needMoney({label:'病院で診てもらう',sub:'費用 20万円・早く見つかれば治りやすい',run(c){s.money-=20;O.done=s.age;const nm='早期の'+D.ill;s.ill={name:nm,since:s.age,treated:1,visits:1,early:1,serious:1};s.flags.serAt=s.age;stress(6);hl(`${nm}が見つかった`);
+        return[{bg:'hospital_room'},['doctor','normal',`検査の結果、${nm}が見つかりました。……早く来てくださって、よかった`],['me','relieved','（……来てよかった）'],['sys','','【病気】ホームの「通院」で通院を続けると治りやすい']]}},20,'費用 ',Math.max(0,s.money)),
+      {label:'しばらく、ゆっくり休む',sub:'元気↑・ストレス↓',run(){O.st='rest';s.genki=clamp(s.genki+25,0,genkiMax());stress(-12);return[['nar','','早めに帰って、よく眠るようにした。'],['me','relieved','（……少し、楽になった気がする）']]}},
+      {label:'様子を見る',sub:'',run(){O.st=O.n>1?'ign2':'ign';return[['me','n','（……そのうち、治るだろう）']]}}]}}
 function deathCheck(){
   const a=s.age;let q=2e-5*Math.exp(.095*a)*s.genes;
   if(s.health<70)q*=1+(70-s.health)/18;
-  const acc=(a<13?.0002:a<18?.0006:.002)*(has('lucky')?.5:1);q+=acc;
+  /* 突然の事故：2026-12-20（第2弾B5）に見直し。大人は年0.2%→20代0.07%・30〜64歳0.04%・65歳から少しずつ上がる（家の中の事故・入浴中） */
+  const acc=(a<13?.0001:a<18?.0003:a<30?.0007:a<65?.0004:a<75?.0008:.0015)*(has('lucky')?.5:1);q+=acc;
+  if(omenOn())q*=s.omen.st==='rest'?1.3:s.omen.st&&s.omen.st.startsWith('ign')?2:1.5;   /* 前触れが出ているあいだは、少し危ない */
   if(has('g_immortal'))q*=.7;
   if(s.ill)q*=s.ill.untreated?(s.ill.serious?3.5:2.2):(s.ill.early?1.15:s.ill.serious?1.8:1.4);
   if(s.job&&s.job.stress>=5&&!s.retired&&s.genki<25)q+=.004;
   if(s.job&&s.job.id==='athlete'&&!s.retired)q+=.002;
   if(s.chronic)q*=1.5;if(s.bedridden)q*=2;
   {const v=s.stress||0;
-   if(working()&&a<70&&v>=85&&s.genki<40&&rnd()<.012*(s.job.stress>=4?1.5:1)){s.cause='過労死';return true}
+   if(working()&&a<70&&v>=85&&s.genki<40&&rnd()<.012*(s.job.stress>=4?1.5:1)){s.cause='過労死';s.lastDay='その日も、遅くまで職場に残っていた。';return true}
    /* 心が限界に近いとき：死因にはせず、長期療養の出来事につなげる（次のターンのはじめに起きる） */
    if(a>=15&&!s.bedridden&&!s.flags.ltPend&&a-(s.flags.ltAt??-99)>=8&&(v>=92||(s.ill&&s.ill.mental&&s.ill.untreated&&v>=75))&&rnd()<.25)s.flags.ltPend=1}
   if(rnd()>=q)return false;
   const accDeath=rnd()<acc/q;
   if(!accDeath&&(s.pendingIll||(s.ill&&s.ill.serious&&!s.ill.prog)))return false;   /* 見つかった場面・経過の場面をまだ見せていない病気では亡くならない（2026-12-20） */
-  if(!accDeath&&a<88&&!s.ill&&!(s.genki<25&&a<65&&s.job&&s.job.stress>=4&&rnd()<.4)){
+  s.lastDay=null;
+  if(!accDeath&&omenOn()&&a>s.omen.a){s.cause=OMEN[s.omen.k].nm;s.lastDay=lastDayLine('sudden');return true}   /* 前触れのあった病気で */
+  if(!accDeath&&a<88&&!s.ill&&!omenOn()&&!(s.genki<25&&a<65&&s.job&&s.job.stress>=4&&rnd()<.4)){
     /* 病気はいきなり命を奪わず、まず見つかる。人間ドックを受けていればほぼ確実に早期発見 */
     const dock=s.flags.dockAge!=null&&s.age-s.flags.dockAge<=1;
     if(rnd()<(dock?.95:.6)){const nm=pick(['がん','心臓の病気','脳の血管の病気','肺の病気']);s.ill={name:(dock?'早期の':'')+nm,since:s.age,treated:0,visits:0,early:dock,serious:1};s.flags.serAt=s.age;s.health-=dock?8:18;s.pendingIll={dock,name:s.ill.name};return false}
+    /* 見つからなかった病気も、多くは前触れから（次のターンに場面が出る）。2割ほどは前触れなく */
+    if(rnd()<.75){s.omen={k:a>=75?pick(['heart','brain','lung','lung']):pick(['heart','brain','lung']),a,n:0};return false}
   }
   if(a>=88)s.cause='老衰';
-  else if(s.ill&&!s.ill.mental&&!accDeath)s.cause=s.ill.name.replace('早期の','');
-  else if(s.genki<25&&a<65&&s.job&&s.job.stress>=4&&rnd()<.4)s.cause='過労死';
-  else if(accDeath)s.cause=pick(['交通事故','山での遭難','不慮の事故']);
-  else s.cause=pick(['心臓の病','脳卒中','肺炎']);   /* がんは、見つかる場面を経てから（いきなりの死因にしない） */
+  else if(s.ill&&!s.ill.mental&&!accDeath){s.cause=s.ill.name.replace('早期の','');s.lastDay=s.ill.visits?'病院のベッドで、窓の外の空を眺めていた。':'その日も、体のつらさをこらえて、いつも通りに過ごしていた。'}
+  else if(s.genki<25&&a<65&&s.job&&s.job.stress>=4&&rnd()<.4){s.cause='過労死';s.lastDay='その日も、遅くまで職場に残っていた。'}
+  else if(accDeath){const x=pickAcc();s.cause=x.c;s.lastDay=lastDayLine(x.k)}
+  else{s.cause=pick(['心臓の病','脳卒中','肺炎']);if(a<88)s.lastDay=lastDayLine('sudden')}   /* がんは、見つかる場面を経てから（いきなりの死因にしない） */
   return true;
 }
 
@@ -6169,7 +6219,7 @@ function spanNoteLines(){const sp=s.flags.spanNote;if(!sp)return null;s.flags.sp
   return[['nar','',fl],['sys','',`時間の流れが変わった。これからは1ターンで${sp}年ずつ進む`]]}
 function act(o){
   if(UI.mode==='talk'||!o||!s||s.dead)return;UI.planOpen=null;UI.atHome=0;CUR_O=o;if(!UI.auto)UI.autoWhy=null;
-  if(!o.rest&&!o.clinic){s.lastAct=o.id||o.name;s.lastActN=o.name}noticeSeen();if(o.clinic)s.flags.clinicAt=s.age;
+  if(!o.rest&&!o.clinic){s.lastAct=o.id||o.name;s.lastActN=o.name;if(o.id)(s.lastDo=s.lastDo||{})[o.id]=s.age+span()-1}noticeSeen();if(o.clinic)s.flags.clinicAt=s.age;
   ctx={h:carry.h,logs:[...carry.logs],act:o.name,actO:{id:o.id,n:o.name,work:!!o.work,rest:!!(o.rest||o.clinic||o.play),g:o.g||{}},_fl:carry.logs.length,hl0:s.highlights.length,pts0:{...s.pts},st0:{...s.stats}};carry={h:0,logs:[],_fl:0};
   s.yrTags=s.yrTags||{};if(o.id!=='paint'&&o.id!=='music')s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;   /* 絵を描くは「文化系の趣味」と別に数える */
   const c=ctx,chId=o.ch,bg=bgFor(o),fl0=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?flavPick('family',['h','今日は家族の時間だ']):null)||(FLAV[o.id]?flavPick(o.id,FLAV[o.id]):null)||(o.tag==='lesson'?['n','今日はレッスンの日だ']:flavPick('dflt',['n','よし、やるぞ！'])),
@@ -8147,7 +8197,7 @@ function typeText(raw,who){
   if(UI.fast||reduced){el.textContent=text;if(marks.length)setSpeakerExpr(who,marks[marks.length-1].e);finishType();return}
   let i=0,mi=0;tw.timer=setInterval(()=>{i+=1;if(i%3===0)se('blip');while(mi<marks.length&&marks[mi].at<=i){setSpeakerExpr(who,marks[mi].e);mi++}el.textContent=text.slice(0,i);if(i>=text.length){clearInterval(tw.timer);finishType()}},26);
 }
-function finishType(){tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if((UI.fast||UI.auto)&&!UI.sheet){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;tw.auto=setTimeout(()=>{if(TK&&TK.mode==='line')advance()},dl)}}
+function finishType(){tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if((UI.fast||UI.auto)&&!UI.sheet&&!UI.lastScene){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;tw.auto=setTimeout(()=>{if(TK&&TK.mode==='line')advance()},dl)}}
 function advance(){
   if(!TK||TK.mode!=='line')return;
   if(!tw.done){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;if(tw.marks&&tw.marks.length)setSpeakerExpr(tw.who,tw.marks[tw.marks.length-1].e);finishType();return}
@@ -8423,7 +8473,7 @@ function renderScene(){
     const r=TK.right,sp=TK.sp;
     const hop=k=>TK.hopKey===k?'':'';
     const duo=r?' duo':'';   /* 2人表示：頭どうしが触れないよう少し小さく（.tp.duo） */
-    tpUpdate($('tpL'),'me',TK.meEx,`tp L${duo} ${sp&&sp!=='me'?'dim':''} ${sp==='me'?'talking':''}`);
+    tpUpdate($('tpL'),'me',TK.meEx,`tp L${duo} ${sp&&sp!=='me'?'dim':''} ${sp==='me'?'talking':''}`);$('tpL').style.visibility=UI.lastScene?'hidden':'';   /* 最期の場面では、本人の立ち絵は出さない */
     tpUpdate($('tpR'),r,TK.rEx,`tp R${duo} ${sp&&sp!==r?'dim':''} ${sp===r?'talking':''}`);
     const ban=TK.banner?`<div class="banner">${TK.bwho?`<span style="width:30px;height:30px;border-radius:50%;overflow:hidden;background:#fff;border:2px solid #fff;display:inline-block">${portrait(TK.bwho,'happy',1)}</span>`:''}<small>${TK.banner==='EVENT'||TK.banner==='NEWS'?TK.banner:'★'}</small>${esc(TK.banner==='EVENT'?'出来事':TK.banner==='NEWS'?'ニュース':TK.banner)}</div>`:'';
     const tb=$('tban');if(tb.dataset.b!==ban){tb.dataset.b=ban;tb.innerHTML=ban}
@@ -8465,7 +8515,7 @@ function renderPanel(){
     const name=w==='me'?s.name:P?(s.partner&&s.partner.id===w?P.name:P.name):'';
     const col=w==='me'?'var(--sky2)':P?P.col:'';
     p.innerHTML=`<div class="dlg ${cls}" id="dlg" role="button" tabindex="0" aria-label="次へ">${name?`<span class="dname" style="background:${col}">${esc(name)}${w==='past'&&PAST_CUR?`<small class="dpast">✦ 前の人生</small>`:''}</span>`:''}<p class="dtext" id="dtext"></p><span class="nextmk" id="nextmk" hidden></span></div>
-      <div class="sbar"><button class="sbtn ${UI.fast?'on':''}" id="ffbtn">▶▶ 早送り ${UI.fast?'ON':'OFF'}</button>${UI.auto?`<button class="sbtn on" id="autostop">■ 止める</button>`:`<button class="sbtn" id="skipbtn">会話をスキップ</button>`}<button class="sbtn" id="tlogbtn">ログ</button></div>`;
+      <div class="sbar"><button class="sbtn ${UI.fast?'on':''}" id="ffbtn"${UI.lastScene?' style="display:none"':''}>▶▶ 早送り ${UI.fast?'ON':'OFF'}</button>${UI.auto?`<button class="sbtn on" id="autostop">■ 止める</button>`:`<button class="sbtn" id="skipbtn"${UI.lastScene?' style="display:none"':''}>会話をスキップ</button>`}<button class="sbtn" id="tlogbtn">ログ</button></div>`;
     $('dlg').onclick=advance;
     $('ffbtn').onclick=e=>{e.stopPropagation();UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(_){};const fb=$('fastbtn');if(fb)fb.classList.toggle('on',UI.fast);$('ffbtn').classList.toggle('on',UI.fast);$('ffbtn').textContent=`▶▶ 早送り ${UI.fast?'ON':'OFF'}`;if(UI.fast&&tw.done)finishType()};
     if($('skipbtn'))$('skipbtn').onclick=e=>{e.stopPropagation();skipTalk()};
@@ -8596,7 +8646,7 @@ function jobStatus(){if(seeking())return'いまは求職中。ここで就職先
   if(s.retired)return`いまは${s.himo?'ヒモ生活':s.fire?'FIRE生活':'引退後の暮らし'}。${s.age<=REHIRE_MAX&&!s.bedridden?'再就職や引っ越しを考えられる。':'引っ越しを考えられる。'}`;
   return`いまの仕事：${s.job.name}${s.job.dream?'':kgJ()?'（家業）':s.career?`（役職Lv${s.career}）`:''}　年収 約${fmtMoney(Math.round(incomeNow().job))}・ストレス ${Math.round(s.stress||0)}`}
 function openJob(){carry._fl=carry.logs.length;talk({bg:s.retired?homeBg():'office',lines:[['sys','',jobStatus()],...jobMenu()]},toHome)}
-function skipTalk(){
+function skipTalk(){if(UI.lastScene)return;   /* 最期の場面は飛ばさない */
   // 選択肢・判定の手前まで一気に進める
   let guard=0;
   while(TK&&TK.mode==='line'&&guard++<200){clearInterval(tw.timer);tw.done=true;nextLineSilent()}
@@ -9190,7 +9240,7 @@ function assetWalkHTML(){if(!s||s.age<19)return'';const F=s.finHist||[];let a18=
 function taxEndHTML(){if(!s||s.age<18)return'';const paid=s.taxPaid||0,un=s.nv?nisaGain()*DIV_TAX:0,saved=(s.taxSaved||0)+un;
   if(paid<.5&&saved<.5)return'';return`<dt>生涯で払った投資の税金</dt><dd>${fmtMoney(Math.round(paid))}</dd><dt>NISAで非課税になった額（目安）</dt><dd>${fmtMoney(Math.round(saved))}</dd>`}
 function endGame(){
-  s.dead=true;
+  s.dead=true;if(UI.auto){UI.auto=null;clearTimeout(UI.autoT)}UI.lastScene=1;clearTimeout(tw.auto);   /* 最期の場面は、このまま過ごす・早送り中でも止めて見せる（第2弾B4） */
   bgm('end');
   setTimeout(()=>cloudPut('meta',cloudMeta()),0);
   hl(`${s.cause}により永眠`);
@@ -9200,11 +9250,11 @@ function endGame(){
   saveAlbum();clearSave();
   let top=null;for(const id of NAKAMA){const c=s.cs[id];if(c.met&&!c.gone&&c.ev>=30&&(!top||c.ev>s.cs[top].ev))top=id}
   if(s.partner&&s.partner.id&&(!s.cs[s.partner.id]||!s.cs[s.partner.id].gone))top=s.partner.id;
-  const L=[{bg:homeBg()},['nar','',s.cause==='老衰'?`${s.age}歳。{n}は、眠るように静かに息を引き取った。`:`${s.age}歳。{n}は${s.cause}で、その生涯を閉じた。`]];
+  const L=[{bg:homeBg()},{banner:'最後の日'},...(s.lastDay?[['nar','',s.lastDay]]:[]),['nar','',s.cause==='老衰'?`${s.age}歳。{n}は、眠るように静かに息を引き取った。`:`${s.age}歳。{n}は${s.cause}で、その生涯を閉じた。`]];
   if(!s.flags.momGone&&s.age<45)L.push(...FAREWELL.mom);
   if(top)L.push(...(FAREWELL[top]||[[top,'sad','……{n}'],[top,'happy','あなたと一緒に生きられて、本当にしあわせだった']]));
   L.push(['nar','',s.kids.length?'家族や友人たちが、{n}との思い出を語り合った。':'{n}を知る人たちが、それぞれの思い出を胸に刻んだ。'],['sys','','― 完 ―']);
-  talk({bg:homeBg(),lines:L},()=>openSheet('result'));
+  talk({bg:homeBg(),lines:L},()=>{UI.lastScene=0;openSheet('result')});
 }
 /* =================================================================
    人生のグラフ（しあわせ・資産・年収と支出）。マウスを乗せる／タップすると、その年の値が出る
