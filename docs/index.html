@@ -7079,14 +7079,16 @@ function restChoices(){const S=supporters(),nk=S.find(x=>x.k==='nk'),home=S.find
   O.push({label:'いまは、もう少しこのままでいる',sub:'ストレス↓',run(c){stress(-8);return[['me','n','（焦らなくていい）']]}});
   return O}
 function jobLines(title,filter,change,lost){
-  const same=j=>!!(s.job&&j.id===s.job.id),indX=j=>!!(change&&!lost&&IND_POOL[j.id]&&Object.keys(IND_POOL[j.id]).length>1&&indOf()),list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&routeOK(j)&&(!same(j)||lost||indX(j)));
+  /* 引退・FIRE・ヒモのあとの再就職（change かつ s.retired）では、前と同じ職種にも戻れる（前がフリーターだと、ほかに選べる仕事がなく詰むことがあった。2026-12-20） */
+  const re=!!(change&&s.retired),same=j=>!!(s.job&&j.id===s.job.id&&!re),indX=j=>!!(change&&!lost&&IND_POOL[j.id]&&Object.keys(IND_POOL[j.id]).length>1&&indOf()),list=JOBS.filter(j=>(j.hidden?j.cond():(!filter||filter(j)))&&routeOK(j)&&(!same(j)||lost||indX(j)));
   /* 自分から転職するときは、業種のある仕事の転職先（業種・企業文化）を先に決めて見せ、通りやすさを添える */
   const pre={};if(change&&!lost)for(const j of list)if(IND_POOL[j.id]){const k=pickInd(j.id,indOf()||lastCvInd()[0],same(j)?indOf():null);pre[j.id]={j:j.id,k,c:pickCult(k,s.cult)}}
-  return[['sys','',title],{choice:list.map(j=>{const ok=meets(j),req=Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'');
+  return[['sys','',title],{choice:list.map(j=>{const ok=meets(j),req=Object.entries(j.req).filter(([k,v])=>!(j.lic&&hasLic(j.lic))&&s.stats[k]<v-(s.flags&&s.flags.ease?10:0)).map(([k,v])=>`${STAT[k]}${v}（いま${Math.floor(s.stats[k])}）`).concat(j.univ&&s.edu!=='univ'?['大卒']:[]).join('・'),
+      mv=!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:'';
     const sm=same(j),pr=pre[j.id],rt=change&&!lost?jobRoute(j,pr?pr.k:null):null,rtx=rt?ROUTE_TXT[rt]+(qualOK()&&rt!=='road'?'・資格の勉強が評価されそう':'')+(rt==='new'&&s.age>=35?'・35歳からの未経験は厳しめ':'')+'　':'';
     return{path:j.hidden||j.id==='civic'?'job_'+j.id:j.id==='coach'?'coach':null,pathN:j.name,label:(()=>{const il=pr&&INDS[pr.k]&&pr.k!=='pub'?indLabel(pr.k,pr.c):'',ip=il&&il!==j.name?il+(sm?'へ':''):(il?'':sm?(lost?'別の会社':'別の業種へ'):''),   /* 職業名と業種名が同じときは重ねない。業種と年収は1つの括弧にまとめる */
       pay=j.dream?`年収の相場 ${j.base}万・ぶれ大`:`${j.id==='freeter'?'年収 約':'初年度の年収 約'}${Math.round((j.id==='freeter'?j.base:j.base*1.075*.8)*areaInc(j)/10)*10}万〜`;
-      return`${j.hidden?'【隠し職業】':''}${j.name}（${ip?ip+'・':''}${pay}）`})(),sub:!jobOK(j,areaOf())?`${regionOf().n}では募集が少ない（選ぶと引っ越しが必要）`:ok?`${rtx}${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
+      return`${j.hidden?'【隠し職業】':''}${j.name}（${ip?ip+'・':''}${pay}）`})(),sub:!ok?`${scoutFor(j)?'⭐スカウトされた実績あり　':''}選べない理由：${req||'条件が足りない'}${mv?'　※'+mv:''}`:mv?mv:ok?`${rtx}${scoutFor(j)?'⭐スカウトされた実績あり（成功しやすい）　':''}適性「${j.t?TAL[j.t]:'-'}」${j.t?talentShort(j.t):''}　ストレス${'●'.repeat(j.stress)}`:`${scoutFor(j)?'⭐スカウトされた実績あり　':''}必要: ${req||'なし'}`,disabled:!ok,
       run(c){const alt=list.filter(x=>x!==j&&meets(x));
         if(rt&&rnd()>=routeP(rt)){fork('change',`${j.name}への転職に挑んだが、選考に通らなかった`,`あのとき${j.name}になった知り合いは、${JOB_RUMOR[j.id]||'いまも元気にやっているらしい'}`);hl(`${j.name}${pr&&INDS[pr.k]?'（'+indLabel(pr.k,pr.c)+'）':''}への転職に挑んだが、不採用だった`);stress(6);
           return[['nar','',rt==='new'?'書類は通った。でも面接で「未経験だと、ちょっと……」と言われた。':'最終面接まで進んだ。でも、届いたのは短い不採用の知らせだった。'],['me','s','（……今の仕事を、もう少し続けよう）'],['sys','','転職はかなわなかった。今の仕事を続ける']]}
@@ -7325,7 +7327,7 @@ function nextLine(){
   if(L.banner){TK.banner=L.banner;TK.bwho=L.who||null;if(PEOPLE[L.who]){TK.right=L.who;TK.rEx='n'}else TK.right=null;if(L.banner!=='EVENT'&&L.banner!=='NEWS')se('event');if(L.banner==='訃報'||/イベント$/.test(L.banner))cutin(L.banner,'',L.banner==='訃報'?'sad':'evt');return nextLine()}
   if(L.fx){spawnFx(L.fx);return nextLine()}
   if(L.flush){const c=cur(),nl=c.logs.slice(c._fl||0);c._fl=c.logs.length;const ins=nl.map(t=>['sys','',t]);if(c.afterLines){ins.push(...c.afterLines);c.afterLines=null}TK.lines.splice(TK.i,0,...ins);return nextLine()}
-  if(L.choice){if(L.choice.some(o=>o.hide))L={...L,choice:L.choice.filter(o=>!o.hide)};for(const o of L.choice)if(o.path&&pathFound(o.path,o.pathN||o.label))o.newPath=1;TK.mode='choice';TK.line=L;TK.meEx='determined';TK.sp='me';return renderAll()}
+  if(L.choice){if(L.choice.some(o=>o.hide))L={...L,choice:L.choice.filter(o=>!o.hide)};for(const o of L.choice)if(o.path&&pathFound(o.path,o.pathN||o.label))o.newPath=1;TK.mode='choice';TK.chAt=Date.now();TK.line=L;TK.meEx='determined';TK.sp='me';return renderAll()}
   if(L.judge&&L.judge.st&&!L.prep){L.prep=1;const J=L.judge,st=J.st,nm=STAT[st],v0=Math.round(s.stats[st]);
     const pre=[['sys','',`【${J.title}】${nm}${v0}で判定（必要 ${J.need}・やる気と運も加わる）`]];
     const D0=UI.draft;UI.draft=newDraft();draftStat(st,999);const gain=UI.draft.st[st]||0;UI.draft=D0;
@@ -7357,7 +7359,10 @@ function advance(){
   if(!tw.done){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;if(tw.marks&&tw.marks.length)setSpeakerExpr(tw.who,tw.marks[tw.marks.length-1].e);finishType();return}
   nextLine();
 }
+/* 選択肢が出てすぐの入力は受けつけない：会話のタップ・スキップ・早送りを連打していた指が、そのまま選択肢を押してしまわないように（2026-12-20） */
+const CH_GUARD=600;
 function choose(i){
+  if(!TK||TK.mode!=='choice'||Date.now()-(TK.chAt||0)<CH_GUARD)return;
   const L=TK.line,o=L.choice[i];if(!o||o.disabled)return;
   if(o.path&&s&&s.paths&&s.paths[o.path])s.paths[o.path].w=1;   /* この人生で知った道のうち、実際に選んだもの（結果画面の「知ったけど歩かなかった道」から外す） */
   (UI.tlog=UI.tlog||[]).push({n:'',w:'pick',t:'▶ '+o.label});
@@ -7648,7 +7653,9 @@ function renderPanel(){
     if(TK.mode==='choice'){
       p.innerHTML=`<div class="dlg" style="cursor:default"><span class="dname" style="background:var(--coral)">どうする？</span><button class="tlogbtn" id="tlogbtn">会話ログ</button><div class="chs">${L.choice.map((o,i)=>`<button class="ch" data-c="${i}" ${o.disabled?'disabled':''}>${o.newPath?'<i class="newpath">はじめて知った道</i>':''}${esc(o.label)}${o.sub?`<small>${esc(typeof o.sub==='function'?o.sub():o.sub)}</small>`:''}</button>`).join('')}</div></div>`;
       p.querySelectorAll('.ch').forEach(b=>b.onclick=()=>choose(+b.dataset.c));$('tlogbtn').onclick=()=>openSheet('tlog');
-      const f=p.querySelector('.ch:not([disabled])');f&&f.focus({preventScroll:true});return;
+      /* 選択肢の先頭ボタンにフォーカスを置かない：会話を Enter／スペースで送っていた流れで、そのまま先頭の選択肢が押されてしまうため（2026-12-20）。
+         キーボードでは Tab で選択肢に移るか、数字キーで選ぶ */
+      const f=p.querySelector('.chs');if(f){f.tabIndex=-1;f.focus({preventScroll:true})}return;
     }
     if(TK.mode==='judge'){
       const J=L.judge;if(TK.jroll==null){TK.jroll=ri(0,30);setTimeout(()=>se(TK&&TK.jok?'win':'lose'),900);TK.jval=Math.round(J.val());TK.jscore=Math.round(TK.jval+s.yaruki*5+(has('clutch')?15:0)+TK.jroll);TK.jok=TK.jscore>=J.need}
@@ -8535,7 +8542,7 @@ document.addEventListener('keydown',e=>{
   if(UI.sheet&&e.key==='Escape'&&UI.sheet!=='result'){closeSheet();return}
   if(UI.mode==='talk'&&TK&&!UI.sheet){
     if(TK.mode==='line'&&(e.key===' '||e.key==='Enter')){e.preventDefault();advance()}
-    else if(TK.mode==='choice'){const n=parseInt(e.key,10);if(n>=1)choose(n-1)}
+    else if(TK.mode==='choice'){if(e.key===' '||e.key==='Enter'){if(!e.target.closest||!e.target.closest('.ch'))e.preventDefault();else if(Date.now()-(TK.chAt||0)<CH_GUARD)e.preventDefault()}const n=parseInt(e.key,10);if(n>=1)choose(n-1)}
     return;
   }
   if(UI.mode==='train'&&!UI.sheet&&UI.cf){if(e.key==='Enter'){e.preventDefault();cfGo()}else if(e.key==='Escape')cfBack();return}
