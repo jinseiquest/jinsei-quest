@@ -362,7 +362,7 @@ div.sbar{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap
 .hnote{margin:0 0 6px;padding:5px 10px;border-radius:10px;background:#EAF6EF;border:1px solid #9FD3B6;color:#235C40;font-size:13.5px;font-weight:700;line-height:1.4}
 .hnote.warn{background:#FFF1E6;border-color:#F0B48A;color:#8A3B12}
 .dlg.sum .dtext{font-size:14.5px;line-height:1.6;max-height:42vh;overflow:auto}
-.dlg.sum .dtext{white-space:normal}.dlg.sys.sum .dtext{font-size:14.5px;line-height:1.55;max-height:50vh}.dlg.sum .syh{display:block;margin-bottom:2px}.dlg.sum .syl{margin:0;padding:0;list-style:none}.dlg.sum .syl li{position:relative;padding-left:1em;margin:0 0 3px;overflow-wrap:anywhere}.dlg.sum .syl li::before{content:'・';position:absolute;left:0}.dlg.sum .sywhy{display:block;font-size:12px;opacity:.85;line-height:1.4}.dlg.sum .smy{font-weight:700;font-size:1.06em}.dlg.sum .sysh{margin-top:6px;padding-top:5px;border-top:1px dashed currentColor}.dlg.sum .sysh>span,.dlg.sum .sysh>b{display:block;overflow-wrap:anywhere}.dlg.sum .syshl{font-size:13px;opacity:.9}
+.dlg.sum .dtext{white-space:normal}.dlg.sys.sum .dtext{font-size:14px;line-height:1.45;max-height:64vh}.dlg.sum .syh{display:block;margin-bottom:2px}.dlg.sum .syl{margin:0;padding:0;list-style:none}.dlg.sum .syl li{position:relative;padding-left:1em;margin:0 0 2px;overflow-wrap:anywhere}.dlg.sum .syl li::before{content:'・';position:absolute;left:0}.dlg.sum .sywhy{display:block;font-size:12px;opacity:.85;line-height:1.4}.dlg.sum .smy{font-weight:700;font-size:1.06em}.dlg.sum .sysh{margin-top:4px;padding-top:4px;border-top:1px dashed currentColor}.dlg.sum .sysh>span,.dlg.sum .sysh>b{display:block;overflow-wrap:anywhere}.dlg.sum .syshl{font-size:13px;opacity:.9}
 .pacerow{display:grid;grid-template-columns:1fr;gap:3px;margin:0 0 8px;font-size:13.5px;font-weight:700}.pacerow select{font:inherit;font-weight:500;padding:4px 6px;border-radius:8px}
 .rcbox ul.rcnow li{grid-template-columns:1fr}
 .lesbar{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:linear-gradient(90deg,#FFE7A8,#FFD36B);border:3px solid #fff;border-radius:16px;padding:6px 12px;box-shadow:0 4px 0 var(--gold2);color:var(--ink)}
@@ -4257,7 +4257,7 @@ function growTick(c){const p0=s&&(s.ptsBase||(c&&c.pts0));if(!p0||!s||s.dead)ret
       up.push(`${STAT[st]}+${v-v0}${why.length?`（${why.join('。')}）`:''}`);(c.grown=c.grown||{})[st]=v-v0;
       /* 高いところほど伸びるのに時間がかかる（costAt）。その段に初めて届いたときに、一度だけ知らせる（2026-12-21 第5回：説明と実際の伸び方をそろえる） */
       for(const th of[60,80])if(v0<th&&v>=th&&!s.flags['slow'+th+st]){s.flags['slow'+th+st]=1;slowN.push([st,th])}}}
-  if(slowN.length)c.logs.push(`${slowN.map(([st,th])=>`${STAT[st]}が${th}`).join('・')}に届いた。ここから先は、同じだけ続けても、伸びが少しずつゆっくりになる（高いところほど、時間がかかる）`);
+  if(slowN.length)c.logs.push(`${slowN.map(([st,th])=>`${STAT[st]}が${th}`).join('・')}に届いた（ここから先は伸びがゆっくり）`);   /* 詳しい説明は能力の画面へ（2026-12-21） */
   if(up.length)c.logs.push(`伸びた：${up.join('・')}`)}
 /* 続けている年数（2026-12-20 第1弾A6）：同じ過ごし方を選ぶたびに年数を足し、選ばなかったターンは半分の速さで減る（1回休んだだけでは途切れない）。
    大人期の能力の伸びに上乗せ（2年ごとに+10%、最大+40%）。経験点と能力の上限は変えない */
@@ -4282,18 +4282,31 @@ function noticeSeen(){if(!s)return;const n=homeNotice();if(!n)return;const[k,id]
 /* 定型報告のまとめ：毎年の決まった報告は1行ずつ送らず、ターンの最後に「このターンのまとめ」として1枚で見せる。危険は別の行で */
 const SUM_DANGER=/借|債務|足りな|滞|病|倒れ|悪化|入院|ケガ|事故|解雇|リストラ|倒産|詐欺|失っ|損/;
 /* まとめは、1項目＝1行の箇条書き。①やったこと（物語）と出来事 ②能力の変化 ③お金 ④毎年の購入・サブスク（見出し行＋品目の行）の順に並べる（2026-12-21：文章は変えず、並べ方と改行だけ） */
-const SUM_GROW=/^伸びた：|：(体力|知力|感性|社交|健康)[−+-]\d|が\d+に届いた。/,SUM_MONEY=/\d円|お小遣い|家賃|自動投資|ローン|運用|人事評価|役職/,SUM_SHOP=/^【毎年の購入・サブスク/;
+const SUM_GROW=/^伸びた：|^下がった：|：(体力|知力|感性|社交|健康)[−+-]\d|\d+に届いた/,SUM_MONEY=/\d円|お小遣い|家賃|自動投資|ローン|運用|人事評価|役職/,SUM_SHOP=/^【毎年の購入・サブスク/;
 const sumMoneyHL=x=>esc(x).replace(/[+−-]?\d[\d,.]*(?:億\d[\d,]*)?(?:万[\d,]*)?円/g,m=>`<b class="smy">${m}</b>`);
-function sumLine(SUM){const A=SUM.filter((t,i)=>t&&SUM.indexOf(t)===i);if(!A.length)return[];
+/* 複数年のターンで同じ種類の報告が並ばないよう、1つにまとめる（2026-12-21：夢の仕事の年ごとの結果・伸びの理由） */
+function sumMerge(A){const J=[],out=[];
+  for(const x of A){const m=x.match(/^仕事：(大成功の一年！ |思うようにいかなかった一年。)年収は見込み(.+?)→(.+)$/);if(m){J.push({hit:/大成功/.test(m[1]),e:m[2],r:m[3]});if(J.length===1)out.push('\u0000job');continue}out.push(x)}
+  if(J.length){const h=J.filter(j=>j.hit).length,n=J.length;
+    const hd=n===1?(J[0].hit?'仕事：大成功の一年！ ':'仕事：思うようにいかなかった一年。'):h===n?`仕事：${n}年とも大成功！ `:h===0?`仕事：${n}年とも思うようにいかなかった。`:`仕事：大成功${h}年・不調${n-h}年。`;
+    out[out.indexOf('\u0000job')]=hd+'年収は見込み'+J.map(j=>`${j.e}→${j.r}`).join('、')}
+  {const D=[],re=/^(.*?)：(体力|知力|感性|社交)−([\d.]+)(?:（(\d+)年分）)?$/;let at=-1;   /* 下がった能力は1行にまとめる（理由は最初の1つだけ。くわしくは「身についたこと」の画面） */
+    for(let i=0;i<out.length;i++){const m=out[i].match(re);if(!m)continue;D.push({w:m[1],st:m[2],v:+m[3],y:m[4]});if(at<0)at=i;out[i]=null}
+    if(D.length>1){const V={};for(const d of D)V[d.st]=Math.round(((V[d.st]||0)+d.v)*10)/10;const y=D.find(d=>d.y);
+      out[at]=`下がった：${Object.entries(V).map(([k,v])=>`${k}−${v}`).join('・')}${y?`（${y.y}年分）`:''}（主な理由：${D[0].w.split('、')[0]}）`}
+    else if(D.length)out[at]=`${D[0].w}：${D[0].st}−${D[0].v}${D[0].y?`（${D[0].y}年分）`:''}`}
+  return out.filter(x=>x!=null).map(x=>{if(!/^伸びた：/.test(x))return x;const W=[];const b=x.replace(/^伸びた：/,'').replace(/（([^）]*)）/g,(_,w)=>{W.push(w);return''});
+    const w=W.find(y=>/力を入れた|続けて/.test(y))||W[0];return'伸びた：'+b+(w?`（${w}）`:'')})}   /* 理由は代表の1つだけ */
+function sumLine(SUM){const A=sumMerge(SUM.filter((t,i)=>t&&SUM.indexOf(t)===i));if(!A.length)return[];
   const act=[],ev=[],gr=[],mo=[],sh=[];const an=CUR_O?[CUR_O.name,cfName(CUR_O)]:[];let actDone=0;
   for(let i=0;i<A.length;i++){const x=A[i];
-    if(SUM_SHOP.test(x)){const b={h:x,list:null};const nx=A[i+1];if(nx&&!/^【/.test(nx)&&/、|^[^。：]{1,30}$/.test(nx)&&!SUM_GROW.test(nx)&&!SUM_MONEY.test(nx)){b.list=nx;i++}sh.push(b);continue}
+    if(SUM_SHOP.test(x)){const b={h:x,list:null};const nx=A[i+1];if(nx&&/^(今回から|やめた)：/.test(nx)){b.list=nx;i++}sh.push(b);continue}
     if(SUM_GROW.test(x)){(/^伸びた：/.test(x)?gr.unshift(x):gr.push(x));continue}
     const pre=(x.match(/^([^：。、「」【]{1,20})：/)||[])[1];
     if(!actDone&&pre&&(an.includes(pre)||!an.length)){act.push(x);actDone=1;continue}
     if(SUM_MONEY.test(x)){mo.push(x);continue}
     ev.push(x)}
-  const it=[...act,...ev].map(x=>`<li>${esc(x)}</li>`).concat(gr.map(x=>{const m=/^伸びた：/.test(x)&&x.match(/^(.*?)（(.+)）$/);return m?`<li>${esc(m[1])}<small class="sywhy">${esc(m[2])}</small></li>`:`<li>${esc(x)}</li>`}),mo.map(x=>`<li>${sumMoneyHL(x)}</li>`));
+  const it=[...act,...ev].map(x=>`<li>${esc(x)}</li>`).concat(gr.map(x=>{const m=/^(伸びた|下がった)：/.test(x)&&x.match(/^(.*?)（([^（）]+)）$/);return m?`<li>${esc(m[1])}<small class="sywhy">${esc(m[2])}</small></li>`:`<li>${esc(x)}</li>`}),mo.map(x=>`<li>${sumMoneyHL(x)}</li>`));
   const shH=sh.map(b=>{const k=b.h.indexOf('】')+1,hd=b.h.slice(0,k),rest=b.h.slice(k).trim();return`<div class="sysh"><b class="syshh">${esc(hd)}</b>${rest?`<span class="syshs">${sumMoneyHL(rest)}</span>`:''}${b.list?`<span class="syshl">${esc(b.list)}</span>`:''}</div>`}).join('');
   const txt='【このターンのまとめ】\n'+[...act,...ev,...gr,...mo].map(x=>'・'+x).join('\n')+sh.map(b=>'\n'+b.h+(b.list?'\n'+b.list:'')).join('');
   const html=`<b class="syh">【このターンのまとめ】</b>${it.length?`<ul class="syl">${it.join('')}</ul>`:''}${shH}`;
@@ -6602,7 +6615,8 @@ function endTurn(){
     const K=[['stock','株',x=>!x.held||x.held.stock],['fund','投信',x=>!x.held||x.held.fund],['bond','債券',x=>!x.held||x.held.bond],['hdiv','高配当',x=>x.hd],['prop','不動産',x=>x.prop!=null]];
     /* 複数年は「1年目 +8%、2年目 −32%」のように年ごとに書く（矢印だと、+8%から−32%に変わったように読めるため 2026-12-21） */
     const parts=K.filter(([,,f])=>M.some(f)).map(([k,n,f])=>M.length>1?`${n}は ${M.map((x,i)=>`${i+1}年目 ${f(x)?pct(k==='prop'?x.prop:x.r[k]):'—'}`).join('、')}`:`${n} ${pct(k==='prop'?M[0].prop:M[0].r[k])}`);
-    c.logs.push(`運用成績${M.length>1?`（${M.length}年間の合計）`:''} ${g>=0?'+':''}${fmtMoney(Math.round(g))}（${parts.join('／')}）`)}
+    const tot=`${g>=0?'+':''}${fmtMoney(Math.round(g))}`;s.mkLast={a:s.age,y:M.length,tot,parts};   /* まとめには合計だけ。年ごと・資産ごとの内訳は、資産運用の画面に出す（2026-12-21） */
+    c.logs.push(`運用成績${M.length>1?`（${M.length}年間の合計）`:''} ${tot}`)}
   if(c.autoInv)c.logs.push(`自動投資：${fmtMoney(Math.round(c.autoInv))}を運用へ`);
   const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0)];s.autoRepLast=c.autoRep||null;joyTick();
   UI.sfx0=c.st0?{st0:c.st0,hp0:c.hp0}:null;ctx=null;
@@ -6660,7 +6674,7 @@ function autoRepLines(ok,A){const prev=s.autoRepIds||null,now=ok.map(r=>r.id);s.
   const yrs=Math.max(...ok.map(r=>r.n),1),pts={},fx={};let cost=0;
   for(const r of ok){for(const k in r.fx||{})fx[k]=(fx[k]||0)+r.fx[k];for(const k in r.pts)pts[k]=(pts[k]||0)+r.pts[k];const it=ITEMS.find(x=>x.id===r.id);if(it)cost+=(r.sub?it.price:priceOf(it))*(s.age<18?r.n:1)}
   const pk=Object.keys(PL).filter(k=>pts[k]),sum=[`${ok.length}品目`];
-  if(pk.length)sum.push(pk.map(k=>STAT[PK[k]]).join('・')+'が伸びた');{const ft=fxText(fx);if(ft)sum.push(ft)}
+  {const ft=fxText(fx);if(ft)sum.push(ft)}   /* 伸びは「伸びた：」の行に1か所でまとめる（2026-12-21） */
   if(cost)sum.push(s.age<18?`費用 ${fmtMoney(Math.round(cost))}（お小遣いから払った）`:`費用 年${fmtMoney(Math.round(cost))}（代金は年間支出に含まれています）`);
   const tag=r=>r.name+(nw.includes(r.id)?'（今回から）':'')+(dimNew(r.id)?'（慣れで効き目ダウン）':'');
   const say=(()=>{const F=s.flags,n=F.subTk=(F.subTk||0)+1;if(!nw.length&&n%3!==1)return null;   /* 決まり文句は毎回は言わない（2026-12-20） */
@@ -6668,7 +6682,7 @@ function autoRepLines(ok,A){const prev=s.autoRepIds||null,now=ok.map(r=>r.id);s.
     const C=A.filter(t=>t!==F.subLast),t=pick(C.length?C:A);F.subLast=t;return['me','h',nw.length?pick(['新しく始めたものもある。続くといいな','今年から、新しいものを足してみた']):t]})();
   return[...(say?[say]:[]),
     ['sys','',`【毎年の購入・サブスク${yrs>1?`（${yrs}年分）`:''}】`+sum.join('　')],
-    ['sys','',ok.map(tag).join('、')+(stop.length?`　／　やめた：${stop.map(nm).join('、')}`:'')]]}
+    ...((nw.length||stop.length)?[['sys','',[nw.length?`今回から：${nw.map(nm).join('、')}`:'',stop.length?`やめた：${stop.map(nm).join('、')}`:''].filter(Boolean).join('　／　')]]:[])]}   /* 品目名の一覧は出さない。始めた・やめたものだけ（2026-12-21） */
 /* やる気は、下がったままにならないよう、ターンの始めに少しずつ戻る機会がある。
    ストレスが低い・体調が良い・自由な時間がある・仕事を離れた（療養・休み）ときほど戻りやすい。戻るときは一言だけ添える（同じ文は続けない） */
 const YK_MEND=['朝、窓を開けたら、少しだけ気分が軽かった','理由は分からないけれど、今年は少し前を向けている','好きな音楽を久しぶりに最後まで聴けた','よく眠れた日が、少しずつ増えてきた','誰かの何気ない一言に、ふっと気持ちがほどけた','やりたいことが、ひとつだけ浮かんだ'];
@@ -7362,7 +7376,7 @@ function agingStats(c){
     for(const k in M){if(U[k]){if((UY[k]||0)>=4&&!(c.reUse||{})[k]){(c.reUse=c.reUse||{})[k]=1;c.logs.push(RE_USE[k])}UY[k]=0;continue}UY[k]=(UY[k]||0)+1;
       if((k==='social'&&has('socialite'))||(k==='mind'&&has('learner'))||(k==='body'&&has('strong')))continue;const v=Math.max(Math.min(s.stats[k],STAT_FLOOR),s.stats[k]-M[k]);if(v<s.stats[k]){d2.push([k,s.stats[k]-v]);s.stats[k]=v}}
     if(d2.length)statLogAdd(c,'un',d2);
-    if(d2.length&&!s.flags.useTip){s.flags.useTip=1;c.logs.push('能力は使わないと少しずつ鈍っていく。1年のあいだに、その能力を主に使う行動をすると維持できる。特に社交は、人付き合いを続けないと落ちやすい。')}}
+    if(d2.length&&!s.flags.useTip){s.flags.useTip=1;c.logs.push('能力は、使わないと少しずつ鈍っていく（くわしくは「身についたこと」の画面で）')}}
   s.yrUse={};
   const MS={30:'最近、徹夜がこたえるようになってきた。体力は20代がピークで、ここから少しずつ落ちていく。運動を続けると落ち方がゆるやかになる。',
     45:'体の衰えをはっきり感じるようになった。運動（ジム・散歩など）をした年は、体力の低下が半分になる。',
@@ -9234,7 +9248,7 @@ function renderSheet0(){
     if(H.length>=2){const W=300,Hh=90,mx=Math.max(1,...H.map(h=>h.cash+h.inv)),mn=Math.min(0,...H.map(h=>h.cash)),X=i=>i/(H.length-1)*W,Y=v=>Hh-(v-mn)/(mx-mn)*Hh;
       chart=`<div class="sec"><h4>資産の推移</h4><svg class="spark" viewBox="-4 -4 ${W+8} ${Hh+22}" role="img" aria-label="資産の推移"><polygon points="0,${Y(0)} ${H.map((h,i)=>`${X(i)},${Y(h.cash+h.inv)}`).join(' ')} ${W},${Y(0)}" fill="#D6F2E9"/><polyline points="${H.map((h,i)=>`${X(i)},${Y(h.cash+h.inv)}`).join(' ')}" fill="none" stroke="#24997A" stroke-width="2.5"/><polyline points="${H.map((h,i)=>`${X(i)},${Y(h.cash)}`).join(' ')}" fill="none" stroke="#D99A12" stroke-width="2" stroke-dasharray="4 3"/><text x="0" y="${Hh+16}" font-size="12" fill="#7A6A5C">${H[0].age}歳</text><text x="${W}" y="${Hh+16}" font-size="12" fill="#7A6A5C" text-anchor="end">${H[H.length-1].age}歳</text></svg><p class="note" style="margin:0"><span style="color:#24997A">━</span> 総資産　<span style="color:#D99A12">┅</span> 現金</p></div>`}
     const imsg=UI.invMsg;   /* 確定で実行できなかった物件の理由。次の操作で消える */
-    body=(imsg?`<p class="upwarn">${imsg}</p>`:'')+fireHTML()+`<div class="sec"><h4>資産の配分（アセットアロケーション）</h4><div class="pies"><div>${pieSVG(now)}<span class="note">いま</span></div>${dirty?`<div class="parr">→</div><div>${pieSVG(aft)}<span class="note" style="color:var(--coral2)">確定後</span></div>`:''}</div>
+    body=(imsg?`<p class="upwarn">${imsg}</p>`:'')+(s.mkLast&&s.mkLast.parts&&s.mkLast.parts.length?`<p class="note mklast">前のターンの運用成績${s.mkLast.y>1?`（${s.mkLast.y}年間の合計）`:''}：<b>${esc(s.mkLast.tot)}</b><br>${esc(s.mkLast.parts.join('／'))}</p>`:'')+fireHTML()+`<div class="sec"><h4>資産の配分（アセットアロケーション）</h4><div class="pies"><div>${pieSVG(now)}<span class="note">いま</span></div>${dirty?`<div class="parr">→</div><div>${pieSVG(aft)}<span class="note" style="color:var(--coral2)">確定後</span></div>`:''}</div>
       <div class="plg">${PIE.filter(x=>aft[x.k]>0||now[x.k]>0).map(x=>`<span><i style="background:${x.c}"></i>${x.n} ${fmtMoney(Math.round(aft[x.k]))}（${pctOf(aft,x.k)}%）</span>`).join('')}</div>
       ${plSumHTML()}
       <p class="note" style="margin:0">ここで決めた売買（不動産の購入・売却も）と自動投資の設定は「確定」を押すまで反映されません。値上がり・値下がりは毎年の終わりに運用資産の中で反映され、現金は増えません。</p></div>
