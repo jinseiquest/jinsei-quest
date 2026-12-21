@@ -6527,7 +6527,7 @@ function stressYear(c){
     const serious=v>=85&&rnd()<.3;
     if(serious&&s.age>=45&&!s.bedridden&&rnd()<.3){
       s.bedridden=1;s.health=Math.min(s.health,35)-5;s.stats.body=Math.max(5,s.stats.body-25);s.stats.mind-=8;s.stats.sense-=8;c.h-=6;yaruki(-2);s.stress=40;
-      if(working()){s.retired=true;s.fire=false;s.pension=Math.max(s.pension||0,80);c.logs.push('仕事を続けられなくなり、退職した。障害年金 年80万円を受け取る')}
+      if(working()){s.retired=true;s.fire=false;polEnd();s.pension=Math.max(s.pension||0,80);c.logs.push('仕事を続けられなくなり、退職した。障害年金 年80万円を受け取る')}
       c.logs.push('無理を重ねた体が、ついに限界を迎えた。大きな病に倒れ、寝たきりの生活になってしまった……（体力 -25・知力 -8・感性 -8）');hl('病に倒れ、寝たきりに');return}
     if(serious&&!s.chronic){
       const nm=pick(['糖尿病','高血圧と心臓の持病','慢性的な胃腸の病気','自律神経の持病']);s.chronic=nm;s.health-=15;for(const k of['body','mind','sense'])s.stats[k]-=6;c.h-=4;yaruki(-2);s.stress=Math.max(30,v-30);
@@ -6787,7 +6787,7 @@ function transitions(pending,mk,pa){
   if(first&&medStu()&&a===s.flags.univEnd){s.edu='univ';s.flags.medQuit=0;if(s.cv.m)s.cv.m.e=a;else if(s.cv.u)s.cv.u.e=a;L.push(['sys','','― 医学部 卒業 ―'],{fn:()=>hl(`${medUnivN()}医学部を卒業`)},['me','h','6年間、長かった……。でも、ここからが本番だ'],...(s.med.adult?[]:startGift('grad')),...kokushiLines())}
   else if(s.med&&s.med.st==='ronin'&&s.med.next!=null&&hit(x=>x>=s.med.next))L.push(...kokushiLines());
   L.push(...kenshuLines(a));
-  if(s.job&&s.job.id==='politician'&&s.pol&&s.pol.next!=null){if(hit(x=>x>=s.pol.next))L.push(...polTermLines());else if(hit(x=>x===s.pol.next-2)&&!s.pol.mid){s.pol.mid=1;L.push(...polMidLines())}}
+  if(s.job&&s.job.id==='politician'&&!s.retired&&s.pol&&s.pol.next!=null){if(hit(x=>x>=s.pol.next))L.push(...polTermLines());else if(hit(x=>x===s.pol.next-2)&&!s.pol.mid){s.pol.mid=1;L.push(...polMidLines())}}
   if(first&&s.edu==='univ_in'&&a===s.flags.univEnd&&!s.med){s.edu='univ';if(s.cv.u)s.cv.u.e=a;const mar=s.partner&&s.partner.st===2,sm=stuMarEnd();L.push(['sys','','― 社会人編 ―'],{fn:()=>hl(`${univName()}を卒業`)},['me','h',`${univName()}を卒業した！ さあ、就職活動だ`],...(mar?[['me','n','（{p}との暮らしを支えるためにも、しっかりした仕事を見つけないとな）']]:[]),...(sm?[['sys','',sm]]:[]),...startGift('grad'),...jobLines('就職先を選ぼう'))}
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)s.flags.exPro=1;
   if(s.job&&s.job.id==='athlete'&&a>=36&&!s.retired)L.push(['nar','','体が、思うように動かなくなってきた。'],['me','s','……そろそろ、潮時か'],{fn:()=>hl('アスリートを引退')},...jobLines('セカンドキャリアを選ぼう',j=>!j.dream));
@@ -8119,9 +8119,11 @@ function jobMenu(){
     ...liveChoice(),
     {label:'やっぱりこのまま',run(){return[]}}]},{flush:1}];
 }
+/* 議員が引退・FIREしたら、次の改選の予定を消す（改選イベントは現職だけ。引退後は仕事メニューから改めて立候補できる 2026-12-21） */
+function polEnd(){if(s.pol){s.pol.next=null;s.pol.mid=0}}
 function fireNow(){
   const j=s.job,yrs=Math.max(1,s.age-22);
-  s.retired=true;s.fire=true;
+  s.retired=true;s.fire=true;polEnd();
   s.pension=Math.round(((s.flags.pensionLate?1.4:1)*120+s.career*25+(j.base>=500?60:0)-(j.id==='freeter'?40:0))*clamp(.55+yrs/90,.55,1));
   const lump=j.dream?0:Math.round(j.base*s.career*.4*clamp(yrs/40,.2,1));s.money+=lump;
   s.flags.fired=1;if(s.flags.firedAge==null)s.flags.firedAge=s.age;{const dbt=loanTotal()>0&&(s.loans||[]).some(l=>l.name==='カードローン')||s.money<0;if(s.age<65&&dbt)s.flags.fireDebt=1;
@@ -8129,7 +8131,7 @@ function fireNow(){
   {const r=workEndRef();if(r)cur().logs.push(r)}   /* 段階2：これまでの仕事を1行でふり返る */
 }
 function retire(){
-  s.retired=true;s.fire=false;const j=s.job;
+  s.retired=true;s.fire=false;polEnd();const j=s.job;
   s.pension=Math.round((s.flags.pensionLate?1.4:1)*120+s.career*25+(j.base>=500?60:0)-(j.id==='freeter'||j.route==='kg'?40:0));   /* 自営（家業）は国民年金だけ */
   const lump=j.dream?0:Math.round(j.base*s.career*.4);s.money+=lump;
   cur().logs.push(`引退した。年金は年${fmtMoney(s.pension)}${lump?`、退職金${fmtMoney(lump)}`:''}。`);hl('引退');{const r=workEndRef();if(r)cur().logs.push(r)}
@@ -8386,7 +8388,7 @@ const POL_TITLE={doctor:['お医者さん',8],lawyer:['弁護士',8],teacher:['�
 const polTitle=()=>{const e=lastCvIn(),id=s.job&&!s.retired?s.job.id:e&&e.id;return POL_TITLE[id]||null};
 const polCanLv=lv=>{const P=s.pol||{},T=P.terms||{};return lv==='city'||(lv==='pref'?(T.city>=1||T.pref>=1||(s.fame||0)>=55):(T.pref>=1||T.nat>=1||T.city>=2||(s.fame||0)>=80))};
 /* 当選の見込み（見せない）：知名度・社交・人望の才能・肩書き・現職の強み・選挙戦のやり方 */
-function polScore(lv,camp){const P=s.pol||{},inc=s.job&&s.job.id==='politician'&&P.lv===lv,tt=polTitle();
+function polScore(lv,camp){const P=s.pol||{},inc=s.job&&s.job.id==='politician'&&!s.retired&&P.lv===lv,tt=polTitle();
   const parts={fame:(s.fame||0)*.55,social:s.stats.social*.25,people:T('people')*3,title:tt?tt[1]:0,inc:inc?14:0,camp:camp?camp.v:0,wind:P.wind||0};return{parts,sum:Object.values(parts).reduce((a,b)=>a+b,0)}}
 const polP=(lv,camp)=>clamp(1/(1+Math.exp(-(polScore(lv,camp).sum-POL[lv].diff)/9)),.04,.96);
 const polSign=p=>p>=.8?'優勢と見られている':p>=.6?'やや優勢と言われている':p>=.4?'横一線の接戦と言われている':p>=.2?'やや劣勢と言われている':'厳しい戦いと言われている';
@@ -8406,7 +8408,7 @@ function polResultLines(lv,camp,incum){const R=POL[lv],P=s.pol,p=polP(lv,camp),w
   const NM={fame:'地元での知名度',social:'人と話す力',people:'人望',title:'前の仕事の肩書き',inc:'現職としての4年間',camp:`選挙戦のやり方（${camp.n.replace(/^駅前で毎朝、|を続ける|を回って話を聞く|で考えを発信する/g,'')}）`};
   NM.wind='選挙全体の追い風';const ks=Object.keys(S).filter(k=>S[k]>0).sort((a,b)=>S[b]-S[a]),good=ks.slice(0,2).map(k=>NM[k]),weak=S.wind<=-5?'選挙全体の逆風に負けない力':(s.fame||0)<35?'地元での知名度':s.stats.social<50?'人と話す力':!S.title?'肩書き':'あと少しの運';
   const L=[{bg:'election'},['nar','','投票日の夜。事務所のテレビの前で、みんなが息をのんだ。'],['sys','',`得票数 ${votes.toLocaleString()}票（当選ライン 約${R.line.toLocaleString()}票）`]];
-  if(win){L.push({fn:()=>{const was=s.job&&s.job.id==='politician'?P.lv:null;if(was&&was!==lv)s.flags.polUp=1;P.legacy=0;P.lv=lv;P.terms=P.terms||{};P.terms[lv]=(P.terms[lv]||0)+1;P.next=s.age+4;P.mid=0;
+  if(win){L.push({fn:()=>{const was=s.job&&s.job.id==='politician'&&!s.retired?P.lv:null;if(was&&was!==lv)s.flags.polUp=1;P.legacy=0;P.lv=lv;P.terms=P.terms||{};P.terms[lv]=(P.terms[lv]||0)+1;P.next=s.age+4;P.mid=0;
       if(!s.job||s.job.id!=='politician'||was!==lv){const j=JOBS.find(x=>x.id==='politician');if(s.job&&s.job.id!=='politician')s.flags.polFrom=s.job.id;s.job=j;s.career=0;s.cprog=0;s.jobAt={id:'politician',a:s.age};s.indJob=null;ensureInd(j,true);s.jobNew=1;s.retired=false;s.fire=false;s.himo=0}
       fameAdd(6);hl(`${polN(lv)}議員選挙に${incum?'再選':'当選'}`);fork('elect',incum?`${polN(lv)}の選挙で再選された`:`${polN(lv)}の選挙に当選し、議員になった`,'同じ選挙で落ちた候補者は、いまも毎朝、駅前に立ち続けているらしい');cutin(incum?'再選！':'当選！',`${polM(lv)}・${P.terms[lv]}期目`,'')}},
       ['me','excited','……当選だ！'],['sys','',`${polM(lv)}に${incum?'再選':'当選'}した！ 任期は4年。${incum?'':'議員としての収入が入るようになる（議会によって水準が違う）'}`],['sys','',`振り返り：効いたのは、${good.join('と')}。`]);return L}
@@ -8440,7 +8442,8 @@ function routeMigrate(){if(!s)return;const J=(s.cv&&s.cv.j)||[];
   if(!s.lic){s.lic=[];for(const e of J)if(e.k==='in'&&CV_LIC[e.id])licAdd(e.id,CV_LIC[e.id],e.a)}
   if(s.job&&s.job.id==='doctor'&&!s.med)s.med={st:'done',legacy:1};
   if(s.flags&&s.flags.polBack!=null){s.pol=s.pol||{terms:{}};if(s.pol.back==null)s.pol.back=s.flags.polBack}
-  if(s.job&&s.job.id==='politician'&&!(s.pol&&s.pol.lv)){s.pol=s.pol||{};Object.assign(s.pol,{lv:'city',terms:{city:1,...(s.pol.terms||{})},next:s.age+ri(1,4),legacy:1,ran:Math.max(1,s.pol.ran||0)})}
+  if(s.retired&&s.pol&&s.pol.next!=null)polEnd();   /* 前の版で、引退後も改選の予定が残っていたセーブ */
+  if(s.job&&s.job.id==='politician'&&!s.retired&&!(s.pol&&s.pol.lv)){s.pol=s.pol||{};Object.assign(s.pol,{lv:'city',terms:{city:1,...(s.pol.terms||{})},next:s.age+ri(1,4),legacy:1,ran:Math.max(1,s.pol.ran||0)})}
   if(s.fame==null){s.fame=0;const U=s.ura||{};if(U.community)s.fame+=U.community.n*3;if(s.flags&&s.flags.wasPolitician)s.fame+=20;s.fame=clamp(s.fame,0,60)}}
 
 /* =================================================================
