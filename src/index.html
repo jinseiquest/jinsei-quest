@@ -6450,8 +6450,8 @@ function spanNoteLines(){const sp=s.flags.spanNote;if(!sp)return null;s.flags.sp
 function act(o){
   if(UI.mode==='talk'||!o||!s||s.dead)return;UI.planOpen=null;UI.atHome=0;CUR_O=o;
   if(!o.rest&&!o.clinic){s.lastAct=o.id||o.name;s.lastActN=o.name;s.lastActT=o.tag;if(o.id)(s.lastDo=s.lastDo||{})[o.id]=s.age+span()-1}noticeSeen(1);if(o.clinic)s.flags.clinicAt=s.age;
-  ctx={h:carry.h,logs:[...carry.logs],act:o.name,actO:{id:o.id,n:o.name,work:!!o.work,rest:!!(o.rest||o.clinic||o.play),g:o.g||{}},_fl:carry.logs.length,hl0:s.highlights.length,pts0:{...s.pts},st0:{...s.stats},hp0:s.health};carry={h:0,logs:[],_fl:0};
-  s.yrTags=s.yrTags||{};if(o.id!=='paint'&&o.id!=='music')s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;if(o.id==='family')s.flags.famAt=s.age+span()-1;   /* 家族と過ごした最後の年（絆の減り方・すれ違いの出来事に効かせる。第7回11） */   /* 絵を描くは「文化系の趣味」と別に数える */
+  ctx={h:carry.h,logs:[...carry.logs],act:o.name,actO:{id:o.id,n:o.name,work:!!o.work,rest:!!(o.rest||o.clinic||o.play),g:o.g||{}},_fl:carry.logs.length,hl0:s.highlights.length,pts0:{...s.pts},st0:{...s.stats},hp0:s.health,bd0:s.partner&&s.partner.st===2?s.bond:null};carry={h:0,logs:[],_fl:0};
+  s.yrTags=s.yrTags||{};if(o.id!=='paint'&&o.id!=='music')s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;if(o.id==='family'||(o.play&&o.pmode==='fam')){s.flags.famAt=s.age+span()-1;ctx.famTurn=1}   /* yrTags は年の途中（agingStats）で消えるので、ターンの印は ctx に持つ */   /* 家族と過ごした最後の年（絆の減り方・すれ違いの出来事に効かせる。第7回11） */   /* 絵を描くは「文化系の趣味」と別に数える */
   const c=ctx,chId=o.ch,bg=bgFor(o),fl0=(o.pmode==='date'?['embarrassed','（今日はデートの日だ。楽しみだな）']:o.pmode==='fam'?flavPick('family',['h','今日は家族の時間だ']):null)||(FLAV[o.id]?flavPick(o.id,FLAV[o.id]):null)||(o.tag==='lesson'?['n','今日はレッスンの日だ']:flavPick('dflt',['n','よし、やるぞ！'])),
     fl=griefFresh()&&!o.rest&&!o.clinic?['n',pick(GRIEF_FL)]:fl0;   /* 悲しみ版のひとことは、訃報のあったターンだけ（翌ターンに何もない年で再び出さない） */
   const L=[{bg},['me',fl[0],fl[1]]];let tMeet=0,res='ok';
@@ -6466,7 +6466,7 @@ function act(o){
     s.pts.c+=6;if(chId&&s.cs[chId]&&!FRIENDS.includes(chId))s.cs[chId].ev=Math.min(100,s.cs[chId].ev+5)}
   if(o.rest){const g=45+(has('early')?15:0)+(has('h_sun')?10:0)-(s.bad.night?10:0);s.genki=clamp(s.genki+g,0,genkiMax());c.h+=.3;stress(-13);if(rnd()<.25)yaruki(1);L.push({fx:{t:`元気 +${g}`}},['sys','',`元気が ${g} 回復した　ストレス -13`])}
   else if(o.play&&o.pmode){const fam=o.pmode==='fam',g=stage(),stu=!fam&&(g==='teen'||g==='ronin'||g==='univ'),cost=!stu?10:g==='teen'?0:3;s.genki=clamp(s.genki+15,0,genkiMax());yaruki(1);stress(-16);s.money-=cost;s.yrTags.family=1;
-    c.h+=fam?(2+s.kids.length*.4)*(has('h_today')?1.2:1):2;const dce=fam?null:gfEv();if(fam)s.bond=clamp(s.bond+PLAY_BOND*(has('h_today')?1.2:1),0,100);else if(dce)evUp(s.partner.id,PLAY_BOND);
+    c.h+=fam?(2+s.kids.length*.4)*(has('h_today')?1.2:1):2;const dce=fam?null:gfEv();if(fam){const b1=s.bond;s.bond=clamp(s.bond+PLAY_BOND*(has('h_today')?1.2:1),0,100);c.bdFam=(c.bdFam||0)+(s.bond-b1)}else if(dce)evUp(s.partner.id,PLAY_BOND);
     L.push({fx:{t:fam?'絆 UP!':dce?'好感度 UP!':'やる気 UP!'}},['sys','',`${fam?'家族と楽しい時間を過ごした！':stu?pick(g==='teen'?['放課後、公園でおしゃべりした。楽しいデートだった！','ファストフードで寄り道して帰った。楽しいデートだった！','図書館で一緒に勉強した。楽しいデートだった！','夏祭りに浴衣で出かけた。楽しいデートだった！']:g==='ronin'?['模試のあと、映画で息抜きした。楽しいデートだった！','カフェで少しだけ息抜きした。楽しいデートだった！','予備校帰りに、駅前を一緒に歩いた。楽しいデートだった！']:['映画を観て、カフェでおしゃべりした。楽しいデートだった！','カラオケで歌いまくった。楽しいデートだった！','学食でランチして、キャンパスを散歩した。楽しいデートだった！','カフェで課題を一緒に片づけて、夜はファミレスへ。楽しいデートだった！']):'楽しいデートだった！'}　元気 +15・ストレス -16${fam?`・家族の絆 +${PLAY_BOND}`:dce?`・${s.partner.name}の好感度 +${PLAY_BOND}`:''}　（${cost?`${fam?'お出かけ':stu?'学生デート':'デート'}の費用 -${cost}万円`:'お金はほとんどかからなかった'}）`])}
   else if(o.play){s.genki=clamp(s.genki+15,0,genkiMax());yaruki(1);c.h+=1.6;stress(-16);if(s.age>=18)s.money-=10;L.push({fx:{t:'やる気 UP!'}},['sys','',`やる気が上がった！　元気 +15・ストレス -16${s.age>=18?'　（遊んだ費用 -10万円）':''}`])}
   else if(o.clinic&&!s.ill){L.push(['doctor','normal','特に悪いところは、ありませんね'])}   /* 念のため：病気でなければ回復の効果はない */
@@ -6483,7 +6483,7 @@ function act(o){
     const sv=stressOf(o);stress(sv);   /* ストレスの増減は、経験点の行にまとめて出す（2026-12-20） */
     expose(o.t,o.tag==='lesson'||o.tag==='club'?1:.6);
     c.h+=(o.fun||0)+fun(o.t)*.7;
-    if(o.health)s.health+=o.health;if(o.money)s.money+=o.money;if(o.bond)famGain(o.bond);if(o.work)s.cprog+=span()*(shortOn()?.5:1);
+    if(o.health)s.health+=o.health;if(o.money)s.money+=o.money;if(o.bond){const b1=s.bond;famGain(o.bond);c.bdFam=(c.bdFam||0)+(s.bond-b1)}if(o.work)s.cprog+=span()*(shortOn()?.5:1);
     if(o.work&&isFreeter()){const a0=s.jobAt&&s.jobAt.a;if(s.frWA!==a0){s.frWA=a0;s.frWorkT=0}s.frWorkT=(s.frWorkT||0)+1}   /* 勤務態度：フリーターで「仕事」を選んだターンの数（正社員登用の打診に使う。能力は見ない） */
     if(o.id==='create')s.flags.altCreate=!s.flags.altCreate;
     if(o.mitsugu){const H=heartsList(),h=pick(H),sp=(x,e,tx)=>h.id?[h.id,e,tx]:['nar','',`${h.name}「${tx}」`];
@@ -6628,7 +6628,8 @@ function yearlyTick(c){
       else{s.health-=7;I.untreated=1;logRep(c,'ill_'+I.name,n=>`通院していないせいか、${I.name}が悪化している……（健康 -${7*n}${n>1?`・${n}年分`:''}）。ホームの「通院」で治療しよう`);yaruki(-1)}
       if(s.ill&&!c.firstYear)s.ill.treated=0}
     if(s.partner&&s.partner.st===2&&!s.partner.trait&&s.age-(s.partner.marriedAt??s.age-1)>=1){const k=rollTrait(),T0=SP_TRAITS[k];s.partner.trait=k;c.logs.push(`暮らしてみて分かった：${s.partner.name}は、${T0.v}（${T0.d}）`);if(T0.good)c.h+=1;else c.h-=.5}
-    if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+(has('h_today')?1.5:0)+(has('h_time')?1:0)+freePerYear()/30+(spT()==='supporter'?1:spT()==='moody'?-1.5:0);if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;if(s.yrTags&&s.yrTags.family)bd=Math.max(bd,1);   /* 「家族と過ごす」を選んだターンは、忙しさで絆が減らない（第7回11：+10を選んでも、3年分の減りで差し引きマイナスになっていた） */s.bond=clamp(s.bond+bd,0,100);if(s.bond<25&&rnd()<.3)logOnce(c,'家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
+    if(s.partner&&s.partner.st===2){let bd=-(has('romantic')?1:3)+(has('h_today')?1.5:0)+(has('h_time')?1:0)+freePerYear()/30+(spT()==='supporter'?1:spT()==='moody'?-1.5:0);if(working())bd-=(s.job.stress-1)*.8+s.career*.3;if(freePerYear()<30)bd-=3;if(c.famTurn)bd=Math.max(bd,1);   /* 「家族と過ごす」を選んだターンは、忙しさで絆が減らない（第7回11：+10を選んでも、3年分の減りで差し引きマイナスになっていた） */
+      {const b1=s.bond;s.bond=clamp(s.bond+bd,0,100);c.bdYr=(c.bdYr||0)+(s.bond-b1);if(bd<0)c.bdWhy=working()&&s.job.stress>=3?'仕事の忙しさで':freePerYear()<30?'自由な時間が少なく':'一緒に過ごす時間が少なく'}if(s.bond<25&&rnd()<.3)logOnce(c,'家族と過ごす時間が足りない。パートナーとの会話が減ってきた……')}
     borrowDeficit(c);
     if(s.money<-1000&&!noCredit()){s.flags.saimu=1;s.flags.saimuAt=s.age;if(s.flags.fireLast!=null)s.flags.fireSaimuL=1;s.money=-300;c.h-=3;yaruki(-2);c.logs.push(`借金が返せなくなり、債務整理をした。ゼロからやり直しだ……（${s.age+10}歳までは借金もローンもできない）`);hl('借金で債務整理')}
     /* 「お金がたまってきた」の案内：大きな節目だけ（前回から12年あける・人生で3回まで）。一度案内した品・一度でも買った品（手放したものも）は案内しない（2026-12-20） */
@@ -6653,6 +6654,13 @@ function yearlyTick(c){
     cvTick();trackTitles();
     try{askTick(c);seedTick(c)}catch(e){}   /* 頼まれごとのその後・やってみたいことの入れかわり */
 }
+/* 家族の絆の増減と、その理由（第7回11：「家族と過ごす」を選んでも、絆が下がった理由が見えなかった）。結婚しているターンだけ */
+function bondLog(c){if(c.bd0==null||!s.partner||s.partner.st!==2)return;const a=Math.round(c.bd0),b=Math.round(s.bond);if(Math.abs(b-a)<1&&!c.bdFam)return;
+  const f=Math.round(c.bdFam||0),y=Math.round(c.bdYr||0),o=Math.round(s.bond-c.bd0-(c.bdFam||0)-(c.bdYr||0)),R=[];
+  if(f)R.push(`家族と過ごした ${f>0?'+':''}${f}`);
+  if(y)R.push(y>0?`${f?'忙しさで減らず':'ふだんの暮らしで'} +${y}`:`${c.bdWhy||'ふだんの暮らしで'} ${y}`);
+  if(Math.abs(o)>=1)R.push(`出来事で ${o>0?'+':''}${o}`);
+  c.logs.push(`家族の絆 ${a}→${b}${R.length?`（${R.join('・')}）`:''}`)}
 function endTurn(){
   const c=ctx,Y=span(),pa=s.age,startAge=s.age;
   const keepT={...(s.yrTags||{})},keepU={...(s.yrUse||{})};
@@ -6662,6 +6670,7 @@ function endTurn(){
     if(i<Y-1){if(s.age>=6&&deathCheck()){finishLog(c,startAge);return endGame()}s.age++}
   }
   for(const l of s.lovers||[])delete l.dated;
+  bondLog(c);
   c.Y=Y;try{growTick(c)}catch(e){}
   if(c.actO&&!c.actO.rest&&growAuto())try{contTick({id:c.actO.id,name:c.actO.n,g:c.actO.g},c.Y)}catch(e){}
   const mk=c.mk?{...c.mk,gain:c.tGain||0}:null;
