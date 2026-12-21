@@ -1603,7 +1603,7 @@ function cvInd(e){if(e.ind){const[k,c]=normInd(e.ind,e.cult);return[k,c||cultByC
 const indLabel=(k,c)=>{const I=INDS[k];if(!I)return'';return I.g?(c==='gai'?'外資系'+(k==='it'?'IT':I.n):(I.jpn||I.n)):I.n};
 const indOf=()=>s&&s.job&&!s.retired&&s.indJob===s.job.id?s.ind:null;
 const indI=()=>indDef(indOf(),s.cult);
-const curCo=()=>{if(s.jobCo&&s.job&&s.jobCo.id===s.job.id&&s.jobCo.co)return s.jobCo.co;const J=(s.cv&&s.cv.j)||[];for(let i=J.length-1;i>=0;i--)if(J[i].k==='in')return J[i].co||'';return''};
+const curCo=()=>{if(s.jobCo&&s.job&&s.jobCo.id===s.job.id&&s.jobCo.co)return s.jobCo.co;const J=(s.cv&&s.cv.j)||[];for(let i=J.length-1;i>=0;i--)if(J[i].k==='in')return s.job&&J[i].id&&J[i].id!==s.job.id?'':J[i].co||'';return''};   /* 転職した直後（新しい勤め先が決まる前）に、前の会社名を新しい職業と並べて出さない（2026-12-21 第3部3） */
 /* 裏パラメータ（業種→企業文化→会社→職種の順に上書き） */
 function indP(){const k=indOf();if(!k)return{tk:'none',pay:1,vr:0,busy:[1,0],risk:{co:1,me:1,job:1},side:2,indep:1,peak:''};const I=indDef(k,s.cult);return{...I.h,...(IND_CO[curCo()]||{}),...(IND_JOB[s.job.id]||{})}}
 function indTags(){const k=indOf();if(!k)return[];const P=indP(),T=[...INDS[k].tags];if(P.tk==='wide'||P.tk==='area')T.unshift(k==='pub'?'idou':'tenkin');if(s.cult==='gai')T.push('perf','global');if(P.busy[0]>=2||P.busy[1]>=2)T.push('busy');return[...new Set(T)]}
@@ -1747,6 +1747,7 @@ function cvData(){
   const J=cv.j||[],wk=J.map(e=>[e.a,e.t]),lic=[],flow=cvFlow(J);
   /* 免許・資格は取った年齢で（医師免許は国家試験に合格したとき。まだ試験ルートのない職業は、就いたときに取ったものとして記録） */
   for(const l of(s.lic||[]))if(!lic.some(x=>x[1]===l.t))lic.push([l.a,l.t]);
+  if(s.course&&s.course.done)lic.push([s.course.done,`${s.course.n} 修了`]);   /* 学び直しの修了も、履歴書に（2026-12-21 第3部2） */
   if(F.carAt!=null)lic.push([F.carAt,'普通自動車第一種運転免許 取得']);lic.sort((a,b)=>a[0]-b[0]);
   const aff=[];if(A>=12&&s.club&&s.club.t)aff.push(`${s.club.name}（${A>=15?'中学・高校':'中学'}）${F.hsWin?'　最後の大会で上位入賞':''}`);
   if(F.univHow==='スポーツ推薦で大学に合格')aff.push('大学の体育会');else if(cv.u&&s.ura&&s.ura.circle&&s.ura.circle.a0<30)aff.push('大学のサークル');
@@ -4443,13 +4444,13 @@ function courseLines(){const C=courseCands();
 function courseChoice(){return courseOK()?[{path:'course',pathN:'学び直し（職業訓練・夜間の学校・資格）',label:'学び直す（職業訓練・夜間の学校・資格）',sub:'修了すると、その仕事の能力の条件を1つ満たした扱いになる',run(){return courseLines()}}]:[]}
 function courseTick(c){const C=s.course;if(!C||C.done||C.quit)return;s.pts.m+=3;
   if(s.age>=C.end){C.done=s.age;const j=JOBS.find(x=>x.id===C.j);(s.reqWaive=s.reqWaive||{})[C.j]=C.k;hl(`${C.n}を修了した`);c.h+=2;yaruki(1);
-    c.logs.push(`${C.n}を修了した。${j.name}の「${STAT[C.k]}」の条件を満たした扱いになる`)}}
+    if(!doorOK()){C.told=1;c.logs.push(`${C.n}を修了した。${j.name}の「${STAT[C.k]}」の条件を満たした扱いになる`)}}}   /* 修了の知らせは、修了証の場面で1回だけ（場面が出せないときだけ、まとめに出す。2026-12-21 第3部4） */
 /* 中盤の出来事：入口の場面（講座の修了・勤続の登用・活動の実績からの誘い） */
 function doorEv(){if(!doorOK())return null;
   const C=s.course;
   if(C&&C.done&&!C.told){C.told=1;const j=JOBS.find(x=>x.id===C.j),own=s.job&&s.job.id===j.id&&!s.retired;
     return{id:'door_course',nodex:1,banner:'学び直し',lines:()=>[['nar','',`${C.n}の修了証が、封筒で届いた。`],['me','h','……ちゃんと、最後まで通えたな'],['sys','',`${j.name}の「${STAT[C.k]}」の条件を満たした扱いになった${meets(j)?'':'（ほかの条件はまだ足りない）'}`]],
-      choices:()=>[...(!own&&meets(j)?[{label:`${j.name}の求人に応募する`,sub:'学んだ分野なので、未経験でも通りやすい',run(){return jobLines('応募先',x=>x.id===j.id,working(),!working())}}]:[]),{label:'いまは、このまま',sub:'転職はいつでも「仕事」からできる',run(){return[['me','relieved','（学んだことは、なくならない）']]}}]}}
+      choices:()=>[...(!own&&meets(j)?[{label:`${j.name}の求人に応募する`,sub:'学んだ分野なので、未経験でも通りやすい',run(c){const L=jobLines('応募先',x=>x.id===j.id,working(),!working()),ch=L.find(x=>x&&x.choice),o=ch&&ch.choice.find(x=>!x.disabled&&x.pathN===j.name);return o?o.run(c):L}}]:[]),{label:'いまは、このまま',sub:'転職はいつでも「仕事」からできる',run(){return[['me','relieved','（学んだことは、なくならない）']]}}]}}
   if(C&&!C.done&&!C.quit&&!C.mid&&s.age>=C.a+1&&s.age<C.end&&rnd()<.5){C.mid=1;
     return{id:'door_course_mid',nodex:1,banner:'学び直し',lines:()=>[['nar','',C.kd==='night'?'夜の授業のあと、隣の席の人と、駅まで一緒に歩いた。':'課題に手間取って、気づけば夜中になっていた。'],['me','thinking','（……思っていたより、大変だ）']],
       choices:()=>[{label:'最後まで続ける',sub:'',run(){stress(2);return[['me','determined','（ここまで来たんだ。最後までやろう）']]}},{label:'いったん、やめておく',sub:'費用は戻らない・また通い直せる',run(){C.quit=s.age;hl(`${C.n}を、途中でやめた`);return[['me','relieved','（いまは、ほかに大事なことがある）']]}}]}}
@@ -4704,9 +4705,10 @@ function midEv(){if(!s||s.age<20||s.bedridden||griefNow()||s.flags.midEvAt===s.a
   const e=(s.flags.seedGo?seedEv():null)||doorEv()||hitoEv()||askEv()||actEv()||seedEv();if(e)s.flags.midEvAt=s.age;return e}   /* 希望を選んで過ごした年は、その場面を先に */
 /* ホームの欄：取り組んでいること＋やってみたいこと（合わせて3件まで）。何もなければ、老後は「次の楽しみ」 */
 function seedNote(){if(!s||s.dead)return'';const st=stage();if(st!=='adult'&&st!=='elder')return'';
-  const on=Object.values(s.acts||{}).filter(a=>a&&a.st==='on').slice(0,2),sd=seedShow().slice(0,3-on.length);
-  if(!on.length&&!sd.length)return st==='elder'?joyNote():'';
-  return`<div class="joyn seeds" aria-label="やってみたいこと">${on.length?`<b>🌿 取り組んでいること</b>${on.map(a=>`<span>${actPace(a)?`${esc(actHead(a))}：${esc(actPace(a))}`:esc(actTitle(a))}</span>`).join('')}`:''}${sd.length?`<b>🌱 やってみたいこと</b>${sd.map(x=>`<button class="seedb" data-seed="${esc(x.id)}" aria-label="${esc(x.t)}（叶える方法を見る）">${esc(x.t)}</button>`).join('')}`:''}</div>`}
+  const cr=courseOn()?s.course:null;   /* 学び直しに通っているあいだは、取り組んでいることの先頭に（あと何年で修了か）。2026-12-21 第3部5 */
+  const on=Object.values(s.acts||{}).filter(a=>a&&a.st==='on').slice(0,cr?1:2),sd=seedShow().slice(0,3-on.length-(cr?1:0));
+  if(!on.length&&!sd.length&&!cr)return st==='elder'?joyNote():'';
+  return`<div class="joyn seeds" aria-label="やってみたいこと">${on.length||cr?`<b>🌿 取り組んでいること</b>${cr?`<span>学び直し：${esc(cr.n)}（${cr.end-s.age>0?`修了まであと${cr.end-s.age}年`:'今年で修了'}）</span>`:''}${on.map(a=>`<span>${actPace(a)?`${esc(actHead(a))}：${esc(actPace(a))}`:esc(actTitle(a))}</span>`).join('')}`:''}${sd.length?`<b>🌱 やってみたいこと</b>${sd.map(x=>`<button class="seedb" data-seed="${esc(x.id)}" aria-label="${esc(x.t)}（叶える方法を見る）">${esc(x.t)}</button>`).join('')}`:''}</div>`}
 /* 結果画面：活動の節目を、長く続けたことの連鎖（仕事・絵・仲間）に足す。合う糸がなければ、その活動だけの糸にする */
 function actThreads(T){const S=s.acts||{};for(const k in S){const A=S[k];if(!A||!A.log||!A.log.length)continue;
   const st=A.log.filter(x=>x[2]===2||x[2]===3).map(x=>thStep(x[0],x[1],null));if(!st.length)continue;
@@ -7316,10 +7318,13 @@ function kiryuC(st){if(s.flags.krC==null)s.flags.krC=ri(0,KIRYU_C.length-1);cons
 /* 人事評価（2年に1回）：仕事の主な能力が、役職に求められる水準に届いているか */
 /* 昇進試験を受けられるか：合格ラインまで15以内に届いているとき（届かないうちは案内しない） */
 const promoReady=()=>s.stats[mainStat()]+s.career*4>=60+s.career*8-15;
+/* 学び直しで修了した分野の仕事に就いているとき、人事評価で学んだことが見てもらえる（2026-12-21 第3部1） */
+const courseFor=j=>{const C=s.course;return!!(C&&C.done&&j&&C.j===j.id)};
+const COURSE_EV=10;
 function evalLines(SUM){
-  const ms=mainStat(),v=Math.floor(s.stats[ms]),need=Math.min(95,35+s.career*7),d=v-need,inc=estIncome();
+  const ms=mainStat(),cb=courseFor(s.job)?COURSE_EV:0,v=Math.floor(s.stats[ms])+cb,need=Math.min(95,35+s.career*7),d=v-need,inc=estIncome();
   const pb=['civil','teacher'].includes(s.job.id),EV=pb?'勤務評定':'人事評価',BO=pb?'勤勉手当の上乗せ':'特別ボーナス';   /* 公務員・教員は言い方を変える */
-  const L=[{banner:EV},{bg:'office'},['nar','',`${span()>=3?'定期の':'2年に一度の'}${EV}。仕事で使う${STAT[ms]}は${v}（役職Lv${s.career}に求められる水準は${need}）`]];
+  const L=[{banner:EV},{bg:'office'},['nar','',`${span()>=3?'定期の':'2年に一度の'}${EV}。仕事で使う${STAT[ms]}は${v-cb}${cb?`、${s.course.n}で学んだことも見てもらえた`:''}（役職Lv${s.career}に求められる水準は${need}）`]];
   const kr=active('kiryu');
   if(d>=-15&&d<0);else s.flags.evC=0;
   if(d>=15){const bo=Math.round(inc*.12),gr=griefNow();L.push({fn:()=>{if(!gr)cutin('評価S！',BO,'');const c=cur();s.money+=bo;s.cprog+=1;c.h+=1.5;yaruki(1)}},['sys','',`評価S${gr?'。':'！'} ${BO} ${fmtMoney(bo)}。`+evPick('evS',['昇進にも近づいた','上の役職への道が、少し近づいた','次の昇進の候補に、名前があがった','この2年の仕事ぶりが、はっきり数字に出た'])],...(gr?[]:[['me','excited',evPick('evSm',['やった！ がんばりが認められた！','……よし。ちゃんと見てくれてたんだ','この2年、踏んばってよかった','（帰りに、ちょっといいものでも買って帰ろう）','（次も、この調子でいこう）'])]]));if(kr)L.push(kiryuS())}
@@ -9502,6 +9507,9 @@ function thWork(){const J=((s.cv||{}).j)||[],In=J.filter(e=>e&&e.k==='in');if(!I
     if(lay)addC(lay.age,lay.t,`${lay.age}歳で職を離れ`,lay,4);
     /* 離職と再就職：いったん仕事を離れて、あとでまた働きはじめた */
     for(let i=1;i<J.length;i++){const e=J[i],p=J[i-1];if(e.k==='in'&&p.k==='out'&&e.a>p.a){const nm=jobNameOf(e);addC(p.a,'仕事を離れた',null,null,1);addC(e.a,`${nm?nm+'として':''}再就職した`,`${e.a}歳で再就職し`,null,3)}}
+    /* 学び直し：修了した分野の仕事に移ったなら、それを転機に（人生の歩みの一文にも入る）。移らなかったら、修了したことだけを残す（2026-12-21 第3部2） */
+    {const K=s.course;if(K&&K.done){const kj=JOBS.find(x=>x.id===K.j),mv=In.find(e=>e.id===K.j&&e.a>=K.done);
+      if(mv&&kj)addC(mv.a,`${K.n}を経て、${kj.name}になった`,`${K.a}歳で学び直し、${kj.name}になり`,null,4);else addC(K.done,`${K.a}歳から通った${K.n}を、修了した`,null,null,1)}}
     if(!C.length){const c=In.find((e,i)=>i>0&&e.id!==In[i-1].id);if(c){const cn=jobNameOf(c);if(cn)addC(c.a,`${cn}に移った`,`${c.a}歳で${cn}に移り`,null,2)}}}
   C.sort((a,b)=>a[0]-b[0]);const turn=C.length?thStep(C[0][0],C[0][1],C[0][2],C[0][3]):null,more=C.slice(1,4).map(x=>thStep(x[0],x[1],x[2],x[3]));
   let reach=null;const last=In[In.length-1],ln=jobNameOf(last);
