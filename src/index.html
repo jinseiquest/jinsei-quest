@@ -159,7 +159,7 @@ button{font:inherit;color:inherit}
 .ovcol.t5 .saf b{font-size:12px}.ovcol.t5 .saf small{font-size:11px}
 .hudlife.hfree .hla{font-size:15px}.hudlife.hfree .hlb{font-size:11.5px}
 .statov h3 small{font-family:var(--body);font-size:13.5px;color:#6E5F55;font-weight:700;margin-left:auto;text-align:right}
-.cmd .cmdsm{font-size:.74em;letter-spacing:-.02em;white-space:nowrap}.sr.sb{grid-template-columns:2.6em 1.1em 1fr}.sr.sb em{display:none}.statov.num .sr.sb{grid-template-columns:2.6em 1.1em 1fr auto}.statov.num .sr.sb em{display:inline;font-size:14px}.statov{cursor:pointer}
+.cmd .cmdsm{font-size:.74em;letter-spacing:-.02em;white-space:nowrap}.sr.sb{grid-template-columns:2.6em 1.1em 1fr}.sr.sb em{display:none}.statov.num .sr.sb{grid-template-columns:2.6em 1.1em 1fr auto}.statov.num .sr.sb em{display:inline;font-size:14px}
 span.sbar{position:relative;height:5px;align-self:center;min-width:34px}.sbar .sbf{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
 .sbar .sbup{animation:sbflash 1.6s ease-out 1}.sbar .sbdn{opacity:.28;animation:sbfade 2.4s ease-in 1 forwards}.sbar .sbn{position:absolute;right:-2px;top:-13px;font:700 11px/1 var(--disp);animation:sbnum 2.4s ease-out 1 forwards}
 @keyframes sbflash{0%{filter:brightness(1.9);box-shadow:0 0 6px #fff}35%{filter:brightness(1.6);box-shadow:0 0 5px #fff}100%{filter:none;box-shadow:none}}
@@ -362,6 +362,7 @@ div.sbar{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap
 .hnote{margin:0 0 6px;padding:5px 10px;border-radius:10px;background:#EAF6EF;border:1px solid #9FD3B6;color:#235C40;font-size:13.5px;font-weight:700;line-height:1.4}
 .hnote.warn{background:#FFF1E6;border-color:#F0B48A;color:#8A3B12}
 .dlg.sum .dtext{font-size:14.5px;line-height:1.6;max-height:42vh;overflow:auto}
+.dlg.sum .dtext{white-space:normal}.dlg.sys.sum .dtext{font-size:14.5px;line-height:1.55;max-height:50vh}.dlg.sum .syh{display:block;margin-bottom:2px}.dlg.sum .syl{margin:0;padding:0;list-style:none}.dlg.sum .syl li{position:relative;padding-left:1em;margin:0 0 3px;overflow-wrap:anywhere}.dlg.sum .syl li::before{content:'・';position:absolute;left:0}.dlg.sum .sywhy{display:block;font-size:12px;opacity:.85;line-height:1.4}.dlg.sum .smy{font-weight:700;font-size:1.06em}.dlg.sum .sysh{margin-top:6px;padding-top:5px;border-top:1px dashed currentColor}.dlg.sum .sysh>span,.dlg.sum .sysh>b{display:block;overflow-wrap:anywhere}.dlg.sum .syshl{font-size:13px;opacity:.9}
 .pacerow{display:grid;grid-template-columns:1fr;gap:3px;margin:0 0 8px;font-size:13.5px;font-weight:700}.pacerow select{font:inherit;font-weight:500;padding:4px 6px;border-radius:8px}
 .rcbox ul.rcnow li{grid-template-columns:1fr}
 .lesbar{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:linear-gradient(90deg,#FFE7A8,#FFD36B);border:3px solid #fff;border-radius:16px;padding:6px 12px;box-shadow:0 4px 0 var(--gold2);color:var(--ink)}
@@ -4279,7 +4280,23 @@ function noticeSeen(){if(!s)return;const n=homeNotice();if(!n)return;const[k,id]
   if(k==='seed')(s.flags.seedSeen=s.flags.seedSeen||[]).push(id);else if(k==='act')s.flags.actNew=(s.flags.actNew||[]).filter(x=>x!==id)}
 /* 定型報告のまとめ：毎年の決まった報告は1行ずつ送らず、ターンの最後に「このターンのまとめ」として1枚で見せる。危険は別の行で */
 const SUM_DANGER=/借|債務|足りな|滞|病|倒れ|悪化|入院|ケガ|事故|解雇|リストラ|倒産|詐欺|失っ|損/;
-function sumLine(SUM){const A=SUM.filter((t,i)=>t&&SUM.indexOf(t)===i);if(!A.length)return[];return[{sum:1,w:'sys',e:'',t:'【このターンのまとめ】\n'+A.map(t=>'・'+t).join('\n')}]}
+/* まとめは、1項目＝1行の箇条書き。①やったこと（物語）と出来事 ②能力の変化 ③お金 ④毎年の購入・サブスク（見出し行＋品目の行）の順に並べる（2026-12-21：文章は変えず、並べ方と改行だけ） */
+const SUM_GROW=/^伸びた：|：(体力|知力|感性|社交|健康)[−+-]\d|が\d+に届いた。/,SUM_MONEY=/\d円|お小遣い|家賃|自動投資|ローン|運用|人事評価|役職/,SUM_SHOP=/^【毎年の購入・サブスク/;
+const sumMoneyHL=x=>esc(x).replace(/[+−-]?\d[\d,.]*(?:億\d[\d,]*)?(?:万[\d,]*)?円/g,m=>`<b class="smy">${m}</b>`);
+function sumLine(SUM){const A=SUM.filter((t,i)=>t&&SUM.indexOf(t)===i);if(!A.length)return[];
+  const act=[],ev=[],gr=[],mo=[],sh=[];const an=CUR_O?[CUR_O.name,cfName(CUR_O)]:[];let actDone=0;
+  for(let i=0;i<A.length;i++){const x=A[i];
+    if(SUM_SHOP.test(x)){const b={h:x,list:null};const nx=A[i+1];if(nx&&!/^【/.test(nx)&&/、|^[^。：]{1,30}$/.test(nx)&&!SUM_GROW.test(nx)&&!SUM_MONEY.test(nx)){b.list=nx;i++}sh.push(b);continue}
+    if(SUM_GROW.test(x)){(/^伸びた：/.test(x)?gr.unshift(x):gr.push(x));continue}
+    const pre=(x.match(/^([^：。、「」【]{1,20})：/)||[])[1];
+    if(!actDone&&pre&&(an.includes(pre)||!an.length)){act.push(x);actDone=1;continue}
+    if(SUM_MONEY.test(x)){mo.push(x);continue}
+    ev.push(x)}
+  const it=[...act,...ev].map(x=>`<li>${esc(x)}</li>`).concat(gr.map(x=>{const m=/^伸びた：/.test(x)&&x.match(/^(.*?)（(.+)）$/);return m?`<li>${esc(m[1])}<small class="sywhy">${esc(m[2])}</small></li>`:`<li>${esc(x)}</li>`}),mo.map(x=>`<li>${sumMoneyHL(x)}</li>`));
+  const shH=sh.map(b=>{const k=b.h.indexOf('】')+1,hd=b.h.slice(0,k),rest=b.h.slice(k).trim();return`<div class="sysh"><b class="syshh">${esc(hd)}</b>${rest?`<span class="syshs">${sumMoneyHL(rest)}</span>`:''}${b.list?`<span class="syshl">${esc(b.list)}</span>`:''}</div>`}).join('');
+  const txt='【このターンのまとめ】\n'+[...act,...ev,...gr,...mo].map(x=>'・'+x).join('\n')+sh.map(b=>'\n'+b.h+(b.list?'\n'+b.list:'')).join('');
+  const html=`<b class="syh">【このターンのまとめ】</b>${it.length?`<ul class="syl">${it.join('')}</ul>`:''}${shH}`;
+  return[{sum:1,w:'sys',e:'',t:txt,sumH:html}]}
 /* 設定：進め方（ステータス画面のいちばん下） */
 function paceHTML(){const sel=(k,d,O)=>`<select data-pace="${k}">${O.map(([v,n])=>`<option value="${v}" ${pcGet(k,d)===v?'selected':''}>${n}</option>`).join('')}</select>`;
   return`<div class="sec pacesec"><h4>進め方</h4>
@@ -8419,6 +8436,7 @@ function typeText(raw,who){
   const el=$('dtext');if(!el)return;
   const marks=[];let text='';raw.split(/(\{e:[a-z]+\})/).forEach(p=>{const m=p.match(/^\{e:([a-z]+)\}$/);if(m)marks.push({at:text.length,e:m[1]});else text+=p});
   clearInterval(tw.timer);tw.full=text;tw.done=false;tw.marks=marks;tw.who=who;
+  tw.html=TK&&TK.line&&TK.line.sumH||null;if(tw.html){el.innerHTML=tw.html;finishType();return}   /* まとめは箇条書きのまま一度に出す */
   const mk=$('nextmk');if(mk)mk.hidden=true;
   if(UI.fast||reduced){el.textContent=text;if(marks.length)setSpeakerExpr(who,marks[marks.length-1].e);finishType();return}
   let i=0,mi=0;tw.timer=setInterval(()=>{i+=1;if(i%3===0)se('blip');while(mi<marks.length&&marks[mi].at<=i){setSpeakerExpr(who,marks[mi].e);mi++}el.textContent=text.slice(0,i);if(i>=text.length){clearInterval(tw.timer);finishType()}},26);
@@ -8426,7 +8444,7 @@ function typeText(raw,who){
 function finishType(){tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if(UI.fast&&!UI.sheet&&!UI.lastScene){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;tw.auto=setTimeout(()=>{if(TK&&TK.mode==='line')advance()},dl)}}
 function advance(){
   if(!TK||TK.mode!=='line')return;
-  if(!tw.done){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;if(tw.marks&&tw.marks.length)setSpeakerExpr(tw.who,tw.marks[tw.marks.length-1].e);finishType();return}
+  if(!tw.done){clearInterval(tw.timer);const el=$('dtext');if(el)(tw.html?el.innerHTML=tw.html:el.textContent=tw.full);if(tw.marks&&tw.marks.length)setSpeakerExpr(tw.who,tw.marks[tw.marks.length-1].e);finishType();return}
   nextLine();
 }
 /* 選択肢が出てすぐの入力は受けつけない：会話のタップ・スキップ・早送りを連打していた指が、そのまま選択肢を押してしまわないように（2026-12-20） */
@@ -8707,12 +8725,12 @@ function renderScene(){
   }
   sc.dataset.mode='home';sc.dataset.bg='';
   preloadBgs();sceneSet(sc,bgHTML(homeBg()),`<div class="pl home">${portrait('me',moodExpr())}</div>${goalChip()}${seedNote()}${kiniNote()}
-   <div class="ovcol"><div class="statov${UI.statNum?' num':''}"><h3>${esc(s.name)}</h3>${statAffHTML()}
+   <div class="ovcol"><div class="statov num"><h3>${esc(s.name)}</h3>${statAffHTML()}
    ${Object.keys(STAT).map(k=>srBar(k,STAT[k],s.stats[k])).join('')}${srBar('health','健康',s.health)}</div>${kakeiHTML()}</div>
    ${(()=>{/* 左下のタグ：家族構成（と治療中）／暮らしぶりの一言（例：既婚・子2人／ゆとりある暮らし）。上部中央は年間の自由時間、所属は右のステータス欄。子どものころは「独身」を出さない */
      const fam=s.partner?(s.partner.st===2?'既婚':'交際中'):s.age>=18?'独身':'',P=[s.ill?`<b style="color:#FF9C8A">${s.ill.name}で治療中</b>`:'',fam+(s.kids.length?`${fam?'・':''}子${s.kids.length}人`:'')].filter(Boolean);
      return`<div class="tag">${P.length?P.join('・')+'<i class="tagsep">／</i>':''}${esc(lifeTag())}</div>`})()}`);
-  kakeiFit(sc);goalFit(sc);{const so=sc.querySelector('.statov');if(so)so.onclick=e=>{e.stopPropagation();UI.statNum=!UI.statNum;se('click');so.classList.toggle('num',!!UI.statNum)}}sc.querySelectorAll('[data-seed]').forEach(b=>b.onclick=e=>{e.stopPropagation();se('click');seedOpen(b.dataset.seed)});
+  kakeiFit(sc);goalFit(sc);sc.querySelectorAll('[data-seed]').forEach(b=>b.onclick=e=>{e.stopPropagation();se('click');seedOpen(b.dataset.seed)});
 
 }
 function renderPanel(){
@@ -9055,7 +9073,7 @@ function loanBuy(it){const{pr,L,down}=loanInfo(it);s.money-=down;const lid=addLo
 function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop')UI.shopMsg=UI.shopInfo=null;if(k==='tut')UI.tutP=0;if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=shopFreshNow();s.shopFresh=[];s.shopFreshAge={};UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
 function closeSheet(){const k=UI.sheet;if(k==='result'&&s&&s.dead)return;   /* 亡くなったあとは結果画面から通常プレイに戻さない（タイトルへ・次の人生へ からだけ進める） */
   UI.sheet=null;if(s&&s.dead&&UI.mode!=='title'){UI.sheet='result';renderSheet();renderAll();return}UI.shint=null;if(k==='shop')UI.shopAnn=null;renderSheet();if(s&&!s.dead&&UI.mode!=='talk')save();renderAll();if(UI.cardWatch&&s&&!s.dead&&UI.mode!=='talk'){UI.cardWatch=0;const d=deficitWarn();if(d&&d.lv===2)showTip('まだ足りない見込みです',d.t+'。資産運用の「取り崩し」や、さらに支出を減らすことも考えよう');else showTip('やり繰りできそうです','このままなら、年末にカードローンで借りずにすみそうです')}if(UI.planOpen&&s&&!s.dead&&UI.mode!=='talk'&&['shop','inv','les'].includes(k)){planMenu();return}if(s&&!s.dead&&UI.mode!=='talk'&&k!=='tut')coachCheck();
-  if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)el.textContent=tw.full;tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false}}
+  if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)(tw.html?el.innerHTML=tw.html:el.textContent=tw.full);tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false}}
 function renderSheet(){renderSheet0();shintPut()}
 function renderSheet0(){
   const sh=$('sheet');
