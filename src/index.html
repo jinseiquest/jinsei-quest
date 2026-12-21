@@ -7726,7 +7726,7 @@ function planPrompt(){
    同じきっかけは、見送っても受けても二度と出さない（s.flags.bs[キー]=年齢）。
    間隔は「お金がたまってきた」の案内に寄せる：前回から BIG_GAP 年あける・人生で BIG_MAX 回まで。節目の場面とは badgeOK で間隔をそろえる。
    買える見込み（現金で買える、または頭金と返済の空き枠がある）があるときだけ。すでに家・車がある人には出さない（買い替えは対象外） */
-const BIG_GAP=6,BIG_MAX=3,AREA_HOUSE={center:'house_city',suburb:'house_sub',local:'house_local',rural:'house_rural'};
+const BIG_GAP=6,BIG_MAX=4,AREA_HOUSE={center:'house_city',suburb:'house_sub',local:'house_local',rural:'house_rural'};
 /* 運用資産をすべて売ったときの手取り（税引後）。買えるかどうかの判定に、現金だけでなく運用資産も入れる
    （第7回6：運用資産が億単位でも、現金が少ないと「買えない」扱いになり、家・車の提案が一度も出ていなかった） */
 const liquidNet=()=>Math.max(0,s.money)+['bond','fund','hdiv','stock'].reduce((a,k)=>a+((s.inv&&s.inv[k])>0?invSell(k,s.inv[k],1).cash:0),0);
@@ -7734,6 +7734,9 @@ function bigCan(id){const it=ITEMS.find(x=>x.id===id);if(!it||s.flags['own_'+id]
   const pr=priceOf(it);if(s.money>=pr)return{it,pr,how:'cash'};
   const lq=liquidNet();if(lq>=pr*1.2)return{it,pr,how:'sell'};   /* 売ったあとも、代金の2割ぶんは手元か運用に残る人だけ */
   if(!it.loan)return null;const{down,pay}=loanInfo(it);if(!noCredit()&&canBorrow(pay)&&(s.money>=down||lq>=down*1.2))return{it,pr,how:'loan',down,pay};return null}
+/* 会社の健康診断・人間ドックがある働き方（会社や役所に勤めているあいだ）。自営・フリーランス型の職業・フリーター・無職・退職後・FIREは対象外（2026-12-22） */
+const SELF_JOBS=['founder','serial','musician','artist','star_artist','pro_investor','kg_farm','kg_shop'];
+const coCheckup=()=>!!(s&&working()&&!s.retired&&!s.fire&&s.job&&!SELF_JOBS.includes(s.job.id)&&s.job.id!=='freeter');
 function bigPick(){const B=s.flags.bs||{},R=[];
   const kids=s.flags.custodyLost?[]:kidAges();
   /* 家：持ち家がなく、賃貸に住んでいる（実家住まい・海外赴任中は除く）。60歳まで */
@@ -7746,6 +7749,15 @@ function bigPick(){const B=s.flags.bs||{},R=[];
   /* 車：子ども（2〜17歳）がいて、車を持ったことがない状態が続いている */
   if(B.c_kids==null&&!hasCar()&&s.flags.carBuy==null&&!s.flags.own_car&&!s.flags.own_luxcar&&!s.bedridden&&!kaiOn()&&kids.some(a=>a>=2&&a<=17))
     R.push({k:'c_kids',id:'car',L:[['nar','',kids.length>=2?'子どもが増えて、家族での移動も大変になってきた。':'子どもが大きくなって、家族での移動も大変になってきた。'],['me','thinking','（車があれば、家族で出かけられる場所も広がりそうだ……）']]});
+  /* ペット：小学生くらいの子（5〜12歳）がいて、ペットを一度も迎えたことがない（2026-12-22） */
+  {const F=s.flags,ks=kids.filter(a=>a>=5&&a<=12);
+   if(B.p_kids==null&&ks.length&&!F.pet&&F.petAt==null&&!F.petHome&&F.petEnd==null&&!F.own_pet&&!s.bedridden&&!kaiOn())
+    R.push({k:'p_kids',id:'pet',L:[['nar','',`夕ごはんのとき、${(s.kids||[]).length>1?'子どもたちが':'子どもが'}「犬を飼いたい」と言いはじめた。`],['kid','excited','ちゃんと散歩もするから！ お願い！'],['me','thinking','（生き物を飼うのは、責任も手間もある。でも、家族が一匹ふえるのも、悪くないかもしれない……）']]})}
+  /* 人間ドック：会社勤めのあいだは、会社の健康診断・人間ドックがある前提で出さない。
+     独立・退職・FIREのあと、または40歳以降に自営業・無職のときに一度だけ。病気の前触れとは混ぜない（治療中・前触れの最中・寝たきりのときは出さない） */
+  {const co=coCheckup(),was=((s.cv||{}).j||[]).some(e=>e&&e.k==='in'&&!SELF_JOBS.includes(e.id)&&e.id!=='freeter'),dk=s.flags.dockAge;
+   if(B.d_self==null&&!co&&s.age>=30&&(((s.retired||s.fire)&&was)||(was&&working()&&SELF_JOBS.includes(s.job.id))||s.age>=40)&&!s.ill&&!s.pendingIll&&!omenOn()&&!s.bedridden&&!(s.autoBuy&&s.autoBuy.dock)&&!(dk!=null&&s.age-dk<=3))
+    R.push({k:'d_self',id:'dock',L:[['nar','',was?'会社にいたころは、毎年なにも考えなくても、健康診断の案内が届いていた。':'気づけば、健康診断というものを、しばらく受けていない。'],['me','thinking','（これからは、自分で受けに行くかどうか、考えないといけないのか……）']]})}
   /* 前回が家の提案なら、次は車を先に見る（家の提案が3種類あり、毎回先に選ばれて、車の提案が一度も出ていなかった。第8回9） */
   const lastH=Object.entries(B).filter(([k,a])=>a!=null).sort((x,y)=>y[1]-x[1])[0];if(lastH&&/^h_/.test(lastH[0]))R.sort((x,y)=>(/^c_/.test(y.k)?1:0)-(/^c_/.test(x.k)?1:0));
   for(const x of R){const v=bigCan(x.id);if(v)return{...x,...v}}return null}
