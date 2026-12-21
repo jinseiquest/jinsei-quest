@@ -3014,6 +3014,7 @@ function baseOptions(){
   if(st==='ronin')L.push(O('study','受験勉強','study','study',{m:22},22,{fun:-.5}),O('friends','気分転換','people','people',{c:10,s:4},10));
   if(st==='univ'){const mt=s.flags.altCreate?'music':'art';
     L.push(O('research','研究','study','study',{m:20,s:2},20),O('circle','サークル','people','people',{c:16,b:4},15,{fun:.6}),
+      O('gym','ジム','gym','sports',{b:18},20,{health:3}),   /* 誰でも選べる体力の過ごし方（2026-12-21：社会人のジム 体+15 より、学生らしく少し大きく。体育会の練習 体+22 より小さく） */
       O('baito','バイト','biz','biz',{c:8,m:6},20,{money:40}),O('create',mt==='music'?'バンド活動':'創作活動','hobby',mt,{s:18,c:2},18),
       O('venture','学生起業','biz','biz',{m:9,c:9},25,{venture:1,money:0,note:'元手10万・当たれば大きな利益'}));
     if(s.flags.univHow==='スポーツ推薦で大学に合格')L.push(O('univsport','体育会の練習','club','sports',{b:22,c:4},26))}
@@ -7512,17 +7513,22 @@ function focusLines(k){const w=k.startsWith('w:'),L=[];
       {label:'とくに決めない',sub:'いろいろやってみる',run(){s.focus=null;return[['me','h','まずは、いろいろやってみよう']]}}]});
   return L}
 const SK_FROM={jh:'小学校のころ',hs:'中学校のころ',stu:'高校のころ'};
+/* 節目バッジの場面（節目・身についたこと・暮らしの節目）は、続けて2ターン出さない（2026-12-21：大学入学のころに毎ターン続いていたため） */
+const badgeOK=()=>s.flags.badgeAt==null||s.age-s.flags.badgeAt>span();
 function msPrompt(){if(!s||s.dead||UI.coach!=null)return false;const k=perKey();let L=null;
-  if(k!==s.perKey){const old=s.perKey;s.perKey0=old;s.perKey=k;s.focus=null;
+  if(k!==s.perKey&&k&&k!=='pre'&&s.perKey!==undefined&&s.perKey!=='pre'&&!badgeOK()){s.flags.msWait=1}   /* 前のターンに節目があったときは、時期の切り替わりを1ターン待つ（注力は時期ごとに1回） */
+  else if(k!==s.perKey){s.flags.msWait=0;const old=s.perKey;s.perKey0=old;s.perKey=k;s.focus=null;
     if(k&&k!=='pre'){L=[{banner:'節目'},...focusLines(k)];   /* 大学（浪人）に入ったときも選ぶ（2026-12-21 第5回） */
       if(old&&old!=='pre'&&old!=='es'||k==='jh'){const from=String(old).startsWith('w:')?`${(JOBS.find(j=>j.id===old.slice(2))||{}).name||'前の仕事'}として働いたころ`:SK_FROM[k]||(old==='stu'?'学生のころ':'これまでの日々');
         L.push(...skOfferLines(String(old).startsWith('w:')?'前の仕事をふりかえると、こんなことが身についていた。':`${from.replace(/のころ$/,'')}の日々をふりかえると、こんなことが身についていた。`,from,s.skQ))}}}
+  if(!L&&!badgeOK())return false;   /* ここから下は任意の「身についたこと」：前のターンに節目があれば、次の機会に回す */
   if(!L&&working()&&!s.retired&&s.age>=22){const y=yrsIn(s.job.id),m=[10,20,30].filter(n=>y>=n&&!(s.flags.skJy||{})[s.job.id+n]).pop();
     if(m){const F=s.flags.skJy=s.flags.skJy||{};[10,20,30].filter(n=>n<=m).forEach(n=>F[s.job.id+n]=1);if(s.age-(s.flags.skAt??-9)>=2){const X=skOfferLines(`${s.job.name}として働いて、${m}年になった。ふりかえると、身についたことがある。`,`${s.job.name}として${m}年働くうちに`,s.skQ);if(X.length)L=X}}}   /* 勤続の節目（2026-12-21 第5回） */
   if(!L&&s.skHito&&s.age>=13){const H=s.skHito;s.skHito=null;const X=skOfferLines(`${H.t}。続けてきたことから、身についたことがある。`,H.t,s.skQ);if(X.length)L=X}
   if(!L&&(s.skQ||[]).length&&s.age-(s.flags.skAt??-9)>=1){const X=skOfferLines('あの出来事から、身についたことがある。',s.skQf||`${s.age}歳のころの出来事`,s.skQ);if(X.length)L=X}
   if(!L&&s.age>=22&&s.age-(s.flags.skAt??18)>=8){const X=skOfferLines('ここ数年の暮らしをふりかえると、身についたことがある。',`${s.age}歳までの日々`,s.skQ);if(X.length)L=X}   /* 8年あいたら、ふりかえりで（候補が途切れないように） */
   if(!L||!L.length)return false;
+  s.flags.badgeAt=s.age;
   talk({bg:homeBg(),lines:L},()=>{renderAll();if(!planPrompt())coachCheck()});return true}
 /* 人生ではじめてカードローンを自動で借りそうなときは、年末になる前に知らせて選んでもらう */
 function cardWarn(){
@@ -7543,7 +7549,7 @@ const planOn=()=>{try{return localStorage.getItem('jq-plan')!=='off'}catch(e){re
 function planSig(){const dw=deficitWarn(),ad=s.age>=18;
   return[ad?1:0,s.age<=14?(s.fam.slots||0):0,ad&&!s.flags.noInvest?1:0,s.job?s.job.name:'',s.retired?1:0,s.fire?1:0,s.himo?1:0,s.edu||'',stage(),s.flags.shopNew||shopFreshNow().length?1:0,dw&&dw.lv===2?1:0,s.partner?s.partner.st:0,(s.kids||[]).length,s.age>=18?(akOn()?1:0):0,s.flags.custodyLost?0:(s.kids||[]).filter(b=>s.age-b>=22).length].join('|')}
 /* 節目の棚卸し：ホームで聞き、「見直す」を選んだらその場で「今年の見直し」を開く */
-function tanaPrompt(){if(!s||s.dead||UI.coach!=null||!ivOK()||s.age<29||s.age>55||s.flags.tnChk===s.age||s.planAge===s.age)return false;s.flags.tnChk=s.age;
+function tanaPrompt(){if(!s||s.dead||UI.coach!=null||!ivOK()||s.age<29||s.age>55||s.flags.tnChk===s.age||s.planAge===s.age||!badgeOK())return false;s.flags.tnChk=s.age;
   const tn=EVENTS.find(e=>e.id==='iv_tana');if(!tn||!tn.cond()||[30,40,50].filter(m=>s.flags['tn'+m]).length>=2||rnd()>=.45)return false;
   talk({bg:homeBg(),lines:eventLines(tn)},()=>{renderAll();if(!planPrompt())coachCheck()});return true}
 function planPrompt(){
@@ -7564,8 +7570,8 @@ function planPrompt(){
   if(!tn&&!ms&&prev){const A=prev.split('|'),B=sig.split('|');if(!(B[10]==='1'&&A[10]!=='1')&&!(A[6]!==B[6]))return false}
   /* 暮らしの節目の画面は近い年に重ねない：前の節目の画面から3年以内、または同じターンに「いまの気持ち」の確認が出たときは、画面を出さずに進む
      （見直しは下のメニューからいつでもできる） */
-  if(ms&&((s.flags.msAt!=null&&s.age-s.flags.msAt<3)||s.flags.kmLast===s.age))return false;
-  if(ms)s.flags.msAt=s.age;
+  if(ms&&((s.flags.msAt!=null&&s.age-s.flags.msAt<3)||s.flags.kmLast===s.age||!badgeOK()))return false;   /* 同じターンや前のターンに節目の場面があったときも出さない（2026-12-21） */
+  if(ms){s.flags.msAt=s.age;s.flags.badgeAt=s.age}
   UI.planOpen={done:{},why:tn?'節目の棚卸しです。仕事・お金・暮らしを、ゆっくりながめてみましょう':planWhy(prev,sig),ms};planMenu();return true;
 }
 /* 見直しメニューが開いた理由（planSig の変化から判別する。1行にまとめる） */
