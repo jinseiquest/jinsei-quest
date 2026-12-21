@@ -1016,10 +1016,10 @@ const ptDesc=(it,f)=>f>=.99?it.desc:it.desc+'（慣れてきて、伸びは小�
 const joyF=id=>1/(1+((s.buyN||{})[id]||0)*(has('h_enough')?.45:.8));
 const joyNow=(id,base)=>Math.round(base*joyF(id));
 /* 買い物の行の効果の文：慣れで下がっている分は「いまの値（本来 元の値）」と短く書く。慣れの仕組みの説明は品目リストの上に1回だけ */
-function effDesc(it){return/伸び/.test(it.desc)&&!it.sub?ptDesc(it,ptNow(it.id)):it.desc}   /* しあわせの値は出さない（段階1：しあわせの表示を撤廃） */
+function effDesc(it){const f=it.sub?subMul(it.id):ptNow(it.id);window.GLM=f;try{return/伸び|[体知感社][力性交]\+/.test(it.desc)&&!it.sub?ptDesc(it,f):it.desc}finally{window.GLM=1}}   /* 伸びの数字は、慣れ・続けた年数を反映した値で（2026-12-21） */   /* しあわせの値は出さない（段階1：しあわせの表示を撤廃） */
 /* 「慣れ」チップ：いま効き目が下がっている品目だけ（数字はいまの効き目の割合。しあわせと経験点の両方があれば低いほう） */
 const nareF=it=>Math.min(it.joy?joyF(it.id):1,/伸び/.test(it.desc)&&!it.sub?ptNow(it.id):1);
-const nareChip=it=>{if(it.sub&&s&&subYears(it.id)>=2)return` <span class="nare cont" title="続けるほど、伸びが少し大きくなる">続けて${subYears(it.id)}年</span>`;const f=nareF(it);return f<.99?` <span class="nare" title="続けて使うと効き目が下がる（使わない年が続くと戻る）">慣れ ${Math.round(f*100)}%</span>`:''};
+const nareChip=it=>{if(it.sub&&s&&subYears(it.id)>=2)return` <span class="nare cont" title="続けるほど、伸びが大きくなる（2年ごとに+10%、最大+40%）">続けて${subYears(it.id)}年・伸び+${Math.round((subMul(it.id)-1)*100)}%</span>`;const f=nareF(it);return f<.99?` <span class="nare" title="続けて使うと効き目が下がる（使わない年が続くと戻る）">慣れ ${Math.round(f*100)}%</span>`:''};
 /* =================================================================
    40歳以降の買い物（50・60・70・80歳で解放）。金額ではなく「その年齢でしか買えない意味」を売る。
    効果は控えめ（絆・健康・思い出が主。しあわせは小さめ）。くり返し買えるものが中心で、一生に1回のものは各年代1つまで。
@@ -1043,7 +1043,7 @@ const ELDER_ITEMS=[
  {id:'family_gift',cat:'家族',minAge:60,cond:()=>s.kids.length>0&&!s.flags.custodyLost,get name(){return grandOK()?'孫・家族への贈り物':'子どもへの贈り物'},price:3,joy:3,desc:'家族の絆 +3',use(){s.bond=clamp(s.bond+3,0,100)}},
  {id:'prevent',cat:'健康',minAge:60,name:'手厚い健康診断・予防医療',price:40,desc:'健康 +10・病気の早期発見・2年のあいだ健康が下がりすぎにくい（人間ドックの上位版）',
   use(){s.health=clamp(s.health+10,0,100);s.flags.dockAge=s.age;s.flags.prevAge=s.age;if(s.ill)s.ill.treated++}},
- {id:'circle',cat:'人とのつながり',minAge:60,name:'地域のサークルに入る（年会費）',price:2,desc:'社交が少し伸びる・ストレス −4・サークルで新しい知り合いができることがある',
+ {id:'circle',cat:'人とのつながり',minAge:60,name:'地域のサークルに入る（年会費）',price:2,get desc(){return ''+gL('c',4)+'・ストレス −4・サークルで新しい知り合いができることがある'},
   use(){s.pts.c+=4;stress(-4);s.flags.circle=s.age;(s.yrTags=s.yrTags||{}).circle=1}},
  /* 70歳〜 */
  {id:'mem_trip',cat:'思い出',minAge:70,name:'思い出の旅（自分の年表の場所を訪ねる）',price:60,joy:10,desc:'昔の場所を再訪して、年表に残す',
@@ -1055,7 +1055,7 @@ const ELDER_ITEMS=[
   use(){s.bond=clamp(s.bond+5,0,100);memAdd();const n=s.flags.fdN=(s.flags.fdN||0)+1;if(n===1)hl('家族みんなで食事会をした')}},
  {id:'cafe_seat',cat:'人とのつながり',minAge:80,name:'喫茶店のいつもの席',price:1,joy:2,desc:'ストレス −3・いつもの場所と、いつもの人',use(){stress(-3);(s.yrTags=s.yrTags||{}).cafe=1}},
  {id:'don_young',cat:'社会貢献',minAge:80,tiers:[10,50,200,1000],get name(){return'若い世代への寄付・奨学金'},price:()=>s&&s.flags.donTier||50,get joy(){const v=s&&s.flags.donTier||50;return v>=1000?20:v>=200?12:v>=50?7:4},
-  get desc(){const v=donPts();return`若い人の学びを支える・社交が${v>=15?'':'少し'}伸びる（金額を選べる）`},use(){s.pts.c+=donPts();const n=s.flags.dyN=(s.flags.dyN||0)+1;if(n===1)hl('若い世代のために寄付をした')}},
+  get desc(){const v=donPts();return`若い人の学びを支える・${gL('c',v)}（金額を選べる）`},use(){s.pts.c+=donPts();const n=s.flags.dyN=(s.flags.dyN||0)+1;if(n===1)hl('若い世代のために寄付をした')}},
  /* 年齢不問 */
  {id:'gfgift',cat:'家族',cond:()=>!!(s.partner&&s.partner.st===1),name:'彼女へのプレゼント',price:1,joy:2,get desc(){const c=gfEv();return c?`${s.partner.name}の好感度 +10`:'小さな贈り物を渡す・ストレス −2'},use(){if(gfEv())evUp(s.partner.id,10);else stress(-2)}},
  {id:'anniv',cat:'家族',minAge:20,cond:()=>!!(s.partner),name:'記念日の贈り物',price:3,joy:3,get desc(){return s&&s.partner&&s.partner.st===2?'ふたりの記念日を祝う・家族の絆 +4':'ふたりの記念日を祝う・ストレス −2'},use(){if(s.partner&&s.partner.st===2)s.bond=clamp(s.bond+4,0,100);else stress(-2)}}];
@@ -1066,26 +1066,26 @@ const ITEMS=[
  {id:'drink',cat:'日用品',name:'栄養ドリンク',price:.1,minAge:15,desc:'元気 +25',use(){s.genki=clamp(s.genki+25,0,genkiMax())}},
  {id:'book',cat:'自分みがき',name:'参考書',price:()=>s.age<18?.3:3,get desc(){return(s&&(s.tools||{}).book>s.age-1?'いま使っている（買い直すと、使える期間がのびる）・':'')+'持っているあいだ（3年ほど）、勉強で伸びる知力が少し大きくなる'},use(){const T=s.tools=s.tools||{};T.book=Math.max(T.book||0,s.age-1)+3}},
  {id:'sport',cat:'自分みがき',name:'スポーツ用品',price:()=>s.age<18?.5:3,get desc(){return(s&&(s.tools||{}).sport>s.age-1?'いま使っている（買い直すと、使える期間がのびる）・':'')+'持っているあいだ（3年ほど）、運動で伸びる体力が少し大きくなる'},use(){const T=s.tools=s.tools||{};T.sport=Math.max(T.sport||0,s.age-1)+3}},
- {id:'art',cat:'自分みがき',name:'画材',price:()=>s.age<18?.5:3,get desc(){return'感性が伸びる'+(s&&s.age>=18?'・「過ごし方」に「絵を描く」が加わる':'')},use(){s.pts.s+=15}},
- {id:'instrument',cat:'自分みがき',name:'楽器',price:()=>s.age<18?.8:5,get desc(){return'感性が伸びる'+(s&&s.age>=18?'・「過ごし方」に「楽器を弾く」が加わる':'')},use(){s.pts.s+=15}},
+ {id:'art',cat:'自分みがき',name:'画材',price:()=>s.age<18?.5:3,get desc(){return''+gL('s',15)+''+(s&&s.age>=18?'・「過ごし方」に「絵を描く」が加わる':'')},use(){s.pts.s+=15}},
+ {id:'instrument',cat:'自分みがき',name:'楽器',price:()=>s.age<18?.8:5,get desc(){return''+gL('s',15)+''+(s&&s.age>=18?'・「過ごし方」に「楽器を弾く」が加わる':'')},use(){s.pts.s+=15}},
  {id:'gift',cat:'自分みがき',name:'手みやげ',price:()=>s.age<18?.3:2,get desc(){const n=s&&(s.tools||{}).gift||0;return'人と会うときに手みやげを渡す（相手の反応が増え、話がはずむ）'+(n?`・いま${n}つ持っている`:'')},use(){const T=s.tools=s.tools||{};T.gift=Math.min(3,(T.gift||0)+1)}},
- {id:'adultlesson',sub:1,cat:'継続購入（サブスク）',name:'大人の習い事',price:20,minAge:22,desc:'毎年 教室に通う・体力・知力・感性・社交が少しずつ伸びる（続けるほど伸びが大きくなる）',use(){for(const k in s.pts)s.pts[k]+=10}},
+ {id:'adultlesson',sub:1,cat:'継続購入（サブスク）',name:'大人の習い事',price:20,minAge:22,get desc(){return '毎年 教室に通う・'+['b','m','s','c'].map(k=>gL(k,10)).join('・')+'（続けるほど伸びが大きくなる）'},use(){for(const k in s.pts)s.pts[k]+=10}},
  {id:'aga',sub:1,cat:'継続購入（サブスク）',name:'薄毛治療',price:30,minAge:40,cond:()=>s.subs&&s.subs.aga,desc:'毎年 やる気が下がりにくい',use(){if(rnd()<.3)yaruki(1)}},
  {id:'streaming',sub:1,cat:'継続購入（サブスク）',name:'動画配信サービス',price:1.2,minAge:12,desc:'休みの夜に、見たかった作品を少しずつ見る・毎年 ストレス −2',use(){s.happy+=3;stress(-2)}},
- {id:'sportsclub',sub:1,cat:'継続購入（サブスク）',name:'スポーツクラブ',price:12,minAge:18,desc:'毎年 通う・体力が少し伸びる（続けるほど伸びが大きくなる）・健康 +2',use(){s.pts.b+=10;s.health=clamp(s.health+2,0,100);(s.yrTags=s.yrTags||{}).gym=1}},
- {id:'newspaper',sub:1,cat:'継続購入（サブスク）',name:'経済新聞',price:5,minAge:20,desc:'毎年 読む・知力が少し伸びる（続けるほど伸びが大きくなる）',use(){s.pts.m+=8}},
+ {id:'sportsclub',sub:1,cat:'継続購入（サブスク）',name:'スポーツクラブ',price:12,minAge:18,get desc(){return '毎年 通う・'+gL('b',10)+'（続けるほど伸びが大きくなる）・健康 +2'},use(){s.pts.b+=10;s.health=clamp(s.health+2,0,100);(s.yrTags=s.yrTags||{}).gym=1}},
+ {id:'newspaper',sub:1,cat:'継続購入（サブスク）',name:'経済新聞',price:5,minAge:20,get desc(){return '毎年 読む・'+gL('m',8)+'（続けるほど伸びが大きくなる）'},use(){s.pts.m+=8}},
  {id:'manga',cat:'日用品',name:'本・マンガ',price:.1,desc:'寝る前に少しずつ読む・ストレス −1',use(){stress(-1)}},
  {id:'gamesoft',cat:'日用品',name:'ゲームソフト',price:.7,minAge:8,joy:4,desc:'休みの日に、新しいゲームを少しずつ進める・ストレス −4',get done(){const n=(s&&s.flags.gsN)||0;return n<=1?'新しいゲームを、休みの日に少しずつ進めた。':pick(['好きなシリーズの続編を、発売日に買った。前作の記憶が、少しずつよみがえる。','前に遊んだゲームの作り手の、新しい作品を見つけた。','オンラインで、顔なじみの仲間と遊ぶのが休日の楽しみになった。',...(s&&!s.flags.custodyLost&&(s.kids||[]).some(b=>s.age-b>=6&&s.age-b<=16)?['子どもと対戦したら、あっさり負けた。']:[]),'昔遊んだゲームの新作が出た。あのころの友だちに、つい連絡してみた。'])},use(){s.flags.gsN=(s.flags.gsN||0)+1;stress(-4*joyF('gamesoft'))}},
  {id:'karaoke',cat:'楽しみ',name:'カラオケ',price:.3,minAge:12,joy:3,desc:'思いきり歌う・ストレス −3',use(){stress(-3*joyF('karaoke'))}},
  {id:'themepark',cat:'楽しみ',name:'遊園地',price:1,minAge:8,joy:6,get desc(){return'朝から閉園まで遊ぶ・ストレス −5'+(s&&(s.partner||s.kids.length)?'・一緒に行くので'+(famLbl(3)||'絆も深まる'):'')},done:'朝から閉園まで、思いきり遊んだ。',use(){stress(-5*joyF('themepark'));if(s.partner||s.kids.length)famGain(3)}},
  {id:'ryokan',cat:'楽しみ',name:'温泉旅館',price:8,minAge:20,joy:12,desc:'元気 +20',use(){s.genki=clamp(s.genki+20,0,genkiMax())}},
  {id:'cruise',cat:'楽しみ',name:'豪華客船クルーズ',price:300,minAge:30,joy:60,desc:'やる気 +2',use(){yaruki(2)}},
- {id:'worldtrip',cat:'楽しみ',name:'世界一周旅行',price:1500,minAge:25,once:1,hlT:'世界一周の旅に出た',joy:120,desc:'90日かけて世界をめぐる（旅の場面があり、その後も思い出す）・感性が大きく伸びる・社交が伸びる',use(){s.pts.s+=40;s.pts.c+=20}},
- {id:'space',cat:'楽しみ',name:'宇宙旅行',price:30000,minAge:30,once:1,joy:300,hlT:'宇宙から、地球を見た',desc:'宇宙から地球を見る（年表に残る）・やる気 +2・感性が大きく伸びる・社交が伸びる',done:'窓の外に、青い地球が浮かんでいた。',use(){yaruki(2);s.pts.s+=50;s.pts.c+=20}},
- {id:'eikaiwa',sub:1,cat:'継続購入（サブスク）',name:'英会話スクール',price:30,minAge:18,desc:'毎年 通う・知力が伸び、社交も少し伸びる（続けるほど伸びが大きくなる）',use(){s.pts.m+=15;s.pts.c+=10}},
- {id:'pgym',sub:1,cat:'継続購入（サブスク）',name:'パーソナルジム',price:40,minAge:18,desc:'毎年 通う・体力が伸びる（続けるほど伸びが大きくなる）・健康 +3',use(){s.pts.b+=20;s.health=clamp(s.health+3,0,100);(s.yrTags=s.yrTags||{}).gym=1}},
- {id:'cooking',sub:1,cat:'継続購入（サブスク）',name:'料理教室',price:10,minAge:18,desc:'毎年 通う・感性が少し伸びる（続けるほど伸びが大きくなる）',use(){s.pts.s+=10}},
- {id:'artclass',sub:1,cat:'継続購入（サブスク）',name:'大人の絵画教室',price:15,minAge:22,desc:'毎年 教室で描く・感性が少し伸びる（続けるほど伸びが大きくなる）・「過ごし方」に「絵を描く」が加わる',use(){s.pts.s+=8;if(s.age>=18){const P=paintNew('mid');P.open=1;paintRec('mid');P.ppl.circle=P.ppl.circle??s.age}}},
+ {id:'worldtrip',cat:'楽しみ',name:'世界一周旅行',price:1500,minAge:25,once:1,hlT:'世界一周の旅に出た',joy:120,get desc(){return '90日かけて世界をめぐる（旅の場面があり、その後も思い出す）・'+gL('s',40)+'・'+gL('c',20)+''},use(){s.pts.s+=40;s.pts.c+=20}},
+ {id:'space',cat:'楽しみ',name:'宇宙旅行',price:30000,minAge:30,once:1,joy:300,hlT:'宇宙から、地球を見た',get desc(){return '宇宙から地球を見る（年表に残る）・やる気 +2・'+gL('s',50)+'・'+gL('c',20)+''},done:'窓の外に、青い地球が浮かんでいた。',use(){yaruki(2);s.pts.s+=50;s.pts.c+=20}},
+ {id:'eikaiwa',sub:1,cat:'継続購入（サブスク）',name:'英会話スクール',price:30,minAge:18,get desc(){return '毎年 通う・'+gL('m',15)+'・'+gL('c',10)+'（続けるほど伸びが大きくなる）'},use(){s.pts.m+=15;s.pts.c+=10}},
+ {id:'pgym',sub:1,cat:'継続購入（サブスク）',name:'パーソナルジム',price:40,minAge:18,get desc(){return '毎年 通う・'+gL('b',20)+'（続けるほど伸びが大きくなる）・健康 +3'},use(){s.pts.b+=20;s.health=clamp(s.health+3,0,100);(s.yrTags=s.yrTags||{}).gym=1}},
+ {id:'cooking',sub:1,cat:'継続購入（サブスク）',name:'料理教室',price:10,minAge:18,get desc(){return '毎年 通う・'+gL('s',10)+'（続けるほど伸びが大きくなる）'},use(){s.pts.s+=10}},
+ {id:'artclass',sub:1,cat:'継続購入（サブスク）',name:'大人の絵画教室',price:15,minAge:22,get desc(){return '毎年 教室で描く・'+gL('s',8)+'（続けるほど伸びが大きくなる）・「過ごし方」に「絵を描く」が加わる'},use(){s.pts.s+=8;if(s.age>=18){const P=paintNew('mid');P.open=1;paintRec('mid');P.ppl.circle=P.ppl.circle??s.age}}},
  {id:'kaji',sub:1,cat:'継続購入（サブスク）',name:'家事代行',price:36,minAge:25,desc:'掃除や料理の一部を頼む・毎年 自由時間 +15日',use(){}},
  {id:'mba',cat:'自分みがき',name:'社会人大学院（MBA）',price:800,minAge:25,once:1,hlT:'社会人大学院（MBA）で学んだ',desc:'知力が大きく伸びる・仕事の役職+1',use(){s.pts.m+=60;if(s.job&&!s.job.dream&&!isFreeter())s.career=Math.min(5,s.career+1)}},
  {id:'crowdfund',cat:'楽しみ',name:'クラウドファンディング支援',price:5,minAge:18,joy:4,desc:'応援したい挑戦を支える（あとで、お礼の便りが届くことがある）・ストレス −2',use(){stress(-2)}},
@@ -1101,8 +1101,8 @@ const ITEMS=[
  {id:'trip',cat:'楽しみ',name:'国内旅行',price:40,minAge:18,joy:20,desc:'やる気 +2',use(){yaruki(2)}},
  {id:'famtrip',cat:'楽しみ',get name(){return s&&datingOnly()?'恋人と旅行':'家族旅行'},price:80,minAge:22,cond:()=>s.partner||s.kids.length,joy:35,get desc(){const t=s?famLbl(15):'家族の絆 +15';return t||'ふたりで旅に出る'},use(){famGain(15)}},
  {id:'oyakoko',cat:'楽しみ',get name(){const k=s&&oyaK();return k?`親孝行の旅行（${oyaNm(k)}と）`:'親孝行の旅行'},price:50,minAge:25,cond:()=>!!oyaK()&&(s.age<50||(s.seeds||[]).some(x=>/^p_(dad|mom)$/.test(x.id))),joy:25,get desc(){return`${s&&oyaK()?oyaNm(oyaK()):'父さんか母さん'}を旅行に連れていく（「やってみたいこと」に出ている親と）・ストレス −3・はじめての旅は年表に残る`},get done(){return`旅館で、${oyaNm(s&&oyaK())}が何度も「ありがとう」と言った。`},use(){stress(-3*joyF('oyakoko'));memAdd();s.flags.oyaN=(s.flags.oyaN||0)+1}},   /* 年表には、行き先の場面（expScene）が残す */
- {id:'overseas',cat:'楽しみ',name:'海外旅行',price:150,minAge:20,joy:45,desc:'やる気 +2・感性が伸びる',use(){yaruki(2);s.pts.s+=20}},
- {id:'donate',cat:'社会貢献',name:'寄付',price:100,minAge:25,joy:20,desc:'社交が伸びる',use(){s.pts.c+=15}},
+ {id:'overseas',cat:'楽しみ',name:'海外旅行',price:150,minAge:20,joy:45,get desc(){return 'やる気 +2・'+gL('s',20)+''},use(){yaruki(2);s.pts.s+=20}},
+ {id:'donate',cat:'社会貢献',name:'寄付',price:100,minAge:25,joy:20,get desc(){return ''+gL('c',15)+''},use(){s.pts.c+=15}},
  {id:'dock',cat:'健康',name:'人間ドック',price:15,minAge:30,desc:'健康 +8・病気の早期発見',use(){s.health=clamp(s.health+8,0,100);s.flags.dockAge=s.age;if(s.ill)s.ill.treated++}},
  {id:'pet',cat:'大きな買い物',name:'ペットを迎える',price:30,minAge:18,once:1,hlT:'ペットを家族に迎えた',cond:()=>!s.flags.pet,desc:'家族が一匹ふえる・毎年 ストレス −2',done:'家に帰ると、待っている家族がいる。',use(){s.flags.pet=1}},
  {id:'car',loan:'car',cat:'大きな買い物',name:'車',price:300,minAge:18,once:1,get desc(){return carDesc('「過ごし方」に「車で出かける」が加わる。遠出・家族でドライブ・車での帰省・キャンプなど、行ける場所が増える（維持費 年25万）')},done:'最初の休みに、少し遠くまで走ってみた。',use(){s.flags.car=1}},
@@ -1294,7 +1294,7 @@ function exLover(id){(s.exPartners=s.exPartners||[]).push(id);if(s.cs[id])s.cs[i
 function learnGold(id,txt){if(s.skills[id])return[['nar','',txt]];skLearn(id,txt.replace(/[「」『』]/g,'').slice(0,40));hl(`「${SKILLS[id].name}」が身についた`);return[['nar','',txt],{fn:()=>{cutin('身についたこと',SKILLS[id].name,'evt');se('gold')}},['sys','',`「${SKILLS[id].name}」が身についた……${skSay(id)}`]]}
 /* 恋人になった瞬間の特別演出：カットイン・効果音・やる気アップ・経験点 */
 function coupleLines(id){const nm=MOBS[id]?MOBS[id].name:PEOPLE[id].name;
-  return[{fn:()=>{cutin('恋人ができた！',`${nm}と付き合うことになった`,'love');se('love');s.pts.c+=20;s.pts.s+=10;s.happy+=30}},{fx:{t:'♥ 恋人ができた！'}},['sys','',`${nm}が恋人になった！　やる気アップ・社交が伸びる・感性が少し伸びる`]]}
+  return[{fn:()=>{cutin('恋人ができた！',`${nm}と付き合うことになった`,'love');se('love');s.pts.c+=20;s.pts.s+=10;s.happy+=30}},{fx:{t:'♥ 恋人ができた！'}},['sys','',`${nm}が恋人になった！　やる気アップ・${gL('c',20)}・${gL('s',10)}`]]}
 function hinataLoveOK(){const c=s.cs.hinata;return!!(c&&c.met&&!c.gone&&!c.dead&&c.declined==null&&marOf('hinata').st!=='married'&&c.step>=3&&!(s.partner&&s.partner.id==='hinata')&&!(s.lovers||[]).some(l=>l.id==='hinata')&&s.age>=16&&s.age<=(s.partner&&s.partner.st===2?45:34)&&!(s.exPartners||[]).includes('hinata'))}
 /* 誘惑系の間隔：パートナーがいるときの「浮気の誘い」と、既婚時の仲間からの告白は、どれかが起きたら TMP_GAP 年は互いに起きない。
    独身時の告白や、進行中の恋愛の続きは対象外。断っても特別な報酬はつけない（浮気しないことを「正解」にしない） */
@@ -2409,7 +2409,7 @@ const WED_R={ren:'……ったく、泣かせるなよ。……ありがとな�
 function fWedLines(id){const f=s.cs[id];if(!f||!f.met||f.dead||(s.exPartners||[]).includes(id)||(s.partner&&s.partner.id===id))return null;const nm=PEOPLE[id].name;
   const L=[{banner:'結婚式'},{bg:'wedding'},['nar','',`${nm}の結婚式に招かれた。`],...(WED_L[id]||[[id,'happy','来てくれて、ありがとう']])];
   if(f.declined!=null)L.push(['nar','','あのとき、気持ちに応えることはできなかった。それでも、こうして笑って祝える。']);
-  L.push({choice:[{label:'友人代表のスピーチをする',sub:'社交が少し伸びる',run(c){s.pts.c+=10;c.h+=2;hl(`${nm}の結婚式でスピーチをした`);return[[id,'happy',(WED_R[id]||WED_R.dflt)]]}},
+  L.push({choice:[{label:'友人代表のスピーチをする',sub:''+gL('c',10)+'',run(c){s.pts.c+=10;c.h+=2;hl(`${nm}の結婚式でスピーチをした`);return[[id,'happy',(WED_R[id]||WED_R.dflt)]]}},
     {label:'客席から心をこめて祝う',sub:'スピーチはせず、客席から見守る',run(c){choFb(c,`${nm}の門出を見守った`,{ev:[id,3]});c.h+=1.5;return[['nar','','ふたりの笑顔を、少し離れた席から見守った。']]}}]},{flush:1});return L}
 /* 友人の見舞い */
 const ILL_L={ren:[['ren','s','……なんだ、来たのか。大げさだな'],['ren','h','手術はうまくいった。……お前より先にくたばるわけにはいかないからな']],
@@ -2445,7 +2445,7 @@ function reunionLines(){if(s.bedridden)return null;const R=s.cs.ren,H=s.cs.hinat
   /* 回ごとに、選べることを変える（同じ選択肢の繰り返しにしない 2026-12-21） */
   if(K===30)L.push({choice:[{label:'二次会まで残る',sub:'ストレス↓',run(c){c.h+=2;stress(-8);hl('同窓会で、旧友たちと再会した');return[['nar','','昔話は、終電ぎりぎりまで尽きなかった。']]}},
     {label:'一次会で帰る',sub:'早めに帰って、翌日に疲れを残さない',run(c){choFb(c,'同窓会に顔を出して、一次会で帰った',{st:-3,gk:5});c.h+=1;return[['nar','','帰りの電車で、みんなの「いま」を思い返した。']]}}]});
-  else if(K===45)L.push({choice:[{label:'次の幹事を引き受ける',sub:'名簿を作りなおす・社交が少し伸びる',run(c){s.pts.c+=5;c.h+=1.5;hl('中学の同窓会で、次の幹事を引き受けた');return[['nar','','連絡のつかない人の名前に、ひとつずつ印をつけていった。']]}},
+  else if(K===45)L.push({choice:[{label:'次の幹事を引き受ける',sub:'名簿を作りなおす・'+gL('c',5)+'',run(c){s.pts.c+=5;c.h+=1.5;hl('中学の同窓会で、次の幹事を引き受けた');return[['nar','','連絡のつかない人の名前に、ひとつずつ印をつけていった。']]}},
     {label:'子どもや仕事の話を聞いてまわる',sub:'ストレス↓',run(c){c.h+=1.5;stress(-6);return[['nar','','「うちもそうだよ」が、何度も出た。同じ年に生まれた人たちの、二十年分の話だった。']]}}]});
   else L.push({choice:[{label:'みんなで写真を撮る',sub:'いまの顔を残しておく',run(c){c.h+=2;stress(-6);hl('中学の同窓会で、みんなで写真を撮った');return[['nar','','現像した写真を、卒業アルバムのいちばん後ろにはさんだ。']]}},
     {label:'来られなかった人の話をする',sub:'静かに、思い出す',run(c){c.h+=1.5;return[['nar','','空いた席の分まで、ゆっくり乾杯した。']]}}]});
@@ -3356,7 +3356,7 @@ const EVENTS=[
  {id:'pet',once:1,w:.5,cond:()=>true,lines:()=>s.age<18?[['mom','h','{n}、見て見て！ 今日からうちの家族よ'],['nar','','小さな子犬が、しっぽを振っていた。'],['me','h','わあ……！ よろしくな！']]:[['nar','','保護犬を家族に迎えた。'],['me','h','今日からよろしくな']],run(c){s.flags.pet=1;c.h+=1.5;yaruki(1)}},
  {id:'bully',once:1,w:.5,cond:()=>s.age>=8&&s.age<=14,text:'クラスでいじめにあった。',choices:[
    {label:'先生や親に相談する',run(c){c.h-=1;yaruki(-1);return[['mom','n','話してくれて、ありがとう。あとは大人に任せなさい'],['nar','','少しずつ、教室の空気が変わっていった。']]}},
-   {label:'ひとりで耐える',run(c){c.h-=3;yaruki(-2);s.pts.m+=10;c.logs.push('やる気-2・知力が少し伸びる');return[['me','s','（大丈夫……きっと、大丈夫……）']]}},
+   {label:'ひとりで耐える',run(c){c.h-=3;yaruki(-2);s.pts.m+=10;c.logs.push('やる気-2・'+gL('m',10)+'');return[['me','s','（大丈夫……きっと、大丈夫……）']]}},
    {label:'やり返す',sub:'体力しだい',run(c){if(s.stats.body>35)return[['nar','','それ以来、手を出されなくなった。']];c.h-=3;s.health-=5;return[['nar','','返り討ちにあってしまった……']]}}]},
  {id:'scout',once:1,cond:()=>s.age>=14&&s.age<=24&&((s.stats.body>=55&&T('sports')>=4)||(s.stats.sense>=55&&(T('music')>=4||T('art')>=4))),text:'その道のプロからスカウトされた！',run(c){const t=s.stats.body>=55&&T('sports')>=4?'sports':T('music')>=T('art')?'music':'art';s.flags.scout=t;s.flags.scoutAge=s.age;s.exp[t]=Math.max(s.exp[t],2.5);c.logs.push(`「${TAL[t]}」の才能が、見えてきた（${talentWord(t)}）`,`${JOBS.find(j=>j.id===SCOUT_JOB[t]).name}を目指せば、このスカウトの実績が活きそうだ`);c.h+=2;yaruki(2);hl('プロにスカウトされた')},re:()=>['o','お、俺が……プロに！？']},
  {id:'meet',w:.6,cond:()=>!s.partner&&s.age>=20&&s.age<=55,lines:()=>{s.flags.meetMob=pickMob();s.flags.meetName=MOBS[s.flags.meetMob].name;return[['nar','',`友人の紹介で、${s.flags.meetName}さんと出会った。`],[s.flags.meetMob,'happy',`はじめまして、${s.flags.meetName}です。……ふふ、緊張しますね`],['me','embarrassed','（なんだか、気が合う人だな……）']]},choices:()=>[
@@ -3444,9 +3444,9 @@ const EVENTS=[
    {label:'私立に行かせる',sub:'-300万',run(c){s.money-=300;c.h+=2;return[['kid','excited','ほんとに！？ ありがとう！ 絶対がんばる！']]}},
    {label:'公立でがんばってもらう',sub:'-50万',run(c){s.money-=50;return[['kid','happy','大丈夫。どこでもがんばるよ']]}}]},
  {id:'checkup',w:.7,cond:()=>s.age>=35&&s.age<=75,text:()=>s.health<50?'健康診断で「要再検査」の文字が並んでいた……':'健康診断の結果はおおむね良好だった。',run(c){if(s.health<50){c.h-=.5;yaruki(-1)}else c.h+=.3},re:()=>s.health<50?['worried','……そろそろ本気で体を気にしないと']:['relieved','よかった、まだまだいける']},
- {id:'nephew',w:.6,cond:()=>s.age>=30&&s.age<=65&&!s.kids.length,text:'甥っ子が遊びに来た。「おじさん、あそんで！」',run(c){c.h+=1.5;s.pts.c+=5;c.logs.push('社交が少し伸びる')},re:()=>['happy','よーし、何して遊ぶ？']},
+ {id:'nephew',w:.6,cond:()=>s.age>=30&&s.age<=65&&!s.kids.length,text:'甥っ子が遊びに来た。「おじさん、あそんで！」',run(c){c.h+=1.5;s.pts.c+=5;c.logs.push(''+gL('c',5)+'')},re:()=>['happy','よーし、何して遊ぶ？']},
  {id:'junior',w:.7,cond:()=>s.age>=32&&s.age<=60&&coWork(),text:'職場の後輩から、仕事の悩みを相談された。',choices:[
-   {label:'親身に話を聞く',sub:'元気-10・社交が伸びる',run(c){s.genki=Math.max(0,s.genki-10);s.pts.c+=12;c.h+=1;return[['nar','','後輩は「話を聞いてもらえて、救われました」と頭を下げた。']]}},
+   {label:'親身に話を聞く',sub:'元気-10・'+gL('c',12)+'',run(c){s.genki=Math.max(0,s.genki-10);s.pts.c+=12;c.h+=1;return[['nar','','後輩は「話を聞いてもらえて、救われました」と頭を下げた。']]}},
    {label:'忙しいからと断る',sub:'元気は減らない（相談には乗らない）',run(c){choFb(c,'後輩の相談を断って、自分の仕事を片づけた');c.h-=.5;return[['me','worried','（……悪いことしたかな）']]}}]},
  /* 地域活動（知名度がたまる入口）：PTA の役員・祭りの実行委員 */
  {id:'pta',w:.5,cond:()=>s.age>=28&&s.age<=55&&!s.flags.custodyLost&&(s.kids||[]).some(b=>s.age-b>=6&&s.age-b<=15)&&s.age-(s.flags.ptaAt??-9)>=6,lines:()=>{s.flags.ptaAt=s.age;return[{bg:'school'},['nar','','子どもの学校から、PTAの役員をやってもらえないかと頼まれた。'],{choice:[
@@ -3459,19 +3459,19 @@ const EVENTS=[
    {label:'話に乗って転職する',sub:'役職+1・ストレス↑',run(c){fork('headhunt','ヘッドハンティングの誘いに乗って、転職した','あのまま元の職場に残った同期は、いまでは部署をまとめる立場になったらしい');s.career=Math.min(5,s.career+1);s.genki=Math.max(0,s.genki-15);s.jobNew=1;const x=jobCo(s.job);hl(x.co?`ヘッドハンティングで${x.co}に転職`:'ヘッドハンティングで転職');return[['sys','',`${x.co?x.co+'に':''}好条件で転職した（役職Lv${s.career}・元気-15）`]]}},
    {label:'今の職場に残る',run(c){c.h+=.5;fork('headhunt','ヘッドハンティングの誘いを断って、今の職場に残った','声をかけてきた会社は、その後、ずいぶん大きくなったらしい');return[['me','confident','ここでやり残したことがあるんだ']]}}]},
  {id:'solotrip',w:.5,cond:()=>s.age>=30&&s.money>=30,text:'ふと、ひとりで旅に出たくなった。',choices:[
-   {label:'思い切って出かける',sub:'-20万・感性が伸びる',run(c){s.money-=20;s.pts.s+=12;c.h+=2;yaruki(1);return[['nar','','知らない町の景色が、心を軽くしてくれた。']]}},
+   {label:'思い切って出かける',sub:'-20万・'+gL('s',12)+'',run(c){s.money-=20;s.pts.s+=12;c.h+=2;yaruki(1);return[['nar','','知らない町の景色が、心を軽くしてくれた。']]}},
    {label:'またの機会に',run(){return[]}}]},
  {id:'circle',w:.6,cond:()=>s.age>=28&&s.age<=68,text:'社会人サークルに誘われた。',choices:[
-   {label:'参加してみる',sub:'人とのつながりが増える',run(c){s.pts.c+=10;c.logs.push('社交が少し伸びる');c.h+=1.5;if(!s.partner&&rnd()<.3+((has('charm')?.15:0)+(has('g_charisma')?.15:0))){const mb=pickMob(),nm=MOBS[mb].name;s.partner=mobPartner(mb);hl(`サークルで${nm}さんと出会った`);return[['nar','',`サークルで知り合った${nm}さんと、自然に付き合うようになった。`]]}return[['nar','','新しい仲間ができた。']]}},
+   {label:'参加してみる',sub:'人とのつながりが増える',run(c){s.pts.c+=10;c.logs.push(''+gL('c',10)+'');c.h+=1.5;if(!s.partner&&rnd()<.3+((has('charm')?.15:0)+(has('g_charisma')?.15:0))){const mb=pickMob(),nm=MOBS[mb].name;s.partner=mobPartner(mb);hl(`サークルで${nm}さんと出会った`);return[['nar','',`サークルで知り合った${nm}さんと、自然に付き合うようになった。`]]}return[['nar','','新しい仲間ができた。']]}},
    {label:'遠慮しておく',run(){return[]}}]},
  {id:'aging',w:.6,cond:()=>s.age>=45&&s.age<=70,text:'階段で息が切れるようになってきた……',choices:[
-   {label:'ジム通いを始める',sub:'-12万・健康+6・体力が少し伸びる',run(c){s.money-=12;s.health=clamp(s.health+6,0,100);s.pts.b+=10;return[['me','determined','よし、体を作り直すぞ！']]}},
+   {label:'ジム通いを始める',sub:'-12万・健康+6・'+gL('b',10)+'',run(c){s.money-=12;s.health=clamp(s.health+6,0,100);s.pts.b+=10;return[['me','determined','よし、体を作り直すぞ！']]}},
    {label:'年だから仕方ない',sub:'健康-3',run(c){s.health-=3;return[['me','exhausted','……まあ、そんなもんか']]}}]},
  {id:'homevisit',w:.6,cond:()=>s.age>=25&&s.age<=65&&!s.flags.momGone&&!kgOn()&&!kaiFam(),lines:()=>[['nar','',`久しぶりに、${townN()}の実家に帰った。`],['mom','happy','おかえり、{n}。ちゃんと食べてる？'],...(!s.flags.dadGone?[['dad','happy','おう、{n}。……まあ、ゆっくりしていけ']]:[]),['me','relieved','……やっぱり実家は落ち着くな']],run(c){c.h+=1.5;yaruki(1)}},
  {id:'friendwed',w:.5,cond:()=>!s.partner&&s.age>=32&&s.age<=55,text:'独身仲間だった友人が結婚することになった。',choices:[
    {label:'自分も婚活を始めてみる',sub:'出会いのチャンス',run(c){if(rnd()<.35+s.stats.social/300+((has('charm')?.15:0)+(has('g_charisma')?.15:0))){const mb=pickMob(),nm=MOBS[mb].name;s.partner=mobPartner(mb);hl(`${nm}さんと付き合い始めた`);return[['nar','',`結婚式の二次会で、${nm}さんと出会った。`],['sys','',`${nm}さんと付き合うことになった！`]]}return[['me','worried','……まあ、焦らずいこう'],['sys','','ホームの「過ごし方」から「婚活」も選べる']]}},
    {label:'ひとりの自由を楽しむ',sub:'婚活はせず、ひとりの時間を続ける',run(c){choFb(c,'友人を祝って、ひとりの暮らしを続けた',{st:-2});c.h+=.5;return[['me','confident','ひとりにはひとりの良さがある']]}}]},
- {id:'chonaikai',w:.4,cond:()=>s.age>=40,text:'町内会のお祭りの手伝いを頼まれた。',run(c){c.h+=1;s.pts.c+=6;fameAdd(3);c.logs.push('社交が少し伸びる')},re:()=>['happy','たまにはこういうのも悪くないな']},
+ {id:'chonaikai',w:.4,cond:()=>s.age>=40,text:'町内会のお祭りの手伝いを頼まれた。',run(c){c.h+=1;s.pts.c+=6;fameAdd(3);c.logs.push(''+gL('c',6)+'')},re:()=>['happy','たまにはこういうのも悪くないな']},
  {id:'romance',once:1,w:()=>assets()>=1000?1.2:0,cond:()=>s.age>=30&&s.money>=200,lines:()=>{s.flags.scamName=pick(['エミリー','ジェシカ','リン','ソフィア']);return[['nar','',`SNSで知り合った外国人の${s.flags.scamName}さんと、毎日メッセージをやりとりするようになった。`],['nar','',`${s.flags.scamName}「あなただけが心の支えよ……。実は急な手術代が必要で、少しだけ助けてもらえない？」`],['me','worried','（困っているなら助けたいけど……）']]},choices:[
    {label:'お金を送る',sub:'-現金の2割（最大1000万）',run(c){const v=Math.min(1000,Math.round(s.money*.2));s.money-=v;c.h-=4;yaruki(-2);hl(`ロマンス詐欺で${fmtMoney(v)}を失った`);return[['nar','',`送金した翌日から、${s.flags.scamName}さんとの連絡は途絶えた。`],['me','sad','……だまされたのか'],['sys','',`ロマンス詐欺だった。${fmtMoney(v)}を失った。会ったことのない相手からお金の話が出たら、まず疑おう。`]]}},
    {label:'信頼できる人に相談する',sub:'知力・社交が高いほど見抜ける',run(c){const met=nanaseOK();if(met||rnd()<.4+s.stats.mind/200+s.stats.social/300){c.h+=.5;return[...(met?[['nanase','determined','{n}くん、それは典型的なロマンス詐欺よ。会ったことのない人が、お金の話を始めたら要注意']]:[['nar','','友人に相談すると「それ、詐欺の手口だよ」と言われた。']]),['me','relieved','……危なかった']]}const v=Math.min(500,Math.round(s.money*.1));s.money-=v;c.h-=3;hl('ロマンス詐欺の被害にあった');return[['nar','','相談した相手も気づかず、結局送金してしまった……'],['sys','',`${fmtMoney(v)}をだまし取られた。`]]}},
@@ -3491,10 +3491,10 @@ const EVENTS=[
    {label:'すぐに振り込む',run(c){s.money-=300;c.h-=3;hl('振り込め詐欺にあった');return[s.kids.length?['nar','','あとで子どもに電話すると「そんな電話してないよ」と言われた。']:['nar','','あとで近所の人に話すと「それ、詐欺じゃない？ うちにも同じ電話がきたよ」と言われた。'],['me','sad','……やられた'],['sys','','「オレオレ詐欺」だった。300万円を失った。']]}},
    {label:'一度電話を切って、本人にかけ直す',sub:'知力が高いほど冷静に動ける',run(c){if(rnd()<.6+s.stats.mind/250){c.h+=.5;return[['nar','','かけ直すと、本人は「何のこと？」と驚いていた。'],['me','relieved','詐欺だったのか……危なかった']]}s.money-=150;c.h-=2;return[['nar','','焦ってうまく確認できず、半分だけ振り込んでしまった……'],['sys','','150万円をだまし取られた。']]}}]},
  {id:'lifestyle',once:1,w:()=>assets()>=3000?.8:0,cond:()=>s.age>=35,text:'暮らしに余裕ができた。前なら特別だったちょっといいお店も、いまは気軽に選べる。……そういえば、前ほどドキドキしなくなった気がする',choices:[
-   {label:'お金の使い方を見直す',sub:'社交が少し伸びる',run(c){s.pts.c+=10;c.h+=1;return[['me','relieved','自分にとって大事なものに、使い方を寄せてみよう']]}},
+   {label:'お金の使い方を見直す',sub:''+gL('c',10)+'',run(c){s.pts.c+=10;c.h+=1;return[['me','relieved','自分にとって大事なものに、使い方を寄せてみよう']]}},
    {label:'もっと贅沢してみる',sub:'-300万',run(c){s.money-=300;c.h+=.5;return[['me','n','いい時間だった。……前ほどの驚きは、もうないけれど'],['sys','','お金で買える楽しみは、続けるうちに慣れていく（快楽順応）。']]}}]},
  {id:'emptiness',once:1,w:()=>s.age>=50&&loanTotal()<=0&&assets()>=Math.max(5000,fireNeed())&&!s.kids.some(b=>s.age-b<22)?1:0,cond:()=>s.age>=50&&loanTotal()<=0&&assets()>=Math.max(5000,fireNeed())&&!s.kids.some(b=>s.age-b<22),lines:()=>[['me','thinking','お金の心配はなくなった。……でも、これから何のために生きればいいんだろう']],choices:[
-   {label:'誰かのために動く',sub:'地域・ボランティア',run(c){s.pts.c+=15;c.logs.push('社交が伸びる');c.h+=3;hl('人のために生きる喜びを知った');return[['nar','','地域の子ども食堂を手伝いはじめた。「ありがとう」の一言が、こんなにうれしいとは。']]}},
+   {label:'誰かのために動く',sub:'地域・ボランティア',run(c){s.pts.c+=15;c.logs.push(''+gL('c',15)+'');c.h+=3;hl('人のために生きる喜びを知った');return[['nar','','地域の子ども食堂を手伝いはじめた。「ありがとう」の一言が、こんなにうれしいとは。']]}},
    {label:'新しい夢に挑戦する',sub:'未知の才能に出会えるかも',run(c){const u=unexplored();const t2=u.length?pick(u):pick(Object.keys(TAL));s.exp[t2]+=2.5;c.h+=2;return[['nar','',`思い切って「${TAL[t2]}」の世界に飛び込んだ。才能は、${talentWord(t2)}。`]]}},
    {label:'このまま静かに暮らす',sub:'何も変えずに、今の暮らしを続ける',run(c){choFb(c,'何も変えずに暮らすことにした');c.h-=1;return[['me','sad','……まあ、いいか']]}}]},
  {id:'tempt',w:temptW,cond:()=>s.age>=20&&s.age<=65&&!!s.partner&&temptW()>0,lines:()=>{s.flags.temptNext=s.age+7+(rnd()<.5?1:0);tmpMark();s.flags.tMob=pickMob();const m=s.flags.tMob;return[['nar','',`${working()?'職場の飲み会':'友人の集まり'}で、${MOBS[m].name}さんと話が弾んだ。`],[m,'embarrassed','{n}さんって、すてきですよね……。今度、ふたりで会いませんか？'],['me','embarrassed',`（${s.partner.name}${s.partner.st===2?'という家族':'という恋人'}がいるのに……）`]]},choices:[
@@ -3605,7 +3605,7 @@ const EVENTS=[
    {label:'返納する',sub:'事故の心配がなくなる',run(c){s.flags.car=0;s.flags.henno=1;s.flags.luxcar=0;s.durables=(s.durables||[]).filter(d=>!/車/.test(d.name));c.h+=.5;return[['me','relieved','これで家族も安心だな']]}},
    {label:'まだ運転する',sub:'体力・知力が低いと事故の危険',run(c){if(s.stats.body<30||s.stats.mind<35){s.health-=12;s.money-=200;c.h-=4;hl('高齢運転で事故を起こした');return[['nar','','翌月、ブレーキとアクセルを踏み間違えて事故を起こしてしまった……'],['sys','','賠償金200万円・健康-12']]}return[['me','confident','まだまだ大丈夫だ']]}}]},
  {id:'smartclass',w:.6,cond:()=>s.age>=65,text:'公民館でスマホ教室が開かれている。',choices:[
-   {label:'参加する',sub:'知力が少し伸びる・社交が少し伸びる',run(c){s.pts.m+=10;s.pts.c+=5;c.h+=1;return[['nar','','孫とビデオ通話ができるようになった！']]}},
+   {label:'参加する',sub:''+gL('m',10)+'・'+gL('c',5)+'',run(c){s.pts.m+=10;s.pts.c+=5;c.h+=1;return[['nar','','孫とビデオ通話ができるようになった！']]}},
    {label:'やめておく',run(){return[]}}]},
  {id:'elder_art',w:()=>s.stats.sense>=55?.8:.2,cond:()=>s.age>=62,text:'地域の作品展に、趣味の作品を出してみた。',run(c){if(s.stats.sense>=55){c.h+=3;hl('作品展で入賞');c.logs.push('見事、入賞！')}else{c.h+=.5;c.logs.push('入賞は逃したけど、たくさんの人に見てもらえた')}}},
  {id:'grand_visit',w:()=>s.flags.grand?1.5:0,cond:()=>s.age>=55&&gAge()>=3&&gAge()<=12,text:'孫が遊びに来た。「おじいちゃん、あそぼー！」',choices:[
@@ -3654,7 +3654,7 @@ const EVENTS=[
    run(c){const f=s.cs.yano;f.far=null;f.co=curCo()||'?';c.h+=1.5;hl('元同期の矢野と、仕事で再会した')}},
  {id:'yano_old',once:1,w:.8,cond:()=>{const f=s.cs.yano;return!!(f&&f.met&&!f.dead&&s.age>=62&&s.retired)},lines:()=>[{bg:'park'},['nar','','矢野から「ひさしぶりに歩かないか」と誘われた。'],['yano','h','出世だの評価だの、あれだけ気にしてたのが、うそみたいだな'],['yano','n','……でもな、あの会社で一番よかったのは、同期がお前だったことだよ'],['me','h','おれもだよ。戦友だからな']],run(c){c.h+=2;stress(-8);hl('元同期の矢野と、会社員時代をふり返った')}},
  {id:'tajima_pta',once:1,w:1,cond:()=>fActive('tajima')&&kidIn(7,12),lines:()=>[{bg:'elementary'},['nar','','PTAの役員決めのくじ引き。田島さんとふたり、最後まで残ってしまった。'],['tajima','o','……どっちかが当たりですね']],
-   choices:[{label:'自分が引き受ける',sub:'ストレス少し↑・社交が少し伸びる',run(c){stress(4);c.h+=1;s.pts.c+=8;return[['tajima','h','じゃあ、おれが副をやります。ひとりにはしませんよ']]}},
+   choices:[{label:'自分が引き受ける',sub:'ストレス少し↑・'+gL('c',8)+'',run(c){stress(4);c.h+=1;s.pts.c+=8;return[['tajima','h','じゃあ、おれが副をやります。ひとりにはしませんよ']]}},
      {label:'田島さんにお願いする',sub:'役員は引き受けない（ストレスは増えない）',run(c){choFb(c,'PTAの役員は、田島さんが引き受けてくれた');c.h+=.3;return[['tajima','s','……ですよねえ。今度、何かおごってくださいね']]}}]},
  {id:'tajima_bbq',w:()=>fActive('tajima')&&kidIn(3,15)&&s.age>=(s.flags.tjBbq??0)?.6:0,cond:()=>fActive('tajima')&&kidIn(3,15)&&s.age>=(s.flags.tjBbq??0),lines:()=>{s.flags.tjBbq=s.age+5;return[{bg:'countryside'},['nar','',`田島さんの家族と、河原でバーベキューをした。${married()?'':'子どもたちは、すぐに仲よくなった。'}`],['tajima','h','子どもたちだけで勝手に遊んでくれるのが、いちばんありがたいですよね'],['me','h','ほんとに']]},run(c){if(married())s.bond=clamp(s.bond+5,0,100);c.h+=1.5;stress(-6)}},
  {id:'tajima_teen',once:1,w:1,cond:()=>fActive('tajima')&&kidIn(13,17),lines:()=>[{bg:'cafe'},['tajima','worried','うちの子、最近ぜんぜん口をきいてくれなくて。……{n}さんのところは？']],
@@ -3665,7 +3665,7 @@ const EVENTS=[
    choices:[{label:'挑戦する',sub:'昇進に近づく・ストレス↑',run(c){s.cprog+=2;stress(8);c.h+=1;return[['shiraishi','h','そう言うと思った。困ったら、まず相談して']]}},
      {label:'今の仕事を続ける',sub:'ストレスは増えない（昇進は近づかない）',run(c){choFb(c,'リーダーは辞退して、今の仕事を続けた');c.h+=.3;return[['shiraishi','n','わかった。……次の機会は、自分から取りにいってね']]}}]},
  {id:'shiraishi_kid',once:1,w:.8,cond:()=>fActive('shiraishi'),lines:()=>[{bg:'office'},['nar','','夕方、白石さんのスマホが鳴った。保育園からだった。'],['shiraishi','worried','……ごめん、子どもが熱を出したみたい。このあとの会議、どうしよう']],
-   choices:[{label:'会議を代わりに引き受ける',sub:'社交が少し伸びる・ストレス少し↑',run(c){s.pts.c+=8;stress(3);c.h+=.5;return[['shiraishi','relieved','……ありがとう。この借りは、ちゃんと返すから']]}},
+   choices:[{label:'会議を代わりに引き受ける',sub:''+gL('c',8)+'・ストレス少し↑',run(c){s.pts.c+=8;stress(3);c.h+=.5;return[['shiraishi','relieved','……ありがとう。この借りは、ちゃんと返すから']]}},
      {label:'「気にせず帰ってください」と言う',sub:'会議は自分が引き受ける',run(c){choFb(c,'白石さんの代わりに、会議に出た',{ev:['shiraishi',3]});c.h+=.5;return[['shiraishi','h','……ありがとう。あなたも、家族のことで遠慮はしないでね']]}}]},
  {id:'shiraishi_letter',once:1,w:.8,cond:()=>{const f=s.cs.shiraishi;return!!(f&&f.met&&!f.dead&&(f.left||f.far!=null)&&s.age>=(f.ma||0)+10)},lines:()=>[{bg:'home'},['nar','','白石さんから、ひさしぶりに手紙が届いた。'],['shiraishi','h','「元気？ あなたが最初の面談で答えた『次にやりたいこと』、いまもときどき思い出すの。……あれ、叶った？」'],['me','h','（……ちゃんと、返事を書こう）']],run(c){c.h+=1.5;yaruki(1)}},
  {id:'saori_hint',once:1,w:1,cond:()=>fActive('saori'),lines:()=>[{bg:'home'},['nar','','沙織さんから、めずらしく電話がかかってきた。'],['saori','worried',`${pName()}、最近ちょっと元気ないよ。……あの子、あなたには言わないと思うから`]],
@@ -3677,23 +3677,23 @@ const EVENTS=[
      {label:'常連になるって約束する',run(c){c.h+=1.5;stress(-5);c.logs.push('ストレス -5');return[['hinata','happy','約束だよ！ {n}の席、いつでも空けとくから']]}}]},
  {id:'late_hinata2',once:1,w:()=>lateOK('hinata',50)?.9:0,cond:()=>lateOK('hinata',50),lines:()=>[{bg:'countryside'},['nar','','ひなたと、昔の秘密基地があった裏山を歩いた。小屋はもう、跡形もなかった。'],['hinata','sad','……なくなっちゃったね'],['hinata','happy','でもさ、ここで{n}と見た景色、ぜんぶ覚えてるよ'],['me','h','おれもだよ。……変わらないな、ひなたは']],run(c){c.h+=3;stress(-10);hl('ひなたと秘密基地の跡を訪ねた');c.logs.push('なつかしい話で心がほどけた（ストレス-10）')}},
  {id:'late_ren1',once:1,w:()=>lateOK('ren',30)?.9:0,cond:()=>lateOK('ren',30),lines:()=>[{bg:'park'},['ren','normal','よう、{n}。久しぶりに勝負しようぜ'],['ren','happy','今度の市民マラソン、どっちが先にゴールするか。負けたほうがメシおごりな'],['me','surprised','ま、まだ張り合う気か……！']],
-   choices:[{label:'受けて立つ！',sub:'体力しだい',run(c){s.pts.b+=12;c.logs.push('体力が伸びる');if(s.stats.body>=50){c.h+=2;yaruki(2);return[['ren','surprised','……くそっ、また負けたか'],['ren','happy','やっぱお前は最高のライバルだよ']]}yaruki(1);return[['ren','happy','へへ、今回は俺の勝ちだな！'],['me','determined','次は負けないからな！']]}},
+   choices:[{label:'受けて立つ！',sub:'体力しだい',run(c){s.pts.b+=12;c.logs.push(''+gL('b',12)+'');if(s.stats.body>=50){c.h+=2;yaruki(2);return[['ren','surprised','……くそっ、また負けたか'],['ren','happy','やっぱお前は最高のライバルだよ']]}yaruki(1);return[['ren','happy','へへ、今回は俺の勝ちだな！'],['me','determined','次は負けないからな！']]}},
      {label:'応援する側にまわる',sub:'勝負はせず、応援にまわる',run(c){choFb(c,'蓮の挑戦を、応援する側にまわった',{ev:['ren',3]});c.h+=1;return[['ren','happy','なんだよ、張り合いがねえなあ。……でも、ありがとな']]}}]},
  {id:'late_ren2',once:1,w:()=>lateOK('ren',48)?.9:0,cond:()=>lateOK('ren',48),lines:()=>[{bg:'cafe'},['ren','normal','{n}、健康診断ちゃんと行ってるか？'],['ren','sad','俺、この前ひっかかってさ。……もう若くないんだな、お互い']],
    choices:[{label:'一緒に人間ドックへ行こう',sub:'-10万・病気を早く見つけやすい',run(c){s.money-=10;s.flags.dockAge=s.age;s.health+=3;c.h+=1;return[['ren','happy','おう。競争じゃなくて、長生き勝負だな']]}},
      {label:'おれは大丈夫だって',run(c){return[['ren','normal','……そうか。無理すんなよ']]}}]},
- {id:'late_chihiro1',once:1,w:()=>lateOK('chihiro',36)&&marOf('chihiro').kids?.8:0,cond:()=>lateOK('chihiro',36)&&!!marOf('chihiro').kids,lines:()=>[{bg:'shotengai'},['nar','','駅前の商店街で、子どもの手を引いた千尋とばったり会った。'],['chihiro','happy','{n}くん！ ひさしぶり。……元気そうだね'],['chihiro','normal','わたしね、いまは仕事と子育てで毎日バタバタ。でも、楽しいよ'],['me','h','そっか。元気そうでよかった']],run(c){c.h+=2;s.pts.c+=10;c.logs.push('社交が少し伸びる')}},
+ {id:'late_chihiro1',once:1,w:()=>lateOK('chihiro',36)&&marOf('chihiro').kids?.8:0,cond:()=>lateOK('chihiro',36)&&!!marOf('chihiro').kids,lines:()=>[{bg:'shotengai'},['nar','','駅前の商店街で、子どもの手を引いた千尋とばったり会った。'],['chihiro','happy','{n}くん！ ひさしぶり。……元気そうだね'],['chihiro','normal','わたしね、いまは仕事と子育てで毎日バタバタ。でも、楽しいよ'],['me','h','そっか。元気そうでよかった']],run(c){c.h+=2;s.pts.c+=10;c.logs.push(''+gL('c',10)+'')}},
  {id:'late_chihiro2',once:1,w:()=>lateOK('chihiro',55)&&marOf('chihiro').kids?.8:0,cond:()=>lateOK('chihiro',55)&&!!marOf('chihiro').kids,lines:()=>[{bg:'cafe'},['chihiro','happy','聞いて。娘が、結婚するの'],['chihiro','sad','……時間って、あっという間ね。あの教室にいたのが、昨日みたい'],['me','h','おめでとう。千尋も、いいお母さんだったんだな']],run(c){c.h+=2}},
  {id:'late_aoi1',once:1,w:()=>lateOK('aoi',36)?.8:0,cond:()=>lateOK('aoi',36),lines:()=>[{bg:'studio'},['aoi','excited','ねえ{n}、今度の大会、一緒に出てみない？'],['aoi','smug','趣味だって、本気でやったほうが楽しいでしょ？']],
-   choices:[{label:'出る！',sub:'-5万・感性が伸びる',run(c){s.money-=5;s.pts.s+=15;c.h+=2;return[['aoi','happy','やった！ 練習、付き合ってもらうからね']]}},
+   choices:[{label:'出る！',sub:'-5万・'+gL('s',15)+'',run(c){s.money-=5;s.pts.s+=15;c.h+=2;return[['aoi','happy','やった！ 練習、付き合ってもらうからね']]}},
      {label:'客席から応援する',sub:'客席から見守る',run(c){choFb(c,'葵の舞台を、客席から見守った',{ev:['aoi',3]});c.h+=1;return[['aoi','relieved','うん、見ててね。{n}が見てると、がんばれるから']]}}]},
  {id:'late_aoi2',once:1,w:()=>lateOK('aoi',55)?.8:0,cond:()=>lateOK('aoi',55),lines:()=>[{bg:'studio'},['aoi','happy','趣味の仲間で、小さな発表会を開くことにしたの'],['aoi','embarrassed','……{n}にも、出てほしいなって'],['me','h','おれでよければ、喜んで']],run(c){c.h+=3;yaruki(1)}},
  {id:'late_kiryu1',once:1,w:()=>lateOK('kiryu',40,2)&&s.age+ageOff('kiryu')>=60?.9:0,cond:()=>lateOK('kiryu',40,2)&&s.age+ageOff('kiryu')>=60,   /* 定年の送別会は、桐生さんが60歳をすぎてから（ステータスに出る年齢と合わせる） */lines:()=>[{bg:'office'},['nar','','桐生さんの送別会。定年まで勤めあげた先輩に、大きな拍手が送られた。'],['kiryu','happy','……{n}。お前が一人前になったのが、俺のいちばんの手柄だ'],['me','sad','桐生さん……']],
-   choices:[{label:'感謝のスピーチをする',sub:'社交が伸びる',run(c){s.pts.c+=15;c.h+=2;return[['kiryu','embarrassed','……ばか、泣かせるんじゃねえよ']]}},{label:'花束を渡す',sub:'言葉は少なく、花束を渡す',run(c){choFb(c,'桐生さんに、花束を渡した',{ev:['kiryu',3]});c.h+=2;return[['kiryu','happy','ありがとよ。……あとは頼んだぞ']]}}]},
+   choices:[{label:'感謝のスピーチをする',sub:''+gL('c',15)+'',run(c){s.pts.c+=15;c.h+=2;return[['kiryu','embarrassed','……ばか、泣かせるんじゃねえよ']]}},{label:'花束を渡す',sub:'言葉は少なく、花束を渡す',run(c){choFb(c,'桐生さんに、花束を渡した',{ev:['kiryu',3]});c.h+=2;return[['kiryu','happy','ありがとよ。……あとは頼んだぞ']]}}]},
  {id:'late_kiryu2',once:1,w:()=>lateOK('kiryu',55,2)?.8:0,cond:()=>lateOK('kiryu',55,2),lines:()=>[{bg:'seaside'},['nar','','退職した桐生さんに誘われて、海釣りに出かけた。'],['kiryu','happy','仕事なんてな、人生のほんの一部だ。……釣れなくても、こうしてるだけで十分よ'],['me','h','桐生さんの口から、そんな言葉が出るなんて']],run(c){c.h+=2;stress(-12);c.logs.push('のんびりした一日で、心が軽くなった（ストレス-12）')}},
- {id:'late_nanase1',once:1,w:()=>lateOK('nanase',45)&&nanaseOK()?.8:0,cond:()=>lateOK('nanase',45)&&nanaseOK(),lines:()=>{const need=fireNeed(),have=Math.round(assets());return[{bg:'bank'},['nanase','normal','{n}くん、そろそろ「老後のお金の総点検」をしましょうか'],['nanase','thinking',`いまの暮らしを続けるなら、目安は${fmtMoney(need)}。あなたの資産は${fmtMoney(have)}`],['nanase',have>=need?'happy':'worried',have>=need?'十分ね。あとは「何に使うか」を考える番よ':'まだ間に合うわ。生活費を見直して、運用を続けましょう']]},run(c){s.pts.m+=15;c.h+=1;c.logs.push('お金の知識が身についた（知力が伸びる）')}},
+ {id:'late_nanase1',once:1,w:()=>lateOK('nanase',45)&&nanaseOK()?.8:0,cond:()=>lateOK('nanase',45)&&nanaseOK(),lines:()=>{const need=fireNeed(),have=Math.round(assets());return[{bg:'bank'},['nanase','normal','{n}くん、そろそろ「老後のお金の総点検」をしましょうか'],['nanase','thinking',`いまの暮らしを続けるなら、目安は${fmtMoney(need)}。あなたの資産は${fmtMoney(have)}`],['nanase',have>=need?'happy':'worried',have>=need?'十分ね。あとは「何に使うか」を考える番よ':'まだ間に合うわ。生活費を見直して、運用を続けましょう']]},run(c){s.pts.m+=15;c.h+=1;c.logs.push('お金の知識が身についた（'+gL('m',15)+'）')}},
  {id:'late_nanase2',once:1,w:()=>lateOK('nanase',60)&&nanaseOK()?.8:0,cond:()=>lateOK('nanase',60)&&nanaseOK(),lines:()=>[{bg:'lecture'},['nanase','happy','{n}くん。わたし、次のマネー講座で引退するの'],['nanase','embarrassed','それでね……最後に、あなたの話をみんなに聞かせてあげてほしいの']],
-   choices:[{label:'登壇して話す',sub:'社交が伸びる',run(c){s.pts.c+=20;c.h+=3;return[['nanase','happy','……立派になったわね。わたしの自慢の生徒よ']]}},{label:'客席で聞く',sub:'最前列で、話を聞く',run(c){choFb(c,'七瀬先生の話を、最前列で聞いた',{ev:['nanase',3]});c.h+=2;return[['nanase','happy','ふふ、最前列にいてくれるだけで十分よ']]}}]},
+   choices:[{label:'登壇して話す',sub:''+gL('c',20)+'',run(c){s.pts.c+=20;c.h+=3;return[['nanase','happy','……立派になったわね。わたしの自慢の生徒よ']]}},{label:'客席で聞く',sub:'最前列で、話を聞く',run(c){choFb(c,'七瀬先生の話を、最前列で聞いた',{ev:['nanase',3]});c.h+=2;return[['nanase','happy','ふふ、最前列にいてくれるだけで十分よ']]}}]},
  {id:'late_oomori',once:1,w:()=>lateOK('oomori',40,1)?.7:0,cond:()=>lateOK('oomori',40,1),lines:()=>[{bg:'elementary'},['nar','','小学校の同窓会に、大森先生が来てくれた。'],['oomori','happy','{n}くん！ 立派な大人になって……先生、うれしいよ'],['me','h','先生のおかげです。あのころ、たくさん叱ってもらったから']],run(c){c.h+=2;yaruki(1)}},
  {id:'old_friend',w:()=>oldFriends().length?.6:0,cond:()=>s.age>=50&&oldFriends().length>0,lines:()=>{const id=pick(oldFriends()),y=s.age-(s.cs[id].seen||0);s.cs[id].seen=s.age;return[['nar','',`${y>=20?'何十年':y+'年'}ぶりかに、${PEOPLE[id].name}から手紙が届いた。`],[id,'happy','元気にしてる？ ふと昔のことを思い出して、手紙を書いてみました'],['me','happy','元気にしてたのか……！']]},run(c){c.h+=2}},
  {id:'kids_loan',once:1,w:1,cond:()=>s.kids.length&&!s.flags.custodyLost&&s.age-s.kids[0]>=25&&s.money>=300,lines:()=>[['kid','normal','家を買おうと思ってて……頭金を少し、援助してもらえないかな']],choices:[
@@ -3715,8 +3715,8 @@ const EVENTS=[
    {label:'親子リレーに出る',sub:'体力しだい',run(c){if(s.stats.body>=40){c.h+=3;return[['nar','','まさかの1位！ 孫が飛び跳ねて喜んだ。']]}s.health-=4;c.h+=1;return[['nar','','途中で足がもつれたけど、孫は大笑いしていた。']]}},
    {label:'写真係に徹する',sub:'走らずに、カメラで孫を追いかける',run(c){choFb(c,'運動会で、孫の走る姿を写真に収めた',{st:-2});c.h+=2;return[]}}]},
  {id:'teach_grand',w:()=>s.flags.grand?.8:0,cond:()=>s.age>=60&&gAge()>=7&&gAge()<=17,text:'孫に「勉強おしえて！」と頼まれた。',run(c){if(s.stats.mind>=45){c.h+=2.5;c.logs.push('わかりやすいと大好評。「おじいちゃん、すごい！」')}else{c.h+=.5;c.logs.push('最近の問題は難しくて、一緒に悩んでしまった')}}},
- {id:'obkai',w:.6,cond:()=>s.age>=63&&s.job,text:()=>`昔の職場のOB会に招かれた。`,run(c){c.h+=1.5;s.pts.c+=5;c.logs.push('社交が少し伸びる')},re:()=>['happy','みんな、すっかり年を取ったなあ']},
- {id:'jibunshi',once:1,w:.7,cond:()=>s.age>=66,text:'自分の人生を一冊の本にまとめる「自分史」づくりに挑戦した。',run(c){c.h+=2;s.pts.s+=10;hl('自分史を書き上げた');c.logs.push('感性が少し伸びる')},re:()=>['relieved','いろんなことがあったな']},
+ {id:'obkai',w:.6,cond:()=>s.age>=63&&s.job,text:()=>`昔の職場のOB会に招かれた。`,run(c){c.h+=1.5;s.pts.c+=5;c.logs.push(''+gL('c',5)+'')},re:()=>['happy','みんな、すっかり年を取ったなあ']},
+ {id:'jibunshi',once:1,w:.7,cond:()=>s.age>=66,text:'自分の人生を一冊の本にまとめる「自分史」づくりに挑戦した。',run(c){c.h+=2;s.pts.s+=10;hl('自分史を書き上げた');c.logs.push(''+gL('s',10)+'')},re:()=>['relieved','いろんなことがあったな']},
  {id:'danshari',once:1,w:.7,cond:()=>s.age>=64,text:'家の中を断捨離することにした。',choices:[
    {label:'思い切って手放す',sub:'気分すっきり',run(c){c.h+=1.5;s.genki=Math.min(genkiMax(),s.genki+20);c.logs.push('元気 +20');return[['me','relieved','身軽になった気がする']]}},
    {label:'思い出の品は残す',sub:'アルバムや手紙は、手元に残す',run(c){choFb(c,'思い出の品は、残しておくことにした',{st:-1});c.h+=1;return[['nar','','古いアルバムを見つけて、つい読みふけってしまった。']]}}]},
@@ -3747,12 +3747,12 @@ EVENTS.push({id:'midlife_follow',w:0,cond:()=>false,lines:()=>{const m=s.flags.m
   return[ok?['nar','',M.okL[2].replace('{y}',y)]:['nar','',M.ngL[2]],['me',ok?'excited':'h',ok?M.ok:M.ng]]},
  run(c){const m=s.flags.midstart,M=MIDSTART[m.t],k=MIDGAIN[m.t];
   if(m.ok){c.h+=4;yaruki(2);s.pts[k]+=20;hl(M.okH);
-    if(m.t==='sports'){s.health=Math.min(100,s.health+5);c.logs.push('体力が伸びる・健康+5')}
-    else if(m.t==='study'){s.pts.m+=10;c.logs.push('知力が大きく伸びる')}
-    else if(m.t==='people'){s.stats.social+=3;c.logs.push('社交が伸びる・社交+3')}
-    else if(m.t==='biz'){s.sideInc=(s.sideInc||0)+40;c.logs.push('副業の収入 年+40万円・社交が伸びる')}
-    else c.logs.push('感性が伸びる')}
-  else{c.h+=1.5;s.pts[k]+=5;stress(-5);c.logs.push(`${{sports:'ランニング',study:'学び直し',music:'楽器',art:'絵',people:'地域の活動',biz:'副業'}[m.t]}が、いい趣味になった（${STAT[PK[k]]}が少し伸びる・ストレス少し↓）`)}}});
+    if(m.t==='sports'){s.health=Math.min(100,s.health+5);c.logs.push(gL('b',20)+'・健康+5')}
+    else if(m.t==='study'){s.pts.m+=10;c.logs.push(gL('m',30))}
+    else if(m.t==='people'){c.logs.push(gL('c',20)+'＋社交+3');s.stats.social+=3}
+    else if(m.t==='biz'){s.sideInc=(s.sideInc||0)+40;c.logs.push('副業の収入 年+40万円・'+gL('c',20))}
+    else c.logs.push(gL(k,20))}
+  else{c.h+=1.5;s.pts[k]+=5;stress(-5);c.logs.push(`${{sports:'ランニング',study:'学び直し',music:'楽器',art:'絵',people:'地域の活動',biz:'副業'}[m.t]}が、いい趣味になった（${gL(k,5)}・ストレス−5）`)}}});
 /* =================================================================
    段階2：代表ルート「絵」（2026-12-19）
    ・段階ラベル（初心者・上級など）は持たない。記録するのは「初めて描いた時期・過去の経験（描いていた期間）・最近描いた年・関わった人」だけ
@@ -4277,7 +4277,7 @@ function growTick(c){const p0=s&&(s.ptsBase||(c&&c.pts0));if(!p0||!s||s.dead)ret
   for(const st of Object.keys(STAT)){const pk=KP[st],cm=CB&&CB.ks.includes(pk)?CB.m:1,bm=growBoost(pk);let pool=(s.grow[pk]||0)+d[pk]*R*Yf*cm*bm;const v0=Math.floor(s.stats[st]);let v=v0;
     while(v<statCap(st)&&pool>=costAt(st,v)){pool-=costAt(st,v);v++}
     s.grow[pk]=v>=statCap(st)?0:Math.round(pool*100)/100;
-    if(v>v0){s.stats[st]=v;const why=[],fo=!!(s.focus&&s.focus.pk===pk);if(cm>1&&fo)why.push(`続けて${CB.y}年、力を入れた分野でもあるので、伸びが少し大きくなっている`);else if(cm>1)why.push(`続けて${CB.y}年。伸びが少し大きくなっている`);else if(fo)why.push('力を入れた分野なので、伸びが少し大きくなっている');if(bm>1&&!(s.focus&&s.focus.pk===pk))why.push(pk==='m'?'参考書が役に立っている':'道具がそろっている');
+    if(v>v0){s.stats[st]=v;const why=[],fo=!!(s.focus&&s.focus.pk===pk);const pc=Math.round((cm*(fo?FOCUS_M:1)-1)*100);if(cm>1&&fo)why.push(`続けて${CB.y}年、力を入れた分野でもあるので、伸びが+${pc}%`);else if(cm>1)why.push(`続けて${CB.y}年。伸びが+${pc}%`);else if(fo)why.push(`力を入れた分野なので、伸びが+${pc}%`);if(bm>1&&!(s.focus&&s.focus.pk===pk))why.push(pk==='m'?'参考書が役に立っている':'道具がそろっている');
       up.push(`${STAT[st]}+${v-v0}${why.length?`（${why.join('。')}）`:''}`);(c.grown=c.grown||{})[st]=v-v0;
       /* 高いところほど伸びるのに時間がかかる（costAt）。その段に初めて届いたときに、一度だけ知らせる（2026-12-21 第5回：説明と実際の伸び方をそろえる） */
       for(const th of[60,80])if(v0<th&&v>=th&&!s.flags['slow'+th+st]){s.flags['slow'+th+st]=1;slowN.push([st,th])}}}
@@ -5134,7 +5134,7 @@ EVENTS.push(
  {id:'wcoach',once:1,w:()=>.25+(T(s.club.t)||0)*.06+(s.hs==='sports'?.15:0),cond:()=>s.age>=30&&s.age<=50&&!!(s.club&&['sports','music','art','study'].includes(s.club.t))&&!s.flags.hsWin&&!s.flags.exPro&&!s.wcoach&&!isStudent()&&!s.bedridden,
   lines:()=>[{bg:'home'},['nar','',`母校から、一本の電話があった。いまの${s.club.name}の顧問だという、若い先生からだった。`],['nar','','「OBの方に、週末だけでも練習を見てもらえないかと思いまして……。部員は増えたのに、教えられる人がいないんです」'],['me','surprised','（……自分が、教える側に？）']],
   choices:()=>[
-   {path:'coach_w',pathN:'母校の部活のコーチ（週末）',label:'引き受ける',sub:'毎年 ストレス↓・社交が少し伸びる・謝礼 年6万円・自由時間 -8日/年',run(c){s.wcoach={a:s.age,club:s.club.name,end:s.age+ri(6,12)};c.h+=2;yaruki(1);
+   {path:'coach_w',pathN:'母校の部活のコーチ（週末）',label:'引き受ける',sub:'毎年 ストレス↓・'+gL('c',3)+'・謝礼 年6万円・自由時間 -8日/年',run(c){s.wcoach={a:s.age,club:s.club.name,end:s.age+ri(6,12)};c.h+=2;yaruki(1);
      fork('wcoach',`${s.age}歳で、母校の${s.club.name}の週末コーチを引き受けた（17歳の最後の大会から${s.age-17}年）`,'同じ部だった仲間のひとりは、いまは別の学校で監督をしているらしい');hl(`母校の${s.club.name}の、週末コーチを引き受けた`);
      return[{bg:s.club.t==='sports'?'schoolyard':'school'},['nar','','土曜の朝。なつかしい門をくぐると、部員たちが並んであいさつをした。'],['me','h','よろしく。……まずは、いつもの練習を見せてくれるかな'],['sys','','母校の週末コーチになった（毎年 ストレス↓・謝礼 年6万円・自由時間 -8日/年）']]}},
    {label:'いまは難しいと伝える',run(c){c.h+=.3;fork('wcoach','母校からの週末コーチの誘いを、そのときは断った','あのとき引き受けたOBは、いまも毎週、グラウンドに立っているらしい');return[['me','n','すみません。いまは、時間が取れそうになくて'],['nar','','「そうですよね。……でも、声をかけてよかったです」']]}}]},
@@ -5145,16 +5145,16 @@ EVENTS.push(
  {id:'blank_park',once:1,w:1.2,cond:()=>restYear(),
   lines:()=>[{bg:'park'},['nar','','平日の昼。いつもなら働いている時間に、近所の公園のベンチに座っていた。'],['nar','','砂場では小さな子どもたちが遊び、となりのベンチでは、年配の人たちが将棋を指している。'],['nar','','見守りのベストを着た人が、子どもたちに声をかけて回っていた。']],
   choices:()=>[
-   {path:'job_civic',pathN:'地域団体の職員',label:'見守りの人に、話しかけてみる',sub:'社交が少し伸びる',run(c){s.pts.c+=8;s.flags.civicKnow=1;pathFound('care_park','看護・介護の仕事');
+   {path:'job_civic',pathN:'地域団体の職員',label:'見守りの人に、話しかけてみる',sub:''+gL('c',8)+'',run(c){s.pts.c+=8;s.flags.civicKnow=1;pathFound('care_park','看護・介護の仕事');
      return[['nar','','「地域の団体でね、子どもの見守りや、お年寄りの買い物の手伝いをしてるんですよ。いつも人が足りなくて」'],['me','h','（……こういう仕事も、あるんだな）'],['sys','','地域の仕事を知った（就職先に「地域団体の職員」が出るようになった）']]}},
    {label:'ベンチで、ぼんやり過ごす',sub:'ストレス↓',run(c){stress(-8);c.h+=1;return[['nar','','風の音と、子どもの笑い声を聞きながら、日が傾くまで座っていた。'],['me','relieved','（……こんな時間も、悪くない）']]}}]},
  {id:'blank_book',once:1,w:1,cond:()=>restYear(),
   lines:()=>[{bg:'town'},['nar','','時間ができたら読もうと思っていた本が、本棚に何冊も積んであった。'],['nar','','行ってみたかった場所も、いくつか思い浮かんだ。'],['me','thinking','（さて、どうしようか）']],
   choices:()=>[
-   {label:'ずっと読みたかった本を読む',sub:'知力が少し伸びる・感+5',run(c){s.pts.m+=10;s.pts.s+=5;const L=[['nar','','図書館の窓ぎわで、一冊ずつ読み進めた。'],['me','h','（……こんなに面白かったのか）']];
+   {label:'ずっと読みたかった本を読む',sub:''+gL('m',10)+'・感+5',run(c){s.pts.m+=10;s.pts.s+=5;const L=[['nar','','図書館の窓ぎわで、一冊ずつ読み進めた。'],['me','h','（……こんなに面白かったのか）']];
      if(s.edu!=='univ'&&!s.manabi&&s.age<=45){s.flags.manabiKnow=1;pathFound('manabi','学び直し（通信制大学）');L.push(['nar','','帰りぎわ、図書館の掲示板に、通信制大学の説明会のチラシが貼ってあった。'],['sys','','働きながら大学を卒業する道を知った（25〜45歳。「仕事」から選べる）'])}
      return L}},
-   {label:'行けなかった場所へ、出かけてみる',sub:'感性が少し伸びる・ストレス↓（費用 3万円）',run(c){s.pts.s+=10;stress(-8);s.money-=3;c.h+=1;return[{bg:'seaside'},['nar','','平日の電車は、すいていた。'],['nar','','終点の駅で降りて、海まで歩いた。'],['me','relieved','（……ずっと、ここに来てみたかったんだ）']]}}]},
+   {label:'行けなかった場所へ、出かけてみる',sub:''+gL('s',10)+'・ストレス↓（費用 3万円）',run(c){s.pts.s+=10;stress(-8);s.money-=3;c.h+=1;return[{bg:'seaside'},['nar','','平日の電車は、すいていた。'],['nar','','終点の駅で降りて、海まで歩いた。'],['me','relieved','（……ずっと、ここに来てみたかったんだ）']]}}]},
  {id:'blank_mate',once:1,w:.9,cond:()=>restYear()&&s.age<=60,
   lines:()=>[{bg:'cafe'},['nar','','いつもの喫茶店。平日の昼に、同じ席で本を読んでいる人がいた。'],['nar','','ある日、目が合って、どちらからともなく話をした。その人も、しばらく仕事を離れているのだという。'],['nar','','「休んでるあいだに、作ってみたいものができてね。小さな店か、小さな仕事か……まだ分からないけど」']],
   choices:()=>[
@@ -5564,8 +5564,8 @@ EVENTS.push(
   choices:()=>{const set=(ch,c,n)=>{s.site={a:s.age,ch,due:s.age+ri(2,4),cl:rnd()<.55?1:0};fork('site',c,n)};
    return[{label:'残る',sub:'噂は噂。いまの場所で、目の前の仕事を続ける',run(c){set('stay','拠点の噂が流れても、いまの職場に残った','異動に応じた同僚は、新しい拠点で、若い人たちに仕事を教えているらしい');return[['me','determined','ここが、自分の持ち場だ']]}},
     {label:'異動に応じる',sub:'会社の別の拠点へ移る（引っ越し費用 -40万円・ストレス↑）',run(c){set('move','拠点の噂を聞いて、別の拠点への異動に応じた','最後まで残った班長は、いまも地元で、同じ仲間と飲んでいるらしい');s.money-=40;stress(10);hl('別の拠点へ異動した');return[['nar','','送別会で、班のみんなが寄せ書きをくれた。'],['sys','','別の拠点へ異動した（引っ越し費用 -40万円）']]}},
-    {label:'資格を取って備える',sub:'夜に勉強する（元気 -15・受験費用 -30万円・知力が伸びる）',run(c){s.flags.qual=1;set('study','拠点の噂を聞いて、資格を取って備えた','同じころ何もせずに待った同僚の中には、思いがけず、そのまま定年まで勤めた人もいるらしい');s.genki=Math.max(0,s.genki-15);s.money-=30;s.pts.m+=25;hl('もしものために、資格の勉強を始めた');
-      return[['nar','','仕事から帰ると、台所のテーブルで参考書を開く日々が始まった。'],['sys','','資格の勉強を始めた（元気 -15・費用 -30万円・知力が伸びる）']]}}]}},
+    {label:'資格を取って備える',sub:'夜に勉強する（元気 -15・受験費用 -30万円・'+gL('m',25)+'）',run(c){s.flags.qual=1;set('study','拠点の噂を聞いて、資格を取って備えた','同じころ何もせずに待った同僚の中には、思いがけず、そのまま定年まで勤めた人もいるらしい');s.genki=Math.max(0,s.genki-15);s.money-=30;s.pts.m+=25;hl('もしものために、資格の勉強を始めた');
+      return[['nar','','仕事から帰ると、台所のテーブルで参考書を開く日々が始まった。'],['sys','','資格の勉強を始めた（元気 -15・費用 -30万円・'+gL('m',25)+'）']]}}]}},
  {id:'site_follow',w:0,cond:()=>false,lines:()=>{const S=s.site,cl=S.closed=!!S.cl,ch=S.ch,R=indReward('mfg');
    if(ch==='stay')return cl?[{bg:'office'},['nar','','噂は、本当になった。ラインの閉鎖が決まった。'],['nar','','最後の稼働日。止まったラインの前で、みんなで並んで写真を撮った。シャッターの音が、やけに大きく響いた。'],
        ['me','s','（ここで、何年も働いたんだな……）'],['nar','','数か月後、あの日の写真が、班長から額に入って届いた。裏には、みんなの名前が書いてあった。']]
@@ -5600,14 +5600,14 @@ EVENTS.push(
  /* 忙しい職場（外資系金融・コンサル・ベンチャー）：終電を逃した夜 */
  {id:'busy_night',once:1,w:.5,cond:()=>hasTag('busy')&&jobYears()>=1&&s.age<=55,
   lines:()=>[{bg:'city_night'},['nar','','終電は、とっくに出てしまった。オフィスに残っているのは、自分と、同じチームの数人だけ。'],['nar','','明日の朝までに、この資料を仕上げなければならない。'],['me','exhausted','（体が、重い……）']],
-  choices:()=>[{label:'朝までやりきる',sub:'元気 -20・知力が伸びる',run(c){s.genki=Math.max(0,s.genki-20);stress(8);s.pts.m+=12;hl('朝までかけて、大きな資料を仕上げた');
+  choices:()=>[{label:'朝までやりきる',sub:'元気 -20・'+gL('m',12)+'',run(c){s.genki=Math.max(0,s.genki-20);stress(8);s.pts.m+=12;hl('朝までかけて、大きな資料を仕上げた');
      return[['nar','','夜明けのオフィスで、みんなで缶コーヒーで乾杯した。窓の外が、少しずつ白くなっていく。'],['nar','','その日の提案は、通った。'],['me','h','（……この景色は、たぶんずっと忘れない）']]}},
    {label:'今日は帰って眠る',sub:'タクシー代 -1万円・ストレス↓',run(c){s.money-=1;stress(-8);hl('忙しい夜、思い切って帰って眠った');const I=indI()||{boss:'上司'};
      return[['nar','','翌朝、少し早く出社して、すっきりした頭で残りを仕上げた。'],['nar','',`${I.boss}は資料を見て言った。「むしろ、昨日の夜より良くなってる」`],['me','h','（休むのも、仕事のうちか）']]}}]},
  /* 変化の速い職場（IT・Web系・ベンチャー）：担当していたサービスの終了 */
  {id:'speed_pivot',once:1,w:.5,cond:()=>hasTag('speed')&&jobYears()>=1&&s.age<=58,
   lines:()=>[{bg:'office'},['nar','','朝の全体会議。自分が担当していたサービスの終了が発表された。'],['nar','','「次は、まったく新しい事業に集中する」。会社の方針は、ひと晩で変わる。'],['me','surprised','（ここまで育ててきたのに……）']],
-  choices:()=>[{label:'新しい事業に手を挙げる',sub:'ゼロからやり直す（ストレス↑・知力と感性が少し伸びる）',run(c){stress(8);s.pts.m+=10;s.pts.s+=10;fork('pivot','担当サービスの終了のあと、新しい事業に手を挙げた','最後までサービスを見届けた同僚は、いまは利用者の声を聞く仕事をしているらしい');hl('新しい事業の立ち上げに手を挙げた');
+  choices:()=>[{label:'新しい事業に手を挙げる',sub:'ゼロからやり直す（ストレス↑・'+gL('m',10)+'・'+gL('s',10)+'）',run(c){stress(8);s.pts.m+=10;s.pts.s+=10;fork('pivot','担当サービスの終了のあと、新しい事業に手を挙げた','最後までサービスを見届けた同僚は、いまは利用者の声を聞く仕事をしているらしい');hl('新しい事業の立ち上げに手を挙げた');
      return[['nar','','何もないところから、仲間と企画を練った。半年後、新しいサービスが公開された。'],['nar','','最初の利用者からの感想が届いた日、チームの全員が同じ画面をのぞきこんでいた。'],['me','h','（ゼロから作るのって、こんなに面白いんだ）']]}},
    {label:'最後まで見届ける',sub:'終了の日まで、いまの利用者に寄りそう（ストレス↓）',run(c){stress(-3);c.h+=1.5;fork('pivot','担当サービスの最後の日まで、利用者に寄りそった','新しい事業に移った同僚は、いまは別の会社でサービスを作っているらしい');hl('担当していたサービスの、最後の日を見届けた');
      return[['nar','','サービス終了の日。お知らせ欄に、利用者からのメッセージがいくつも届いていた。'],['nar','','「長いあいだ、ありがとう。毎日使っていました」'],['me','h','（……ちゃんと、誰かの毎日の中にあったんだ）']]}}]});
@@ -7578,7 +7578,7 @@ const FOCUS_OPT={b:['体を動かすこと','体づくり'],m:['勉強','知識�
 function focusLines(k){const w=k.startsWith('w:'),L=[];
   L.push(['nar','',w?(s.perKey0&&String(s.perKey0).startsWith('w:')?`${s.job.name}として、新しい職場での毎日がはじまった。`:`${s.job.name}として、働く毎日がはじまった。`):k==='stu'?(s.edu==='ronin'?'浪人の1年がはじまった。':'大学での毎日がはじまった。'):`${PER_NM[k]}での毎日がはじまった。`],
     ['me','thinking','（この時期、とくに力を入れたいことは……）'],
-    {choice:[...Object.keys(FOCUS_OPT).map(pk=>({label:FOCUS_OPT[pk][w?1:0],sub:`この時期のあいだ、${STAT[PK[pk]]}の伸びが少し大きくなる`,run(){s.focus={pk,k};return[['me','determined',pick(['よし、これでいこう','やってみよう','……うん、決めた'])]]}})),
+    {choice:[...Object.keys(FOCUS_OPT).map(pk=>({label:FOCUS_OPT[pk][w?1:0],sub:`この時期のあいだ、${STAT[PK[pk]]}の伸びが+${Math.round((FOCUS_M-1)*100)}%`,run(){s.focus={pk,k};return[['me','determined',pick(['よし、これでいこう','やってみよう','……うん、決めた'])]]}})),
       {label:'とくに決めない',sub:'いろいろやってみる',run(){s.focus=null;return[['me','h','まずは、いろいろやってみよう']]}}]});
   return L}
 const SK_FROM={jh:'小学校のころ',hs:'中学校のころ',stu:'高校のころ'};
@@ -8264,7 +8264,7 @@ function pathLines(){
   if(s.hs==='normal'&&s.stats.mind>=50)rec.push({label:'指定校推薦で大学へ',sub:'ほぼ確実に合格。ただし受験勉強の成果（知力が伸びる）はもらえない',run(c){s.flags.univHow='指定校推薦で大学に合格';forkUniv();exam.judge.ok(c);return[['me','h','先生、推薦でお願いします！'],['nar','','校内選考を通り、秋のうちに合格が決まった。'],...exam.judge.okL()]}});
   return[{bg:'home'},['nar','','高校3年の秋。進路を決める時期がやってきた。'],['mom','n','そろそろ、進路を決めないとね。……{n}は、この先どうしたい？'],...kgAsk18(),{choice:[
     ...kgOpt18(),...rec,
-    {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.floor(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・合格すると知力が伸びる`,run(){forkUniv();return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
+    {label:rec.length?'一般受験で大学を受ける':'大学を受験する',sub:`知力${Math.floor(s.stats.mind)}${s.flags.topSchool?'＋進学校ボーナス':''}で判定・${'合格すると'+gL('m',15)}`,run(){forkUniv();return[['me','determined','大学に行きたい！'],{clear:1},{bg:'exam'},exam]}},
     {path:'med',pathN:'医師（医学部）',label:'医学部を受験する',sub:'医師への入口。国公立・私立・地域枠から選ぶ（6年制・いちばんの難関は入試）',run(){return medPathLines(exam)}},
     {label:'就職する',sub:'すぐに働き始める',run(){fork('path','高校を出て、すぐに働きはじめた',pick(['大学に進んだ同級生は、卒業してから遠くの街で暮らしているらしい','同じクラスで大学に進んだ友達は、いまも研究室に残って、何かを調べ続けているらしい']));return[['me','n','働いて、自分の力で生きていくよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('就職先を選ぼう',j=>!j.dream||j.id==='founder')]}},
     {label:'夢を追う',sub:dreams.length?(dreams.some(scoutFor)?`プロの世界へ（⭐${dreams.find(scoutFor).name}はスカウトの実績あり）`:'プロの世界へ（収入は才能しだい）'):dreamShort(),disabled:!dreams.length,run(){fork('path','高校を出て、夢を追う道を選んだ','大学に進んだ同級生は、いまは会社勤めをしながら、ときどき昔の話をしているらしい');return[['me','determined','……俺、夢を追いたいんだ'],['mom','o','夢を……！？'],['mom','surprised','……{e:determined}わかった。あなたの人生だもの、応援するよ'],...startGift('job'),['sys','','― 社会人編 ―'],...jobLines('夢を選ぼう',j=>j.dream&&j.id!=='founder')]}}]}];
@@ -8333,11 +8333,11 @@ function medAdultLines(){const go=k=>({label:`${MED[k].n}の医学部（社会�
 /* 医学部の6年間（transitions から。d＝入学から何年目の春か） */
 function medSchoolLines(a){const M=s.med,d=a-(s.flags.univEnd-6),L=[];if(!medStu())return L;
   if(d===1)L.push({bg:'school'},['nar','','2年生。解剖学の実習が始まった。白い布の向こうに、名前も知らない誰かの体がある。'],{choice:[
-    {label:'最後まで、まっすぐ向き合う',sub:'社交が少し伸びる・ストレスが少したまる',run(c){s.pts.c+=10;stress(6);M.prep+=.5;return[['me','n','（この人が残してくれたものを、ひとつも無駄にしない）'],['sys','','実習の最終日、班のみんなで静かに手を合わせた。']]}},
-    {label:'班の仲間と支え合って乗り切る',sub:'社交が少し伸びる',run(c){s.pts.s+=8;return[['me','h','（ひとりだったら、たぶん無理だった）'],['sys','','帰り道、班の仲間とラーメンを食べた。誰も実習の話はしなかった。']]}}]});
+    {label:'最後まで、まっすぐ向き合う',sub:''+gL('c',10)+'・ストレスが少したまる',run(c){s.pts.c+=10;stress(6);M.prep+=.5;return[['me','n','（この人が残してくれたものを、ひとつも無駄にしない）'],['sys','','実習の最終日、班のみんなで静かに手を合わせた。']]}},
+    {label:'班の仲間と支え合って乗り切る',sub:''+gL('c',8)+'',run(c){s.pts.c+=8;return[['me','h','（ひとりだったら、たぶん無理だった）'],['sys','','帰り道、班の仲間とラーメンを食べた。誰も実習の話はしなかった。']]}}]});
   if(d===2)L.push({bg:'school'},['nar','','3年生。放課後の過ごし方を決める時期だ。'],{choice:[
-    {label:'基礎医学の研究室に通う',sub:'知力が伸びる・国試の仕上がりにも少し効く',run(){s.pts.m+=12;M.prep+=1;M.lab=1;return[['sys','','研究室の先輩に、論文の読み方を教わった。']]}},
-    {label:'医学部の運動部で汗を流す',sub:'体力が少し伸びる・社交が少し伸びる',run(){s.pts.b+=10;s.pts.s+=4;return[['sys','','夏の大会のあと、先輩から過去問の束をもらった。「これ、代々受け継いでるやつ」']]}}]});
+    {label:'基礎医学の研究室に通う',sub:''+gL('m',12)+'・国試の仕上がりにも少し効く',run(){s.pts.m+=12;M.prep+=1;M.lab=1;return[['sys','','研究室の先輩に、論文の読み方を教わった。']]}},
+    {label:'医学部の運動部で汗を流す',sub:''+gL('b',10)+'・'+gL('c',4)+'',run(){s.pts.b+=10;s.pts.c+=4;return[['sys','','夏の大会のあと、先輩から過去問の束をもらった。「これ、代々受け継いでるやつ」']]}}]});
   if(d===3)L.push({bg:'exam'},['nar','','4年生。病院の実習に出る前の「共用試験」がやってきた。'],{judge:{title:'共用試験（知識と診察の技能）',st:'mind',val:()=>s.stats.mind+(M.lab?5:0),bl:'研究室',need:75,ok(c){M.prep+=1;c.h+=1},ng(c){stress(6)},
     okL:()=>[['sys','','共用試験に合格。来年から、白衣を着て病院の実習に出る。']],ngL:()=>[['me','s','……再試か'],['sys','','追試でなんとか合格した。病院の実習には予定どおり出られる。']]}});
   if(d===4)L.push({bg:'hospital_room'},{wear:'doctor'},['nar','','5年生。病院の実習で、いくつもの科を回った。いちばん心に残ったのは——'],{choice:[
@@ -8350,8 +8350,8 @@ function medSchoolLines(a){const M=s.med,d=a-(s.flags.univEnd-6),L=[];if(!medStu
     {label:'大学病院で研修する',sub:'専門を選ぶときの選択肢が広い・研究の道にもつながる',run(){M.hosp='univ';M.hospN=`${medUnivN()}附属病院`;return[['sys','',`${M.hospN}に決まった。`]]}},
     {label:'市中病院で研修する',sub:'症例が多く、早く一人前になれる（医師になったとき役職Lv1から）・給料も少し多め。かわりに忙しい',run(){M.hosp='city';M.hospN=pick(NAMES.co.hosp);return[['sys','',`${M.hospN}に決まった。`]]}}]},
     ['nar','','秋の模試の結果が返ってきた。'],['sys','',`医師国家試験の模試：${kokuSign(p)}`],{choice:[
-    {label:'仲間と勉強会を開いて追い込む',sub:'国試の仕上がりが上がる・社交が少し伸びる',run(){M.prep+=2;s.pts.s+=4;return[['sys','','毎晩、図書館の閉館まで問題を出し合った。']]}},
-    {label:'ひとりで黙々と過去問を解く',sub:'国試の仕上がりが上がる・知力が少し伸びる',run(){M.prep+=1.5;s.pts.m+=6;return[['sys','','過去問の冊子が、ぼろぼろになった。']]}}]})}
+    {label:'仲間と勉強会を開いて追い込む',sub:'国試の仕上がりが上がる・'+gL('c',4)+'',run(){M.prep+=2;s.pts.c+=4;return[['sys','','毎晩、図書館の閉館まで問題を出し合った。']]}},
+    {label:'ひとりで黙々と過去問を解く',sub:'国試の仕上がりが上がる・'+gL('m',6)+'',run(){M.prep+=1.5;s.pts.m+=6;return[['sys','','過去問の冊子が、ぼろぼろになった。']]}}]})}
   return L}
 /* 医師国家試験（卒業の年・国試浪人の翌年）：合格率は高め。受け直すほど上がる。結果の場面で仕上がりを答え合わせする */
 function kokushiLines(){const M=s.med,p=kokuP(),ok=rnd()<p,first=!M.tries;M.tries=(M.tries||0)+1;
@@ -8374,8 +8374,8 @@ function kenshuStart(){const M=s.med,j=JOBS.find(x=>x.id==='resident');M.st='ken
 /* 研修医の2年（transitions から） */
 function kenshuLines(a){const M=s.med,L=[];if(!(M&&M.st==='kenshu'&&s.job&&s.job.id==='resident'))return L;const d=a-M.kAt;
   if(d===1){L.push({bg:'hospital_room'},{wear:'doctor'},['nar','','研修1年目の冬。初めて、ひとりで当直を任された夜——'],['nar','','午前3時、救急外来の電話が鳴った。'],{choice:[
-    {label:'まず自分で診て、迷ったら上の先生を起こす',sub:'知力が少し伸びる・ストレス+8',run(){s.pts.m+=8;stress(8);M.rot=M.rot||M.lean||'kyu';return[['sys','','朝、上の先生が言った。「よく起こしてくれた。それが一番大事」']]}},
-    {label:'すぐに上の先生に相談する',sub:'社交が少し伸びる・ストレス+3',run(){s.pts.c+=6;stress(3);return[['sys','','二人で診て、無事に朝を迎えた。「次は、まず君の考えを聞かせて」']]}}]},
+    {label:'まず自分で診て、迷ったら上の先生を起こす',sub:''+gL('m',8)+'・ストレス+8',run(){s.pts.m+=8;stress(8);M.rot=M.rot||M.lean||'kyu';return[['sys','','朝、上の先生が言った。「よく起こしてくれた。それが一番大事」']]}},
+    {label:'すぐに上の先生に相談する',sub:''+gL('c',6)+'・ストレス+3',run(){s.pts.c+=6;stress(3);return[['sys','','二人で診て、無事に朝を迎えた。「次は、まず君の考えを聞かせて」']]}}]},
     ['nar','','研修では、いくつもの科を数か月ずつ回る。いちばん手ごたえを感じたのは——'],{choice:Object.keys(SPEC).map(k=>({label:SPEC[k].n,run(){M.rot=k;return[['sys','',`${SPEC[k].n}を回っているとき、時間があっという間に過ぎた。`]]}}))})}
   if(d>=2){const ks=M.hosp==='city'?[...new Set(['nai',M.rot||'nai',M.lean||'nai'])]:Object.keys(SPEC);
     L.push({bg:'hospital_room'},{wear:'doctor'},['nar','','2年間の初期研修が終わる。これから進む専門を決めるときだ。'],...(M.hosp==='city'&&ks.length<Object.keys(SPEC).length?[['sys','','市中病院の研修では、回った科のなかから選ぶ']]:[]),
@@ -8446,9 +8446,9 @@ function polTermLines(){const P=s.pol,lv=P.lv||'city',up=lv==='city'?'pref':lv==
     {label:'今期かぎりで議員を引退する',sub:'次の選挙には出ない（議員の職を離れる）',run(){P.next=null;s.flags.polRet=1;s.job=null;s.career=0;ensureInd(null);hl(`${polM(lv)}を引退`);return[['me','n','（長いあいだ、ありがとうございました）'],['sys','','議員を引退した。地元での知名度はそのまま残る'],...polAfterLines()]}}]}]}
 /* 議員の任期中の出来事（2年目ごろ・1回） */
 function polMidLines(){return[{bg:'office'},['nar','','議会で、一般質問の順番が回ってきた。何を取り上げよう——'],{choice:[
-  {label:'通学路の安全（地域で聞いた声）',sub:'知名度が上がる・社交が少し伸びる',run(){fameAdd(4);s.pts.c+=6;return[['sys','','翌月、通学路に新しい横断歩道ができた。地域の人が、わざわざお礼を言いに来てくれた。']]}},
-  {label:'街の財政の見直し（数字で切り込む）',sub:'知力が少し伸びる',run(){s.pts.m+=10;return[['sys','','鋭い質問だと、地元の新聞に小さく載った。']]}},
-  {label:'子育て支援の拡充',sub:'社交が少し伸びる・知名度が少し上がる',run(){fameAdd(2);s.pts.s+=6;return[['sys','','傍聴席に、赤ちゃんを抱いた人たちの姿があった。']]}}]}]}
+  {label:'通学路の安全（地域で聞いた声）',sub:'知名度が上がる・'+gL('c',6)+'',run(){fameAdd(4);s.pts.c+=6;return[['sys','','翌月、通学路に新しい横断歩道ができた。地域の人が、わざわざお礼を言いに来てくれた。']]}},
+  {label:'街の財政の見直し（数字で切り込む）',sub:''+gL('m',10)+'',run(){s.pts.m+=10;return[['sys','','鋭い質問だと、地元の新聞に小さく載った。']]}},
+  {label:'子育て支援の拡充',sub:''+gL('c',6)+'・知名度が少し上がる',run(){fameAdd(2);s.pts.c+=6;return[['sys','','傍聴席に、赤ちゃんを抱いた人たちの姿があった。']]}}]}]}
 /* 古いセーブ：医師・政治家・免許の記録を補う（医師・議員は続けてよい） */
 function routeMigrate(){if(!s)return;const J=(s.cv&&s.cv.j)||[];
   if(!s.lic){s.lic=[];for(const e of J)if(e.k==='in'&&CV_LIC[e.id])licAdd(e.id,CV_LIC[e.id],e.a)}
@@ -8908,9 +8908,16 @@ function tileHint(o){const A=s&&s.acts||{};
    1に届かない分野は「少し」。出来事やまわりの人で、実際の伸びはこれより増えることがある */
 function growEst(o){if(o.play||o.rest||o.clinic||!o.g)return[];const g=gainOf(o,!!o.ch),R=growRate(),Y=span(),Yf=Y>1?Y/1.5:1,cm=contMul(o),out=[];
   for(const st of Object.keys(STAT)){const pk=KP[st];if(!(g[pk]>0))continue;let pool=((s.grow||{})[pk]||0)+g[pk]*R*Yf*(o.g[pk]>0?cm:1)*growBoost(pk),v=Math.floor(s.stats[st]),n=0;
-    while(v<statCap(st)&&pool>=costAt(st,v)){pool-=costAt(st,v);v++;n++}if(v>=statCap(st)&&!n)continue;out.push([pk,n])}
+    const f0=(((s.grow||{})[pk]||0))/costAt(st,v);while(v<statCap(st)&&pool>=costAt(st,v)){pool-=costAt(st,v);v++;n++}if(v>=statCap(st)&&!n)continue;out.push([pk,Math.max(0,n+(v>=statCap(st)?0:pool/costAt(st,v))-f0)])}
   return out.sort((a,b)=>b[1]-a[1])}
-const growTxt=E=>E.map(([k,n])=>n>0?`${PL[k]}+${n}`:`${PL[k]} 少し`);
+/* 伸びは必ず数字で（2026-12-21 作者の実プレイ：「社 少し」が分かりづらい）。1以上は整数、1未満は小数第1位（内部の計算値） */
+function gFmt(x){return x>=1?String(Math.round(x)):x>0?Math.max(.1,Math.round(x*10)/10).toFixed(1):'0'}
+/* 伸びのもと p を、いまの能力に足したときの上がり幅（ターンの終わりの計算と同じ：growRate・注力・道具・高いほどゆっくり） */
+function gEst(pk,p){const st=PK[pk];if(!s||!s.stats||!st)return 0;const cap=statCap(st);let v=Math.floor(s.stats[st]);if(v>=cap)return 0;let pool=(s.grow&&s.grow[pk])||0;const f0=pool/costAt(st,v);pool+=p*growRate()*growBoost(pk);let n=0;
+  while(v<cap&&pool>=costAt(st,v)){pool-=costAt(st,v);v++;n++}return Math.max(0,n+(v>=cap?0:pool/costAt(st,v))-f0)}
+/* 買い物の説明を読むあいだだけ、慣れ・続けた年数の倍率をかける（window.GLM） */
+function gL(pk,p){return`${STAT[PK[pk]]}+${gFmt(gEst(pk,p*(window.GLM||1)))}`}
+const growTxt=E=>E.map(([k,n])=>`${PL[k]}+${gFmt(n)}`);
 function tileGain(o){const E=growEst(o);if(!E.length)return'';
   return`<span class="gn tgn">伸び ${growTxt(E).map(x=>`<span class="nw">${x}</span>`).join('<wbr> ')}</span>`}
 /* タイルは「アイコン＋名前＋一言＋伸び＋元気」。一緒の人・担当の先生は右上の丸い顔だけ（名前は決定前の確認画面に）。2026-12-21 作者の実プレイ */
