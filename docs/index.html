@@ -268,15 +268,13 @@ div.sbar{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap
 .tile:focus-visible{outline:3px solid var(--gold)}
 .tile .ic{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-family:var(--disp);font-size:18px;border:2px solid #fff;box-shadow:0 2px 0 #0002}
 .tile b{font-family:var(--disp);font-weight:400;font-size:14px;line-height:1.25}
-.tile .tch{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:700;color:#8A7F78;line-height:1.2}
-.tile .tchi{flex:none;width:20px;height:20px;border-radius:50%;overflow:hidden;background:#fff;border:1px solid var(--cream2,#E8DCC8)}
-.tile .tchi img,.tile .tchi svg{width:100%;height:100%;display:block;object-fit:cover}
 .tile .gn{font-size:12.5px;font-weight:900;font-variant-numeric:tabular-nums}
 .tile .tgn{font-size:12px;color:#2E7D5B;line-height:1.3;max-width:100%;overflow-wrap:anywhere}.tile .tgn .nw{white-space:nowrap}
 .tile .hn{font-size:12px;font-weight:700;color:#5A4632;line-height:1.3}
+.tile>b,.tile>.hn{max-width:100%;overflow-wrap:anywhere}   /* 区切れない一言（「気分がすっきりする」など）がタイルの外にはみ出さないように */
 .tile .fr{font-size:12px;font-weight:700;color:var(--muted)}
 .tile .fr.hi{color:#E0392B;width:auto;max-width:100%;margin:0;height:auto;display:inline}
-.tile .fcs{position:absolute;top:-10px;right:-6px;display:flex}
+.tile .fcs{position:absolute;top:-10px;right:-6px;display:flex}.tile .fcs span+span{margin-left:-10px}
 .tile .fcs span{width:36px;height:36px;border-radius:50%;border:3px solid #fff;background:#fff;overflow:hidden;box-shadow:0 2px 0 #0004}
 .tile .fcs svg{width:100%;height:100%}
 .tile.withc{border-color:var(--pink)}
@@ -8893,17 +8891,18 @@ function sugoGroups(){
   return G.filter(g=>g.L.length)}
 /* 行動ボタンの一行：何が起きそうか（経験点の数字は、決定前の確認画面に）。2026-12-20 */
 const TILE_HINT={sktime:'習慣をひとつ身につける',study:'わかることが増える',outside:'泥だらけで遊ぶ',craft:'好きなものを描く',juku:'受験に向けて学ぶ',friends:'友達と笑いあう',training:'限界まで走りこむ',club:'仲間と練習する',baito:'働いて、少し稼ぐ',
- research:'研究室にこもる',circle:'仲間とわいわい',create:'作品をつくる',venture:'商売を試してみる',univsport:'仲間ときたえる',kstudy:'国試に近づく',community:'地元の人と顔を合わせる',qualify:'知識が身につく',gym:'体をきたえる',
+ research:'実験と記録を重ねる',circle:'仲間とわいわい',create:'作品をつくる',venture:'商売を試してみる',univsport:'仲間ときたえる',kstudy:'国試に近づく',community:'地元の人と顔を合わせる',qualify:'知識が身につく',gym:'体をきたえる',
  hobby_sp:'汗を流して楽しむ',hobby:'好きなことに浸る',social:'人と会って話す',paint:'絵を描く時間',music:'楽器を鳴らす',konkatsu:'出会いを探す',secret:'こっそり会う',walk:'近所をのんびり歩く',read:'本の世界に浸る',family:'家族とゆっくり過ごす',
  mitsugu:'お金を頼んでみる',bedread:'ラジオに耳をかたむける',rest:'家で体と心を休める',clinic:'病院で診てもらう'};
+const LES_HINT={soccer:'ボールを追いかける',swim:'泳げる距離がのびる',piano:'弾ける曲が増える',paint:'色の使い方を覚える',juku:'解ける問題が増える',abacus:'計算が速くなる',drama:'人前で表現する'};
 function tileHint(o){const A=s&&s.acts||{};
   if(o.id==='work'&&actOn('res'))return A.res.w?'気になる現象の続き':'見直しの続き';
   if(actOn('paint')&&ACT_REL.paint(o))return'描きためている絵の続き';
   if(actOn('ppl')&&ACT_REL.ppl(o)&&A.ppl.who&&(!o.ch||o.ch===A.ppl.who))return`${pplName(A.ppl.who)}に会えるかも`;   /* ほかの人と一緒に過ごす行動には出さない（カードと確認画面で相手が食い違わないように 2026-12-21） */
-  if(o.play)return o.pmode==='date'?'ふたりで出かける':o.pmode==='fam'?'家族と出かける':s.age>=18?'気晴らしに出かける':'思いきり遊ぶ';
-  if(o.id==='work')return s.job&&s.job.id==='researcher'?'研究に打ちこむ':'仕事に打ちこむ';
+  if(o.play)return o.pmode==='date'?'ふたりで出かける':o.pmode==='fam'?'家族と出かける':s.age>=18?'気晴らしに出かける':'気分がすっきりする';
+  if(o.id==='work')return s.job&&s.job.id==='researcher'?'研究に打ちこむ':'働いて、腕をみがく';
   if(o.id==='drive')return carWho&&carWho()!=='solo'?'家族と遠出する':'ひとりで遠出する';
-  if(o.tag==='lesson')return'先生に教わる';
+  if(o.tag==='lesson')return LES_HINT[o.id.slice(2)]||'できることが増える';   /* 先生は右上の顔で分かるので、何が起きるかを（2026-12-21） */
   return TILE_HINT[o.id]||''}
 /* タイルの伸び（2026-12-21 第1部）：決定前の確認画面（effOf）と同じ見込みを、タップ前にも出す。経験点ではなく、能力がどれだけ伸びるか（ターンの終わりの計算と同じ式）。
    1に届かない分野は「少し」。出来事やまわりの人で、実際の伸びはこれより増えることがある */
@@ -8914,8 +8913,10 @@ function growEst(o){if(o.play||o.rest||o.clinic||!o.g)return[];const g=gainOf(o,
 const growTxt=E=>E.map(([k,n])=>n>0?`${PL[k]}+${n}`:`${PL[k]} 少し`);
 function tileGain(o){const E=growEst(o);if(!E.length)return'';
   return`<span class="gn tgn">伸び ${growTxt(E).map(x=>`<span class="nw">${x}</span>`).join('<wbr> ')}</span>`}
-function tileHTML(o){const i=s.offer.indexOf(o),ic=cfIcon(o),f=failRate(o),pl=!!(o.play||o.rest||o.clinic);
-  return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${o.ch?`<span class="fcs"><span>${portrait(o.ch,'h',1)}</span></span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${sceneTeacher(o)?`<span class="tch">${o.ch===sceneTeacher(o)?'':`<span class="tchi">${portrait(sceneTeacher(o),'n',1)}</span>`}${PEOPLE[sceneTeacher(o)].name}</span>`:''}${pl?`<span class="hn">${esc(tileHint(o))}</span>`:`<span class="hn">${esc(o.note||tileHint(o))}</span>${tileGain(o)}${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}<span class="fr ${f>=20?'hi':''}">元気-${o.cost}${f?`・<wbr>${f>=20?'⚠':''}ケガ${f}%`:''}</span>`}</button>`}
+/* タイルは「アイコン＋名前＋一言＋伸び＋元気」。一緒の人・担当の先生は右上の丸い顔だけ（名前は決定前の確認画面に）。2026-12-21 作者の実プレイ */
+function tileHTML(o){const i=s.offer.indexOf(o),ic=cfIcon(o),f=failRate(o),pl=!!(o.play||o.rest||o.clinic),tc=sceneTeacher(o),fc=[o.ch,tc&&tc!==o.ch?tc:null].filter(Boolean);
+  let h=pl?tileHint(o):(o.note||tileHint(o));if(h&&(h===o.name||o.name.includes(h)))h='';   /* 名前と同じ一言は出さない */
+  return`<button class="tile ${o.ch?'withc':''}" data-i="${i}">${fc.length?`<span class="fcs">${fc.map((id,k)=>`<span>${portrait(id,k?'n':'h',1)}</span>`).join('')}</span>`:''}<span class="ic" style="background:${ic[1]}">${ic[0]}</span><b>${esc(o.name)}</b>${h?`<span class="hn">${esc(h)}</span>`:''}${pl?'':`${tileGain(o)}${o.money?`<span class="fr" style="color:#B5651D">${o.money>0?'+':''}${o.money}万円</span>`:''}<span class="fr ${f>=20?'hi':''}">元気-${o.cost}${f?`・<wbr>${f>=20?'⚠':''}ケガ${f}%`:''}</span>`}</button>`}
 function cfIcon(o){return o.rest?['休','var(--sky)']:o.clinic?['医','var(--lilac)']:o.play?(o.pmode?['♥','var(--pink)']:['遊','var(--mint)']):o.tag==='himo'?['頼','#C25B8A']:TAG_ICON[o.tag]||['？','#888']}
 function cfName(o){return o.rest?'家で休む':o.clinic?(s.ill?'通院する':'病院で診てもらう'):o.name}
 /* 決定前に見せる「基本の効果」（元気・ストレス・絆・費用など）。運しだいの結果は出さない */
