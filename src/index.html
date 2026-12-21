@@ -6289,7 +6289,7 @@ const kiryuFresh=()=>!!(s.jobAt&&s.job&&s.jobAt.id===s.job.id&&s.age-s.jobAt.a<=
 const INTRO_Q=new WeakMap();
 function introFor(id){const P=PEOPLE[id],c=s.cs[id];
   if(c.met||INTRO_Q.get(c)===s.age||s.age<P.ages[0]||s.age>P.ages[1]||(P.cond&&!P.cond())||(id==='kiryu'&&!kiryuFresh()))return[];
-  INTRO_Q.set(c,s.age);return[{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},{banner:`${P.name} 登場`,who:id},...INTRO[id],{fn:()=>{c.met=true;ybAdd(id);if(id==='oomori')hl(`${P.name}と出会った（${P.role}）`)}},['sys','',`${P.name}（${P.role}）と出会った！`],...(id==='nanase'&&!s.flags.noInvest?[{fn:()=>pathFound('invest','資産運用')},...nnAskLines()]:[])];
+  INTRO_Q.set(c,s.age);return[{bg:{hinata:'park',oomori:'elementary',ren:'school',chihiro:'school',kiryu:'office',aoi:'cafe',nanase:'bank',gen:'elder_home'}[id]},{banner:`${P.name} 登場`,who:id},...INTRO[id],{fn:()=>{c.met=true;ybAdd(id);if(id==='oomori')hl(`${P.name}と出会った（${P.role}）`)}},['sys','',`${P.name}（${P.role}）と出会った！`],...(id==='nanase'&&!s.flags.noInvest?[{fn:()=>{pathFound('invest','資産運用');if(!s.flags.invStart&&!(s.flags.nnPf&&s.flags.nnPf.r))s.flags.nnGuide=1}},['sys','','「資産運用」をはじめて開くと、七瀬が最初の配分をいっしょに考えてくれる。']]:[])];   /* 出会いの場では、出会いと「資産運用ができるようになった」ことだけ。配分・自動投資の設定は、はじめて資産運用の画面を開いたときに七瀬が案内する（18歳のターンの詰め込みをほどく。2026-12-22） */
 }
 function introLines(){return NAKAMA.flatMap(introFor)}
 
@@ -6895,6 +6895,26 @@ const NN_PF={
 const NN_KEEP={p20:{n:'2割を現金で残す',f:m=>m*.2},m30:{n:'30万円を現金で残す',f:m=>Math.min(m,30)},all:{n:'全部運用する',f:()=>0}};
 const nnPctTxt=r=>{const a=NN_PF[r].a;return['stock','fund','bond'].filter(k=>a[k]>0).map(k=>`${INV[k].name}${Math.round(a[k]*100)}%`).join('・')};
 /* cash：運用に使える現金。いまの持ち分（個別株・投資信託・債券）も合わせて、配分がおすすめに近づくように買い足す（売りはしない） */
+/* 下書き D を確定したあとの配分（個別株・投資信託・債券・高配当株の割合）。七瀬の案に「この内容だと配分はこうなる」を出すため（2026-12-22） */
+const NN_K3=['stock','fund','bond'],NN_K4=['stock','fund','bond','hdiv'];
+function nnResPct(D){const v={};let T=0;for(const k of NN_K4){v[k]=Math.max(0,(s.inv[k]||0)+((D&&D[k])||0));T+=v[k]}const o={};for(const k of NN_K4)o[k]=T?v[k]/T:0;return o}
+const nnResTxt=D=>{const p=nnResPct(D);return NN_K4.filter(k=>p[k]>=.005).map(k=>`${INV[k].name}${Math.round(p[k]*100)}%`).join('・')||'—'};
+/* 目標配分との離れ（個別株・投資信託・債券のうちで見た割合の差のうち、いちばん大きいもの） */
+function nnGap(r,D){const a=NN_PF[r].a,v={};let T=0;for(const k of NN_K3){v[k]=Math.max(0,(s.inv[k]||0)+((D&&D[k])||0));T+=v[k]}return T?Math.max(...NN_K3.map(k=>Math.abs(v[k]/T-a[k]))):0}
+/* 入れ替え案：多すぎる資産を売り、足りない資産を買って、持ち分も含めて目標配分にそろえる（高配当株は動かさない）。
+   NISAの分は売っても税金がかからず、売った分の枠は翌年に戻る（invSell）。自動投資は、これまでどおり買い足しだけ */
+function nnSwap(r,keep,cash){const c0=Math.max(0,cash),X=Math.floor(Math.max(0,c0-NN_KEEP[keep].f(c0))+1e-9),a=NN_PF[r].a,D={stock:0,fund:0,bond:0,hdiv:0};
+  const T=NN_K3.reduce((t,k)=>t+Math.max(0,s.inv[k]||0),0)+X;for(const k of NN_K3){const d=Math.round(T*a[k]-Math.max(0,s.inv[k]||0));D[k]=Math.abs(d)>=1?d:0}
+  const net=NN_K3.reduce((t,k)=>t+(D[k]<0?invSell(k,-D[k],1).cash:0),0),buy=NN_K3.reduce((t,k)=>t+Math.max(0,D[k]),0),av=X+net;
+  if(buy>av+1e-6){const f=av/buy;for(const k of NN_K3)if(D[k]>0)D[k]=Math.floor(D[k]*f)}
+  return{D,X,sold:-NN_K3.reduce((t,k)=>t+Math.min(0,D[k]),0),tax:draftTax(D)}}
+/* 入れ替え案を出すのは、はじめての設定（まだ自分で運用を始めていない）で、買い足しだけだと目標から15ポイント以上離れたままのときだけ */
+function nnSwapOK(r,keep,cash){if(s.flags.invStart||s.flags.noInvest)return false;if(NN_K3.reduce((t,k)=>t+Math.max(0,s.inv[k]||0),0)<1)return false;
+  if(nnGap(r,nnDraft(r,keep,cash).D)<.15)return false;const W=nnSwap(r,keep,cash);return W.sold>=1&&nnGap(r,W.D)<nnGap(r,nnDraft(r,keep,cash).D)}
+const nnSellTxt=D=>NN_K4.filter(k=>D[k]<0).map(k=>`${INV[k].name} ${fmtMoney(-D[k])}`).join('・');
+const nnBuyTxt=D=>NN_K4.filter(k=>D[k]>0).map(k=>`${INV[k].name} ${fmtMoney(D[k])}`).join('・');
+/* 結果の配分の一文：目標に届かないときは、そうと分かるように */
+const nnResLine=(r,D)=>{const g=nnGap(r,D);return`この内容だと、配分は <b>${nnResTxt(D)}</b>${g>=.1?`（目標の${nnPctTxt(r)}には届かない。買い足しだけでは、いまの持ち分は動かないため）`:'（ほぼ目標どおり）'}`};
 function nnDraft(r,keep,cash){const c0=Math.max(0,cash),X=Math.floor(Math.max(0,c0-NN_KEEP[keep].f(c0))+1e-9);if(X<1)return{D:{stock:0,fund:0,bond:0,hdiv:0},X:0};return{D:nnSplit(r,X),X}}
 /* X万円を、いまの持ち分と合わせて配分 r に近づくように分ける（足りない資産から優先。売りはしない）。自動投資の目標配分でも使う */
 function nnSplit(r,X){const P=NN_PF[r],D={stock:0,fund:0,bond:0,hdiv:0};
@@ -6911,10 +6931,10 @@ const akFromKeep=k=>k==='p20'?'p20':k==='all'?'all':30;
 const akTgt=()=>{const f=s&&s.flags.nnPf;return f&&NN_PF[f.r]&&!f.off?f.r:null};
 function akKeepNow(){if(s.akRule==='p20')return .2*(Math.max(0,s.money)+invTotal());if(s.akRule==='all')return 0;return s.autoKeep>0?s.autoKeep:null}
 /* 下書きに入れる。UI.nnMsg は資産運用画面の上に出す七瀬のひとこと */
-function nnApply(r,keep,cash){const R0=nnDraft(r,keep,cash);s.flags.nnPf={r,keep};UI.iwarned=0;UI.invMsg=null;
-  if(!R0.X){UI.nnMsg={r,keep,none:1};return 0}UI.idraft=R0.D;UI.nnMsg={r,keep,X:R0.X,hold:['stock','fund','bond'].some(k=>(s.inv[k]||0)>=1)};return R0.X}
+function nnApply(r,keep,cash,swap){const sw=!!swap&&nnSwapOK(r,keep,cash),R0=sw?nnSwap(r,keep,cash):nnDraft(r,keep,cash);s.flags.nnPf={r,keep};UI.iwarned=0;UI.invMsg=null;
+  if(!R0.X&&!sw){UI.nnMsg={r,keep,none:1};return 0}UI.idraft={...R0.D};UI.nnMsg={r,keep,X:R0.X,swap:sw,D:{...R0.D},hold:['stock','fund','bond'].some(k=>(s.inv[k]||0)>=1)};return R0.X||1}
 function nnMsgHTML(){const m=UI.nnMsg;if(!m)return'';const P=NN_PF[m.r];
-  return`<div class="sec nnrec"><h4>七瀬のおすすめ（${P.r}・${NN_KEEP[m.keep].n}）</h4>${m.none?`<p class="note" style="margin:0">七瀬「いまは運用に回せるお金がないみたい。お金が貯まったら、もう一度「七瀬のおすすめ」を押してね」</p>`:`<p class="note" style="margin:0">七瀬「${P.why}」</p><p class="note" style="margin:0"><b>${nnPctTxt(m.r)}</b>を目安に、${m.hold?'いま持っている分も合わせて配分が近づくように（売りはしない）、':''}${fmtMoney(m.X)}ぶんの買い付けを<b>下書き</b>に入れました。円グラフを確かめて、よければ「確定」を押すと運用が始まります（下の＋−で調整もできる）。</p>`}</div>`}
+  return`<div class="sec nnrec"><h4>七瀬のおすすめ（${P.r}・${NN_KEEP[m.keep].n}）</h4>${m.none?`<p class="note" style="margin:0">七瀬「いまは運用に回せるお金がないみたい。お金が貯まったら、もう一度「七瀬のおすすめ」を押してね」</p>`:`<p class="note" style="margin:0">七瀬「${P.why}」</p><p class="note" style="margin:0"><b>${nnPctTxt(m.r)}</b>を目安に、${m.swap?`${nnSellTxt(m.D)}を売って${nnBuyTxt(m.D)||'現金のまま'}を買う入れ替えを<b>下書き</b>に入れました（はじめての設定だけの案。毎年の自動投資は買い足しだけ）。`:`${m.hold?'いま持っている分も合わせて配分が近づくように（売りはしない）、':''}${fmtMoney(m.X)}ぶんの買い付けを<b>下書き</b>に入れました。`}円グラフを確かめて、よければ「確定」を押すと運用が始まります（下の＋−で調整もできる）。</p><p class="note" style="margin:0">${nnResLine(m.r,m.D||{})}</p>`}</div>`}
 /* 買い付けの内訳の文（例：個別株 60万円・投資信託 30万円） */
 const nnBreak=D=>['stock','fund','bond','hdiv'].filter(k=>D[k]>0).map(k=>`${INV[k].name} ${fmtMoney(D[k])}`).join('・');
 const invStartMark=()=>{if(!s.flags.invStart){s.flags.invStart=1;hl('資産運用を始めた')}};
@@ -6925,24 +6945,33 @@ const akQ=(r,k)=>{const v=akFromKeep(k),kp=v==='p20'?'資産の2割ぶんの現�
    {choice:[{label:'自動投資も始める',sub:`毎年の終わりに、${kp}、余りを${nnPctTxt(r)}に近づくように買い足す（売りはしない）`,run(){akSet(v);s.flags.nnPf={r,keep:k};
       return[['nanase','h','設定しておいたわ。資産運用の画面の「自動で運用する」から、いつでも変えたり止めたりできるからね'],['sys','',`自動投資を始めた：${akTxt(v)}・目標 ${nnPctTxt(r)}`]]}},
     {label:'自動投資はしない',sub:'毎年、自分で決める（あとから資産運用の画面で始められる）',run(){return[['nanase','h','了解。始めたくなったら、資産運用の画面の「自動で運用する」から設定できるわ']]}}]}]};
-function nnAskLines(){const keepQ=r=>[['nanase','normal','現金はどれくらい手元に残しておく？ 急な出費に備えて、少しは残しておくと安心よ'],
+function nnAskLines(lead){const keepQ=r=>[['nanase','normal','現金はどれくらい手元に残しておく？ 急な出費に備えて、少しは残しておくと安心よ'],
    {choice:Object.keys(NN_KEEP).map(k=>({label:NN_KEEP[k].n,sub:()=>{const X=nnDraft(r,k,s.money).X;return X?`いまの所持金なら 約${fmtMoney(X)}を運用に回す`:'いまの所持金だと、運用に回せるお金はまだない'},
-     run(){s.flags.nnPf={r,keep:k};const R0=nnDraft(r,k,s.money);
-       if(!R0.X)return[['nanase','h','いまは、運用に回せるお金がまだないみたい。お金が貯まったら、資産運用の画面の「七瀬のおすすめ」を押してね'],...akQ(r,k)];
-       const bd=nnBreak(R0.D),warn=k==='all'?'ただ、生活費が足りなくなったら困るから、様子を見ながらね。':'';
+     run(){s.flags.nnPf={r,keep:k};const R0=nnDraft(r,k,s.money),sw=nnSwapOK(r,k,s.money),W=sw?nnSwap(r,k,s.money):null;
+       if(!R0.X&&!sw)return[['nanase','h','いまは、運用に回せるお金がまだないみたい。お金が貯まったら、資産運用の画面の「七瀬のおすすめ」を押してね'],...akQ(r,k)];
+       const bd=R0.X?nnBreak(R0.D):'',warn=k==='all'?'ただ、生活費が足りなくなったら困るから、様子を見ながらね。':'';
        const v=akFromKeep(k),kp=v==='p20'?'資産の2割ぶんの現金を残して':v==='all'?'現金を残さず':`現金${fmtMoney(v)}を残して`;
-       /* 始めるかどうかと自動投資を、ひとつの確認にまとめる（確認が何度も続かないように 2026-12-21） */
-       const go=auto=>{const R1=nnDraft(r,k,s.money);if(!R1.X)return[['nanase','s','あら、いまは運用に回せるお金がないみたい。また今度ね']];
-           for(const kk of['fund','hdiv','stock','bond'])if(R1.D[kk]>0){s.money-=R1.D[kk];invBuy(kk,R1.D[kk])}invStartMark();if(auto)akSet(v);
-           return[['nanase','excited','運用スタートね！ 値動きに一喜一憂しないで、長い目で見守っていきましょう'],['sys','',`運用を始めた：${nnBreak(R1.D)}（合わせて${fmtMoney(R1.X)}）${auto?`。自動投資：${akTxt(v)}・目標 ${nnPctTxt(r)}`:''}`],
+       const plain=x=>x.replace(/<\/?b>/g,'');
+       /* 始めるかどうかと自動投資を、ひとつの確認にまとめる（確認が何度も続かないように 2026-12-21）。swap：投資信託などの一部を売って、配分を目標にそろえる（はじめての設定だけ。2026-12-22） */
+       const go=(auto,swap)=>{const D=swap?nnSwap(r,k,s.money).D:nnDraft(r,k,s.money).D;if(!NN_K4.some(kk=>D[kk]))return[['nanase','s','あら、いまは運用に回せるお金がないみたい。また今度ね']];
+           let tx=0;for(const kk of NN_K4)if(D[kk]<0){const R=invSell(kk,-D[kk]);s.money+=R.cash;tx+=R.tax}
+           for(const kk of['fund','hdiv','stock','bond'])if(D[kk]>0){s.money-=D[kk];invBuy(kk,D[kk])}invStartMark();if(auto)akSet(v);
+           return[['nanase','excited','運用スタートね！ 値動きに一喜一憂しないで、長い目で見守っていきましょう'],['sys','',`運用を始めた：${swap?`${nnSellTxt(D)}を売って、${nnBuyTxt(D)||'現金のまま'}を買った${tx>=1?`（税金 ${fmtMoney(Math.round(tx))}）`:''}`:`${nnBreak(D)}（合わせて${fmtMoney(NN_K4.reduce((a,kk)=>a+Math.max(0,D[kk]),0))}）`}。いまの配分：${nnResTxt({})}${auto?`。自動投資：${akTxt(v)}・目標 ${nnPctTxt(r)}（毎年の自動投資は、買い足しだけ）`:''}`],
              ...(auto?[['nanase','h','自動投資も設定しておいたわ。資産運用の画面の「自動で運用する」から、いつでも変えたり止めたりできるからね']]:[])]};
-       return[['nanase','h',`了解！ ${bd}で、合わせて${fmtMoney(R0.X)}ね。${warn}この内容で、運用を始める？`],
-        {choice:[{label:'始める（自動投資も）',sub:`${bd}を買う。毎年の終わりにも、${kp}、余りをこの配分に近づくように買い足す（売りはしない）`,run(){return go(1)}},
-         {label:'始める（今回だけ）',sub:`${bd}を買う。来年からは自分で決める（自動投資はあとからでも始められる）`,run(){return go(0)}},
-         {label:'下書きのままにしておく',sub:'資産運用の画面に案が残る。円グラフで確かめてから「確定」できる',run(){s.flags.nnPend={r,keep:k};
+       const pend=swap=>({label:'下書きのままにしておく',sub:'資産運用の画面に案が残る。円グラフで確かめてから「確定」できる',run(){s.flags.nnPend={r,keep:k,swap:swap?1:0};
            return[['nanase','h','了解！ 資産運用の画面に、おすすめの配分を下書きしておいたわ。円グラフを見て、よければ「確定」してね'],
-            ['sys','','ホームの下の「資産運用」を開くと、七瀬のおすすめが下書きに入っている（確定するまでは、ボタンに「未確定」の印が出る）。「確定」を押すまでは買わない。']]}}]}]}}))}];
-  return[['nanase','normal','そうだ、{n}くん。最初の配分、いっしょに考えてみる？ あなたはお金を、どうしたい？'],
+            ['sys','','ホームの下の「資産運用」を開くと、七瀬のおすすめが下書きに入っている（確定するまでは、ボタンに「未確定」の印が出る）。「確定」を押すまでは売り買いしない。']]}});
+       const startC=swap=>{const D=swap?W.D:R0.D,what=swap?`${nnSellTxt(D)}を売って、${nnBuyTxt(D)||'現金のまま'}を買う`:`${bd}を買う`;
+         return[{label:'始める（自動投資も）',sub:`${what}。毎年の終わりにも、${kp}、余りをこの配分に近づくように買い足す（毎年の分は売りはしない）`,run(){return go(1,swap)}},
+           {label:'始める（今回だけ）',sub:`${what}。来年からは自分で決める（自動投資はあとからでも始められる）`,run(){return go(0,swap)}},pend(swap)]};
+       const res0=plain(nnResLine(r,R0.D));
+       if(!sw)return[['nanase','h',`了解！ ${bd}で、合わせて${fmtMoney(R0.X)}ね。${warn}`],['sys','',res0],['nanase','n','この内容で、運用を始める？'],{choice:startC(0)}];
+       /* 持ち分（こどもNISAから引き継いだ投資信託など）が目標から大きく離れているとき：入れ替え案も選べる */
+       return[['nanase','thinking',`いま持っている分が多いから、${R0.X?`${bd}を買い足すだけ`:'買い足すだけ'}だと、配分は${nnResTxt(R0.D)}のまま。目標の${nnPctTxt(r)}には、ほとんど近づかないの`],
+        ['nanase','n',`そこで、${nnSellTxt(W.D)}を売って入れ替える手もあるわ。そうすると、配分は${nnResTxt(W.D)}になる。${W.tax>=1?`課税口座の分には、売るときに税金が約${fmtMoney(Math.round(W.tax))}かかる。`:'NISAの中の分は、売っても税金はかからないし、使った枠は翌年に戻るわ。'}どうする？`],
+        {choice:[{label:'一部を売って、選んだ配分に合わせる',sub:`${nnSellTxt(W.D)}を売り、${nnBuyTxt(W.D)||'現金のまま'}を買う。配分は ${nnResTxt(W.D)}（毎年の自動投資は、これまでどおり買い足しだけ）`,run(){return[['nanase','h','了解。入れ替えて、配分をそろえましょう'],{choice:startC(1)}]}},
+          {label:'売らずに、買い足しだけにする',sub:`${R0.X?`${bd}を買う。`:'いまは買える現金がないので、何もしない。'}配分は ${nnResTxt(R0.D)}（目標には届かない）`,run(){if(!R0.X)return[['nanase','h','了解。いまの持ち分のまま、様子を見ましょう。気が変わったら、資産運用の画面の「七瀬のおすすめ」を押してね'],...akQ(r,k)];return[['nanase','h','了解。いまの持ち分は、そのまま育てましょう'],{choice:startC(0)}]}}]}]}}))}];
+  return[['nanase','normal',lead||'そうだ、{n}くん。最初の配分、いっしょに考えてみる？ あなたはお金を、どうしたい？'],
    {choice:[...Object.keys(NN_PF).map(r=>({label:`${NN_PF[r].n}（${NN_PF[r].r}）`,sub:nnPctTxt(r),run(){return[['nanase','confident',NN_PF[r].why],...keepQ(r)]}})),
      {label:'自分で決める',sub:'おすすめは使わない（いつでも資産運用の画面から頼める）',run(){return[['nanase','h','いいわね。自分で考えるのが、いちばんの勉強よ。迷ったら、資産運用の画面の「七瀬のおすすめ」を押してね']]}}]}]}
 const PIE=[{k:'prop',n:'不動産',c:'#9C7BD0'},{k:'cash',n:'現金',c:'#E3B341'},{k:'bond',n:'債券',c:'#5FB3D9'},{k:'fund',n:'投資信託',c:'#3FB58A'},{k:'hdiv',n:'高配当株',c:'#F2A541'},{k:'stock',n:'個別株',c:'#E8664F'}];
@@ -8976,7 +9005,10 @@ function renderPanel(){
   $('s-log').onclick=()=>openSheet('log');$('s-tlog').onclick=()=>openSheet('tlog');$('s-tal').onclick=()=>openSheet('tal');
   if($('s-les'))$('s-les').onclick=()=>openSheet('les');
   $('b-shop').onclick=()=>openSheet('shop');
-  $('b-inv').onclick=()=>{if(!invOK){whyTip('b-inv',s.flags.noInvest?'このチャレンジ（投資なし）では、<b>資産運用</b>は使えません。':'<b>資産運用</b>は<b>18歳から</b>使えます。お金にお金をかせいでもらう仕組みだよ。');return}openSheet('inv')};
+  $('b-inv').onclick=()=>{if(!invOK){whyTip('b-inv',s.flags.noInvest?'このチャレンジ（投資なし）では、<b>資産運用</b>は使えません。':'<b>資産運用</b>は<b>18歳から</b>使えます。お金にお金をかせいでもらう仕組みだよ。');return}
+    /* はじめて資産運用の画面を開いたとき：七瀬が最初の配分を案内する（出会いの場から移した。2026-12-22） */
+    if(s.flags.nnGuide&&!s.flags.nnGuided&&!s.flags.invStart&&nanaseOK()){s.flags.nnGuided=1;return talk({bg:'bank',lines:[['nanase','h','あら、{n}くん。資産運用の画面、はじめて開くのね'],...nnAskLines('最初の配分、いっしょに考えてみる？ あなたはお金を、どうしたい？')]},()=>{renderAll();openSheet('inv')})}
+    openSheet('inv')};
   $('b-job').onclick=()=>{if(!jobOK){whyTip('b-job',jobWhy());return}openJob()};
 }
 /* 過ごし方：その年の時間の使い方を、カテゴリーごとに並べる（休む・通院は「休む」パネルへ） */
@@ -9252,7 +9284,7 @@ function propPlanText(){const B=UI.pBuy||{},S2=UI.pSell||{},r=[];
 function loanInfo(it){const pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;return{pr,L,down,pay:annuity(pr-down,L.rate,L.years)}}
 /* ローン購入の実行（買い物画面の「購入する／確定」から呼ぶ） */
 function loanBuy(it){const{pr,L,down}=loanInfo(it);s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])buyCut(it.id,pr);addDurable(it,pr,lid);return it.joy?joy(it.id,it.joy):0}
-function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop')UI.shopMsg=UI.shopInfo=null;if(k==='tut')UI.tutP=0;if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.wdAk=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=shopFreshNow();s.shopFresh=[];s.shopFreshAge={};UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
+function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop')UI.shopMsg=UI.shopInfo=null;if(k==='tut')UI.tutP=0;if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.wdAk=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money,q.swap)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=shopFreshNow();s.shopFresh=[];s.shopFreshAge={};UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
 function closeSheet(){const k=UI.sheet;if(k==='result'&&s&&s.dead)return;   /* 亡くなったあとは結果画面から通常プレイに戻さない（タイトルへ・次の人生へ からだけ進める） */
   UI.sheet=null;if(s&&s.dead&&UI.mode!=='title'){UI.sheet='result';renderSheet();renderAll();return}UI.shint=null;if(k==='shop')UI.shopAnn=null;renderSheet();if(s&&!s.dead&&UI.mode!=='talk')save();renderAll();if(UI.cardWatch&&s&&!s.dead&&UI.mode!=='talk'){UI.cardWatch=0;const d=deficitWarn();if(d&&d.lv===2)showTip('まだ足りない見込みです',d.t+'。資産運用の「取り崩し」や、さらに支出を減らすことも考えよう');else showTip('やり繰りできそうです','このままなら、年末にカードローンで借りずにすみそうです')}if(UI.planOpen&&s&&!s.dead&&UI.mode!=='talk'&&['shop','inv','les'].includes(k)){planMenu();return}if(s&&!s.dead&&UI.mode!=='talk'&&k!=='tut')coachCheck();
   if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)(tw.html?el.innerHTML=tw.html:el.textContent=tw.full);tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false}}
@@ -9416,6 +9448,8 @@ function renderSheet0(){
       <p class="note" style="margin:0">ここで決めた売買（不動産の購入・売却も）と自動投資の設定は「確定」を押すまで反映されません。値上がり・値下がりは毎年の終わりに運用資産の中で反映され、現金は増えません。</p></div>
      ${nnAdvHTML()}${nnMsgHTML()}${s.cs.nanase&&s.cs.nanase.met?`<div class="sec"><h4>七瀬のおすすめ</h4>${UI.nnOpen?(()=>{const q=UI.nnOpen,cash=s.money+PP.cash;return`<p class="note" style="margin:0">どれくらい増やしたい？</p><div class="lessons">${Object.keys(NN_PF).map(r=>`<button class="lchip ${q.r===r?'on':''}" data-nnr="${r}">${NN_PF[r].n}（${NN_PF[r].r}）</button>`).join('')}</div><small class="note">${nnPctTxt(q.r)}</small>
       <p class="note" style="margin:0">現金はどれくらい残す？</p><div class="lessons">${Object.keys(NN_KEEP).map(k=>`<button class="lchip ${q.keep===k?'on':''}" data-nnk="${k}">${NN_KEEP[k].n}</button>`).join('')}</div><small class="note">${(()=>{const X=nnDraft(q.r,q.keep,cash).X;return X?`約${fmtMoney(X)}を運用に回す（現金は約${fmtMoney(Math.max(0,Math.round(cash-X)))}残る）${invTotal()>0?'。いまの持ち分も合わせて、配分がおすすめに近づくように買い足す（売りはしない）':''}`:'いまの現金では、運用に回せるお金がない'})()}</small>
+      ${(()=>{const sw=nnSwapOK(q.r,q.keep,cash),on=sw&&q.swap,D=on?nnSwap(q.r,q.keep,cash).D:nnDraft(q.r,q.keep,cash).D;   /* はじめての設定で、持ち分が目標から大きく離れているときだけ、入れ替え案も選べる（2026-12-22） */
+        return`${sw?`<p class="note" style="margin:0">やり方は？</p><div class="lessons"><button class="lchip ${on?'':'on'}" data-nnw="0">買い足しだけ（売らない）</button><button class="lchip ${on?'on':''}" data-nnw="1">一部を売って、配分に合わせる</button></div>${on?`<small class="note">${nnSellTxt(D)}を売り、${nnBuyTxt(D)||'現金のまま'}を買う。NISAの中の分は税金がかからず、売った分の枠は翌年に戻る${(()=>{const x=draftTax(D);return x>=1?`（課税口座の分の税金 約${fmtMoney(Math.round(x))}）`:''})()}。毎年の自動投資は、これまでどおり買い足しだけ</small>`:''}`:''}<p class="note" style="margin:0">${nnResLine(q.r,D)}</p>`})()}
       <div style="display:flex;gap:8px"><button class="mini" id="nngo">この内容で下書きに入れる</button><button class="mini sub" id="nnno">やめる</button></div>`})():`<p class="note" style="margin:0">リスクの好みと残したい現金を選ぶと、七瀬がおすすめの配分を下書きに入れてくれる（「確定」を押すまでは買わない）。</p><button class="mini" id="nnopen">七瀬のおすすめ</button>`}</div>`:''}
      ${nisaHTML(D)}
      ${Object.keys(INV).map(k2=>{const I=INV[k2],lr=s.lastRet?s.lastRet[k2]:null,cur=s.inv[k2],d=D[k2],NA=draftNisa(D);return`<div class="invc ${d?'chg':''}"><div class="invh"><b>${I.name}</b><span class="risk r${I.risk}">リスク ${'■'.repeat(I.risk)}${'□'.repeat(3-I.risk)}</span></div><small>${I.desc}</small><small>${I.exp}${lr!=null?`　昨年 <b style="color:${lr>=0?'#24997A':'#D9553A'}">${pct(lr)}</b>`:''}</small>${(()=>{const b=costBasis(k2);if(cur<.05&&b<.05&&!(k2==='hdiv'&&s.divTot>0))return'';return`<small>取得元本 ${fmtMoney(Math.round(b))}・買ってからの損益 ${plTxt(cur-b,b)}${k2==='hdiv'&&s.divTot>0?`<br>受け取った配当の累計 <b style="color:#24997A">+${fmtMoney(Math.round(s.divTot))}</b>${s.divTotLate?'（記録を始めてから）':''}（現金で受け取り済み。損益には含まない）`:''}</small>${acctHTML(k2)}`})()}
@@ -9457,7 +9491,8 @@ function renderSheet0(){
     sh.querySelectorAll('[data-nnr]').forEach(b=>b.onclick=()=>{UI.nnOpen.r=b.dataset.nnr;renderSheet()});
     sh.querySelectorAll('[data-nnk]').forEach(b=>b.onclick=()=>{UI.nnOpen.keep=b.dataset.nnk;renderSheet()});
     if($('nnno'))$('nnno').onclick=()=>{UI.nnOpen=0;renderSheet()};
-    if($('nngo'))$('nngo').onclick=()=>{const q=UI.nnOpen;UI.nnOpen=0;nnApply(q.r,q.keep,s.money+PP.cash);renderSheet();const sb=sh.querySelector('.sbody');if(sb)sb.scrollTop=0};
+    sh.querySelectorAll('[data-nnw]').forEach(b=>b.onclick=()=>{UI.nnOpen.swap=+b.dataset.nnw;renderSheet()});
+    if($('nngo'))$('nngo').onclick=()=>{const q=UI.nnOpen;UI.nnOpen=0;nnApply(q.r,q.keep,s.money+PP.cash,q.swap);renderSheet();const sb=sh.querySelector('.sbody');if(sb)sb.scrollTop=0};
     $('ireset').onclick=()=>{delete s.flags.nnPend;delete s.flags.nnAdvPend;UI.invMsg=null;UI.nnMsg=null;UI.nnAdvMsg=null;UI.pBuy={};UI.pSell={};UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;renderSheet()};
     $('iok').onclick=()=>{if(!canOK)return;if(wdNew&&wdDirty&&akD&&!UI.wdAk){UI.invMsg='取り崩しを始める前に、自動投資を止めるか、両方続けるかを選んでください（「投資信託の取り崩し」の欄）';renderSheet();return}if(wdNew&&wdDirty&&akD&&UI.wdAk==='stop')UI.akDraft=0;UI.wdAk=null;const doT=tradeDirty&&tradeOK,sum=doT?Object.values(D).reduce((a,x)=>a+x,0):0;UI.invMsg=null;let tx=0;const ng=[],pDone=[];s.props=s.props||[];
       if(doT){
@@ -9472,7 +9507,7 @@ function renderSheet0(){
         s.props.push({name:P.name,value:P.price,yld:P.yld,loan});hl(`${P.name}を購入（不動産投資）`);pDone.push(`${P.name}を購入`)}
       for(const k2 of['fund','hdiv','stock','bond'])if(D[k2]>0){s.money-=D[k2];invBuy(k2,D[k2])}
       if(ng.length)UI.invMsg=`不動産を購入できなかった：${ng.join('、')}`;UI.pBuy={};UI.pSell={};UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.nnMsg=null;UI.nnAdvMsg=null;if(tx>=.05)UI.taxFx=tx}
-      else if(tradeDirty)UI.invMsg=`売買${PP.n?'・不動産':''}は確定できなかった：確定後の現金が${fmtMoney(Math.ceil(-cashAfter))}足りない（下書きは残してあります）`;if(!s.flags.invStart&&sum>0){s.flags.invStart=1;hl('資産運用を始めた')}const akc=UI.akDraft!=null&&UI.akDraft!==akCur();if(UI.akDraft!=null)akSet(UI.akDraft);const wdc=wdDirty;if(wdc){const wasOn=!!(s.wd&&s.wd.m&&s.wd.m!=='none');s.wd=wdD.m==='none'?{m:'none'}:{m:wdD.m,v:wdD.v,left:wdD.m==='period'?wdD.v:undefined};if(s.wd.m!=='none'&&!wasOn)hl(s.flags.wdEver?'投資信託の取り崩しを再開した':'投資信託の取り崩しを始めた');if(s.wd.m!=='none')s.flags.wdEver=1}   /* 年表には始めたときだけ。設定の変更は載せない（第6回8） */UI.wdDraft=null;spawnFx({t:pDone.length&&!(doT&&Object.values(D).some(v=>v))?pDone.join('・')+'！':doT&&Object.values(D).some(v=>v)?(UI.taxFx?`売買を確定！（税金 −${fmtMoney(Math.round(UI.taxFx*10)/10)}）`:'売買を確定！'):akc?'自動投資の設定を変更！':wdc?'取り崩しの設定を変更！':'確定！'});if(doT||!tradeDirty){delete s.flags.nnPend;delete s.flags.nnAdvPend}UI.taxFx=0;UI.akDraft=null;save();renderSheet();renderAll()};
+      else if(tradeDirty)UI.invMsg=`売買${PP.n?'・不動産':''}は確定できなかった：確定後の現金が${fmtMoney(Math.ceil(-cashAfter))}足りない（下書きは残してあります）`;if(!s.flags.invStart&&(sum>0||(doT&&Object.values(D).some(v=>v>0)))){s.flags.invStart=1;hl('資産運用を始めた')}   /* 入れ替えの下書き（売りと買いの差し引きが0前後）でも、買った資産があれば「始めた」 */const akc=UI.akDraft!=null&&UI.akDraft!==akCur();if(UI.akDraft!=null)akSet(UI.akDraft);const wdc=wdDirty;if(wdc){const wasOn=!!(s.wd&&s.wd.m&&s.wd.m!=='none');s.wd=wdD.m==='none'?{m:'none'}:{m:wdD.m,v:wdD.v,left:wdD.m==='period'?wdD.v:undefined};if(s.wd.m!=='none'&&!wasOn)hl(s.flags.wdEver?'投資信託の取り崩しを再開した':'投資信託の取り崩しを始めた');if(s.wd.m!=='none')s.flags.wdEver=1}   /* 年表には始めたときだけ。設定の変更は載せない（第6回8） */UI.wdDraft=null;spawnFx({t:pDone.length&&!(doT&&Object.values(D).some(v=>v))?pDone.join('・')+'！':doT&&Object.values(D).some(v=>v)?(UI.taxFx?`売買を確定！（税金 −${fmtMoney(Math.round(UI.taxFx*10)/10)}）`:'売買を確定！'):akc?'自動投資の設定を変更！':wdc?'取り崩しの設定を変更！':'確定！'});if(doT||!tradeDirty){delete s.flags.nnPend;delete s.flags.nnAdvPend}UI.taxFx=0;UI.akDraft=null;save();renderSheet();renderAll()};
     $('shclose').onclick=()=>{if(dirty&&!UI.iwarned){UI.iwarned=1;const n=document.createElement('p');n.className='upwarn';n.textContent='まだ確定していません。もう一度「戻る」を押すと、変更を取り消して戻ります。'+(s.flags.nnPend||s.flags.nnAdvPend?'（七瀬の案は下書きとして残り、次に開いたときにまた入ります）':'');sh.querySelector('.sbody').prepend(n);sh.querySelector('.sbody').scrollTop=0;return}UI.idraft=null;UI.akDraft=null;UI.wdDraft=null;UI.invMsg=null;UI.pBuy={};UI.pSell={};closeSheet()};
     return;
   }else if(k==='slots'){
