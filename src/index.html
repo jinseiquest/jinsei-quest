@@ -5996,8 +5996,8 @@ function loveLines(id){if(!romOK(id))return[{flush:1}];
 /* 特殊な生まれ（約2割）。強みと弱みがセット */
 const BIRTHS={
  prodigy:{name:'神童',desc:'学問の才能がとびぬけている。子どものうちは、能力がよく伸びる',weak:'まわりの期待が重く、子ども時代はストレスがたまりやすい',apply(){s.talents.study=5;s.exp.study=2}},
- athlete:{name:'スポーツの申し子',desc:'運動の才能がとびぬけている・最初から体力+15',weak:'知力が少し伸びにくい',apply(){s.talents.sports=5;s.exp.sports=2;s.stats.body+=15}},
- musician:{name:'天性の音感',desc:'音楽の才能がとびぬけている・最初から感性+10',weak:'社交が少し伸びにくい',apply(){s.talents.music=5;s.exp.music=2;s.stats.sense+=10}},
+ athlete:{name:'スポーツの申し子',desc:'運動の才能がとびぬけている・最初から体力+15',apply(){s.talents.sports=5;s.exp.sports=2;s.stats.body+=15}},
+ musician:{name:'天性の音感',desc:'音楽の才能がとびぬけている・最初から感性+10',apply(){s.talents.music=5;s.exp.music=2;s.stats.sense+=10}},
  merchant:{name:'商売の天才',desc:'商才がとびぬけている（副業や起業で当てやすい）',weak:'生まれつきの浪費家',apply(){s.talents.biz=5;s.exp.biz=2;s.bad.spend=1}},
  late:{name:'大器晩成',desc:'40歳からは能力がよく伸びる・上限+5',weak:'30歳までは能力が伸びにくい',apply(){}},
  grit:{name:'努力の天才',desc:'能力が少しよく伸びる・上限+10',weak:'飛び抜けた才能はない（どの才能も、ふつうまで）',apply(){for(const k in s.talents)s.talents[k]=Math.min(3,s.talents[k])}},
@@ -6195,7 +6195,7 @@ function newLife(name,opt={}){name=String(name||'').trim().slice(0,8)||randName(
     ...(s.kg?[['nar','',kgIntro()]]:[]),['nar','','そして、6年の月日が流れた。'],['mom','h',`ふふ、{n}は小さいころ、${(T(clue)>=3?CLUE:CLUE_LIKE)[clue]}のよ`],['me','o','えー、覚えてないよ！'],
     ['sys','',`「${TAL[clue]}」の手応え…… ${hintText(clue)}`],['mom','h',`来月から、いよいよ${homeT().dist[s.home.d]}小学校の1年生ね`]];
   if(CH)L.push({fn:()=>cutin('チャレンジ開始！',CH.name,'evt')},['sys','',`【チャレンジ】${CH.name}：${CH.desc}`]);
-  if(s.birth){const B=BIRTHS[s.birth];L.push({fn:()=>{cutin('特別な生まれ！',B.name,'evt');se('win')}},['nar','',`この子は、どうやら特別な星のもとに生まれたらしい……`],['sys','',`【特別な生まれ：${B.name}】${B.desc}。弱み：${B.weak}`])}
+  if(s.birth){const B=BIRTHS[s.birth];L.push({fn:()=>{cutin('特別な生まれ！',B.name,'evt');se('win')}},['nar','',`この子は、どうやら特別な星のもとに生まれたらしい……`],['sys','',`【特別な生まれ：${B.name}】${B.desc}。${B.weak?`弱み：${B.weak}`:''}`])}
   if(warm.v<1)L.push(['mom','s','……ごめんね、最近忙しくて。ちゃんと見てあげられなくて']);
   if(warm.v>2)L.push(['mom','h','あなたが何を好きになるか、楽しみだなあ']);
   if(ped==='strict')L.push(['mom','determined','{n}には、いい学校に行ってほしいの。お母さん、がんばるからね'],['sys','','親の教育方針：「教育熱心」……小学校の高学年になると、中学受験の塾に通わされるかもしれない。']);
@@ -9099,7 +9099,7 @@ function renderSheet0(){
     const has=(c,id)=>!!(d[c]||{})[id];let list='';
     if(tab==='titles')list=TITLES.map(([id,name,hint])=>`<div class="dx ${has('titles',id)?'got':''}"><b>${has('titles',id)?esc(name):'？？？'}</b><small>${esc(hint)}</small></div>`).join('');
     if(tab==='challenges')list=CHALLENGES.map(c=>`<div class="dx gold ${has('challenges',c.id)?'got':''}"><b>${esc(c.name)}${has('challenges',c.id)?' ✓':''}</b><small>${esc(c.desc)}</small></div>`).join('');
-    if(tab==='births')list=Object.entries(BIRTHS).map(([id,B])=>`<div class="dx gold ${has('births',id)?'got':''}"><b>${has('births',id)?esc(B.name):'？？？'}</b><small>${has('births',id)?esc(B.desc)+'／弱み：'+esc(B.weak):'まれに生まれる特別な星'}</small></div>`).join('');
+    if(tab==='births')list=Object.entries(BIRTHS).map(([id,B])=>`<div class="dx gold ${has('births',id)?'got':''}"><b>${has('births',id)?esc(B.name):'？？？'}</b><small>${has('births',id)?esc(B.desc)+(B.weak?'／弱み：'+esc(B.weak):''):'まれに生まれる特別な星'}</small></div>`).join('');
     if(tab==='jobs')list=JOBS.map(j=>`<div class="dx ${has('jobs',j.id)?'got':''}"><b>${has('jobs',j.id)?esc(j.name):'？？？'}</b><small>${has('jobs',j.id)?`年収目安 ${j.base}万円・ストレス${'●'.repeat(j.stress)}`:j.hidden?`隠し職業：${j.hint}`:j.dream?'夢の職業':Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'')||'条件なし'}</small></div>`).join('');
     if(tab==='hidden')list=`<p class="note" style="margin:0;grid-column:1/-1">結婚相手との絆が深まると、その人が人生の後悔を打ち明けてくれることがある。暮らすうちに、その人から身につくことがある。</p>`+SKH.map(k=>{const S=SKILLS[k],g=has('skills',k),by=S.by,nm=MOBS[by]?MOBS[by].name:PEOPLE[by].name,v=(PART.find(x=>x[0]===by)||[])[1];return`<div class="dx dxp gold ${g?'got':''}"><span class="hd ${g?'':'sil'}">${portrait(by,g?'happy':'normal',1,{variant:v})}</span><div><b>${g?esc(S.name):'？？？'}</b><small>${g?`${esc(skSay(k))}（${esc(nm)}と暮らすうちに）`:'ヒント：'+esc(S.hint)}</small></div></div>`}).join('');
     if(tab==='skills')list=`<p class="note" style="margin:0;grid-column:1/-1">これまでの人生で身についたこと。</p>`+SKO.filter(k=>has('skills',k)).map(k=>{const S=SKILLS[k];return`<div class="dx got ${S.gold?'gold':''}"><b>${esc(S.name)}</b><small>${esc(skSay(k))}</small></div>`}).join('');   /* まだのものは並べない（分母・収集数を見せない。2026-12-21 第1部） */
