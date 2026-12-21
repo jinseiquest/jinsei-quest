@@ -1805,7 +1805,7 @@ function areaInc(j,a){const A=AREAS[a||areaOf()];j=j||(s&&s.job);if(!j)return A.
 /* しあわせへの影響：都会の刺激、郊外の子育て、田舎の自然（若いうちは物足りない） */
 function areaFun(){const A=regionOf(),k=areaOf();let v=A.fun;if(k==='center'&&s.age>=65)v=.2;if(A.kid&&(s.kids||[]).some(b=>s.age-b<18))v+=A.kid;if(k==='rural')v+=s.age<35?-.3:s.age>=55?.6:.3;return v}
 function areaLines(keep){const ob=medObliged()&&s.job&&['doctor','resident'].includes(s.job.id),okA=Object.keys(AREAS).filter(k=>jobOK(s.job&&!s.retired?s.job:null,k)&&(!ob||k==='local'||k==='rural'));   /* 地域枠の約束のあいだは地方だけ */if(keep&&!okA.includes(areaOf()))keep=false;
-  return[['me','thinking','どこに住もうかな……'],{choice:(keep?[{label:'今のエリアのまま',sub:`${AREAS[areaOf()].n}`,run(){return[]}}]:[]).concat(okA.filter(k=>!keep||k!==areaOf()).map(k=>{const A=AREAS[k];return{label:`${A.n}（${A.ex}）`,sub:`${s.job&&!s.retired?`いまの仕事の年収×${areaInc(s.job,k).toFixed(2)}・`:''}家賃 ひとり月${A.rent[0]}万／家族月${A.rent[2]}万　◎${A.pro}　△${A.con}`,run(c){noteArea(k);s.area=k;if(keep)fork('move',`${A.n}に引っ越した`,'前に住んでいた街の近所の人たちは、いまも変わらず、同じ道を歩いているらしい');else if(s.age>=18)fork('home',stayHome()?'地元の近くで暮らすことにした':`地元を離れて、${A.n}で暮らしはじめた`,stayHome()?pick(['同じころ都会に出た同級生は、いまは小さな出版社をやっているらしい','あのとき街を出た幼なじみは、遠くの港町で、自分の店を開いたらしい']):pick(['地元に残った幼なじみは、いまも実家の近くで、商店街の店を手伝っているらしい','地元に残った同級生は、いまでは街の祭りの世話役をしているらしい']));c.logs.push(`${A.n}に住むことにした`);return[['sys','',`${A.n}で暮らすことになった。◎${A.pro}　△${A.con}`]]}}}))}]}
+  return[['me','thinking','どこに住もうかな……'],{choice:(keep?[{label:'今のエリアのまま',sub:`${AREAS[areaOf()].n}`,run(){return[]}}]:[]).concat(okA.filter(k=>!keep||k!==areaOf()).map(k=>{const A=AREAS[k];return{label:`${A.n}（${A.ex}）`,sub:`${s.job&&!s.retired?`いまの仕事の年収×${areaInc(s.job,k).toFixed(2)}・`:''}家賃 ひとり月${A.rent[0]}万／家族月${A.rent[2]}万　◎${A.pro}　△${A.con}`,run(c){noteArea(k);s.area=k;if(keep)s.flags.bsMove={a:s.age,w:'area'};if(keep)fork('move',`${A.n}に引っ越した`,'前に住んでいた街の近所の人たちは、いまも変わらず、同じ道を歩いているらしい');else if(s.age>=18)fork('home',stayHome()?'地元の近くで暮らすことにした':`地元を離れて、${A.n}で暮らしはじめた`,stayHome()?pick(['同じころ都会に出た同級生は、いまは小さな出版社をやっているらしい','あのとき街を出た幼なじみは、遠くの港町で、自分の店を開いたらしい']):pick(['地元に残った幼なじみは、いまも実家の近くで、商店街の店を手伝っているらしい','地元に残った同級生は、いまでは街の祭りの世話役をしているらしい']));c.logs.push(`${A.n}に住むことにした`);return[['sys','',`${A.n}で暮らすことになった。◎${A.pro}　△${A.con}`]]}}}))}]}
 const incMul=()=>(kaiOn()&&s.age<s.kai.due?1.3:1)*areaInc()*indPay()*(has('negotiator')?1.05:1)*(has('g_ace')?1.2:1)*(has('g_deal')?1.15:1)*(has('g_star')?1.1:1)*(s.flags&&s.flags.globalCo?1.6:1);
 const SKILLS={
  mood:{name:'ムードメーカー',desc:'やる気が下がりにくい・ストレスがたまりにくい',cost:{c:40}},
@@ -4485,7 +4485,7 @@ function courseDoneEv(){const C=s.course;
       choices:()=>[...(!own&&meets(j)?[{label:`${j.name}の求人に応募する`,sub:seeking()?'学んだ分野の仕事に就く':'学び直した分野への転職（選考はあるが、学んだことが評価される）',run(c){const chg=!seeking(),L=jobLines('応募先',x=>x.id===j.id,chg,!chg),ch=L.find(x=>x&&x.choice),o=ch&&ch.choice.find(x=>!x.disabled&&x.pathN===j.name);return o?o.run(c):L}}]:[]),{label:'いまは、このまま',sub:'転職はいつでも「仕事」からできる',run(){return[['me','relieved','（学んだことは、なくならない）']]}}]}}
   return null}
 function coursePrompt(){if(!s||s.dead)return false;const e=courseDoneEv();if(!e)return false;
-  talk({bg:homeBg(),lines:eventLines(e)},()=>{renderAll();if(!msPrompt()&&!tanaPrompt()&&!planPrompt())coachCheck()});return true}
+  talk({bg:homeBg(),lines:eventLines(e)},()=>{renderAll();if(!msPrompt()&&!tanaPrompt()&&!planPrompt()&&!bigPrompt())coachCheck()});return true}
 function doorEv(){if(!doorOK())return null;
   const C=s.course;
   if(C&&!C.done&&!C.quit&&!C.mid&&s.age>=C.a+1&&s.age<C.end&&rnd()<.5){C.mid=1;
@@ -5486,7 +5486,7 @@ EVENTS.push(
    if(s.flags.house)L.push(['nar','','建てたばかりの家のローンも、まだたっぷり残っている。']);
    L.push(['me','thinking','（どうする……？）']);return L},
   choices:()=>{const k=indOf(),ar=indP().tk==='area',mv=ar?30:60,sv=ar?50:80,gv=ar?20:40,dest=s.flags.tkDest||'遠くの町',fam=married()||kidAges().length>0,ka=kidAges(),sch=ka.filter(x=>x>=6&&x<=17).length>0,pw=married()&&spInc()>0,
-   set=(ch,c,n)=>{s.tk={a:s.age,ch,ind:k,job:s.job.id,dest,due:s.age+ri(2,4),kid:sch?1:0,pi:spInc()};fork('tenkin',c,n)};
+   set=(ch,c,n)=>{s.tk={a:s.age,ch,ind:k,job:s.job.id,dest,due:s.age+ri(2,4),kid:sch?1:0,pi:spInc()};if(ch==='go'||ch==='fam')s.flags.bsMove={a:s.age,w:'tk'};fork('tenkin',c,n)};
    const quit={label:'転職を考える',sub:'今の職場を離れて、別の仕事を探す',run(c){set('quit','転勤の内示を機に、職場を離れることにした',`${dest}に赴任した同期は、向こうの暮らしがすっかり気に入ったらしい`);
      return[...jobLines('転職先を選ぼう',j=>!j.dream||j.id==='founder',true),{fn:()=>{if(s.tk&&s.tk.ch==='quit'&&(!s.jobAt||s.jobAt.a<s.tk.a)){s.tk.ch=fam?'solo':'go';fork('tenkin',fam?'転職も考えたが、結局、単身赴任をした':`転職も考えたが、結局、${dest}へ移り住んだ`,'内示を機に会社を辞めた先輩は、地元で小さな店を開いたらしい');if(fam){s.money-=sv;s.bond=clamp(s.bond-10,0,100)}
        TK.lines.splice(TK.i,0,['sys','',fam?`結局、内示を受けて、${dest}へ単身赴任することになった（二重生活の費用 -${sv}万円・家族の絆↓）`:`結局、内示を受けて、${dest}へ移り住んだ`])}}}]}};
@@ -6583,7 +6583,7 @@ function yearlyTick(c){
      if(can.length){can.forEach(it=>s.flags['rem_'+it.id]=1);s.flags.remAt=s.age;s.flags.remN=(s.flags.remN||0)+1;const top=can[can.length-1];s.flags.shopNew=1;c.logs.push(`お金がたまってきた。「買い物」で${top.name}（${fmtMoney(priceOf(top))}）${can.length>1?'など':''}が買えるようになったよ`)}}
     if(s.fam.id==='poor'&&assets()>=3000&&!s.flags.riseHl){s.flags.riseHl=1;hl('苦しい家計から、ゆとりある暮らしへ');c.logs.push('生まれた家は貧しかったけれど、今はゆとりある暮らしができている。')}
     if(s.job&&!s.retired&&s.edu!=='univ_in'&&s.job.stress>=4&&rnd()<.3){s.genki=Math.max(0,s.genki-15);logOnce(c,'仕事の疲れがたまっている……')}
-    rentSync(c);
+    rentSync(c);if(rentTier()&&!liveHome()&&!kaiFam())s.flags.rentY=(s.flags.rentY||0)+1;   /* 賃貸に住んだ年数（家の提案のきっかけ） */
     if(working()){const jid=s.job.id;
       if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金1億円と名誉を手にした（+1億円）')}
       if(jid==='astronaut'&&!s.flags.spaceflight&&rnd()<.35){s.flags.spaceflight=1;c.h+=15;hl('宇宙飛行士として宇宙へ');c.logs.push('ついに宇宙へ飛び立った。窓の外には、青く光る地球が浮かんでいた')}
@@ -7018,7 +7018,8 @@ const LOANSPEC={house:{down:.1,years:35,rate:.015,name:'住宅ローン'},tower:
 const RENT={1:{n:'ワンルームの賃貸',v:80},2:{n:'2人暮らしの賃貸（1LDK）',v:115},3:{n:'ファミリー向けの賃貸（2LDK）',v:145},4:{n:'広めのファミリー向け賃貸（3LDK）',v:170}};
 const rentYear=t=>t?AREAS[areaOf()].rent[t-1]*12:0;
 /* 住まいの広さを家族の人数に合わせる。結婚・出産のその場でも呼ぶ（年の初めだけだと、結婚の翌年の出産と同じターンに「2人暮らしの賃貸」と並んでいた） */
-function rentSync(c){if(kaiFam())return;const rt=rentTier();if(rt&&s.flags.rentTier&&rt!==s.flags.rentTier&&c)c.logs.push(`${rt>s.flags.rentTier?'家族が増えて':'暮らしが変わって'}引っ越した：${RENT[rt].n}（家賃 月${AREAS[areaOf()].rent[rt-1]}万円）`);if(rt)s.flags.rentTier=rt}
+function rentSync(c){if(kaiFam())return;const rt=rentTier();if(rt>=3&&s.flags.rentTier&&rt>s.flags.rentTier&&(s.kids||[]).length)s.flags.bsCramp=s.age;   /* 子どもが増えて広い部屋へ：家の提案のきっかけ */
+  if(rt&&s.flags.rentTier&&rt!==s.flags.rentTier&&c)c.logs.push(`${rt>s.flags.rentTier?'家族が増えて':'暮らしが変わって'}引っ越した：${RENT[rt].n}（家賃 月${AREAS[areaOf()].rent[rt-1]}万円）`);if(rt)s.flags.rentTier=rt}
 function rentTier(){if(s.age<18||s.edu==='univ_in'||s.edu==='ronin'||s.flags.house||s.flags.tower)return 0;
   const n=1+(s.partner&&s.partner.st===2?1:0)+(s.flags.custodyLost?0:(s.kids||[]).filter(b=>s.age-b<22).length);return Math.min(4,n)}
 /* ===== 暮らし方を変える（2026-12-20 第1弾A4）：借りる以外の、お金が足りないときの道。いつでも選べるふつうの選択肢として、仕事メニューと「お金の注意」に出す =====
@@ -7480,7 +7481,9 @@ const HS_NEED=58,UNIV_NEED=75;
 function growMigrate(){if(!s)return;if(s.perKey===undefined)s.perKey=perKey();s.grow=s.grow||{b:0,m:0,s:0,c:0};if(!s.ptsBase)s.ptsBase={...s.pts};
   if(!s.flags.ptsMig){s.flags.ptsMig=1;const R=growRate();for(const k in s.pts){const v=Math.max(0,s.pts[k]||0);if(v>0){s.grow[k]=(s.grow[k]||0)+v*(R>=1?1:R)}}
     if(!s.skQ){const K=Object.keys(s.kotsu||{}).filter(k=>SKILLS[k]&&!s.skills[k]&&skBase(k));if(K.length)s.skQ=K.slice(0,2)}}}
-function migrate(){try{if(s&&s.paths)delete s.paths.refuse}catch(e){}   /* 「無理な頼みを断る」は道ではないので外す（2026-12-21 第5回） */
+function migrate(){try{if(s&&s.paths)delete s.paths.refuse}catch(e){}
+  /* 大きな買い物の提案（2026-12-21）：前の版のセーブは賃貸の年数を記録していないので、22歳から借りていたとみなす */
+  try{if(s&&s.flags&&s.flags.rentY==null&&s.flags.rentTier&&!s.flags.house&&!s.flags.tower&&s.age>=18)s.flags.rentY=Math.max(0,s.age-22)}catch(e){}   /* 「無理な頼みを断る」は道ではないので外す（2026-12-21 第5回） */
   try{indMigrate()}catch(e){}try{growMigrate()}catch(e){}try{linesMigrate()}catch(e){}try{houseMigrate()}catch(e){}
   try{if(s&&s.flags&&s.flags.growTold==null&&s.age>=24&&typeof growAuto==='function'&&growAuto())s.flags.growTold=1}catch(e){}   /* 大人期の説明（2026-12-20）は、すでに大人のセーブには出さない */
   try{if(s&&s.flags){const J=(s.cv&&s.cv.j)||[];if(J.some(e=>e.id==='athlete'))s.flags.exPro=1;   /* 元プロ（コーチの道）と、受験に届かず働きはじめた人（学び直し）を、記録から補う */
@@ -7515,6 +7518,7 @@ function toHome(){
   if(msPrompt())return;
   if(tanaPrompt())return;
   if(planPrompt())return;
+  if(bigPrompt())return;
   coachCheck()}
 /* ===== 節目（2026-12-21 第1部）：入学（小・中・高）・就職・転職のときに一度だけ =====
    ①「この時期、とくに力を入れたいこと」をひとつ選ぶ（その時期のあいだ、その分野の伸びが少し大きい）。毎ターンは聞かない
@@ -7547,7 +7551,7 @@ function msPrompt(){if(!s||s.dead||UI.coach!=null)return false;const k=perKey();
   if(!L&&s.age>=22&&s.age-(s.flags.skAt??18)>=8){const X=skOfferLines('ここ数年の暮らしをふりかえると、身についたことがある。',`${s.age}歳までの日々`,s.skQ);if(X.length)L=X}   /* 8年あいたら、ふりかえりで（候補が途切れないように） */
   if(!L||!L.length)return false;
   s.flags.badgeAt=s.age;
-  talk({bg:homeBg(),lines:L},()=>{renderAll();if(!planPrompt())coachCheck()});return true}
+  talk({bg:homeBg(),lines:L},()=>{renderAll();if(!planPrompt()&&!bigPrompt())coachCheck()});return true}
 /* 人生ではじめてカードローンを自動で借りそうなときは、年末になる前に知らせて選んでもらう */
 function cardWarn(){
   if(!s||s.dead||UI.coach!=null||s.age<18||noCredit()||s.edu==='univ_in'||s.edu==='ronin'||s.cardWarnAge===s.age)return false;
@@ -7559,7 +7563,7 @@ function cardWarn(){
     ...(LO.length?[['sys','','借りる以外にも、暮らし方を変える道がある。']]:[]),
     {choice:[...LO.map(o=>({...o,run(c){const r=o.run(c);return r}})),{label:again?'このまま（足りない分は借りる）':'このまま借りる',sub:'足りない分は、年末に金利15%で自動的に借りる',run(){s.flags.cardOK=1;return[['me','worried','……仕方ない。足りない分は借りよう。早めに返さないと']]}},
       {label:'借りないでやり繰りする',sub:'買い物・毎年の購入・サブスクや資産運用を見直す',run(){UI.cardFix=1;return[['me','determined','借金はしたくない。支出を見直そう']]}}]}]},
-    ()=>{renderAll();if(UI.cardFix){UI.cardFix=0;UI.cardWatch=1;UI.shopFocus='sub';openSheet('shop')}else if(!planPrompt())coachCheck()});
+    ()=>{renderAll();if(UI.cardFix){UI.cardFix=0;UI.cardWatch=1;UI.shopFocus='sub';openSheet('shop')}else if(!planPrompt()&&!bigPrompt())coachCheck()});
   return true}
 function coachCheck(){let seen=false;try{seen=localStorage.getItem('jq-tut')}catch(e){}if(s&&s.tutFresh)seen=false;if(!seen&&!tutOff()&&s&&!s.dead&&s.age<=7&&!UI.sheet&&UI.coach==null&&UI.mode!=='talk'){setTimeout(tutAsk,350);return}hintCheck()}
 const planOn=()=>{try{return localStorage.getItem('jq-plan')!=='off'}catch(e){return true}};
@@ -7569,7 +7573,7 @@ function planSig(){const dw=deficitWarn(),ad=s.age>=18;
 /* 節目の棚卸し：ホームで聞き、「見直す」を選んだらその場で「今年の見直し」を開く */
 function tanaPrompt(){if(!s||s.dead||UI.coach!=null||!ivOK()||s.age<29||s.age>55||s.flags.tnChk===s.age||s.planAge===s.age||!badgeOK())return false;s.flags.tnChk=s.age;
   const tn=EVENTS.find(e=>e.id==='iv_tana');if(!tn||!tn.cond()||[30,40,50].filter(m=>s.flags['tn'+m]).length>=2||rnd()>=.45)return false;
-  talk({bg:homeBg(),lines:eventLines(tn)},()=>{renderAll();if(!planPrompt())coachCheck()});return true}
+  talk({bg:homeBg(),lines:eventLines(tn)},()=>{renderAll();if(!planPrompt()&&!bigPrompt())coachCheck()});return true}
 function planPrompt(){
   if(!s||s.dead||UI.coach!=null||s.planAge===s.age||s.age<7)return false;
   s.planAge=s.age;const tn=!!s.flags.tnPend;s.flags.tnPend=0;
@@ -7592,6 +7596,35 @@ function planPrompt(){
   if(ms){s.flags.msAt=s.age;s.flags.badgeAt=s.age}
   UI.planOpen={done:{},why:tn?'節目の棚卸しです。仕事・お金・暮らしを、ゆっくりながめてみましょう':planWhy(prev,sig),ms};planMenu();return true;
 }
+/* ===== 大きな買い物の提案（2026-12-21）：暮らしの変化をきっかけに、家・車を1回だけ提案する =====
+   きっかけはその人の暮らしの変化だけ（子どもが増えて手狭・引っ越し/転勤・賃貸が長い・子どもがいて車がない）。
+   同じきっかけは、見送っても受けても二度と出さない（s.flags.bs[キー]=年齢）。
+   間隔は「お金がたまってきた」の案内に寄せる：前回から BIG_GAP 年あける・人生で BIG_MAX 回まで。節目の場面とは badgeOK で間隔をそろえる。
+   買える見込み（現金で買える、または頭金と返済の空き枠がある）があるときだけ。すでに家・車がある人には出さない（買い替えは対象外） */
+const BIG_GAP=6,BIG_MAX=3,AREA_HOUSE={center:'house_city',suburb:'house_sub',local:'house_local',rural:'house_rural'};
+function bigCan(id){const it=ITEMS.find(x=>x.id===id);if(!it||s.flags['own_'+id]||s.age<(it.minAge||0)||(it.cond&&!it.cond()))return null;
+  const pr=priceOf(it);if(s.money>=pr)return{it,pr,how:'cash'};
+  if(!it.loan)return null;const{down,pay}=loanInfo(it);if(!noCredit()&&s.money>=down&&canBorrow(pay))return{it,pr,how:'loan',down,pay};return null}
+function bigPick(){const B=s.flags.bs||{},R=[];
+  const kids=s.flags.custodyLost?[]:kidAges();
+  /* 家：持ち家がなく、賃貸に住んでいる（実家住まい・海外赴任中は除く）。60歳まで */
+  const hid=AREA_HOUSE[areaOf()],rt=rentTier();
+  if(hid&&rt&&s.age<=60&&!s.flags.house&&!s.flags.tower&&!hasHome()&&!liveHome()&&!kaiOn()){const rent=AREAS[areaOf()].rent[rt-1];
+    if(B.h_kids==null&&s.flags.bsCramp!=null&&s.age-s.flags.bsCramp<=4&&kids.length)R.push({k:'h_kids',id:hid,L:[['nar','',`${kids.length>=2?'子どもが増えて':Math.min(...kids)<2?'子どもが生まれて':'子どもが大きくなって'}、いまの部屋が手狭になってきた。家賃は月${rent}万円。`],['me','thinking','（このまま家賃を払い続けるなら、家を買うのも手かもしれない……）']]});
+    const mv=s.flags.bsMove;
+    if(B.h_move==null&&mv&&s.age-mv.a<=3)R.push({k:'h_move',id:hid,L:[['nar','',mv.w==='tk'?'転勤で引っ越したのを機に、これからの住まいのことを考えた。':'住む街を移したのを機に、これからの住まいのことを考えた。'],['me','thinking','（借りて住み続けるか、思い切って買うか……）']]});
+    if(B.h_rent==null&&(s.flags.rentY||0)>=10)R.push({k:'h_rent',id:hid,L:[['nar','',`賃貸に住んで、${s.flags.rentY}年になった。家賃は、年に約${fmtMoney(rentYear(rt))}。`],['me','thinking','（この先も払い続けるなら、家を買うのも手かもしれない……）']]})}
+  /* 車：子ども（2〜17歳）がいて、車を持ったことがない状態が続いている */
+  if(B.c_kids==null&&!hasCar()&&s.flags.carBuy==null&&!s.flags.own_car&&!s.flags.own_luxcar&&!s.bedridden&&!kaiOn()&&kids.some(a=>a>=2&&a<=17))
+    R.push({k:'c_kids',id:'car',L:[['nar','',kids.length>=2?'子どもが増えて、家族での移動も大変になってきた。':'子どもが大きくなって、家族での移動も大変になってきた。'],['me','thinking','（車があれば、家族で出かけられる場所も広がりそうだ……）']]});
+  for(const x of R){const v=bigCan(x.id);if(v)return{...x,...v}}return null}
+function bigPrompt(){if(!s||s.dead||UI.coach!=null||s.age<18||griefFresh()||!badgeOK())return false;
+  if((s.flags.bsN||0)>=BIG_MAX||s.age-(s.flags.bsAt??-99)<BIG_GAP||s.flags.remAt===s.age)return false;
+  const P=bigPick();if(!P)return false;
+  (s.flags.bs=s.flags.bs||{})[P.k]=s.age;s.flags.bsAt=s.age;s.flags.bsN=(s.flags.bsN||0)+1;s.flags.badgeAt=s.age;UI.bigGo=null;
+  const sub=`${P.it.name}（${fmtMoney(P.pr)}${P.how==='loan'?`・頭金${fmtMoney(P.down)}からローンで`:''}）`;
+  talk({bg:homeBg(),lines:[...P.L,{choice:[{label:'買い物で見てみる',sub,run(){UI.bigGo=P.id;return[]}},{label:'いまはいい',run(){return[['me','h','（……また今度、考えよう）']]}}]}]},
+    ()=>{renderAll();if(UI.bigGo){const id=UI.bigGo;UI.bigGo=null;UI.shopFocus='it:'+id;openSheet('shop')}else coachCheck()});return true}
 /* 見直しメニューが開いた理由（planSig の変化から判別する。1行にまとめる） */
 /* 段階2：暮らしの節目（卒業・就職/転職・結婚・子の誕生/独立・退職/FIRE・進学）で開いたか。節目のときは、中立な「予定の確認」画面にする */
 function planMs(prev,sig){if(!prev)return false;const a=prev.split('|'),b=sig.split('|'),ch=i=>a[i]!==b[i]&&(i<14||a.length>14);return[0,3,4,5,7,11,12].some(ch)||(ch(14)&&+b[14]===1&&+(a[14]||0)===0)||(ch(8)&&b[8]!=='child')}   /* 子の独立は、はじめての1人だけ（2026-12-20） */
