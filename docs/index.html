@@ -2685,7 +2685,24 @@ function portrait(id,ex='n',crop,P0){
   return crop?`<img class="hi" src="${r.src}" alt="" loading="lazy" decoding="async">`:`<img class="cimg" src="${r.src}" alt="" decoding="async">`;
 }
 const preloaded=new Set();
-function preloadVariant(v){if(!v||preloaded.has(v))return;preloaded.add(v);const m=CHARA_ASSETS[v];if(!m)return;for(const f of new Set(Object.values(m.bust))){const i=new Image();i.decoding='async';i.src=ASSET_BASE+f}}
+/* 立ち絵の先読み（2026-12-22 早送りで立ち絵が出ない不具合）：最初に使う表情 → 通常 → 残りの表情 の順。
+   全表情を一斉に読むと、最初に要る1枚が後回しになりやすいので、先の2枚が届いてから（または1.5秒後に）残りを読み始める */
+function preloadVariant(v,ex){if(!v)return;const m=CHARA_ASSETS[v];if(!m||!m.bust)return;
+  const first=ex?resolveAsset(v,'bust',ex):null;
+  if(preloaded.has(v)){if(first)preImg(first.src,'high');return}preloaded.add(v);
+  const nrm=resolveAsset(v,'bust','normal'),head=[...new Set([first&&first.src,nrm&&nrm.src].filter(Boolean))];
+  const rest=[...new Set(Object.values(m.bust).map(f=>ASSET_BASE+f))].filter(x=>!head.includes(x));
+  let n=head.length,go=0;const more=()=>{if(go)return;go=1;rest.forEach(x=>preImg(x,'low'))};
+  head.forEach(x=>preImg(x,'high',()=>{if(--n<=0)more()}));if(!head.length)more();else setTimeout(more,1500)}
+const preImgs=new Map();
+function preImg(src,pri,cb){let i=preImgs.get(src);if(!i){i=new Image();i.decoding='async';try{i.fetchPriority=pri||'auto'}catch(e){}i.src=src;preImgs.set(src,i)}
+  if(cb){if(i.complete)cb();else{i.addEventListener('load',cb,{once:true});i.addEventListener('error',cb,{once:true})}}}
+/* これから出る数行の話者を先読みする（選択肢の結果・flush などで、途中から差し込まれた行も拾う） */
+function preloadAhead(){if(!TK)return;for(let k=TK.i,n=Math.min(TK.lines.length,TK.i+12);k<n;k++){const L=TK.lines[k];if(Array.isArray(L)&&L[0]==='me')preloadVariant(variantOf('me'),L[1]||'n');else if(Array.isArray(L)&&PEOPLE[L[0]])preloadVariant(variantOf(L[0]),L[1]||'n');else if(L&&L.banner&&PEOPLE[L.who])preloadVariant(variantOf(L.who),'n')}}
+/* 早送りの自動送り：表示中の左右の立ち絵が読み込み済みになってから進む（読み込み済みなら待たない。上限 max ミリ秒） */
+function tpReady(cb,max){const im=[...document.querySelectorAll('#tpL img,#tpR img')].filter(i=>!i.complete);if(!im.length)return cb();
+  let n=im.length,fin=0;const end=()=>{if(fin)return;fin=1;clearTimeout(tm);cb()},one=()=>{if(--n<=0)end()};
+  im.forEach(i=>{i.addEventListener('load',one,{once:true});i.addEventListener('error',one,{once:true})});const tm=setTimeout(end,max)}
 /* 主人公の状態にあわせた表情 */
 /* 表情：喪の期間（家族を見送ったターンと次のターン）は悲しい顔、健康がとても低いときは苦しい顔（第8回2：見送った直後や、がんで健康0のときも笑顔だった） */
 function moodExpr(){if(s&&griefNow())return'sad';if(s&&(s.health<=10||s.bedridden))return s.yaruki>=0?'worried':'exhausted';return['exhausted','worried','normal','happy','excited'][s.yaruki+2]}
@@ -8747,10 +8764,10 @@ function judgeBreak(J){const raw=TK.jraw,nm=J.st&&STAT[J.st]?STAT[J.st]:'能力'
 function judgeAb(J){const raw=J.st&&s.stats[J.st]!=null?Math.floor(s.stats[J.st]):null,ex=raw==null?0:TK.jval-raw;
   return raw!=null&&ex?`${STAT[J.st]}${raw}・${J.bl||'補正'}${ex>0?'+':''}${ex}`:`${J.st&&STAT[J.st]?STAT[J.st]:'能力'}${TK.jval}`}
 function talk(o,done){
-  preloadVariant(variantOf('me'));if(o.right)preloadVariant(variantOf(o.right));for(const L of o.lines){if(Array.isArray(L)&&PEOPLE[L[0]])preloadVariant(variantOf(L[0]))}TK={bg:o.bg||homeBg(),wear:o.wear||null,wear0:o.wear||null,right:o.right||null,lines:o.lines.slice(),i:0,done,sp:null,meEx:'n',rEx:'n',banner:null,bwho:null,mode:'line',line:null};UI.mode='talk';nextLine()}
+  preloadVariant(variantOf('me'),'n');if(o.right)preloadVariant(variantOf(o.right),'n');{const seen=new Set();for(const L of o.lines){if(Array.isArray(L)&&PEOPLE[L[0]]&&!seen.has(L[0])){seen.add(L[0]);preloadVariant(variantOf(L[0]),L[1]||'n')}}}TK={bg:o.bg||homeBg(),wear:o.wear||null,wear0:o.wear||null,right:o.right||null,lines:o.lines.slice(),i:0,done,sp:null,meEx:'n',rEx:'n',banner:null,bwho:null,mode:'line',line:null};UI.mode='talk';nextLine()}
 function nextLine(){
   if(!TK)return;
-  clearTimeout(tw.auto);
+  clearTimeout(tw.auto);tw.seq=(tw.seq||0)+1;preloadAhead();
   if(TK.i>=TK.lines.length){const d=TK.done;TK=null;UI.mode='home';if(d)d();else renderAll();return}
   let L=TK.lines[TK.i++];
   if(Array.isArray(L))L={w:L[0],e:L[1],t:L[2]};
@@ -8772,7 +8789,7 @@ function nextLine(){
   TK.mode='line';TK.line=L;
   {const nm=L.w==='me'?s.name:PEOPLE[L.w]?PEOPLE[L.w].name:'';UI.tlog=UI.tlog||[];UI.tlog.push({n:nm,w:L.w,t:fill(L.t).replace(/\{e:[a-z]+\}/g,'')});if(UI.tlog.length>120)UI.tlog.shift()}
   if(L.w==='me'){TK.meEx=L.e||'n';TK.sp='me'}
-  else if(PEOPLE[L.w]){if(TK.right!==L.w)preloadVariant(variantOf(L.w));TK.right=L.w;TK.rEx=L.e||'n';TK.sp=L.w}
+  else if(PEOPLE[L.w]){if(TK.right!==L.w)preloadVariant(variantOf(L.w),L.e||'n');TK.right=L.w;TK.rEx=L.e||'n';TK.sp=L.w}
   else TK.sp=null;
   renderAll();
   typeText(fill(L.t),TK.sp);
@@ -8788,7 +8805,7 @@ function typeText(raw,who){
   if(UI.fast||reduced){el.textContent=text;if(marks.length)setSpeakerExpr(who,marks[marks.length-1].e);finishType();return}
   let i=0,mi=0;tw.timer=setInterval(()=>{i+=1;if(i%3===0)se('blip');while(mi<marks.length&&marks[mi].at<=i){setSpeakerExpr(who,marks[mi].e);mi++}el.textContent=text.slice(0,i);if(i>=text.length){clearInterval(tw.timer);finishType()}},26);
 }
-function finishType(){tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if(UI.fast&&!UI.sheet&&!UI.lastScene){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;tw.auto=setTimeout(()=>{if(TK&&TK.mode==='line')advance()},dl)}}
+function finishType(){tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if(UI.fast&&!UI.sheet&&!UI.lastScene){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;const q=tw.seq;tw.auto=setTimeout(()=>{if(q!==tw.seq||!TK||TK.mode!=='line')return;tpReady(()=>{if(q===tw.seq&&TK&&TK.mode==='line'&&UI.fast)advance()},2000)},dl)}}
 function advance(){
   if(!TK||TK.mode!=='line')return;
   if(!tw.done){clearInterval(tw.timer);const el=$('dtext');if(el)(tw.html?el.innerHTML=tw.html:el.textContent=tw.full);if(tw.marks&&tw.marks.length)setSpeakerExpr(tw.who,tw.marks[tw.marks.length-1].e);finishType();return}
