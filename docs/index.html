@@ -2824,7 +2824,8 @@ const tlevel=k=>s.exp[k]>=2.5?'known':s.exp[k]>=1?'hint':'unknown';
 const hintText=k=>T(k)>=4?'光るものがある？':T(k)===3?'ふつうかも':'向いてない？';
 const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
 const fun=t=>t?(T(t)-2.6)*.6:0;
-const af=()=>s.age<13?1.2:s.age<19?1.1:s.age<30?1:s.age<50?.8:.6;
+/* 年齢による伸びやすさ（2026-12-22 能力ごとに分ける）：体力は年とともに伸びにくくなる。知力・感性・社交は30歳以降も同じ（晩年に始めても伸びる） */
+const af=k=>s.age<13?1.2:s.age<19?1.1:s.age<30?1:k!=='b'?.8:s.age<50?.8:.6;
 const fmtMoney=m=>{const a=Math.abs(m),sg=m<0?'-':'';if(a>=10000)return sg+(a/10000).toFixed(1)+'億円';if(a>=100)return sg+Math.round(a)+'万円';
   let man=Math.floor(a),yen=Math.round((a-man)*100)*100;if(yen>=10000){man++;yen=0}
   if(!man)return yen?sg+yen.toLocaleString()+'円':'0円';return sg+man+'万'+(yen?yen.toLocaleString()+'円':'円')};
@@ -3125,9 +3126,9 @@ function failRate(o){if(o.rest||o.play||o.clinic||o.skT)return 0;let f=(s&&has('
 function gainOf(o,withChar){
   const yr=s.age<22?1.6:span()>1?1.5:1;
   const ym=[.6,.8,1,1.2,1.4][s.yaruki+2],tm=o.t?[.7,.85,1,1.2,1.4][T(o.t)-1]:1;
-  const m=ym*tm*af()*(withChar?1.4:1)*(has('g_genius')?1.3:has('genius')?1.15:1)*(o.work&&has('craft')?1.3:1);
+  const m=ym*tm*(withChar?1.4:1)*(has('g_genius')?1.3:has('genius')?1.15:1)*(o.work&&has('craft')?1.3:1);
   if(has('sensitive')&&o.g.s)var sensB=1.2;
-  const r={};for(const k in o.g)r[k]=Math.round(o.g[k]*m*yr*(k==='s'&&has('sensitive')?1.2:1)*birthMul(k)*(has('g_awaken')?1.1:1));return r;
+  const r={};for(const k in o.g)r[k]=Math.round(o.g[k]*m*af(k)*yr*(k==='s'&&has('sensitive')?1.2:1)*birthMul(k)*(has('g_awaken')?1.1:1));return r;
 }
 /* 七瀬さんがアドバイスできるか（亡くなった・疎遠になったあとは出てこない） */
 /* 長いあいだ会っていない昔の仲間（結婚相手・恋人・亡くなった人・縁が切れた人は除く） */
@@ -4317,7 +4318,7 @@ const pcGet=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},pc
 const DEVS={L:[],t:null,s:null};
 function devT(){if(DEVS.s!==s){DEVS.s=s;DEVS.L=[];DEVS.t=null}return DEVS.t=DEVS.t||{p:{},ag:{},un:{}}}
 function devPts(src,g){try{const P=devT().p;for(const k in g){const v=g[k];if(!(v>0))continue;(P[k]=P[k]||{})[src]=(P[k][src]||0)+v}}catch(e){}}
-function devActPts(o,g){const top=Object.keys(o.g||{}).sort((a,b)=>o.g[b]-o.g[a])[0];for(const k in g)devPts(k===top?'過ごし方(主)':'過ごし方(ついで)',{[k]:g[k]})}
+function devActPts(o,g){const M=mainKeys(o.g);for(const k in g)devPts(M.includes(k)?'過ごし方(主)':'過ごし方(ついで)',{[k]:g[k]})}
 function devDrop(t,L){try{const D=devT()[t];for(const[k,v]of L)D[k]=(D[k]||0)+v}catch(e){}}
 function devStat(){const r=DEVS.L.map(x=>{const o={年齢:x.a,過ごし方:x.act,仕事:x.job||''};for(const st in STAT){const U=x.up[st]||{},f=v=>Math.round(v*10)/10;const pos=Object.entries(U).filter(([,v])=>v>=.05).map(([k,v])=>`${k}+${f(v)}`);const neg=[['加齢',x.ag[st]],['使わない',x.un[st]],['出来事',x.ev[st]]].filter(([,v])=>v&&Math.abs(v)>=.05).map(([k,v])=>`${k}${v>0&&k==='出来事'?'+':'−'}${f(Math.abs(v))}`);o[STAT[st]]=`${f(x.st0[st])}→${f(x.st1[st])} ${[...pos,...neg].join('／')}`}return o});try{console.table(r)}catch(e){}return r}
 function devStatSum(){const S={};for(const st in STAT){const A=S[STAT[st]]={};for(const x of DEVS.L){for(const[k,v]of Object.entries(x.up[st]||{}))A[k]=(A[k]||0)+v;A['加齢']=(A['加齢']||0)-(x.ag[st]||0);A['使わない']=(A['使わない']||0)-(x.un[st]||0);A['出来事']=(A['出来事']||0)+(x.ev[st]||0)}for(const k in A)A[k]=Math.round(A[k]*10)/10}try{console.table(S)}catch(e){}return S}
@@ -4328,18 +4329,33 @@ const growRate=()=>['child','teen','univ','ronin'].includes(stage())||s.age<18?G
 /* 伸びを少し大きくするもの：節目に決めた「とくに力を入れたいこと」と、持っている道具（参考書・スポーツ用品） */
 const FOCUS_M=1.15,TOOL_M=1.15;
 function growBoost(pk){let m=1;const F=s.focus;if(F&&F.pk===pk)m*=FOCUS_M;const T=s.tools||{};if(pk==='m'&&T.book>s.age-1)m*=TOOL_M;if(pk==='b'&&T.sport>s.age-1)m*=TOOL_M;return m}
+/* 主に鍛える能力と、ついでの伸び（2026-12-22 作者決定）
+   過ごし方（習い事・部活・仕事も）の経験点のうち、いちばん大きい能力（と、それに近い大きさの能力）が「主に鍛える能力」。
+   それ以外の能力への経験点・出来事・買い物・サブスクでの伸び（ついでの伸び）は、SIDE_CAP（C の中ほど）までしか能力を上げない。
+   A・S に届くのは、自分で選んで続けた過ごし方の主な伸びだけ。続けた年数・道具の上乗せも、主な伸びにだけ付く（同じ経験の重ね取りを防ぐ） */
+const SIDE_CAP=65;
+/* 生涯の最高値と、その年齢（結果画面の「くわしい記録」にだけ出す。2026-12-22） */
+function peakRec(){if(!s)return;const P=s.peak=s.peak||{};for(const k in STAT){const v=Math.floor(s.stats[k]);if(!P[k]||v>P[k].v)P[k]={v,a:s.age}}}
+const mainKeys=g=>{const E=Object.entries(g||{}).filter(([,v])=>v>0);if(!E.length)return[];const mx=Math.max(...E.map(([,v])=>v));return E.filter(([,v])=>v>=mx*.6).map(([k])=>k)};
+const focusM=pk=>s.focus&&s.focus.pk===pk?FOCUS_M:1;
 const GROW_WHY={m:{book:'参考書を使って'},b:{sport:'道具をそろえて'}};
 function growTick(c){const p0=s&&(s.ptsBase||(c&&c.pts0));if(!p0||!s||s.dead)return;   /* 伸びのもと：前のターンの終わりから増えたぶん（ホームでの買い物・サブスクも含む） */
-  const d={};for(const k in s.pts)d[k]=Math.max(0,s.pts[k]-(p0[k]||0));s.ptsBase={...s.pts};s.grow=s.grow||{b:0,m:0,s:0,c:0};{const R=s.pkRec=s.pkRec||{};for(const k in d)R[k]=Math.round(((R[k]||0)*.7+d[k])*10)/10}   /* 最近の過ごし方の向き（身についたことの候補選びに使う） */
+  const d={};for(const k in s.pts)d[k]=Math.max(0,s.pts[k]-(p0[k]||0));s.ptsBase={...s.pts};
+  const PC=s.ptsC=s.ptsC||{b:0,m:0,s:0,c:0},PC0=s.ptsCBase||PC,dC={},dS={};for(const k in d){dC[k]=Math.min(d[k],Math.max(0,(PC[k]||0)-(PC0[k]||0)));dS[k]=d[k]-dC[k]}s.ptsCBase={...PC};s.growS=s.growS||{b:0,m:0,s:0,c:0};s.grow=s.grow||{b:0,m:0,s:0,c:0};{const R=s.pkRec=s.pkRec||{};for(const k in d)R[k]=Math.round(((R[k]||0)*.7+d[k])*10)/10}   /* 最近の過ごし方の向き（身についたことの候補選びに使う） */
   const up=[],R=growRate(),slowN=[];
   const Yf=(c.Y||1)>1?c.Y/1.5:1,CB=c.contB;   /* 複数年のターンは伸びのもとが1.5倍止まりなので、伸びは年数ぶんに直す。続けた年数の上乗せも伸びだけ（2026-12-20 第1弾A6・A7） */
   const DT=devT(),DU={};
-  for(const st of Object.keys(STAT)){const pk=KP[st],cm=CB&&CB.ks.includes(pk)?CB.m:1,bm=growBoost(pk);const carry0=s.grow[pk]||0;let pool=carry0+d[pk]*R*Yf*cm*bm;const v0=Math.floor(s.stats[st]);let v=v0;
-    while(v<statCap(st)&&pool>=costAt(st,v)){pool-=costAt(st,v);v++}
-    s.grow[pk]=v>=statCap(st)?0:Math.round(pool*100)/100;
-    if(v>v0)try{const P=DT.p[pk]||{};let kn=0;for(const x in P)kn+=P[x];const sc=kn>d[pk]&&kn>0?d[pk]/kn:1,E={},b=R*Yf;let tot=0;for(const x in P){E[x]=P[x]*sc*b;tot+=E[x]}const ev=(d[pk]-kn*sc)*b;if(ev>.01){E['出来事・買い物ほか']=ev;tot+=ev}
-      const fm=s.focus&&s.focus.pk===pk?FOCUS_M:1,tm=bm/fm;if(cm>1)E['続けた年数']=tot*(cm-1);if(fm>1)E['力を入れたいこと']=tot*cm*(fm-1);if(tm>1)E['道具']=tot*cm*fm*(tm-1);if(carry0>0)E['持ち越し']=carry0;
-      let all=0;for(const x in E)all+=E[x];const U=DU[st]={};if(all>0)for(const x in E)U[x]=(v-v0)*E[x]/all}catch(e){}
+  for(const st of Object.keys(STAT)){const pk=KP[st],cm=CB&&CB.ks.includes(pk)?CB.m:1,bm=growBoost(pk),fm=focusM(pk),tm=bm/fm;const cC0=s.grow[pk]||0,cS0=s.growS[pk]||0;
+    let pC=cC0+dC[pk]*R*Yf*cm*bm,pS=cS0+dS[pk]*R*Yf*fm;const pC1=pC,pS1=pS,v0=Math.floor(s.stats[st]);let v=v0;
+    while(v<statCap(st)){const cost=costAt(st,v);if(v<SIDE_CAP&&pS>0){if(pS+pC<cost)break;const u=Math.min(pS,cost);pS-=u;pC-=cost-u;v++}else if(pC>=cost){pC-=cost;v++}else break}
+    const cut=v>=SIDE_CAP?pS:0;if(v>=SIDE_CAP)pS=0;   /* ついでの伸びは、ここから先は使わない */
+    s.grow[pk]=v>=statCap(st)?0:Math.round(pC*100)/100;s.growS[pk]=v>=statCap(st)?0:Math.round(pS*100)/100;
+    if(v>v0||cut>0)try{const P=DT.p[pk]||{};let kn=0;for(const x in P)kn+=P[x];const sc=kn>d[pk]&&kn>0?d[pk]/kn:1,b=R*Yf,EC={},ES={};let tC=0;
+      for(const x in P){const w=P[x]*sc*b;if(x==='過ごし方(主)'){EC[x]=w;tC+=w}else ES[x]=w*fm}const ev=(d[pk]-kn*sc)*b;if(ev>.01)ES['出来事・買い物ほか']=ev*fm;
+      if(cm>1)EC['続けた年数']=tC*(cm-1);if(fm>1)EC['力を入れたいこと']=tC*cm*(fm-1);if(tm>1)EC['道具']=tC*cm*fm*(tm-1);if(cC0>0)EC['持ち越し']=cC0;if(cS0>0)ES['持ち越し(ついで)']=cS0;
+      const uC=pC1-pC,uS=pS1-pS-cut,sum=O=>Object.values(O).reduce((a,x)=>a+x,0),aC=sum(EC),aS=sum(ES),gain=v-v0,U=DU[st]={},tot=uC+uS;
+      if(tot>0){for(const x in EC)if(aC>0)U[x]=(U[x]||0)+gain*(uC/tot)*EC[x]/aC;for(const x in ES)if(aS>0)U[x]=(U[x]||0)+gain*(uS/tot)*ES[x]/aS}
+      if(cut>0)(DT.cut=DT.cut||{})[st]=cut}catch(e){}
     if(v>v0){s.stats[st]=v;const why=[],fo=!!(s.focus&&s.focus.pk===pk);const pc=Math.round((cm*(fo?FOCUS_M:1)-1)*100);if(cm>1&&fo)why.push(`続けて${CB.y}年、力を入れた分野でもあるので、伸びが+${pc}%`);else if(cm>1)why.push(`続けて${CB.y}年。伸びが+${pc}%`);else if(fo)why.push(`力を入れた分野なので、伸びが+${pc}%`);if(bm>1&&!(s.focus&&s.focus.pk===pk))why.push(pk==='m'?'参考書が役に立っている':'道具がそろっている');
       up.push(`${STAT[st]}+${v-v0}${why.length?`（${why.join('。')}）`:''}`);(c.grown=c.grown||{})[st]=v-v0;
       /* 高いところほど伸びるのに時間がかかる（costAt）。その段に初めて届いたときに、一度だけ知らせる（2026-12-21 第5回：説明と実際の伸び方をそろえる） */
@@ -4347,7 +4363,8 @@ function growTick(c){const p0=s&&(s.ptsBase||(c&&c.pts0));if(!p0||!s||s.dead)ret
   if(slowN.length)c.logs.push(`${slowN.map(([st,th])=>`${STAT[st]}が${th}`).join('・')}に届いた（ここから先は伸びがゆっくり）`);   /* 詳しい説明は能力の画面へ（2026-12-21） */
   if(up.length)c.logs.push(`伸びた：${up.join('・')}`);
   try{const S0=c.st0||{},S1={...s.stats},ev={};for(const st in STAT){let g=0;for(const v of Object.values(DU[st]||{}))g+=v;ev[st]=(S1[st]-(S0[st]??S1[st]))-g+(DT.ag[st]||0)+(DT.un[st]||0);if(Math.abs(ev[st])<.05)ev[st]=0}
-    DEVS.L.push({a:(c.Y||1)>1?`${s.age-c.Y+1}〜${s.age}`:`${s.age}`,act:(c.actO&&c.actO.n)||'',job:s.job&&!s.retired?s.job.id:'',st0:{...S0},st1:S1,up:DU,ag:{...DT.ag},un:{...DT.un},ev});DEVS.t=null}catch(e){}}
+    DEVS.L.push({a:(c.Y||1)>1?`${s.age-c.Y+1}〜${s.age}`:`${s.age}`,act:(c.actO&&c.actO.n)||'',job:s.job&&!s.retired?s.job.id:'',st0:{...S0},st1:S1,up:DU,ag:{...DT.ag},un:{...DT.un},ev,cut:{...(DT.cut||{})}});DEVS.t=null}catch(e){}
+  peakRec()}
 /* 続けている年数（2026-12-20 第1弾A6）：同じ過ごし方を選ぶたびに年数を足し、選ばなかったターンは半分の速さで減る（1回休んだだけでは途切れない）。
    大人期の能力の伸びに上乗せ（2年ごとに+10%、最大+40%）。経験点と能力の上限は変えない */
 const contKey=o=>o.id||o.name;
@@ -6723,8 +6740,8 @@ function act(o){
   else if(rnd()*100<failRate(o)){res='ng';if(paintAct(o))paintAfter(o,chId,1);const inj=injAct(o);s.genki=clamp(s.genki-o.cost/2,0,100);yaruki(-1);s.health-=inj?10:6;c.h-=1;stress(8);
     L.push(inj?['me','s','いっ……！ 足が……！']:['me','exhausted','うっ……集中が、続かない……'],['sys','',inj?'ケガをしてしまった！　健康 -10・やる気ダウン（この年は、あまり伸びなかった）':'疲れがたまって体調を崩し、思うように進まなかった……　健康 -6・やる気ダウン（この年は、あまり伸びなかった）'])}
   else{
-    const g=gainOf(o,!!chId);devActPts(o,g);for(const k in g){s.pts[k]+=g[k];if(g[k]>=8||(o.g[k]||0)>=10)(s.yrUse=s.yrUse||{})[PK[k]]=1}   /* その能力を主に使う行動なら、やる気が低くて経験点が少ない年でも「使った」に数える（2026-12-20） */
-    if(growAuto()){const m=contMul(o);if(m>1)c.contB={o:o.name,y:contYears(o),m,ks:Object.keys(o.g).filter(k=>o.g[k]>0)}}
+    const g=gainOf(o,!!chId);devActPts(o,g);{const PC=s.ptsC=s.ptsC||{b:0,m:0,s:0,c:0};for(const k of mainKeys(o.g))PC[k]=(PC[k]||0)+(g[k]||0)}for(const k in g){s.pts[k]+=g[k];if(g[k]>=8||(o.g[k]||0)>=10)(s.yrUse=s.yrUse||{})[PK[k]]=1}   /* その能力を主に使う行動なら、やる気が低くて経験点が少ない年でも「使った」に数える（2026-12-20） */
+    if(growAuto()){const m=contMul(o);if(m>1)c.contB={o:o.name,y:contYears(o),m,ks:mainKeys(o.g)}}
     s.genki=clamp(s.genki-actGenki(o),0,100);
     const sv=stressOf(o);stress(sv);   /* ストレスの増減は、経験点の行にまとめて出す（2026-12-20） */
     expose(o.t,o.tag==='lesson'||o.tag==='club'?1:.6);
@@ -7788,9 +7805,9 @@ function marketLines(mk){
    社交：年齢とともにむしろ円熟。ただし75歳以降、身近な人とのつながりが少ないと低下 */
 function agingRates(a){
   const body=s&&has('g_iron')?0:a<30?0:a<40?.3:a<50?.5:a<65?.8:a<75?1.1:1.4;
-  const mind=a<60?0:a<70?.5:a<80?1:1.6;
-  const sense=a<70?0:a<80?.6:1;
-  const social=a<75?0:1;
+  const mind=a<65?0:a<75?.4:a<85?.8:1.2;   /* 2026-12-22：学び続ける・仕事で使っている年は下がらない（agingStats） */
+  const sense=a<75?0:a<85?.3:.6;   /* 一律の低下は弱く。使っている年は下がらない */
+  const social=0;   /* 社交は年齢では下がらない。人との関わりの量で決まる（agingStats の「使わない」） */
   return{body,mind,sense,social};
 }
 /* 「加齢による変化」「使わなかった能力」：年ごとではなく、ターンで1件ずつにまとめる（2026-12-16）。複数年は「（3年分）」と合計 */
@@ -7814,19 +7831,26 @@ function unWhy(c,k){const O=c.actO||{},g=O.g||{},top=Object.keys(g).sort((a,b)=>
 const STAT_FLOOR=15;
 /* しばらく使っていなかった能力を、また使ったとき（4年以上あいていたら一度だけ） */
 const RE_USE={body:'ひさしぶりに思いきり体を動かした。息は上がったが、体は動き方を覚えていた。',mind:'ひさしぶりに、じっくり考えごとをした。頭が少しずつ回りはじめた。',sense:'ひさしぶりに、何かを作る手が動いた。感覚が、少しずつ戻ってくる。',social:'ひさしぶりに、人とたくさん話した。最初はぎこちなかったが、すぐに勘が戻ってきた。'};
+/* その年に「使っている」能力（2026-12-22 作者決定：職業・続けている取り組み・通っているサブスクも、専用の過ごし方を選ばなくても使っている扱い） */
+const SUB_USE={sportsclub:'body',pgym:'body',newspaper:'mind',eikaiwa:'mind',cooking:'sense',artclass:'sense'};
+function useMark(){const U=s.yrUse=s.yrUse||{};
+  if(working()&&s.job.req)for(const k in s.job.req)if(STAT[k])U[k]=1;
+  const A=s.acts||{},on=k=>A[k]&&A[k].st==='on';if(on('res'))U.mind=1;if(on('paint'))U.sense=1;if(on('ppl'))U.social=1;
+  for(const id in(s.subs||{}))if(SUB_USE[id])U[SUB_USE[id]]=1;return U}
+/* 人との関わりの量（配偶者・恋人・付き合いの続いている仲間・同居の子ども） */
+const ties=()=>(s.partner?1:0)+NAKAMA.filter(id=>active(id)).length+(kidsAt(0,18)?1:0);
 function agingStats(c){
-  const a=s.age,r=agingRates(a),T0=s.yrTags||{};
-  if(T0.gym||T0.walk||T0.sports||T0.club)r.body*=.5;
-  if(has('healthy'))r.body*=.75;if(has('strong'))r.body*=.5;if(has('learner'))r.mind*=.5;if(has('socialite'))r.social=0;
-  if(T0.study||T0.read||T0.research||T0.qualify)r.mind*=.5;
-  if(T0.hobby)r.sense*=.5;if(has('h_brush'))r.sense=0;
-  const lonely=!s.partner&&!NAKAMA.some(id=>active(id));if(!lonely||T0.community||T0.family)r.social=0;
+  const a=s.age,r=agingRates(a),T0=s.yrTags||{},U0=useMark();
+  if(T0.gym||T0.walk||T0.sports||T0.club||U0.body)r.body*=.5;
+  if(has('healthy'))r.body*=.75;if(has('strong'))r.body*=.5;if(has('learner'))r.mind*=.5;
+  if(T0.study||T0.read||T0.research||T0.qualify||U0.mind)r.mind=0;
+  if(T0.hobby||U0.sense||has('h_brush'))r.sense=0;
   const drop=[];
   for(const k in r){if(!r[k])continue;const before=s.stats[k];s.stats[k]=Math.max(Math.min(before,STAT_FLOOR),s.stats[k]-r[k]);const d=before-s.stats[k];if(d>0)drop.push([k,d])}
   if(drop.length){statLogAdd(c,'ag',drop);devDrop('ag',drop)}
   /* 使わない能力は少しずつ鈍る（25歳から。2026-12-21 第5回：22歳からでは早すぎたので、20代後半からに）。社交は人付き合いを続けないと落ちやすい */
   /* 使わない能力の衰えは、2026-12-20（第1弾A5）に半分へ（体力.6→.3・知力.5→.25・感性.5→.25・社交1→.5）。加齢の変化はそのまま */
-  if(a>=25){const U=s.yrUse||{},M={body:.3,mind:.25,sense:.25,social:.5},d2=[],UY=s.unY=s.unY||{};
+  if(a>=25){const U=s.yrUse||{},n=ties(),M={body:.3,mind:.25,sense:.25,social:n===0&&!T0.community&&!T0.family?.6:n<=1?.3:.15},d2=[],UY=s.unY=s.unY||{};
     for(const k in M){if(U[k]){if((UY[k]||0)>=4&&!(c.reUse||{})[k]){(c.reUse=c.reUse||{})[k]=1;c.logs.push(RE_USE[k])}UY[k]=0;continue}UY[k]=(UY[k]||0)+1;
       if((k==='social'&&has('socialite'))||(k==='mind'&&has('learner'))||(k==='body'&&has('strong')))continue;const v=Math.max(Math.min(s.stats[k],STAT_FLOOR),s.stats[k]-M[k]);if(v<s.stats[k]){d2.push([k,s.stats[k]-v]);s.stats[k]=v}}
     if(d2.length){statLogAdd(c,'un',d2);devDrop('un',d2)}
@@ -7834,9 +7858,8 @@ function agingStats(c){
   s.yrUse={};
   const MS={30:'最近、徹夜がこたえるようになってきた。体力は20代がピークで、ここから少しずつ落ちていく。運動を続けると落ち方がゆるやかになる。',
     45:'体の衰えをはっきり感じるようになった。運動（ジム・散歩など）をした年は、体力の低下が半分になる。',
-    60:'物覚えが少し悪くなってきた気がする。知識や経験は長く保たれるけれど、60代からは知力もゆるやかに下がっていく。学び続ければ衰えは半分。',
-    70:'感覚も少しずつ鈍くなってきた。趣味を続けると、感性の衰えがゆるやかになる。',
-    75:'人とのつながりが心の若さを保つ。家族や仲間と過ごさないと、社交も衰えていく。'};
+    65:'物覚えが少し悪くなってきた気がする。知識や経験は長く保たれるけれど、学ぶことや仕事から離れた年は、知力がゆるやかに下がっていく。',
+    75:'目や耳が、少しずつ遠くなってきた。それでも、何かを作ったり味わったりしている年は、感性は衰えない。'};
   if(MS[a])c.logs.push(MS[a]);
   s.yrTagsY=s.yrTags;s.yrTags={};   /* その年にしたこと：この直後の cvTick（過ごし方の通算・続けたことの記録）で使う */
 }
@@ -9401,8 +9424,9 @@ function tileHint(o){const A=s&&s.acts||{};
 /* タイルの伸び（2026-12-21 第1部）：決定前の確認画面（effOf）と同じ見込みを、タップ前にも出す。経験点ではなく、能力がどれだけ伸びるか（ターンの終わりの計算と同じ式）。
    1に届かない分野は「少し」。出来事やまわりの人で、実際の伸びはこれより増えることがある */
 function growEst(o){if(o.play||o.rest||o.clinic||!o.g)return[];const g=gainOf(o,!!o.ch),R=growRate(),Y=span(),Yf=Y>1?Y/1.5:1,cm=contMul(o),out=[];
-  for(const st of Object.keys(STAT)){const pk=KP[st];if(!(g[pk]>0))continue;let pool=((s.grow||{})[pk]||0)+g[pk]*R*Yf*(o.g[pk]>0?cm:1)*growBoost(pk),v=Math.floor(s.stats[st]),n=0;
-    const f0=(((s.grow||{})[pk]||0))/costAt(st,v);while(v<statCap(st)&&pool>=costAt(st,v)){pool-=costAt(st,v);v++;n++}if(v>=statCap(st)&&!n)continue;out.push([pk,Math.max(0,n+(v>=statCap(st)?0:pool/costAt(st,v))-f0),n])}
+  const M=mainKeys(o.g);
+  for(const st of Object.keys(STAT)){const pk=KP[st];if(!(g[pk]>0))continue;const core=M.includes(pk),cap=core?statCap(st):Math.min(statCap(st),SIDE_CAP),c0=core?((s.grow||{})[pk]||0):((s.growS||{})[pk]||0);let pool=c0+g[pk]*R*Yf*(core?cm*growBoost(pk):focusM(pk)),v=Math.floor(s.stats[st]),n=0;
+    if(v>=cap)continue;const f0=c0/costAt(st,v);while(v<cap&&pool>=costAt(st,v)){pool-=costAt(st,v);v++;n++}if(v>=cap&&!n)continue;out.push([pk,Math.max(0,n+(v>=cap?0:pool/costAt(st,v))-f0),n])}
   return out.sort((a,b)=>b[1]-a[1])}
 /* 伸びは必ず数字で（2026-12-21 作者の実プレイ：「社 少し」が分かりづらい）。1以上は整数、1未満は小数第1位（内部の計算値） */
 function gFmt(x){return x>=1?String(Math.round(x)):x>0?Math.max(.1,Math.round(x*10)/10).toFixed(1):'0'}
@@ -10377,7 +10401,7 @@ function resultHTML(){
    ${(s.lives||[]).length?`<div class="sec"><h4>生き方ラベル</h4><p class="note" style="margin:0">生き方ラベルは、人生の優劣ではなく「どんな人生だったか」を表すもの。図鑑の「生き方」で、これまでの人生のラベルを見返せる。</p></div>`:''}
    ${(()=>{const A=s.titles||[],G=A.filter(x=>!TITLE_REC.includes(x.name)),Rc=A.filter(x=>TITLE_REC.includes(x.name)),chip=(x,c)=>`<span class="sk ${c}">${esc(x.name)}${x.isNew?'<i class="newt">NEW</i>':''}</span>`;
      return`<div class="sec"><h4>${G.length?'獲得した称号':'称号'}</h4>${G.length?`<div class="sks">${G.map(x=>chip(x,'gold')).join('')}</div>`:'<p class="note" style="margin:0">この人生には、称号のつく出来事はなかった。</p>'}${Rc.length?`<p class="note" style="margin:4px 0 0">記録：${Rc.map(x=>`${esc(x.name)}（${esc((TITLES.find(T=>T[1]===x.name)||[])[2]||'')}）`).join('・')}</p>`:''}`})()}<p class="note" style="margin:0">${(s.dexNewL||[]).length?(()=>{const N=[...new Set(s.dexNewL)];return`この人生で図鑑に加わったもの：${esc(N.slice(0,15).join('・'))}${N.length>15?'　ほか':''}。`})():''}称号は、タイトル画面の「図鑑」で確認できる。</p></div>
-   <div class="sec"><h4>最終能力</h4>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v);return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.floor(v)}</span></div>`}).join('')}
+   <div class="sec"><h4>能力</h4><p class="note" style="margin:0 0 4px">最後の能力と、いちばん高かったころ</p>${Object.keys(STAT).map(k=>{const v=s.stats[k],L=letter(v),P=(s.peak||{})[k],pk=P&&P.v>Math.floor(v)?`<small class="note" style="margin-left:6px">いちばん高かったころ ${letter(P.v)} ${P.v}（${P.a}歳）</small>`:'';return`<div class="uprow" style="grid-template-columns:3em 1.4em 1fr"><b>${STAT[k]}</b><span class="ltr l${L}">${L}</span><span class="c">${Math.floor(v)}${pk}</span></div>`}).join('')}
     <div class="sks">${Object.keys(s.skills).map(k=>`<span class="sk tap ${SKILLS[k].gold?'gold':''}" data-skinfo="${k}">${SKILLS[k].name}</span>`).join('')}${Object.keys(s.bad).map(k=>`<span class="sk bad tap" data-badinfo="${k}">${BAD[k].name}</span>`).join('')}</div></div>
    <div class="sec"><h4>生まれ持った素質</h4><div class="tal">${Object.keys(TAL).map(k=>`<div class="${tlevel(k)==='known'?'known':''}"><b>${TAL[k]}${tlevel(k)==='known'?'':'（未発見）'}</b><span class="stars">${stars(T(k))}</span></div>`).join('')}</div>${missed.length?`<p class="note" style="margin:0">気づかなかった才能：${missed.map(k=>TAL[k]).join('・')}</p>`:''}</div>
    <div class="sec"><h4>仲間</h4>${spCard()}${NAKAMA.filter(id=>s.cs[id].met&&!(s.partner&&s.partner.st===2&&s.partner.id===id)).map(id=>{const c=s.cs[id],h=Math.round(c.ev/20);return`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>${PEOPLE[id].role}</small><div class="hearts">${'♥'.repeat(h)}<i>${'♥'.repeat(5-h)}</i></div></div></div>`}).join('')||(spCard()?'':'<p class="note">なし</p>')}${FRIENDS.filter(id=>s.cs[id]&&s.cs[id].met).map(id=>`<div class="nk"><div class="hd">${portrait(id,'h',1)}</div><div><b>${PEOPLE[id].name}</b><small>友人・${fRole(id)}</small><div class="note" style="margin:0">${esc(fTieTxt(id))}</div></div></div>`).join('')}</div>
