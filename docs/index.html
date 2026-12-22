@@ -7838,7 +7838,9 @@ function planPrompt(){
    同じきっかけは、見送っても受けても二度と出さない（s.flags.bs[キー]=年齢）。
    間隔は「お金がたまってきた」の案内に寄せる：前回から BIG_GAP 年あける・人生で BIG_MAX 回まで。節目の場面とは badgeOK で間隔をそろえる。
    買える見込み（現金で買える、または頭金と返済の空き枠がある）があるときだけ。すでに家・車がある人には出さない（買い替えは対象外） */
-const BIG_GAP=6,BIG_MAX=4,AREA_HOUSE={center:'house_city',suburb:'house_sub',local:'house_local',rural:'house_rural'};
+/* 家族が増える時期（子の誕生・小学校入学前）の提案は、2年あければ出す（現実でも、車と家の検討はこの時期に寄る。2026-12-22）。
+   それ以外は6年あける。人生で5回まで。車・家の提案は、それぞれ2回まで（同じものを何度も勧めない） */
+const BIG_GAP=6,BIG_GAP_FAM=2,BIG_MAX=5,BIG_PER=2,BIG_FAM=new Set(['c_birth1','c_birth2','h_baby','h_presch']),AREA_HOUSE={center:'house_city',suburb:'house_sub',local:'house_local',rural:'house_rural'};
 /* 運用資産をすべて売ったときの手取り（税引後）。買えるかどうかの判定に、現金だけでなく運用資産も入れる
    （第7回6：運用資産が億単位でも、現金が少ないと「買えない」扱いになり、家・車の提案が一度も出ていなかった） */
 const liquidNet=()=>Math.max(0,s.money)+['bond','fund','hdiv','stock'].reduce((a,k)=>a+((s.inv&&s.inv[k])>0?invSell(k,s.inv[k],1).cash:0),0);
@@ -7849,17 +7851,26 @@ function bigCan(id){const it=ITEMS.find(x=>x.id===id);if(!it||s.flags['own_'+id]
 /* 会社の健康診断・人間ドックがある働き方（会社や役所に勤めているあいだ）。自営・フリーランス型の職業・フリーター・無職・退職後・FIREは対象外（2026-12-22） */
 const SELF_JOBS=['founder','serial','musician','artist','star_artist','pro_investor','kg_farm','kg_shop'];
 const coCheckup=()=>!!(s&&working()&&!s.retired&&!s.fire&&s.job&&!SELF_JOBS.includes(s.job.id)&&s.job.id!=='freeter');
-function bigPick(){const B=s.flags.bs||{},R=[];
+function bigPick(ok){const B=s.flags.bs||{},R=[];
   const kids=s.flags.custodyLost?[]:kidAges();
   /* 家：持ち家がなく、賃貸に住んでいる（実家住まい・海外赴任中は除く）。60歳まで */
-  const hid=AREA_HOUSE[areaOf()],rt=rentTier();
+  const hid=AREA_HOUSE[areaOf()],rt=rentTier(),old=kids.length?Math.max(...kids):null;
   if(hid&&rt&&s.age<=60&&!s.flags.house&&!s.flags.tower&&!hasHome()&&!liveHome()&&!kaiOn()){const rent=AREAS[areaOf()].rent[rt-1];
+    /* 第一子が0〜2歳：いちばん多い購入の時期。長子が3〜5歳：小学校に上がる前に引っ越しを済ませたい時期（2026-12-22） */
+    if(B.h_baby==null&&old!=null&&old<=2)R.push({k:'h_baby',id:hid,L:[['nar','',`子どもが生まれて、これからの住まいのことを考えるようになった。家賃は月${rent}万円。`],['me','thinking','（子どもが大きくなるまで、ずっとこの部屋でいいんだろうか……）']]});
+    if(B.h_presch==null&&old!=null&&old>=3&&old<=5)R.push({k:'h_presch',id:hid,L:[['nar','',`${kids.length>=2?'上の子':'子ども'}が、再来年には小学校に上がる。家賃は月${rent}万円。`],['me','thinking','（学区が決まる前に、住む場所を決めておいたほうがいいのかもしれない……）']]});
     if(B.h_kids==null&&s.flags.bsCramp!=null&&s.age-s.flags.bsCramp<=4&&kids.length)R.push({k:'h_kids',id:hid,L:[['nar','',`${kids.length>=2?'子どもが増えて':Math.min(...kids)<2?'子どもが生まれて':'子どもが大きくなって'}、いまの部屋が手狭になってきた。家賃は月${rent}万円。`],['me','thinking','（このまま家賃を払い続けるなら、家を買うのも手かもしれない……）']]});
     const mv=s.flags.bsMove;
     if(B.h_move==null&&mv&&s.age-mv.a<=3)R.push({k:'h_move',id:hid,L:[['nar','',mv.w==='tk'?'転勤で引っ越したのを機に、これからの住まいのことを考えた。':'住む街を移したのを機に、これからの住まいのことを考えた。'],['me','thinking','（借りて住み続けるか、思い切って買うか……）']]});
     if(B.h_rent==null&&(s.flags.rentY||0)>=10)R.push({k:'h_rent',id:hid,L:[['nar','',`賃貸に住んで、${s.flags.rentY}年になった。家賃は、年に約${fmtMoney(rentYear(rt))}。`],['me','thinking','（この先も払い続けるなら、家を買うのも手かもしれない……）']]})}
-  /* 車：子ども（2〜17歳）がいて、車を持ったことがない状態が続いている */
-  if(B.c_kids==null&&!hasCar()&&s.flags.carBuy==null&&!s.flags.own_car&&!s.flags.own_luxcar&&!s.bedridden&&!kaiOn()&&kids.some(a=>a>=2&&a<=17))
+  /* 車：第一子が生まれた直後（0〜1歳）がいちばん早いきっかけ。第二子以降が生まれたときも、まだ車がなければ。
+     そのあとは、子ども（2〜17歳）がいて、車を持ったことがない状態が続いているとき（2026-12-22） */
+  const noCar=!hasCar()&&s.flags.carBuy==null&&!s.flags.own_car&&!s.flags.own_luxcar&&!s.bedridden&&!kaiOn(),yg=kids.length?Math.min(...kids):null;
+  if(noCar&&B.c_birth1==null&&kids.length===1&&yg<=1)
+    R.push({k:'c_birth1',id:'car',L:[['nar','','子どもが生まれた。健診や予防接種、実家への顔見せと、赤ちゃんを連れて出かける用事が一気に増えた。'],['me','thinking','（抱っこひもで電車に乗るのも、雨の日は大変だな。車があれば……）']]});
+  if(noCar&&B.c_birth2==null&&kids.length>=2&&yg<=1)
+    R.push({k:'c_birth2',id:'car',L:[['nar','','下の子が生まれた。上の子の手を引いて、赤ちゃんを抱いての外出は、思っていた以上に大変だ。'],['me','thinking','（家族そろって出かけるなら、車があったほうがいいのかもしれない……）']]});
+  if(B.c_kids==null&&noCar&&kids.some(a=>a>=2&&a<=17))
     R.push({k:'c_kids',id:'car',L:[['nar','',kids.length>=2?'子どもが増えて、家族での移動も大変になってきた。':'子どもが大きくなって、家族での移動も大変になってきた。'],['me','thinking','（車があれば、家族で出かけられる場所も広がりそうだ……）']]});
   /* ペット：小学生くらいの子（5〜12歳）がいて、ペットを一度も迎えたことがない（2026-12-22） */
   {const F=s.flags,ks=kids.filter(a=>a>=5&&a<=12);
@@ -7872,10 +7883,14 @@ function bigPick(){const B=s.flags.bs||{},R=[];
     R.push({k:'d_self',id:'dock',L:[['nar','',was?'会社にいたころは、毎年なにも考えなくても、健康診断の案内が届いていた。':'気づけば、健康診断というものを、しばらく受けていない。'],['me','thinking','（これからは、自分で受けに行くかどうか、考えないといけないのか……）']]})}
   /* 前回が家の提案なら、次は車を先に見る（家の提案が3種類あり、毎回先に選ばれて、車の提案が一度も出ていなかった。第8回9） */
   const lastH=Object.entries(B).filter(([k,a])=>a!=null).sort((x,y)=>y[1]-x[1])[0];if(lastH&&/^h_/.test(lastH[0]))R.sort((x,y)=>(/^c_/.test(y.k)?1:0)-(/^c_/.test(x.k)?1:0));
-  for(const x of R){const v=bigCan(x.id);if(v)return{...x,...v}}return null}
+  /* 子が生まれた直後は、車をいちばん先に（家はそのあとの0〜5歳に）。ただし前回が車の提案なら、次は家を先に見る（車ばかり続けない） */
+  if(!(lastH&&/^c_/.test(lastH[0])))R.sort((x,y)=>(/^c_birth/.test(y.k)?1:0)-(/^c_birth/.test(x.k)?1:0));
+  else R.sort((x,y)=>(/^h_/.test(y.k)?1:0)-(/^h_/.test(x.k)?1:0));
+  const nK=p=>Object.keys(B).filter(k=>B[k]!=null&&k.startsWith(p)).length;
+  for(const x of R){if(ok&&!ok(x))continue;if(/^[ch]_/.test(x.k)&&nK(x.k.slice(0,2))>=BIG_PER)continue;const v=bigCan(x.id);if(v)return{...x,...v}}return null}
 function bigPrompt(){if(!s||s.dead||UI.coach!=null||s.age<18||griefFresh()||!badgeOK())return false;
-  if((s.flags.bsN||0)>=BIG_MAX||s.age-(s.flags.bsAt??-99)<BIG_GAP||s.flags.remAt===s.age)return false;
-  const P=bigPick();if(!P)return false;
+  if((s.flags.bsN||0)>=BIG_MAX||s.flags.remAt===s.age)return false;const gap=s.age-(s.flags.bsAt??-99);if(gap<BIG_GAP_FAM)return false;
+  const P=bigPick(x=>gap>=(BIG_FAM.has(x.k)?BIG_GAP_FAM:BIG_GAP));if(!P)return false;
   (s.flags.bs=s.flags.bs||{})[P.k]=s.age;s.flags.bsAt=s.age;s.flags.bsN=(s.flags.bsN||0)+1;s.flags.badgeAt=s.age;UI.bigGo=null;
   const sub=`${P.it.name}（${fmtMoney(P.pr)}${P.how==='loan'?`・頭金${fmtMoney(P.down)}からローンで`:P.how==='sell'?'・現金で足りない分は、運用資産を売ってまかなえる':''}）`;
   talk({bg:homeBg(),lines:[...P.L,{choice:[{label:'買い物で見てみる',sub,run(){UI.bigGo=P.id;return[]}},{label:'いまはいい',run(){return[['me','h','（……また今度、考えよう）']]}}]}]},
