@@ -1641,7 +1641,7 @@ function cvIn(j,fresh){ensureInd(j,!!fresh);const prev=((s.cv&&s.cv.j)||[]).map(
   if(j.id==='teacher'){const T0=homeT(),co=stayHome()?`${T0.n}市立${T0.dist[(s.home.d+1)%T0.dist.length]}中学校`:`${wt}市立第一中学校`;return{co,t:`${co} 教諭として採用`}}
   if(j.route==='kg'&&s.kg)return{co:s.kg.n,t:`家業の「${s.kg.n}」に入る（${s.kg.k}）`};
   if(j.id==='freeter')return{t:'アルバイトとして働き始める'};
-  if(j.id==='founder'||j.id==='serial'){const B=BIZ[s.bizInd],co=B?B.co(s.name):`株式会社${s.name}企画`;return{co,t:`${co}を設立${B?'（'+B.n+'）':''}`}}
+  if(j.id==='founder'||j.id==='serial'){const B=BIZ[s.bizInd],n0=B?B.co(s.name):`株式会社${s.name}企画`,co=prev.includes(n0)?pk(['ネクスト','パートナーズ','アンド・カンパニー'].map(x=>`株式会社${s.name}${x}`)):n0;return{co,t:`${co}を設立${B?'（'+B.n+'）':''}`}}
   if(j.id==='athlete')return{co:NAMES.team,t:`${NAMES.team} 入団（プロアスリート）`};
   if(j.id==='politician'){const lv=(s.pol&&s.pol.lv)||'city';return lv==='city'?{t:`${polTown()}市議会議員に当選`}:{t:`${polM(lv)}に当選`}}
   if(j.id==='resident'){const n=(s.med&&s.med.hospN)||pick(NAMES.co.hosp);return{co:n,t:`${n} 研修医として採用（初期臨床研修）`}}
@@ -1669,7 +1669,7 @@ function jobCoLines(j,sm,sc){s.indJob=null;ensureInd(j,true);let wr=null;try{wr=
 function cvOut(id,why){const emp=!!JOB_CO[id]||id==='civil'||id==='teacher';
   if(why==='fire')return'早期退職（FIRE）';if(why==='ill')return'病気療養のため退職';
   if(/^kg_/.test(id))return why==='retire'?'家業を次の代に渡し、引退':why==='fire'?'家業を離れ、早期リタイア':'家業を離れる';
-  if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return'経営から退く';if(id==='politician')return why==='lost'?'選挙で落選し、議員を退任':why==='up'?'任期満了で退任（次の選挙へ）':'議員を退任';if(id==='resident')return'初期臨床研修 修了';if(why==='med')return'医学部進学のため退職';if(id==='freeter')return'アルバイトを辞める';
+  if(id==='athlete')return'現役を引退';if(id==='founder'||id==='serial')return why==='sold'?'会社を売却し、経営から退く':'経営から退く';if(id==='politician')return why==='lost'?'選挙で落選し、議員を退任':why==='up'?'任期満了で退任（次の選挙へ）':'議員を退任';if(id==='resident')return'初期臨床研修 修了';if(why==='med')return'医学部進学のため退職';if(id==='freeter')return'アルバイトを辞める';
   if(why==='retire')return emp?'定年退職':'引退';if(why==='layoff')return emp?'会社都合により退職':'活動に区切りをつける';return emp?'一身上の都合により退職':'活動に区切りをつける'}
 /* ---- 裏履歴書：本物の履歴書には載らない経歴。数値評価はせず「何歳から何年」だけ ---- */
 const URA={walk:'公園の主',outside:'外遊び隊長',read:'読書と学び直し',community:'地域の世話役',hobby_sp:'体を動かす趣味',hobby:'文化系の趣味',paint:'絵を描くこと',music:'楽器を弾くこと',drive:'車で出かけること',konkatsu:'婚活',baito:'アルバイト',venture:'学生起業',circle:'サークル活動',family:'家族と過ごす休日',cafe:'喫茶店のいつもの席（ナポリタン）',nojob:'充電期間',himo:'養ってもらった日々',ill:'療養',ronin:'浪人'};
@@ -1734,7 +1734,7 @@ function cvTick(){
   if((s.edu==='univ_in'||s.edu==='univ')&&!cv.u)cv.u={n:pick(NAMES.univ),a:F.univEnd?F.univEnd-4:s.age};
   const curId=s.job&&!s.retired&&!isStudent()?s.job.id:null,lastId=last&&last.k==='in'?last.id:null;
   /* 同じ職種で別の会社に移ったとき（s.jobNew）も、退職→入社として残す。リストラ（laidOff）は「会社都合により退職」 */
-  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.polLost&&lastId==='politician'?'lost':F.polUp&&lastId==='politician'?'up':F.medQuit?'med':F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t,...(x.ind?{ind:x.ind}:{}),...(x.cult?{cult:x.cult}:{})})}delete s.jobNew;delete F.laidOff;delete F.polLost;delete F.polUp;delete F.medQuit;if(curId&&CV_LIC[curId]&&curId!=='doctor'&&!(s.course&&s.course.done&&CV_LIC[curId]===s.course.n+' 修了'))licAdd(curId,CV_LIC[curId])}delete s.jobCo;
+  if(curId!==lastId||(s.jobNew&&curId)){if(lastId)J.push({a:s.age,k:'out',id:lastId,t:cvOut(lastId,s.retired?(s.bedridden?'ill':s.fire&&s.age<60?'fire':'retire'):F.polLost&&lastId==='politician'?'lost':F.polUp&&lastId==='politician'?'up':F.medQuit?'med':F.coSold&&(lastId==='founder'||lastId==='serial')?'sold':F.laidOff?'layoff':'quit')});if(curId){const x=s.jobCo&&s.jobCo.id===curId?s.jobCo:cvIn(s.job);J.push({a:s.age,k:'in',id:curId,co:x.co,t:x.t,...(x.ind?{ind:x.ind}:{}),...(x.cult?{cult:x.cult}:{})})}delete s.jobNew;delete F.laidOff;delete F.polLost;delete F.polUp;delete F.medQuit;delete F.coSold;if(curId&&CV_LIC[curId]&&curId!=='doctor'&&!(s.course&&s.course.done&&CV_LIC[curId]===s.course.n+' 修了'))licAdd(curId,CV_LIC[curId])}delete s.jobCo;
   if((s.yrTags||{}).qualify)s.qualN=(s.qualN||0)+1;   /* 資格の勉強をした年数（転職で通りやすくなる） */
   /* 資格の勉強の区切り（2026-12-21）：通算2年で1つめの資格、6年で上位の資格に合格。履歴書の免許・資格に載る */
   if((s.yrTags||{}).qualify){s.qualY=(s.qualY||0)+span();if(s.qualY>=2&&!s.flags.qualP1)s.flags.qualPend=1;else if(s.qualY>=6&&s.flags.qualP1&&!s.flags.qualP2)s.flags.qualPend=2}
@@ -3429,7 +3429,7 @@ const EVENTS=[
    {label:'きっぱり断る',sub:'300万円は手元に残る',run(c){choFb(c,'儲け話を断った。300万円は手元に残った');c.h+=.3;return[['kamo','worried','ちぇっ、{e:angry}ノリが悪いなあ']]}}]},
  {id:'layoff',w:()=>.35*(indOf()?[.5,1,1.6][indP().risk.co]:1),cond:()=>s.job&&!s.retired&&!s.job.dream&&!s.job.route&&!['civil','freeter'].includes(s.job.id),text:'会社の業績が悪化し、リストラされた。',run(c){c.h-=has('positive')?1.5:3;yaruki(-2);s.career=Math.max(0,s.career-1);s.flags.laidOff=1;c.afterLines=jobLines('次の仕事を探そう',null,false,true)},re:()=>['s','明日から、どうしよう……']},
  {id:'startup',once:1,w:()=>.5*(indOf()?[.7,1,1.4][indP().indep]:1),cond:()=>s.age>=24&&s.age<=50&&s.job&&s.job.id!=='founder'&&!s.retired,text:'学生時代の友人から「一緒に起業しないか」と誘われた。',choices:[
-   {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){fork('startup','友人の誘いに乗って、起業した','あのまま会社に残った同期は、いまは課長になって、相変わらず忙しくしているらしい');s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);const x=jobCo(s.job);c.logs.push(`${x.co}を設立し、起業家になった。商才は、${talentWord('biz')}`);hl(`友人と${x.co}を起業した`);return[['me','determined','よし……やってやる！']]}},
+   {label:'乗る',sub:'収入は商才しだいで大きくぶれる',run(c){fork('startup','友人の誘いに乗って、起業した','あのまま会社に残った同期は、いまは課長になって、相変わらず忙しくしているらしい');s.job=JOBS.find(j=>j.id==='founder');s.jobAt={id:'founder',a:s.age};s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2.5);const x=jobCo(s.job);c.logs.push(`${x.co}を設立し、起業家になった。商才は、${talentWord('biz')}`);hl(`友人と${x.co}を起業した`);return[['me','determined','よし……やってやる！']]}},
    {label:'断る',run(c){expose('biz',.5);fork('startup','友人からの起業の誘いを断った','あのとき誘ってくれた友人の会社は、小さいながらも、まだ続いているらしい');return[]}}]},
  /* ===== 中盤の「誘い」：30〜50代に、向こうから声がかかる（転職・投資・節目の棚卸し）=====
     1つの人生で合わせて3回まで・前の誘いから4年以上あける。断っても損をしたとは書かない */
@@ -3579,7 +3579,7 @@ const EVENTS=[
    choices:[{label:'挑戦する',sub:'年収1.6倍・役職+1・ストレスと忙しさも大きくなる',run(c){s.flags.globalCo=1;s.career=Math.min(5,s.career+1);stress(15);c.h+=3;hl('世界的企業にスカウトされた');if(!has('g_star')&&rnd()<.35)return learnGold('g_star','新しい職場で、あなたは一気に注目の的になった');return[['me','determined','やってやる……！']]}},
      {label:'今の職場に残る',sub:'仲間と家族の時間を大切にする',run(c){c.h+=1;s.bond=clamp(s.bond+(5),0,100);return[['me','h','ありがたい話だけど……ここが、俺の居場所だ']]}}]},
  {id:'rare_angel',rare:1,once:1,w:.08,cond:()=>s.age>=25&&s.age<=50&&!s.retired&&(T('biz')>=3||(s.job&&s.job.id==='founder')),lines:()=>[{bg:'meeting'},['nar','','とある交流会で、有名なエンジェル投資家が声をかけてきた。'],['angel','smug','君のアイデア、面白いね。本気でやるなら、3億円出資しよう'],['me','surprised','さ、3億……！？']],
-   choices:[{label:'出資を受けて起業する',sub:'起業家に。大成功しやすくなるが、失敗のリスクも',run(c){fork('startup','投資家の出資を受けて、起業した','あの夜、同じ交流会にいた人たちの多くは、いまも元の仕事を続けているらしい');s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.flags.angel=1;s.flags.globalCo=0;stress(12);c.h+=3;const x=jobCo(s.job);hl(`大口出資を受けて${x.co}を起業した`);return[['me','determined','人生を賭けて、やってみる！'],['sys','',`${x.co}を設立し、職業が「起業家」になった。大成功の確率が上がっている`]]}},
+   choices:[{label:'出資を受けて起業する',sub:'起業家に。大成功しやすくなるが、失敗のリスクも',run(c){fork('startup','投資家の出資を受けて、起業した','あの夜、同じ交流会にいた人たちの多くは、いまも元の仕事を続けているらしい');s.job=JOBS.find(j=>j.id==='founder');s.jobAt={id:'founder',a:s.age};s.career=0;s.cprog=0;s.flags.angel=1;s.flags.globalCo=0;stress(12);c.h+=3;const x=jobCo(s.job);hl(`大口出資を受けて${x.co}を起業した`);return[['me','determined','人生を賭けて、やってみる！'],['sys','',`${x.co}を設立し、職業が「起業家」になった。大成功の確率が上がっている`]]}},
      {label:'今回は見送る',run(){fork('startup','投資家からの出資の話を見送った','あの投資家は、その後、別の若い人の会社を大きく育てたらしい');return[['angel','normal','そうか。気が変わったら、いつでも連絡してくれ']]}}]},
  {id:'rare_invent',rare:1,once:1,w:.08,cond:()=>s.age>=20&&s.age<=65&&(s.stats.mind>=75||s.stats.sense>=75),lines:()=>[{bg:s.stats.mind>=s.stats.sense?'lecture':'studio'},['nar','','ある夜、ふとした思いつきから、画期的なアイデアがひらめいた。'],['me','excited','これ……もしかして、世界を変えるんじゃないか！？'],['nar','','特許を出願すると、すぐに大企業から問い合わせが殺到した。']],
    choices:[{label:'特許を持ち続ける',sub:'毎年ライセンス料が入る（事業収入）',run(c){const v=ri(15,40)*10;s.sideInc=(s.sideInc||0)+v;c.h+=3;hl('画期的な発明で特許を取得');return[['sys','',`これから毎年、約${fmtMoney(v)}のライセンス料が入る`]]}},
@@ -5407,7 +5407,7 @@ EVENTS.push(
   choices:()=>[
    ...(sideJob()?[]:[{path:'side_mate',pathN:'仲間との小さな仕事（副業）',label:working()?'副業として手伝う':'手伝ってみる',sub:'事業収入が入る（商才しだい）・自由時間 -12日/年',run(c){const v=ri(3,6)*10+(T('biz')||0)*10;s.sideInc=(s.sideInc||0)+v;s.sideJob=v;hl('休んでいたころに出会った仲間の仕事を、手伝いはじめた');
      return[['me','h','やってみるよ'],['sys','',`副業を始めた（事業収入 年${fmtMoney(v)}）`]]}}]),
-   ...(working()?[]:[{path:'found_mate',pathN:'仲間と起業する',label:'一緒に、会社にする',sub:'起業家になる（収入は商才しだいで大きくぶれる）',run(c){fork('startup','休んでいたころに出会った仲間と、会社を立ち上げた','あのころ同じ喫茶店に通っていた別の人は、いまは図書館で働いているらしい');s.job=JOBS.find(j=>j.id==='founder');s.retired=false;s.fire=false;s.career=0;s.cprog=0;s.jobAt={id:'founder',a:s.age};const x=jobCo(s.job);hl(`仲間と${x.co}を立ち上げた`);
+   ...(working()?[]:[{path:'found_mate',pathN:'仲間と起業する',label:'一緒に、会社にする',sub:'起業家になる（収入は商才しだいで大きくぶれる）',run(c){fork('startup','休んでいたころに出会った仲間と、会社を立ち上げた','あのころ同じ喫茶店に通っていた別の人は、いまは図書館で働いているらしい');s.job=JOBS.find(j=>j.id==='founder');s.jobAt={id:'founder',a:s.age};s.retired=false;s.fire=false;s.career=0;s.cprog=0;const x=jobCo(s.job);hl(`仲間と${x.co}を立ち上げた`);
      return[['me','determined','やろう。一緒に'],['sys','',`${x.co}を設立し、起業家になった`]]}}]),
    {label:'応援する',sub:'いまの暮らしを続ける',run(c){choFb(c,'仲間の起業を、応援する側にまわった');c.h+=1;return[['me','h','がんばって。お店ができたら、いちばんに行くよ']]}}]},
  /* 空白期間の「これから」：支えてくれる人がいるほど、立ち直りの道が増える */
@@ -5739,6 +5739,7 @@ EVENTS.push(
 function indForcedEv(){if(!s||s.bedridden)return null;const k=indOf();
   if(k&&working()&&!s.indIntro){s.indIntro=1;return EVENTS.find(e=>e.id==='ind_intro')}
   if(s.bizIntro===0&&s.job&&(s.job.id==='founder'||s.job.id==='serial')&&!s.retired){s.bizIntro=1;if(BIZ[s.bizInd])return EVENTS.find(e=>e.id==='biz_intro')}
+  if(s.maP){if(working()&&s.maP.k===bizKeyNow()&&!bizListed())return EVENTS.find(e=>e.id==='biz_ma');s.maP=null}
   if(s.tk&&!s.tk.done&&s.age>=s.tk.due){s.tk.done=1;return EVENTS.find(e=>e.id==='tenkin_follow')}
   if(s.site&&!s.site.done&&s.age>=s.site.due){s.site.done=1;return EVENTS.find(e=>e.id==='site_follow')}
   return null}
@@ -5843,6 +5844,13 @@ EVENTS.push(
    return[{bg:'office'},['nar','',`${co}を立ち上げて、最初の一年。`],['nar','',B.seed(f)],['me','worried','（このまま、仕事が来なかったら……）'],['nar','',B.first(f)],
      ['me','h',f?`（${f}で過ごした年月は、ちゃんと自分の中に残ってた）`:'（これまでの仕事は、ちゃんと自分の中に残ってた）'],['sys','',`【${B.n}】これまでの経験が、事業の種になった。最初の仕事 +${fmtMoney(v)}`]]},
   run(c){s.money+=s.bizV||0;c.h+=2;hl(`最初の仕事は、${s.bizFrom?s.bizFrom+'のころの':'前の職場の'}つながりから来た`)}},
+ {id:'biz_ma',w:0,cond:()=>false,banner:'会社に来た話',lines:()=>{const co=curCo()||'自分の会社';
+   return[{bg:'meeting'},['nar','',`大手企業から、「${co}を、うちのグループに迎えたい」と打診があった。`],['nar','',`示された金額は、${fmtMoney(s.maP.v)}。会社を売れば、経営からは離れることになる。`],['me','thinking','（ここまで育ててきた会社だ。どうしよう……）']]},
+  choices:()=>{const v=s.maP.v,co=curCo()||'会社';return[
+   {label:'会社を売る',sub:`+${fmtMoney(v)}・起業家は終わり、次の道を選ぶ`,run(c){s.maP=null;s.ipoP=null;s.money+=v;s.flags.maN=(s.flags.maN||0)+1;s.flags.coSold=1;s.jobNew=1;s.job=null;s.jobAt=null;s.career=0;s.cprog=0;ensureInd(null);stress(-10);c.h+=2;yaruki(1);
+     hl(`${co}を、大手企業に${fmtMoney(v)}で売却した`);fork('ma','大手企業に会社を売って、次の道へ進んだ','あのとき売らずに続けた知り合いの社長は、いまも社員と一緒に、楽しそうに走り回っているらしい');c.logs.push(`会社を大手企業に売って、${fmtMoney(v)}を受け取った`);
+     return[['nar','','契約書に判を押した。社名は残り、社員もそのまま働き続けることになった。'],['me','relieved','（……ここから先は、あの人たちの会社だ）'],...bizSold()]}},
+   {label:'売らずに、続ける',sub:'いまの会社の経営を続ける',run(c){s.maP=null;s.maNo=s.age;choFb(c,'買収の打診を断って、会社を続けることにした',{yk:1});c.h+=1;fork('ma','会社を売らずに、続けることにした','あのころ会社を売った知り合いの社長は、いまは海の近くで、新しいことを始めているらしい');return[['me','determined','ありがたいお話ですが、もう少し自分でやってみます']]}}]}},
  /* 成果しだいの職場（外資系・コンサル）：年に一度の評価面談 */
  {id:'perf_review',once:1,w:.5,cond:()=>hasTag('perf')&&jobYears()>=1&&s.age<=60,
   lines:()=>{const I=indI();return[{bg:'office'},['nar','','年に一度の評価面談。ここで決まった評価が、そのまま来年の年収になる。'],['nar','',`${I.boss}が、静かに言った。「来年、あなたは何を約束できる？」`],['me','thinking','（……どこまで言う？）']]},
@@ -5927,7 +5935,7 @@ EVENTS.push(
  /* 独立のしやすい業種（コンサル・IT・ベンチャー・不動産など）：お客さんからの「独立するなら」 */
  {id:'ind_indep',once:1,w:()=>indOf()?[0,.12,.35][indP().indep||0]:0,cond:()=>!!indOf()&&working()&&jobYears()>=4&&s.age>=28&&s.age<=55&&!['founder','serial'].includes(s.job.id),
   lines:()=>[{bg:'city_night'},['nar','','長く担当してきたお客さんに、食事に誘われた。'],['nar','','「前から思ってたんだけど……もし独立するなら、最初の客になるよ」'],['me','surprised','（独立……！？）']],
-  choices:()=>[{label:'独立する',sub:'自分の会社を立ち上げる（収入は商才しだいで大きくぶれる）',run(c){fork('startup','お客さんの声に背中を押されて、独立した','あのまま会社に残った同期は、いまは部長になって、相変わらず忙しくしているらしい');s.job=JOBS.find(j=>j.id==='founder');s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2);s.jobAt={id:'founder',a:s.age};const x=jobCo(s.job);hl(`${x.co}を設立して、独立した`);
+  choices:()=>[{label:'独立する',sub:'自分の会社を立ち上げる（収入は商才しだいで大きくぶれる）',run(c){fork('startup','お客さんの声に背中を押されて、独立した','あのまま会社に残った同期は、いまは部長になって、相変わらず忙しくしているらしい');s.job=JOBS.find(j=>j.id==='founder');s.jobAt={id:'founder',a:s.age};s.career=0;s.cprog=0;s.exp.biz=Math.max(s.exp.biz,2);s.jobAt={id:'founder',a:s.age};const x=jobCo(s.job);hl(`${x.co}を設立して、独立した`);
      return[['me','determined','……やってみます'],['sys','',`${x.co}を設立した`]]}},
    {label:'今の会社に残る',sub:'誘いはありがたく受け取って、いまの仕事を続ける',run(c){c.h+=1;fork('startup','独立の誘いを断って、会社に残った','あのころ独立した同僚は、小さいながらも自分の会社を続けているらしい');hl('独立の誘いを断って、いまの会社に残った');
      return[['nar','','「そっか。でも、いつでも言ってよ」お客さんは笑って、グラスを上げた。'],['me','h','（そう言ってもらえるだけで、十分だ）']]}}]});
@@ -6614,6 +6622,28 @@ function scoutLines(j){const A={athlete:['あのときのスカウトの人か�
   musician:['あのときのスカウトの人が、事務所を紹介してくれた。「あの音、ずっと覚えてたよ」','あの日、声をかけてもらえたから、今の自分がいる……！'],
   artist:['あのときのスカウトの人が、初めての個展の場所を用意してくれた。「やっぱり、こっちの道に来たね」','あの日見つけてもらった絵が、ここまで連れてきてくれた……！']}[j.id];
   return A?[['nar','',A[0]],['me','determined',A[1]],{fn:()=>hl(`スカウトの縁で${j.name}の道へ`)}]:[]}
+/* 会社の出口（2026-12-22）：上場は、起業から6年以上・上場の準備を始めた次かその次のターンの、大成功の年だけ。起業家のままでは1人生1回、連続起業家は会社ごとに。
+   買収の打診は、起業から4年以上の大成功の年に、上場とは別枠で届く（応じるかどうかは、次の出来事 biz_ma で選ぶ）。会社が立ち行かなくなる展開は入れない。
+   s.bizH={k いまの会社, n 大成功の年数}、s.ipoP={k, n 準備からのターン数}、s.ipoA＝最後に上場した年齢、s.maP={k,v}＝打診中の金額 */
+const IPO_MIN=6,MA_MIN=4,IPO_PREP=.14,IPO_GO=.33,MA_P=.17;
+const bizKeyNow=()=>s.job&&s.jobAt&&s.jobAt.id===s.job.id?s.jobAt.id+':'+s.jobAt.a:null;
+const bizY=()=>!bizKeyNow()?0:s.jobAt.a<0?10:s.age-s.jobAt.a;   /* いまの会社を始めてからの年数（就いた年の記録がない古いセーブは10年とみなし、文には年数を出さない） */
+const bizListed=()=>!!(s.flags.ipo&&(s.ipoA==null?s.job.id==='founder':s.ipoA>=s.jobAt.a));   /* いまの会社は、もう上場している */
+const bizHits=()=>s.bizH&&s.bizH.k===bizKeyNow()?s.bizH.n:0;
+/* 金額：年数・大成功の積み重ね・運の3つで、レンジの中の位置が決まる（万円・100万円単位） */
+const bizAmt=(lo,hi,t)=>Math.round((lo+(hi-lo)*clamp(.35*clamp(t,0,1)+.4*clamp(bizHits()/Math.max(3,bizY()*.6),0,1)+.25*rnd(),0,1))/100)*100;
+const ipoAmt=y=>y<10?bizAmt(3000,5000,(y-IPO_MIN)/3):bizAmt(5000,10000,(y-10)/12);
+const maAmt=y=>bizAmt(1000,3000,(y-MA_MIN)/12);
+function bizTick(c,hit){const k=bizKeyNow();if(!k)return;const y=bizY(),B=s.bizH&&s.bizH.k===k?s.bizH:(s.bizH={k,n:Math.floor(y*.25)});if(hit)B.n++;   /* 記録のない古いセーブは、年数から控えめに見積もる */
+  if(s.ipoP&&s.ipoP.k!==k)s.ipoP=null;
+  if(s.ipoP&&!c.ipoT){s.ipoP.n++;if(s.ipoP.n>2){s.ipoP=null;c.ipoX=1;c.logs.push('上場の準備は、いったん見合わせることにした。会社は、これまでどおり続いている')}}
+  c.ipoT=1;if(!hit)return;
+  const can=!bizListed()&&!(s.job.id==='founder'&&s.flags.ipo)&&T('biz')>=4;
+  if(can&&s.ipoP&&s.ipoP.n>=1&&y>=IPO_MIN){if(rnd()<IPO_GO){const v=ipoAmt(y),yt=s.jobAt.a<0?'':`起業から${y}年で`;s.flags.ipo=1;s.ipoA=s.age;s.ipoP=null;s.maP=null;s.money+=v;c.logs.push(`準備を重ねてきた会社が、${yt}上場！ ${fmtMoney(v)}を手にした`);hl(`${yt?yt+'、':''}会社を上場させた`);return}}
+  else if(can&&!s.ipoP&&!c.ipoX&&!s.maP&&y>=IPO_MIN-2&&rnd()<IPO_PREP){s.ipoP={k,n:0};c.logs.push(pick(['証券会社から、上場の打診があった。話を聞いてみたが、実現するとしても、まだ先のことだ','会社で、上場の準備を始めた。書類も決まりごとも山ほどあって、まだ先の話になりそうだ']))}
+  if(!bizListed()&&!s.maP&&!s.ipoP&&y>=MA_MIN&&s.age-(s.maNo??-99)>=5&&rnd()<MA_P)s.maP={k,v:maAmt(y)}}
+/* 会社を売ったあと：次の仕事を選ぶ（もう一度起業してもいい）か、しばらく休む */
+function bizSold(){return jobLines('次の道を選ぼう',j=>!j.dream||j.id==='founder').map(x=>x.choice?{choice:[...x.choice,{label:'しばらく休んで、次を考える',sub:'収入はなくなる。次の仕事は「仕事」から、いつでも探せる',run(c){c.h+=1;stress(-15);return[['nar','','ひさしぶりに、予定のない朝をむかえた。'],['me','relieved','（……急がなくていい。ゆっくり考えよう）']]}}]}:x)}
 function jobIncome(c){
   const j=s.job;if(j.route==='kg')return kgIncome();let v=jobBase(j);const mul=j.id==='freeter'?areaInc(j):incMul();
   let est=null,hit=false;   /* 夢職：見込み（画面に出る年収の見込み＝大成功と不調をならした額）と、実際の年収をログで並べる */
@@ -6623,7 +6653,7 @@ function jobIncome(c){
   /* 見込み（ホームの「今年の家計」）より大きく少なかった年は知らせる（2026-12-21 第6回：見込み166万→実際151万で、赤字に気づけなかった） */
   if(!j.dream){const e0=Math.round(v*mul*(shortOn()?.75:1)),d=e0-r;if(d>=Math.max(10,e0*.07))c.logs.push(`仕事の収入が、見込みより少なかった（見込み${fmtMoney(e0)}→実際${fmtMoney(r)}）`)}
   if(j.dream){c.logs.push(hit?`仕事：大成功の一年！ 年収は見込み${fmtMoney(est)}→${fmtMoney(r)}`:slump?`仕事：思うようにいかなかった一年。年収は見込み${fmtMoney(est)}→${fmtMoney(r)}`:`仕事：いつもの一年。年収${fmtMoney(r)}（見込み${fmtMoney(est)}）`);
-    if(hit&&(j.id==='founder'||j.id==='serial')&&T('biz')>=4&&rnd()<.08){s.flags.ipo=1;s.money+=5000;c.logs.push('会社が上場！ 5000万円を手にした');hl('会社を上場させた')}}
+    if(j.id==='founder'||j.id==='serial')bizTick(c,hit)}
   return r;
 }
 /* ===== 死因の付け方（2026-12-20 第2弾B） =====
@@ -6959,6 +6989,10 @@ function stressYear(c){
   if(v>=85)logOnce(c,'心も体も限界に近い。休むこと、遊ぶこと、誰かに頼ることも大切だ。');
   else if(v>=70)logOnce(c,'ストレスがかなりたまっている……。「休む」や、「過ごし方」の遊び・趣味で発散しよう');
 }
+/* 仕事の大きな出来事。就いた直後には起きない：ノーベル賞は研究者になって10年以上・40歳以降、宇宙飛行は候補に採用されてから4年以上（2026-12-22）。年数は s.jobAt（就いた年齢）から数える */
+function jobBigTick(c,jid){const jy=s.jobAt&&s.jobAt.id===jid?s.age-s.jobAt.a:0;
+  if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&s.age>=40&&jy>=10&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金1億円と名誉を手にした（+1億円）')}
+  if(jid==='astronaut'&&!s.flags.spaceflight&&jy>=4&&rnd()<.35){s.flags.spaceflight=1;c.h+=15;hl('宇宙飛行士として宇宙へ');c.logs.push('ついに宇宙へ飛び立った。窓の外には、青く光る地球が浮かんでいた')}}
 function yearlyTick(c){
     knYear();if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets());   /* 18歳時点の資産（結果画面の「資産の歩み」用） */
     if(s.juku&&s.age<12){stress(s.ped==='strict'?6:3)}
@@ -7002,8 +7036,7 @@ function yearlyTick(c){
     if(s.job&&!s.retired&&s.edu!=='univ_in'&&s.job.stress>=4&&rnd()<.3){s.genki=Math.max(0,s.genki-15);logOnce(c,'仕事の疲れがたまっている……')}
     rentSync(c);if(rentTier()&&!liveHome()&&!kaiFam())s.flags.rentY=(s.flags.rentY||0)+1;   /* 賃貸に住んだ年数（家の提案のきっかけ） */
     if(working()){const jid=s.job.id;
-      if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金1億円と名誉を手にした（+1億円）')}
-      if(jid==='astronaut'&&!s.flags.spaceflight&&rnd()<.35){s.flags.spaceflight=1;c.h+=15;hl('宇宙飛行士として宇宙へ');c.logs.push('ついに宇宙へ飛び立った。窓の外には、青く光る地球が浮かんでいた')}
+      jobBigTick(c,jid);
       /* 選挙は任期4年ごとの改選（polTermLines）。ここでは知名度と国試の仕上がりだけを進める */}
     STY=1;try{stressYear(c)}finally{STY=0}for(const k in STAT)s.stats[k]=Math.max(1,s.stats[k]);
     if(s.chronic){s.health-=1}
@@ -8435,7 +8468,7 @@ function albumRec(){return{born:s.born?JSON.parse(JSON.stringify(s.born)):null, 
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:(()=>{const H=mergeQuiet(s.highlights),L=H.slice(-14),K=H.filter(h=>h&&KEY_HL.test(h.t||'')&&!L.includes(h)).slice(-4);return K.length?[...K,...L].sort((a,b)=>a.age-b.age):L})(),   /* 最後の14件より前の人生の転機も残す（共有画像の1枚目に載せる。第6回23） */cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
 function loadImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
 /* 共有画像1枚目に優先して載せる、人生の転機の年表 */
-const KEY_HL=/ゆとりある暮らしへ|登用された|FIRE|独立した|起業した|を継いだ|を経て|医師国家試験に合格|再就職|宝物を、ひなたと|ノーベル|頂点|最高の役職|大きな賞|第一志望|学び直し/;
+const KEY_HL=/ゆとりある暮らしへ|登用された|FIRE|独立した|起業した|上場させた|で売却した|を継いだ|を経て|医師国家試験に合格|再就職|宝物を、ひなたと|ノーベル|頂点|最高の役職|大きな賞|第一志望|学び直し/;
 async function recImage(r,tot){
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
   const DISP="'M PLUS Rounded 1c',sans-serif",BODY="'Noto Sans JP',sans-serif";
