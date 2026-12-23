@@ -3776,8 +3776,8 @@ const EVENTS=[
    {label:'一部を寄付する',sub:'遺産の一部を、母校の奨学金に',run(c){choFb(c,'遺言書に、寄付のことを書いた',{st:-2});c.h+=3;hl('遺産の一部を寄付すると決めた');return[['nar','','母校の奨学金に寄付することにした。誰かの未来につながるといい。']]}}]},
  {id:'dementia',w:()=>s.stats.mind<30?1.4:.2,cond:()=>s.age>=72,text:()=>s.stats.mind<30?'最近、物忘れがひどくなってきた。鍵をどこに置いたか思い出せない……':'物覚えは今もしっかりしている。脳トレの成果かもしれない。',run(c){if(s.stats.mind<30){c.h-=2;yaruki(-1);c.logs.push('知力が低いと、もの忘れが増える。「読書・学び直し」で予防できる')}else c.h+=1}},
  {id:'hospitalize',w:()=>(s.health<45?1.2:.3)*(s.flags.bfree?.5:1),cond:()=>s.age>=70,text:()=>s.flags.bfree?'家の外で転んで足を痛め、しばらく入院することになった。（家の中の段差をなくしておいたので、家ではつまずかなくなっていた）':'転んで足を骨折し、入院することになった。',run(c){s.health-=s.flags.bfree?5:8;s.money-=30;s.genki=Math.max(0,s.genki-30);c.h-=2;c.logs.push('健康-8・入院費30万円。体力があるほど転びにくい')}},
- {id:'golden',once:1,w:3,cond:()=>s.partner&&s.partner.st===2&&s.partner.marriedAt!=null&&s.age-s.partner.marriedAt>=50,lines:()=>[['nar','',`結婚50年、金婚式を迎えた。`],...(s.partner.id?[[s.partner.id,'happy','50年、あっという間だったね']]:[]),['me','happy','これからも、よろしくな']],run(c){c.h+=5;s.bond=clamp(s.bond+(20),0,100);hl('金婚式を迎えた');c.logs.push('家族の絆 +20')}},
- {id:'silver',once:1,w:3,cond:()=>s.partner&&s.partner.st===2&&s.partner.marriedAt!=null&&s.age-s.partner.marriedAt>=25&&s.age-s.partner.marriedAt<30,text:'結婚25年、銀婚式を迎えた。',run(c){c.h+=3;s.bond=clamp(s.bond+(10),0,100);hl('銀婚式を迎えた');c.logs.push('家族の絆 +10')}},
+ {id:'golden',once:1,w:3,cond:()=>s.partner&&s.partner.st===2&&s.partner.marriedAt!=null&&s.age-s.partner.marriedAt>=50,lines:()=>[['nar','',`結婚50年、金婚式を迎えた。`],...(spOwn()&&omoC('sp')>=1?[['nar','','食卓には、いつもの、いちごのケーキがひとつあった。']]:[]),...(s.partner.id?[[s.partner.id,'happy','50年、あっという間だったね']]:[]),['me','happy','これからも、よろしくな']],run(c){c.h+=5;s.bond=clamp(s.bond+(20),0,100);hl('金婚式を迎えた');c.logs.push('家族の絆 +20')}},
+ {id:'silver',once:1,w:3,cond:()=>s.partner&&s.partner.st===2&&s.partner.marriedAt!=null&&s.age-s.partner.marriedAt>=25&&s.age-s.partner.marriedAt<30,lines:()=>[['nar','','結婚25年、銀婚式を迎えた。'],...(spOwn()&&omoC('sp')>=1?[['nar','','食卓には、いつもの、いちごのケーキがひとつあった。']]:[])],run(c){c.h+=3;s.bond=clamp(s.bond+(10),0,100);hl('銀婚式を迎えた');c.logs.push('家族の絆 +10')}},
  {id:'grand_sports',w:()=>s.flags.grand?1:0,cond:()=>s.age>=58&&gAge()>=5&&gAge()<=14,text:'孫の運動会に招待された。',choices:[
    {label:'親子リレーに出る',sub:'体力しだい',run(c){if(s.stats.body>=40){c.h+=3;return[['nar','','まさかの1位！ 孫が飛び跳ねて喜んだ。']]}s.health-=4;c.h+=1;return[['nar','','途中で足がもつれたけど、孫は大笑いしていた。']]}},
    {label:'写真係に徹する',sub:'走らずに、カメラで孫を追いかける',run(c){choFb(c,'運動会で、孫の走る姿を写真に収めた',{st:-2});c.h+=2;return[]}}]},
@@ -4301,7 +4301,7 @@ function memScenes(){const S=[],sp=s.flags.lateSp,spk=(e,t)=>sp.id?[sp.id,e,t]:[
       ['sp_cups',()=>[['nar','','朝、気づけばコーヒーカップを2つ並べていた。'],['me','s','……あ。つい、な'],['nar','',`捨てるのも違う気がして、${nm}の分にも少しだけ注いでおいた。`]]],
       ['sp_seat',()=>[['nar','',`いつもの散歩道のベンチ。となりは、${nm}の席だった。`],['me','n',`（${nm}なら、この景色を見て、なんて言うかな）`],['nar','','風が吹いて、どこかで子どもの笑い声がした。']]]);
     if(s.omoSpK===`${sp.id||sp.name}|${sp.mAt??''}`&&((s.omo||{}).sp||[]).some(x=>x.u==null))S.push(['sp_gift',()=>{const m=omoTake('sp');return[['nar','','引き出しの奥から、古い写真が一枚出てきた。'],['nar','',`${omoAP(m.a)}、${m.f}。`],['nar','',`写真を、${nm}の写真のとなりに立てた。`]]}]);   /* 実際の記録からだけ（以前は、なかった贈り物とメモの話が出ていた。第2波） */
-    if(sp.mAt!=null&&s.age-sp.mAt>=10)S.push(['sp_anniv',()=>[['nar','',`今日は、${nm}と結婚した日だ。生きていれば、結婚${s.age-sp.mAt}年になる。`],['nar','','ふたり分のケーキを買うのはやめて、小さなのをひとつだけ買った。'],['me','relieved','……おめでとう、おれたち']]])}
+    if(sp.mAt!=null&&s.age-sp.mAt>=10)S.push(['sp_anniv',()=>[['nar','',`今日は、${nm}と結婚した日だ。生きていれば、結婚${s.age-sp.mAt}年になる。`],...(s.omoSpK===`${sp.id||sp.name}|${sp.mAt??''}`&&omoC('sp')>=1?[['nar','','今年も、いちごのケーキをひとつ買って、半分に切った。']]:[['nar','','ふたり分のケーキを買うのはやめて、小さなのをひとつだけ買った。'],['me','relieved','……おめでとう、おれたち']])]])}
   for(const id of NAKAMA){const c=s.cs[id];if(!c||!c.met||!c.dead||(sp&&sp.id===id))continue;
     S.push(['fr_'+id,()=>[['nar','','古い写真を整理していたら、懐かしい顔が出てきた。'],['nar','',`写真の中で、${PEOPLE[id].name}が笑っている。`],['nar','',memOf(id)||'たくさんの思い出がよみがえった。'],['me','relieved',pick(['……そっちは、元気にしてるか','会いたいな、また','ありがとうな'])]]])}
   /* 手書きの連鎖の、その先（2026-12-22）：母さんの肉じゃが・父さんの晩酌・ひなたとのからあげ。実家で実際に出てきた・交わしたときだけ */
@@ -6865,7 +6865,7 @@ function act(o){
   {const fi=L.findIndex(x=>x&&x.flush),ex=new Set(L.slice(fi).filter(Array.isArray).map(x=>x[0])),T=tMeet?null:tchLines(o,res,chId,ex);
     if(T){ybAdd(T.id);if(T.w==='post')L.splice(postAt,0,...T.lines);else L.splice(2,0,...T.lines)}}
   if(rnd()<(s.bad.worry?.16:.08))yaruki(-1);
-  {const sl=ssnLines(o,c);if(sl)L.push(...sl)}   /* 季節の節目（2026-12-22） */
+  {const ck=annivCake(o);if(ck)L.push(...ck,{flush:1});else{const sl=ssnLines(o,c);if(sl)L.push(...sl)}}   /* 季節の節目（2026-12-22） */
   {const sn=spanNoteLines();if(sn)L.splice(1,0,...sn)}
   talk({bg,lines:L,right:chId||null,wear:o.id==='work'&&s.job&&!s.retired?jobWear(s.job.id):null},endTurn);
 }
@@ -8022,7 +8022,7 @@ const spKey=P=>`${P.id||P.name}|${P.marriedAt??P.since??''}`;
 const spOwn=()=>!!(s&&s.partner&&s.partner.st===2&&s.omoSpK===spKey(s.partner));
 function spOmoStart(){const P=s&&s.partner;if(!P||P.st!==2)return false;const k=spKey(P);if(s.omoSpK===k)return true;
   if(s.omoSpK&&((s.omo||{}).sp||[]).length)(s.omoSpX=s.omoSpX||[]).push({k:s.omoSpK,L:s.omo.sp});
-  (s.omo=s.omo||{}).sp=[];s.omoSpK=k;delete s.omoSpT;if(s.omoA&&s.omoA.sp===1)s.omoA.sp=3;return true}
+  (s.omo=s.omo||{}).sp=[];s.omoSpK=k;delete s.omoSpT;if(s.omoA&&s.omoA.sp===1)s.omoA.sp=3;if(s.omoC)delete s.omoC.sp;if(s.omoCA)delete s.omoCA.sp;delete s.spCake;return true}
 /* 5件まで。あふれたら、使い終わったもの → 季節・日常で、年齢がほかの記録と近いもの → 節目で近いもの、の順に外す（いちばん古い1件は残す）。
    モブの配偶者は季節の出来事に寄りやすいので、節目を優先して残し、年代も散らす */
 function spOmoAdd(k,f,o={}){if(!spOmoStart())return;const A=s.omo.sp;if(A.some(x=>x.k===k))return;
@@ -8069,8 +8069,23 @@ function spTalk(){if(!spOwn()||s.age-(s.omoSpT??-99)<4)return null;const P=s.par
   return[['nar','',`${P.name}と、${s.age-m.a}年前に${m.f}ときの話になった。`],...(m.q&&P.id&&(PEOPLE[P.id]||MOBS[P.id])?[[P.id,'n',m.q]]:[])]}
 /* 見送りの場面（相手を見送るとき・自分が見送られるとき）の一行 */
 function spPast(){if(!spOwn())return null;return omoPast('sp')||(s.partner.id==='hinata'?omoPast('hinata'):null)}
+/* 手書きの連鎖：結婚記念日の、いちごのケーキ（配偶者は共通の1本。相手による違いは、台詞の一言だけ）
+   1 ひとつを半分に → 2 相手が先に買ってくる（子どもが家にいれば、人数分に切り分ける）→ 3 最初の年から長い年月 → 4 半分が、少し残る → 見送ったあと、半分を写真の前に。
+   段階は s.omoC.sp、最初の年は s.spCake。離婚で止まり、再婚すると新しく始まる。出た年は季節の場面と入れかえる（1周の長さを変えない） */
+const CAKE_SAY={hinata:['上のいちごは、あたしがもらうね','いちごは、今年もあたしね'],chihiro:['いちごは、{n}くんにあげる','いちごは、今年も{n}くんの'],aoi:['切る前に、ちょっとだけ描かせて','最初の年に描いたケーキの絵、まだあるよ'],nanase:['ひとつを半分。これなら、毎年続けられるでしょ','ほら。ちゃんと続いたでしょ'],dflt:['お皿、二枚出しておいたよ','お皿、小さいのにしておいたよ']};
+function annivCake(o){if(!s||s.dead||griefFresh()||(s.partner&&griefMood())||s.bedridden||o.clinic||omoAbsWait())return null;if(s.partner&&s.partner.st===2)spOmoStart();const n=omoC('sp');   /* 見送ったあとの静かな一場面は、友人の訃報が続いていても出す */
+  if(!s.partner){const D=s.flags.lateSp;if(!D||n<1||n>=9||s.omoSpK!==`${D.id||D.name}|${D.mAt??''}`||s.age-D.at<2)return null;omoCSet('sp',9);
+    return[{banner:'結婚記念日'},{bg:homeBg()},['nar','',`${D.name}と結婚した日。いちごのケーキを、ひとつ買って帰った。`],['nar','','半分に切って、半分は写真の前に置いた。']]}
+  if(s.partner.st!==2||s.partner.marriedAt==null||(kaiOn()&&s.kai.ch==='solo')||(s.tk&&!s.tk.done&&s.tk.ch==='solo')||(s.highlights||[]).some(h=>h&&h.age===s.age&&/[銀金]婚式を迎えた$/.test(h.t)))return null;
+  const P=s.partner,y=s.age-P.marriedAt,g=n?s.age-omoCAge('sp'):99,W=CAKE_SAY[P.id]||CAKE_SAY.dflt,say=i=>P.id&&(PEOPLE[P.id]||MOBS[P.id])?[[P.id,'h',W[i]]]:[],hd=[{banner:'結婚記念日'},{bg:homeBg()==='apartment'?'home':homeBg()}];   /* ふたりの暮らしに、ひとり用の部屋を出さない */
+  if(n===0&&y>=1){omoCSet('sp',1);s.spCake=s.age;return[...hd,['nar','','結婚記念日。いちごのケーキをひとつ買って帰って、半分ずつ食べた。'],...say(0)]}
+  if(n===1&&g>=6){omoCSet('sp',2);const k=s.flags.custodyLost?0:(s.kids||[]).filter(b=>s.age-b>=2&&s.age-b<=17).length;
+    return[...hd,['nar','',k?`結婚記念日。いちごのケーキは、${k+2}つに切り分けることになった。`:`結婚記念日。家に帰ると、${P.name}が先に、いちごのケーキを買ってきていた。`]]}
+  if(n===2&&g>=6&&s.age-s.spCake>=18){omoCSet('sp',3);return[...hd,['nar','','結婚記念日。食卓に、いちごのケーキがひとつあった。'],['nar','',`最初に半分ずつ食べた年から、${s.age-s.spCake}年がたっていた。`]]}
+  if(n===3&&g>=6&&s.age>=65){omoCSet('sp',4);return[...hd,['nar','','結婚記念日。半分にしたケーキが、少し残るようになった。残りは、次の日の朝に食べた。'],...say(1)]}
+  return null}
 /* 古いセーブ：結婚したあとの年表から、同じ決まりで記録を作る */
-function spMigrate(){if(!s||s.dead||!s.partner||s.partner.st!==2||s.partner.marriedAt==null||s.omoSpK)return;const A=s.age,m=s.partner.marriedAt;try{for(const h of[...(s.highlights||[])])if(h&&h.t&&h.age>=m&&h.age<=A){s.age=h.age;spOmoHL(h.t)}}finally{s.age=A}spOmoStart()}
+function spOmoMigrate(){if(!s||s.dead||!s.partner||s.partner.st!==2||s.partner.marriedAt==null||s.omoSpK)return;const A=s.age,m=s.partner.marriedAt;try{for(const h of[...(s.highlights||[])])if(h&&h.t&&h.age>=m&&h.age<=A){s.age=h.age;spOmoHL(h.t)}}finally{s.age=A}spOmoStart()}
 function omoAlive(p){if(!s)return false;if(p==='sp')return spOwn();if(p==='hinata'){const H=s.cs&&s.cs.hinata;return!!(H&&H.met&&!H.dead&&!H.gone)}return!s.flags[p+'Gone']}
 function omoAdd(p,k,f,o){if(!s||!omoAlive(p))return;const O=s.omo=s.omo||{},A=O[p]=O[p]||[];if(A.some(x=>x.k===k))return;
   A.push({k,a:s.age,f,...(o?{o}:{})});if(A.length>5){const i=A.findIndex((x,j)=>j>0&&!x.u);A.splice(i>0?i:1,1)}}   /* 5つまで。いちばん古い1つは残し、2つめ以降の古いものから入れかえる */
@@ -8188,7 +8203,7 @@ function migrate(){try{if(s&&s.paths)delete s.paths.refuse}catch(e){}
   try{const H=s&&s.cs&&s.cs.hinata;if(s&&s.flags&&s.flags.reu65&&s.flags.trPromise==null&&H&&H.met&&!H.dead&&!s.dead){s.flags.trPromise=s.age-1;if(s.flags.treasure==null)s.flags.treasure=-1}}catch(e){}
   /* 大きな買い物の提案（2026-12-21）：前の版のセーブは賃貸の年数を記録していないので、22歳から借りていたとみなす */
   try{if(s&&s.flags&&s.flags.rentY==null&&s.flags.rentTier&&!s.flags.house&&!s.flags.tower&&s.age>=18)s.flags.rentY=Math.max(0,s.age-22)}catch(e){}   /* 「無理な頼みを断る」は道ではないので外す（2026-12-21 第5回） */
-  try{lcMigrate()}catch(e){}try{spMigrate()}catch(e){}try{paintYMigrate()}catch(e){}try{postMigrate()}catch(e){}try{indMigrate()}catch(e){}try{growMigrate()}catch(e){}try{linesMigrate()}catch(e){}try{houseMigrate()}catch(e){}
+  try{lcMigrate()}catch(e){}try{spOmoMigrate()}catch(e){}try{paintYMigrate()}catch(e){}try{postMigrate()}catch(e){}try{indMigrate()}catch(e){}try{growMigrate()}catch(e){}try{linesMigrate()}catch(e){}try{houseMigrate()}catch(e){}
   try{if(s&&s.flags&&s.flags.growTold==null&&s.age>=24&&typeof growAuto==='function'&&growAuto())s.flags.growTold=1}catch(e){}   /* 大人期の説明（2026-12-20）は、すでに大人のセーブには出さない */
   try{if(s&&s.flags){const J=(s.cv&&s.cv.j)||[];if(J.some(e=>e.id==='athlete'))s.flags.exPro=1;   /* 元プロ（コーチの道）と、受験に届かず働きはじめた人（学び直し）を、記録から補う */
     if((s.forks||[]).some(f=>f.k==='path'&&/^(受験の結果を受けとめて|医学部には届かず)/.test(f.c||'')))s.flags.univMiss=1}}catch(e){}
