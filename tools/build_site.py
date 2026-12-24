@@ -32,7 +32,7 @@ for v in os.listdir(os.path.join(ROOT, 'assets/chara')):
         files.update(f'assets/chara/{v}/{f}' for f in os.listdir(os.path.join(ROOT, 'assets/chara', v)) if f.startswith('room_'))
 os.makedirs(os.path.join(ROOT, 'assets/home'), exist_ok=True)
 os.makedirs(os.path.join(ROOT, 'assets/doll'), exist_ok=True)   # 見下ろしの家（届いたら入る）
-for d in ('home', 'doll', 'proto', 'bg', 'audio', 'title', 'shop'):
+for d in ('home', 'doll', 'town', 'proto', 'bg', 'audio', 'title', 'shop'):
     for f in os.listdir(os.path.join(ROOT, 'assets', d)):
         files.add(f'assets/{d}/{f}')
 files.add('thumb.jpg')
