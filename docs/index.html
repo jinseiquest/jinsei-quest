@@ -9679,12 +9679,15 @@ const SIL={adult:'<path d="M50 4c14 0 23 10 23 23 0 8-3 14-8 18 10 4 16 13 17 27
 const silSVG=k=>HOME_ART.has('sil_'+k+'1')?`<img src="assets/home/sil_${k}${HOME_ART.has('sil_'+k+'2')&&rnd()<.5?2:1}.webp" alt="">`:`<svg viewBox="0 0 100 130" fill="currentColor" aria-hidden="true">${SIL[k]}</svg>`;
 
 /* ---- 部屋を描く ---- */
-const HOME_WEAR={me_child:['happy','sad'],me_adult:['normal','happy','sad'],me_middle:['normal','happy','sad'],me_elder:['normal','happy','sad']};   /* 部屋着の全身絵（assets/chara/<id>/room_<表情>.webp）。届いたらここに足す */
+const HOME_WEAR={me_child:['happy','sad'],me_teen:['happy','sad'],me_univ:['happy','sad'],me_adult:['normal','happy','sad'],me_middle:['normal','happy','sad'],me_elder:['normal','happy','sad']};   /* 部屋着の全身絵（assets/chara/<id>/room_<表情>.webp）。届いたらここに足す */
 const homeFull=(v,e)=>{const id=v.replace(/_(care|doctor|farm|shop)$/,''),A=CHARA_ASSETS[id]||{},H=Object.fromEntries((HOME_WEAR[id]||[]).map(x=>[x,`${id}/room_${x}.webp`])),F=A.full||{};return H[e]||(H.normal&&e!=='sad'?H.normal:null)||F[e]||null};
+/* いまの年ごろの全身絵（ふつう・笑顔・悲しい）を先に読んでおく：表情が変わった瞬間に、主人公が消えないように */
+const nhPre={};function nhPreMe(V){if(nhPre[V])return;nhPre[V]=['normal','happy','sad'].map(e=>homeFull(V,e)).filter(Boolean).map(f=>{const i=new Image();i.src=ASSET_BASE+f;return i})}
 function nhMe(K){const V=variantOf('me'),M=ROOMS[K.room].me,b=e=>((CHARA_ASSETS[V]||{}).bust||{})[e];
   const e=K.grief||(s.yaruki<=-2&&K.dim)?'sad':s.yaruki>=2?'happy':'normal';
   if(ROOMS[K.room].sit){const f=b(e==='happy'?'normal':e)||b('normal');return f?`<div class="nme sit" id="nhme" style="left:${M[0]}%;top:${M[1]}%;height:${M[2]}%"><img src="${ASSET_BASE+f}" alt="${esc(s.name)}" decoding="async"><i class="nbk"></i></div>`:''}
   let f=homeFull(V,e);if(!f&&!K.grief)f=homeFull(V,'normal');
+  nhPreMe(V);
   if(!f)return'';   /* 見送りのころに笑った全身絵しかない年代は、部屋だけを映す（悲しい全身絵ができたら出る） */
   const h=M[2]*(K.st==='child'?(s.age<=3?.6:.66+.022*(s.age-3)):K.st==='teen'?.93:1);
   return`<div class="nme" id="nhme" style="left:${M[0]}%;top:${M[1]}%;height:${h.toFixed(1)}%"><i class="nsh"></i><img src="${ASSET_BASE+f}" alt="${esc(s.name)}" decoding="async"></div>`}
