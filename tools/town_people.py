@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""街で使う人物と、会話の顔アイコンを作る。使い方：python3 tools/town_people.py
+"""【参考の控え】A案と、最初のB案の試作で使った人物と、会話の顔アイコンを作る。使い方：python3 tools/town_people.py
 ・人物：1コマ32ドット・28コマ分の枠に27コマ（前半16は見下ろしの家と同じ並び。後半は KIND のとおり）。髪・服の色と形は、既存の立ち絵に合わせて描く → c_*.webp
 ・顔：既存の挿絵（assets/chara/*/bust_*.webp）を 48×48 ドット・24色にする → f_<人>.webp（表情を横にならべた1枚）"""
 import os, sys
@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import doll_import as D
 
 R = os.path.join(D.ROOT, 'src/assets/')
-OUT = R + 'town/'
+OUT = os.path.join(D.ROOT, 'tools/town_guide/plan_a/')
 INK = (58, 34, 24, 255)
 hx = lambda c: tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
 

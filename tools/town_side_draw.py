@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""街（正面から見た家の断面＋街）の絵を描く。使い方：python3 tools/town_side_draw.py
-src/assets/town/town_0.webp（336×400ドット）と map.json（通り道・立ち位置）を書き出す。
+"""【参考の控え】A案：正面から見た家の断面＋街の絵を描く。2026-12-24 に作者がB案（斜め上からの箱庭。src/index.html の「近所の街」）に決定。使い方：python3 tools/town_side_draw.py
+tools/town_guide/plan_a/town_0.webp（336×400ドット）と map.json（通り道・立ち位置）を書き出す。
 縦長の画面に合わせ、街を2段にしている：手前の段＝実家と公園、坂の上の段＝商店と学校。
 別の絵に替えるときは、town_0.webp を差し替え、map.json の座標を合わせる。ゲームの中身は変えなくてよい"""
 import json, os, random
@@ -196,7 +196,7 @@ A, F, P, K = F1, F2, G + 5, None
 nodes = {'st1': [137, A], 'st2': [106, F, 'st1'], 'room': [118, F, 'st2'], 'liv': [100, A, 'st1'], 'kit': [48, A, 'liv'], 'out': [170, P - 1, 'st1'], 'pin': [190, P, 'out']}
 spots = {'cook': [28, A, 'kit', 'ny', 'workB'], 'fridge': [48, A, 'kit', 'ny', 'stand'], 'table': [102, A + 1, 'liv', 'py', 'stand'], 'sofa': [75, A, 'liv', 'px', 'sitF'], 'rug': [92, F, 'room', 'px', 'stand'], 'toy': [124, F, 'room', 'px', 'floorF'],
          'greet': [132, A + 1, 'st1', 'py', 'sideS'], 'mgreet': [108, A + 1, 'liv', 'px', 'sideS'], 'see': [190, P, 'pin', 'px', 'sideS'], 'meet': [194, P, 'pin', 'px', 'sideS'], 'bar': [BX, G + 2, 'pin', 'py', 'hang'], 'side': [218, P + 1, 'pin', 'py', 'sideS'], 'bye': [206, P, 'pin', 'py', 'wave']}
-out = os.path.join(ROOT, 'src/assets/town'); os.makedirs(out, exist_ok=True)
+out = os.path.join(ROOT, 'tools/town_guide/plan_a'); os.makedirs(out, exist_ok=True)
 im.save(out + '/town_0.webp', 'WEBP', lossless=True)
 json.dump({'img': 'town_0.webp', 'w': W, 'h': H, 'side': 1, 'sky': '#8CCBEE', 'dusk': 118, 'home': [120, 300], 'park': [216, 310], 'both': [120, 300], 'glow': [83, 300], 'hang': 14, 'open': ['liv', 'kit', 'room', 'pin'], 'nodes': nodes, 'spots': spots, 'occ': []}, open(out + '/map.json', 'w'), separators=(',', ':'))
 print('town_0.webp', os.path.getsize(out + '/town_0.webp'))

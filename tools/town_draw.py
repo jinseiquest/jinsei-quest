@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""【不採用の控え】B案：斜め上から見た近所一帯の絵。2026-12-24 に作者がA案（tools/town_side_draw.py）に決定。使い方：python3 tools/town_draw.py
+"""【参考の控え】最初のB案の試作：近所一帯の1枚絵。2026-12-24 から、街はゲームの中のプログラムで描く（src/index.html の「近所の街」）。使い方：python3 tools/town_draw.py
 tools/town_guide/plan_b/town_0.webp（416×416ドット）と、map.json（通り道・立ち位置・手前に重なる物）を書き出す。
 別の絵に替えるときは、town_0.webp を差し替え、map.json の座標を新しい絵に合わせる。ゲームの中身は変えなくてよい。
 地面の座標 (u,v)：u は画面の右下へ、v は左下へのびる。高さ z。画面へは P() で写す。"""
