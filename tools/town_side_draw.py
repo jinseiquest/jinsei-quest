@@ -195,8 +195,8 @@ B(168, G - 14, 6, 20, '#C6BFB2'); B(167, G - 16, 8, 4, '#D8D2C6')      # 公園�
 A, F, P, K = F1, F2, G + 5, None
 nodes = {'st1': [137, A], 'st2': [106, F, 'st1'], 'room': [118, F, 'st2'], 'liv': [100, A, 'st1'], 'kit': [48, A, 'liv'], 'out': [170, P - 1, 'st1'], 'pin': [190, P, 'out']}
 spots = {'cook': [28, A, 'kit', 'ny', 'workB'], 'fridge': [48, A, 'kit', 'ny', 'stand'], 'table': [102, A + 1, 'liv', 'py', 'stand'], 'sofa': [75, A, 'liv', 'px', 'sitF'], 'rug': [92, F, 'room', 'px', 'stand'], 'toy': [124, F, 'room', 'px', 'floorF'],
-         'greet': [132, A + 1, 'st1', 'py', 'stand'], 'mgreet': [108, A + 1, 'liv', 'px', 'stand'], 'see': [190, P, 'pin', 'px', 'stand'], 'meet': [194, P, 'pin', 'px', 'stand'], 'bar': [BX, G + 2, 'pin', 'py', 'happy'], 'side': [218, P + 1, 'pin', 'py', 'stand'], 'bye': [206, P, 'pin', 'py', 'happy']}
+         'greet': [132, A + 1, 'st1', 'py', 'sideS'], 'mgreet': [108, A + 1, 'liv', 'px', 'sideS'], 'see': [190, P, 'pin', 'px', 'sideS'], 'meet': [194, P, 'pin', 'px', 'sideS'], 'bar': [BX, G + 2, 'pin', 'py', 'hang'], 'side': [218, P + 1, 'pin', 'py', 'sideS'], 'bye': [206, P, 'pin', 'py', 'wave']}
 out = os.path.join(ROOT, 'src/assets/town'); os.makedirs(out, exist_ok=True)
 im.save(out + '/town_0.webp', 'WEBP', lossless=True)
-json.dump({'img': 'town_0.webp', 'w': W, 'h': H, 'side': 1, 'sky': '#8CCBEE', 'dusk': 118, 'home': [120, 300], 'park': [216, 310], 'both': [120, 300], 'glow': [83, 300], 'hang': 9, 'open': ['liv', 'kit', 'room', 'pin'], 'nodes': nodes, 'spots': spots, 'occ': []}, open(out + '/map.json', 'w'), separators=(',', ':'))
+json.dump({'img': 'town_0.webp', 'w': W, 'h': H, 'side': 1, 'sky': '#8CCBEE', 'dusk': 118, 'home': [120, 300], 'park': [216, 310], 'both': [120, 300], 'glow': [83, 300], 'hang': 14, 'open': ['liv', 'kit', 'room', 'pin'], 'nodes': nodes, 'spots': spots, 'occ': []}, open(out + '/map.json', 'w'), separators=(',', ':'))
 print('town_0.webp', os.path.getsize(out + '/town_0.webp'))

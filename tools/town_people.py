@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """街で使う人物と、会話の顔アイコンを作る。使い方：python3 tools/town_people.py
-・人物：1コマ32ドット・16コマ（見下ろしの家と同じ並び）。髪・服の色と形は、既存の立ち絵に合わせて描く → c_*.webp
+・人物：1コマ32ドット・28コマ分の枠に27コマ（前半16は見下ろしの家と同じ並び。後半は KIND のとおり）。髪・服の色と形は、既存の立ち絵に合わせて描く → c_*.webp
 ・顔：既存の挿絵（assets/chara/*/bust_*.webp）を 48×48 ドット・24色にする → f_<人>.webp（表情を横にならべた1枚）"""
 import os, sys
 from PIL import Image, ImageDraw
@@ -40,10 +40,83 @@ WHO = {
   '........hhhh...', '.......hHhhhh..', '.......hhhhhh..', '....hhhhhhhh...', '..hhHHhhhhhhh..', '.hhHHhhhhhhhhh.', '.hhhhhhkkhhhhh.', '.hhhhkkkkkhhhh.', '.hhkkkkkkkkkhh.', '.hhkkkkkkkkkhh.', '.hhkkkkkkkkkhh.', '..hkkkkkkkkkhh.', '....kkkkkkk.hh.']),
  'dad': dict(tall=1, h='#8C5A46', H='#C08A6A', top='#3D4478', T='#2C3260', neck='#FFF6DA', leg='#8C7F7A', shoe='#6A4234', eye=7, head=[
   '.....hhhhh.....', '...hhHHHhhhh...', '..hHHHhhhhhhh..', '.hhHhhhhhhhhhh.', '.hhhhhhhhhhhhh.', '.hhhhhhkkkkhhh.', '.hhhkkkkkkkkhg.', '.gkkkkkkkkkkkg.', '.gkkkkkkkkkkkg.', '.kkkkkkkkkkkkk.', '..kkkkkkkkkkk..', '...kkkkkkkkk...'])}
-KIND = ['walk0', 'walk1', 'walk2', 'happy', 'back0', 'back1', 'back2', 'lie', 'sit', 'floor', 'floorB', 'chairB', 'work0', 'work1', 'workB0', 'workB1']
+KIND = ['walk0', 'walk1', 'walk2', 'happy', 'back0', 'back1', 'back2', 'lie', 'sit', 'floor', 'floorB', 'chairB', 'work0', 'work1', 'workB0', 'workB1',
+        'side0', 'side1', 'side2', 'side3', 'hang0', 'hang1', 'hang2', 'jump', 'land', 'wave0', 'wave1']   # 横向き（右）4・ぶら下がる3・飛び降りる・着地・手をふる2
+# 横向き（右を向く）の頭。目の位置は (列, 行)
+SIDE = {
+ 'me': ((10, 8), ['.....hhhhh.....', '...hhhhhhhh.h..', '..hhHHhhhhhh...', '.hhHHhhhhhhhh..', '.hhHhhhhhhhhh..', 'hhhhhhhhhhhhh..', '.hhhhhhhkhhkh..', '.hhhhhkkhkkkk..', '..hhhKkkkkkkk..', '..hhkKkkkkkkkk.', '...kkkkkkkkkk..', '....kkkkkkkk...']),
+ 'hinata': ((12, 9), ['.......hhhh......', '..........hh.....', '.....hhhhhhh.....', '...hhhhhhhhhhh...', '..hhHHhhhhhhhhh..', '..hHHhhhshhhhhh..', '.hhHhhssssshhhh..', '.hhhhhhssshhhkh..', '.hhhhhhshskkkkh..', '.hhhhhhkkkkkkk...', '.hhhhhkkkkkkkkk..', 'hhhhhhkkkkkkkk...', 'hh.hh..kkkkkk....']),
+ 'mom': ((10, 9), ['..hhhh.........', '.hHhhhh........', '.hhhhhhhhhh....', '..hhhhhhhhhhh..', '..hhHHhhhhhhh..', '..hHHhhhhhhhhh.', '..hhhhhhhhkhhh.', '..hhhhhhkkkkh..', '..hhhhKkkkkkk..', '..hhhhKkkkkkk..', '..hhhhkkkkkkkk.', '..hhh.kkkkkkk..', '..hh..kkkkkk...']),
+ 'dad': ((10, 7), ['.....hhhhh.....', '...hhHHHhhhh...', '..hHHHhhhhhhh..', '..hHhhhhhhhhh..', '..hhhhhhhhhhh..', '..hhhhhhhhhkk..', '..hhhhhgkkkkk..', '..hhhhgkkkkkk..', '..hhhKgkkkkkk..', '..hhkKkkkkkkkk.', '...kkkkkkkkkk..', '....kkkkkkkk...'])}
+
+
+def outline(im):
+    """外側に1ドットの輪郭"""
+    a, o = im.load(), Image.new('RGBA', (32, 32))
+    q = o.load()
+    for y in range(32):
+        for x in range(32):
+            if a[x, y][3]:
+                q[x, y] = a[x, y]
+            elif any(0 <= x + i < 32 and 0 <= y + j < 32 and a[x + i, y + j][3] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                q[x, y] = INK
+    return o
+
+
+def side(who, ph):
+    """横向き。0＝立つ、1・3＝足をひらく（左右の足が入れかわる）、2＝足がそろう"""
+    W, ((ex, ey), hd) = WHO[who], SIDE[who]
+    im = Image.new('RGBA', (32, 32))
+    d = ImageDraw.Draw(im)
+    dim = lambda c: tuple(v * 4 // 5 for v in hx(c)[:3]) + (255,)
+    box = lambda x, y, w, h, c: d.rectangle([x, y, x + w - 1, y + h - 1], fill=c if isinstance(c, tuple) else hx(c))
+    LG, BD, bw = (6, 9, 7) if W['tall'] else (4, 7, 6)
+    up = 1 if ph == 2 else 0                         # 足がそろうとき、体が1ドット上がる
+    x0, by = 16 - bw // 2, 30 - LG - BD + 1 - up
+    skin = W.get('bare')
+
+    def leg(x, dx, raise_, far):
+        f = dim if far else hx
+        top, n = by + BD, LG + up - raise_
+        for i in range(n):                           # 足先ほど前後へずれる
+            box(x + round(dx * (i + 1) / n), top + i, 3, 1, f(C['k'] if skin and i else W['leg']))
+        s = x + dx
+        if W.get('sock'):
+            box(s, top + n - 2, 3, 1, f(W['sock']))
+        box(s, top + n - 1, 4, 1, f(W['shoe']))
+    def arm(dx, far):
+        f = dim if far else hx
+        n = BD - 2
+        for i in range(n):
+            box(15 + round(dx * i / (n - 1)), by + 1 + i, 2, 1, f(C['k'] if i >= (3 if skin or who == 'mom' else n - 2) else W['T']))
+    m = x0 + (bw - 3) // 2
+    st = 3 if W['tall'] else 2
+    if ph in (1, 3):
+        arm(-3 if ph == 1 else 3, True)
+        leg(m, -st, 1, ph == 1); leg(m, st, 0, ph == 3)
+    else:
+        leg(m, 0 if ph == 0 else -1, 0 if ph == 0 else 2, True); leg(m, 0, 0, False)
+    box(x0, by, bw, BD, W['top']); box(x0, by, 1, BD, W['T'])
+    box(x0 + bw - 3, by, 3, 1, W['neck'])
+    if who == 'dad':
+        box(x0 + bw - 1, by + 1, 1, 2, W['neck'])
+    if W.get('apron'):
+        box(x0 + bw - 2, by + 2, 2, BD - 1, W['apron']); box(x0, by + 5, bw - 2, 1, W['apron'])
+    arm({0: 0, 1: 3, 2: 0, 3: -3}[ph], False)
+    X, Y = 16 - len(hd[0]) // 2, by - len(hd) + 1
+    for j, row in enumerate(hd):
+        for i, ch in enumerate(row):
+            if ch != '.':
+                im.putpixel((X + i, Y + j), hx({'h': W['h'], 'H': W['H']}.get(ch) or C[ch]))
+    for j in (0, 1):
+        im.putpixel((X + ex, Y + ey + j), hx(C['e']))
+    im.putpixel((X + ex - 1, Y + ey + 2), hx(C['c'])); im.putpixel((X + ex + 1, Y + min(ey + 3, len(hd) - 1)), hx(C['m']))
+    return outline(im)
 
 
 def small(who, kind):
+    if kind.startswith('side'):
+        return side(who, int(kind[-1]))
     W = WHO[who]
     im = Image.new('RGBA', (32, 32))
     d = ImageDraw.Draw(im)
@@ -52,7 +125,7 @@ def small(who, kind):
     ph = int(kind[-1]) if kind[-1].isdigit() else 0
     LG, BD, bw = (6, 9, 10) if W['tall'] else (4, 7, 8)
     foot, x0 = 30, 16 - bw // 2
-    low = {'sit': 0, 'floor': LG - 1, 'floorB': LG - 1, 'chairB': 0}.get(kind, 0)
+    low = {'land': 2, 'sit': 0, 'floor': LG - 1, 'floorB': LG - 1, 'chairB': 0}.get(kind, 0)
     by = foot - LG - BD + 1 + low                    # 胴の上の行
     lh = (bw - 2) // 2
     if kind == 'lie':
@@ -72,10 +145,18 @@ def small(who, kind):
             box(x0 + 4, by + BD + LG - 2, 4, 1, W['shoe']); box(x0 + 8, by + BD + LG - 2, 4, 1, W['shoe'])
         elif kind == 'floor':
             box(x0 - 1, by + BD - 1, bw + 1, 2, W['leg']); box(x0 + bw - 1, by + BD - 1, 3, 2, C['k'] if W.get('bare') else W['leg']); box(x0 + bw + 2, by + BD - 2, 2, 3, W['shoe'])
+        elif kind == 'land':                                  # 着地：ひざを曲げる
+            for x in (x0 - 2, x0 + bw - 2):
+                box(x, by + BD - 1, 4, 2, C['k'] if W.get('bare') else W['leg']); box(x, by + BD + LG - 3, 4, 1, W['shoe'])
+            box(x0, by + BD - 1, bw, 1, W['leg'])
+        elif kind == 'jump':                                  # 空中：ひざを上げる
+            box(x0, by + BD, bw, 1, W['leg'])
+            for x, y in ((x0 - 1, by + BD + 1), (x0 + bw - 2, by + BD)):
+                box(x, y, 3, 2, C['k'] if W.get('bare') else W['leg']); box(x, y + 2, 4, 1, W['shoe'])
         elif kind == 'floorB':
             box(x0 - 1, by + BD - 1, bw + 2, 2, W['leg'])
         else:
-            leg(x0, 2 if ph == 1 and kind[:4] != 'work' else 0); leg(x0 + bw - lh, 2 if ph == 2 else 0)
+            leg(x0, 2 if ph == 1 and kind[:4] not in ('work', 'wave') else 0); leg(x0 + bw - lh, 2 if ph == 2 else 0)
         # 胴
         box(x0, by, bw, BD, W['top']); box(x0 + bw - 2, by, 2, BD, W['T'])
         if not back:
@@ -95,6 +176,21 @@ def small(who, kind):
             for x in (x0 - 5, x0 + bw + 3):
                 box(x, by - 9, 2, 6, C['k']); box(x, by - 4, 2, 4, W['top'])
             box(x0 - 3, by, bw + 6, 2, W['top'])
+        elif kind.startswith('hang'):                         # 両手で鉄棒をにぎる
+            for x in (x0 - 5, x0 + bw + 3):
+                box(x, by - 14, 2, 11, C['k']); box(x, by - 5, 2, 5, W['top'])
+            box(x0 - 3, by, bw + 6, 2, W['top'])
+        elif kind in ('jump', 'land'):                        # 両手をひろげる
+            for s, x in ((-1, x0 - 1), (1, x0 + bw)):
+                for i in range(6):
+                    box(x + s * i, by + 1 - (i // 2 if kind == 'jump' else 0), 1, 2, W['top'] if i < 3 else C['k'])
+        elif kind.startswith('wave'):                         # 片手をふる
+            arm(x0 - 2, by + 1, n)
+            q = x0 + bw + 3 + ph * 2
+            box(x0 + bw, by + 1, 3, 2, W['top']); box(x0 + bw + 2, by - 2, 2, 4, W['top'])
+            for i in range(5):
+                box(x0 + bw + 3 + round(ph * 2 * i / 4), by - 3 - i, 2, 1, C['k'])
+            box(q, by - 9, 3, 2, C['k'])
         elif kind.startswith('workB'):
             arm(x0 - 2, by + 1, n - 1); box(x0 + bw, by - 1 + ph, 2, 4, W['top']); box(x0 + bw + 1, by - 2 + ph, 2, 2, C['k'])
         elif kind.startswith('work'):
@@ -126,8 +222,9 @@ def small(who, kind):
         y, f = Y + W['eye'], X + hw // 2 + (0 if hw == 15 else -1)     # f：顔のまん中（少し右を向く）
         L, Rr = f - 2, f + 3
         E = hx(C['e'])
-        if kind == 'happy' or kind == 'lie':
-            up = kind == 'happy'
+        smile = kind in ('happy', 'jump', 'wave0', 'wave1')
+        if smile or kind == 'lie':
+            up = smile
             for x in (L, Rr):
                 for q in (-1, 0, 1):
                     im.putpixel((x + q, y + (1 if (q == 0) != up else 0)), E)
@@ -136,21 +233,14 @@ def small(who, kind):
                 im.putpixel((x, y), E); im.putpixel((x, y + 1), E)
         for x in (L - 1, Rr + 1):
             im.putpixel((x, y + 2), hx(C['c']))
-        if kind == 'happy':
+        if smile or kind.startswith('hang'):
             for q in (0, 1):
                 im.putpixel((f + q, y + 2), hx(C['m'])); im.putpixel((f + q, y + 3), hx(C['M']))
         else:
             for q in (0, 1):
                 im.putpixel((f + q, y + 3 if hh - W['eye'] > 3 else y + 2), hx(C['m']))
-    # 外側に1ドットの輪郭
-    a, o = im.load(), Image.new('RGBA', (32, 32))
+    o = outline(im)
     q = o.load()
-    for y in range(32):
-        for x in range(32):
-            if a[x, y][3]:
-                q[x, y] = a[x, y]
-            elif any(0 <= x + i < 32 and 0 <= y + j < 32 and a[x + i, y + j][3] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-                q[x, y] = INK
     # 頭と胴の境目
     if kind != 'lie':
         for x in range(x0, x0 + bw):
@@ -167,7 +257,7 @@ if __name__ == '__main__':
             o.paste(face(who, e), (i * F, 0))
         o.save(f'{OUT}f_{who}.webp', 'WEBP', lossless=True)
     for who in WHO:
-        o = Image.new('RGBA', (128, 128))
+        o = Image.new('RGBA', (128, 224))
         for i, k in enumerate(KIND):
             o.paste(small(who, k), (i % 4 * 32, i // 4 * 32))
         o.save(f'{OUT}c_{who}.webp', 'WEBP', lossless=True)
