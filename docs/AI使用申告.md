@@ -43,6 +43,7 @@
 | 主人公の部屋着の全身絵（inbox/room 2026-12-24） | 主人公・大人版（me_adult）・中年版（me_middle）・高齢版（me_elder）の部屋着：ふつう（normal）・笑顔（happy）・悲しい（sad）。3人の横並びシート（白背景）を tools/cut_sheet.py で切り分けて背景を透過し、高さ1000pxの room_<表情>.webp に配置（拡大縮小以外の加工なし・絵柄の変更なし） | ChatGPT画像生成 |
 | 主人公・子ども版／中高生版／大学生版の全身絵の表情追加（inbox/full 2026-12-24） | 主人公・子ども版（me_child）・中高生版（me_teen）・大学生版（me_univ）の全身：笑顔（happy）・悲しい（sad）。それぞれ2人の横並びシート（1536×1024・白背景）を tools/cut_sheet.py で切り分けて背景を透過し、高さ1000pxに配置（拡大縮小以外の加工なし・絵柄の変更なし） | ChatGPT画像生成 |
 | 部屋の季節・昼夜の背景（inbox/bg 2026-12-24） | bg_apartment（秋・冬・昼）、bg_newlywed（秋・冬・夜）、bg_myhome_room（秋・冬・夜）、bg_tower（昼）、bg_teenroom（ギターのない版に差し替え）の11点。1086×1448 の原画を 720×960 の webp に縮小（縮小以外の加工なし） | ChatGPT画像生成 |
+| 部屋に置く物の絵・人影・自宅の背景（inbox/home・inbox/bg 2026-12-24） | assets/home の物10点（car luxcar pet art painting instrument sport book toys mug）と人影6点（sil_adult1・2、sil_child1・2、sil_elder1・2）、bg_myhome_room（物のない正式版）。物は余白を切って縮小し、囲まれた部分に残った白を抜いた。人影と背景は縮小のみ | ChatGPT画像生成 |
 
 - 追加素材パッケージより前からある素材（初期キャラなど）は、この一覧には含めていない
 - 素材を取り込むときは、README の制作ツールの記載を確認して、この表に1行足す
