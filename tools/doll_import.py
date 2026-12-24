@@ -142,12 +142,39 @@ def dehalo(o):
             and any(not A(x + a, y + b) and A(x - a, y - b) and sum(p[x - a, y - b][:3]) < 270 for a, b in N)]
     for v in drop:
         p[v] = (0, 0, 0, 0)
+    for _ in range(2):   # 外へ1つだけ飛び出した、明るい点
+        for x, y in [(x, y) for y in range(h) for x in range(w) if p[x, y][3] and sum(p[x, y][:3]) > 330 and sum(A(x + a, y + b) for a, b in N) < 2]:
+            p[x, y] = (0, 0, 0, 0)
     return o
 
 
+def native(im, w, h):
+    """ドットの升目がそろっている絵なら、1ドット＝1画素にして返す（作り直さないので、1ドットも崩れない）"""
+    if im.width % w or im.height % h or im.width // w != im.height // h or im.width == w:
+        return None
+    s = im.convert('RGB').resize((w, h), Image.BOX)
+    d = ImageChops.difference(im.convert('RGB'), s.resize(im.size, Image.NEAREST)).convert('L')
+    return s if sum(d.histogram()[12:]) < im.width * im.height * .004 else None
+
+
+def legs(o, a, w, hip, left):
+    """歩くコマの足を、立つコマの足から作る（白い靴が背景と区別できず、欠けて届いたとき用）。left＝左の足を上げる"""
+    cut = lambda i, b: o.crop((i % 4 * CELL + b[0], i // 4 * CELL + b[1], i % 4 * CELL + b[2], i // 4 * CELL + b[3]))
+    s, r = cut(a, (0, hip, CELL, CELL)), Image.new('RGBA', (CELL, CELL - hip))
+    b = bbox(s)
+    m = (b[0] + b[2]) // 2
+    up, dn = ((0, m), (m, CELL)) if left else ((m, CELL), (0, m))
+    for (x0, x1), dy in ((up, 3), (dn, 0)):
+        r.paste(s.crop((x0, dy, x1, CELL - hip)), (x0, 0))
+    o.paste(r, (w % 4 * CELL, w // 4 * CELL + hip))
+
+
 def people(n, path, L, warn):
-    src = clear(Image.open(path))
-    cells, C = split(src, 4, 4), CELL * 4
+    C = CELL * 4
+    raw = Image.open(path)
+    nat = native(raw, C, C)
+    src = dehalo(palette(clear(nat), 22)) if nat else clear(raw)
+    cells = split(src, 4, 4)
     g0 = clear(Image.open(os.path.join(GUIDE, n + '.png')).resize((C, C), Image.NEAREST))
     G = [g0.crop((i % 4 * CELL, i // 4 * CELL, (i % 4 + 1) * CELL, (i // 4 + 1) * CELL)) for i in range(16)]
     g = [bbox(x) for x in G]
@@ -158,26 +185,30 @@ def people(n, path, L, warn):
     B = [(0, 0) + x.size for x in cells]
     std = [0, 1, 2, 4, 5, 6]
     k = median(g[i][3] - g[i][1] for i in std) / median(B[i][3] - B[i][1] for i in std)
-    sheet = Image.new('RGBA', (CELL * 4 * K, CELL * 4 * K))
+    q = 1 if nat else K
+    if nat and .88 < k < 1.14:
+        k = 1
+    sheet = Image.new('RGBA', (C * q, C * q))
     for i, (x, b) in enumerate(zip(cells, B)):
         want = (g[i][3] - g[i][1]) / ((b[3] - b[1]) * k)
         if not .85 < want < 1.18:
             warn.append(f'{n}: {i + 1}コマ目の高さが下敷きとちがう（{1 / want:.2f}倍）')
         # コマごとの大きさのゆれを消す。大きくちがうときは姿勢のちがいとみて、全体の倍率のまま使う
-        z = k * want if .85 < want < 1.18 else k
-        s = x.crop(b)
-        s = s.convert('RGBa').resize((round(s.width * z * K), round(s.height * z * K)), Image.LANCZOS if z * K > 1 else Image.BOX).convert('RGBA')
+        z = k if nat else k * want if .85 < want < 1.18 else k
+        s = x if z * q == 1 else x.convert('RGBa').resize((round(x.width * z * q), round(x.height * z * q)), Image.LANCZOS if z * q > 1 else Image.BOX).convert('RGBA')
         hx, gx = head(x, b), head(G[i], g[i])
-        px = round(((gx[0] + gx[1]) / 2 - ((hx[0] + hx[1]) / 2 - b[0]) * z) * K)
-        cell = Image.new('RGBA', (CELL * K, CELL * K))
-        cell.paste(s, (px, g[i][3] * K - s.height), s)
-        sheet.paste(cell, (i % 4 * CELL * K, i // 4 * CELL * K))
-    o = dehalo(dots(sheet, CELL * 4, CELL * 4, 22))
+        px = round(((gx[0] + gx[1]) / 2 - (hx[0] + hx[1]) / 2 * z) * q)
+        cell = Image.new('RGBA', (CELL * q, CELL * q))
+        cell.paste(s, (px, g[i][3] * q - s.height), s)
+        sheet.paste(cell, (i % 4 * CELL * q, i // 4 * CELL * q))
+    o = sheet if nat else dehalo(dots(sheet, C, C, 22))
     neck = L['neck']
     for a, ws in ((0, (1, 2)), (4, (5, 6))):   # 歩くコマの頭は、立つコマの頭をそのまま使う
         for w in ws:
             y = a // 4 * CELL
             o.paste(o.crop((a % 4 * CELL, y, (a % 4 + 1) * CELL, y + neck)), (w % 4 * CELL, y))
+            if L.get('hip'):
+                legs(o, a, w, L['hip'][a // 4], w == ws[0])
     return o
 
 
