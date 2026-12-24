@@ -807,7 +807,7 @@ body{line-break:strict;overflow-wrap:break-word}
 /* 近所の街（試作） */
 .tw{position:absolute;inset:0;z-index:60;display:grid;grid-template-rows:auto minmax(0,1fr) minmax(196px,26%);background:var(--win);color:#FFF8EA;cursor:default}
 .twh{display:flex;align-items:baseline;gap:12px;padding:8px 14px}.twh b{font-family:var(--disp);font-size:23px;line-height:1.2}.twh small{font-size:13px;font-weight:400}.twh button,.twr{all:unset;box-sizing:border-box;cursor:pointer;min-height:36px;padding:0 12px;font-size:13.5px;display:grid;place-items:center;border-radius:var(--r-b);background:#ffffff1c}.twh button{margin-left:auto}
-.twv{position:relative;overflow:hidden;background:#86C45A}#twc{position:absolute;inset:0;width:100%;height:100%;display:block}.twb{position:absolute;inset:0;pointer-events:none}
+.twv{position:relative;overflow:hidden;background:#8CCBEE}#twc{position:absolute;inset:0;width:100%;height:100%;display:block}.twb{position:absolute;inset:0;pointer-events:none}
 .twq{position:absolute;left:0;top:0;width:max-content;max-width:70%;padding:4px 10px;border-radius:10px;background:#FFFDF7;color:var(--ink);font-size:14.5px;box-shadow:0 0 0 2px #3A2218}.twq:after{content:'';position:absolute;left:var(--tx,50%);bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:#3A2218;border-bottom:0}
 .twk{position:absolute;right:10px;bottom:10px;padding:3px 10px;border-radius:99px;background:#10292dcc;font-size:12.5px;pointer-events:none}
 .twp{min-height:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;overflow:hidden}.twn,.twcap{margin:0;font-size:15px;line-height:1.5}.twcap{margin:auto;font-size:18px}
@@ -9955,7 +9955,8 @@ function maMs(L){if(!NH.on||nhQuick()||!L||L.w==='nar'||L.w==='sys')return 0;con
   if(TK&&TK.banner==='訃報')return 1300;if(!/^(……|…)/.test(t))return 0;return /^(s|sad|worried|a|exhausted|thinking|embarrassed)$/.test(L.e||'')?800:450}
 
 /* ▼▼ 近所の街 ▼▼ */
-/* 斜め上から見た近所一帯（試作）。ひなたとの出会いだけを、ドットの世界のまま進める。
+/* 正面から見た家の断面と街（試作）。縦長の画面に合わせた2段の街：手前＝実家と公園、坂の上＝商店と学校。
+   ひなたとの出会いだけを、ドットの世界のまま進める。
    ・この画面は #game に重ねる独立した一枚。人生のデータ（s）・保存・挿絵の会話（talk/portrait）は使わない
    ・絵の差し替え：assets/town/ の絵と map.json（大きさ・通り道 nodes・立ち位置 spots・手前に重なる物 occ）を替えるだけでよい
    ・大きさの基準：画面の横幅＝240ドット */
@@ -9989,9 +9990,11 @@ function twFace(a,d){a.back=d[0]==='n';a.flip=d==='nx'||d==='py'}
 function twUp(n){const L=[n],N=TW.M.nodes;while(N[n][2]){n=N[n][2];L.push(n)}return L}
 function twWay(a,b){const A=twUp(a),B=twUp(b),m=A.find(n=>B.includes(n));return[...A.slice(0,A.indexOf(m)+1),...B.slice(0,B.indexOf(m)).reverse()]}
 function twGo(w,sp,v=26){const T=TW,a=T.P[w],q=T.M.spots[sp];if(a.sp===sp&&!a.path.length)return;const from=a.sp;a.v=v;a.to=sp;a.lift=0;
-  a.path=twWay(a.at,q[2]).map(n=>[T.M.nodes[n][0],T.M.nodes[n][1],n]);a.path.push([q[0],q[1],q[2]]);if(from&&a.at===q[2]&&(T.M.open||[]).includes(q[2]))a.path=a.path.slice(-1);a.sp=null}
+  a.path=twWay(a.at,q[2]).map(n=>[T.M.nodes[n][0],T.M.nodes[n][1],n]);a.path.push([q[0],q[1],q[2]]);if(from&&a.at===q[2]&&(T.M.open||[]).includes(q[2]))a.path=a.path.slice(-1);
+  if(T.M.side)for(let i=0;i<a.path.length-1;i++){const p=i?a.path[i-1]:[a.x,a.y],c=a.path[i],n=a.path[i+1];if(Math.abs(p[1]-c[1])<5&&Math.abs(n[1]-c[1])<5&&(c[0]-p[0])*(n[0]-c[0])<=0){a.path.splice(i,1);i=-1}}   /* 正面の街では、いちど戻ってから進む動きを省く */
+  a.sp=null}
 function twArrive(a){const q=TW.M.spots[a.to];a.x=q[0];a.y=q[1];a.at=q[2];a.sp=a.to;a.path=[];a.pose=q[4];twFace(a,q[3])}
-function twWalk(a,dt){let d=a.v*dt;while(d>0&&a.path.length){const [x,y,n]=a.path[0],X=x-a.x,Y=y-a.y,l=Math.hypot(X,Y);if(l<=d){a.x=x;a.y=y;a.at=n;d-=l;a.path.shift();if(!a.path.length)twArrive(a)}else{a.x+=X/l*d;a.y+=Y/l*d;if(Math.abs(X)>1)a.flip=X<0;if(Math.abs(Y)>1)a.back=Y<0;d=0}}}
+function twWalk(a,dt){let d=a.v*dt;while(d>0&&a.path.length){const [x,y,n]=a.path[0],X=x-a.x,Y=y-a.y,l=Math.hypot(X,Y);if(l<=d){a.x=x;a.y=y;a.at=n;d-=l;a.path.shift();if(!a.path.length)twArrive(a)}else{a.x+=X/l*d;a.y+=Y/l*d;if(Math.abs(X)>1)a.flip=X<0;a.back=Y<-Math.abs(X)*.4;d=0}}}
 /* 家族のふだんの動き。主人公は、出かけるまで自分で過ごす */
 const TWL={mom:['cook','fridge','table','cook'],dad:['sofa','sofa','table'],me:['toy','rug','toy']};
 function twLife(dt){if(nhCalm())return;const T=TW;for(const w of['mom','dad','me']){const a=T.P[w];if(!a||a.path.length||a.hold)continue;if((a.wt=(a.wt==null?2+Math.random()*4:a.wt)-dt)>0)continue;a.wt=4+Math.random()*5;a.li=((a.li||0)+1)%TWL[w].length;const to=TWL[w][a.li];if(['mom','dad','me'].some(o=>o!==w&&T.P[o]&&(T.P[o].sp===to||T.P[o].to===to&&T.P[o].path.length)))continue;twGo(w,to)}}
@@ -10002,12 +10005,12 @@ function twTick(now){const T=TW;if(!T)return;const dt=Math.min(.05,(now-T.last)/
 function twDraw(dt){const T=TW,v=T.el.children[1],cw=v.clientWidth,ch=v.clientHeight;if(!cw||!ch)return;const W=TWD,H=Math.max(80,Math.round(W*ch/cw)),k=Math.max(2,Math.ceil(cw*(window.devicePixelRatio||1)/W)),c=$('twc'),L=T.low,M=T.M;
   if(L.width!==W||L.height!==H){L.width=W;L.height=H}if(c.width!==W*k||c.height!==H*k){c.width=W*k;c.height=H*k}
   /* カメラ：目あてを、なめらかに追う */
-  const f=T.follow?[T.P[T.follow].x,T.P[T.follow].y-12]:T.view,lim=(q,m,n)=>n>=m?(m-n)/2:Math.max(0,Math.min(m-n,q)),tx=lim(f[0]-W/2,M.w,W),ty=lim(f[1]-H/2,M.h,H);
-  if(!T.cam||T.cut||nhCalm()){T.cam=[tx,ty];T.cut=0}else{const e=1-Math.exp(-dt*4.5);T.cam[0]+=(tx-T.cam[0])*e;T.cam[1]+=(ty-T.cam[1])*e;T.cam=[lim(T.cam[0]+W/2-W/2,M.w,W),lim(T.cam[1],M.h,H)]}
-  const cx=Math.round(T.cam[0]),cy=Math.round(T.cam[1]),g=L.getContext('2d');g.imageSmoothingEnabled=false;g.globalCompositeOperation='source-over';g.fillStyle='#86C45A';g.fillRect(0,0,W,H);g.drawImage(T.bg,-cx,-cy);
+  const f=T.follow?[T.P[T.follow].x,T.P[T.follow].y-12]:T.view,lim=(q,m,n)=>n>=m?(m-n)/2:Math.max(0,Math.min(m-n,q)),tx=lim(f[0]-W/2,M.w,W),limY=q=>H>=M.h?M.h-H:lim(q,M.h,H),ty=limY(f[1]-H/2);
+  if(!T.cam||T.cut||nhCalm()){T.cam=[tx,ty];T.cut=0}else{const e=1-Math.exp(-dt*4.5);T.cam[0]+=(tx-T.cam[0])*e;T.cam[1]+=(ty-T.cam[1])*e;T.cam=[lim(T.cam[0]+W/2-W/2,M.w,W),limY(T.cam[1])]}
+  const cx=Math.round(T.cam[0]),cy=Math.round(T.cam[1]),g=L.getContext('2d');g.imageSmoothingEnabled=false;g.globalCompositeOperation='source-over';g.fillStyle=M.sky||'#86C45A';g.fillRect(0,0,W,H);g.drawImage(T.bg,-cx,-cy);
   T.off=[cx,cy,cw/W];
   for(const a of Object.values(T.P).sort((p,q)=>p.y-q.y))twMan(g,a,cx,cy);
-  if(T.tint>.01){g.globalCompositeOperation='multiply';g.globalAlpha=T.tint;g.fillStyle='#FFCBB0';g.fillRect(0,0,W,H);g.globalCompositeOperation='soft-light';const h=M.home,q=g.createRadialGradient(h[0]-cx,h[1]-cy,6,h[0]-cx,h[1]-cy,58);q.addColorStop(0,'rgba(255,236,170,.55)');q.addColorStop(1,'rgba(255,220,130,0)');g.fillStyle=q;g.fillRect(0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+  if(T.tint>.01){if(M.dusk){const q=g.createLinearGradient(0,-cy,0,M.dusk-cy);q.addColorStop(0,'rgba(255,176,120,.85)');q.addColorStop(.6,'rgba(255,205,150,.6)');q.addColorStop(1,'rgba(255,215,170,0)');g.globalAlpha=T.tint;g.fillStyle=q;g.fillRect(0,0,W,Math.max(0,M.dusk-cy))}g.globalCompositeOperation='multiply';g.globalAlpha=T.tint;g.fillStyle='#FFCBB0';g.fillRect(0,0,W,H);g.globalCompositeOperation='soft-light';const h=M.glow||M.home,q=g.createRadialGradient(h[0]-cx,h[1]-cy,6,h[0]-cx,h[1]-cy,84);q.addColorStop(0,'rgba(255,236,170,.55)');q.addColorStop(1,'rgba(255,220,130,0)');g.fillStyle=q;g.fillRect(0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
   const o=c.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(L,0,0,W*k,H*k);twBubPos()}
 function twMan(g,a,cx,cy){const T=TW,M=T.M,mv=a.path.length>0,fr=Math.floor(T.t*7);let L;
   if(mv)L=a.back?TWP.back:TWP.walk;else if(a.pose==='stand')L=a.back?TWP.backS:TWP.stand;else L=TWP[a.pose]||TWP.stand;
@@ -10029,7 +10032,7 @@ function twUntil(f){const T=TW,r=T.run;return new Promise((ok,ng)=>{const q=()=>
 function twWait(ms){const T=TW;let t0=T.t;return twUntil(()=>T.skip||T.t-t0>=ms/1000)}
 const twStill=()=>twUntil(()=>Object.values(TW.P).every(a=>!a.key||!a.path.length));
 function twTap(){const T=TW;if(!T)return;if(T.talk){T.talk();return}if(T.busy&&!T.skip){T.skip=true;se('click')}}
-function twStart(){const T=TW;T.run++;T.busy=false;T.skip=false;T.talk=null;$('twb').innerHTML='';T.P={};twPut('mom','cook');twPut('dad','sofa');twPut('me','toy');T.follow=null;T.view=[T.M.home[0]+26,T.M.home[1]];T.cut=1;T.tint=T.tint1=0;twSkipLb(false);twCmd()}
+function twStart(){const T=TW;T.run++;T.busy=false;T.skip=false;T.talk=null;$('twb').innerHTML='';T.P={};twPut('mom','cook');twPut('dad','sofa');twPut('me','toy');T.follow=null;T.view=T.M.home;T.cut=1;T.tint=T.tint1=0;twSkipLb(false);twCmd()}
 function twSkipLb(on){$('twk').hidden=!on}
 function twCmd(note){const off=(c,ic,t)=>`<button type="button" class="cmd ${c} twoff" aria-disabled="true">${ic}<span>${t}</span></button>`;
   $('twp').innerHTML=`<p class="twn">${note||'なにをして過ごす？'}</p><div class="ncmd"><div class="nr1"><div class="cmdw">${off('c-rest',ICON.rest,'休む')}</div><div class="cmdw"><button type="button" class="cmd c-train" id="twgo">${ICON.sugo}<span>過ごし方</span></button></div></div></div>`;
@@ -10044,7 +10047,7 @@ async function twStory(){const T=TW,P=T.P;T.busy=true;T.skip=false;twCap('公園
   T.follow=null;T.view=[T.M.park[0],T.M.park[1]];T.skip=false;twSkipLb(false);await twTalk(TW_MEET);
   P.hinata.hop=0;T.busy=true;T.skip=false;
   /* 夕方、帰る */
-  T.tint1=.85;twCap('夕方');twSkipLb(true);P.hinata.key=1;P.dad.hold=P.mom.hold=1;twGo('dad','sofa');await twWait(400);T.follow='me';twGo('me','greet',58);await twWait(700);twGo('hinata','bye',46);await twBub('hinata','またね！',1200);P.mom.key=1;twGo('mom','mgreet',30);await twStill();P.mom.key=0;T.follow=null;T.view=[T.M.home[0]+26,T.M.home[1]];T.skip=false;await twWait(300);T.skip=false;twSkipLb(false);await twTalk(TW_HOME);
+  T.tint1=.85;twCap('夕方');twSkipLb(true);P.hinata.key=1;P.dad.hold=P.mom.hold=1;twGo('dad','sofa');await twWait(400);T.follow='me';twGo('me','greet',58);await twWait(700);twGo('hinata','bye',46);await twBub('hinata','またね！',1200);P.mom.key=1;twGo('mom','mgreet',30);await twStill();P.mom.key=0;T.follow=null;T.view=T.M.home;T.skip=false;await twWait(300);T.skip=false;twSkipLb(false);await twTalk(TW_HOME);
   /* つぎの日：公園に、ひなたがいる */
   me.hop=0;T.busy=false;T.skip=false;T.tint1=0;me.key=0;P.hinata.key=0;me.hold=P.mom.hold=P.dad.hold=0;P.hinata.sp=null;twPut('hinata','bar').lift=T.M.hang||9;T.view=T.M.both;
   $('twp').innerHTML=`<p class="twn">つぎの日。公園に、ひなたがいる。</p><button type="button" class="twc" id="twag"><b>もう一度見る</b><small>朝の家から</small></button><button type="button" class="twr" id="twen">タイトルへ</button>`;$('twag').onclick=twStart;$('twen').onclick=twClose}
