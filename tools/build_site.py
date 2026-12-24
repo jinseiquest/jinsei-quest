@@ -45,6 +45,9 @@ if os.path.isdir(OUT):
         if f.endswith('.md') and os.path.isfile(os.path.join(OUT, f)):
             with open(os.path.join(OUT, f), 'rb') as fh:
                 keep_md[f] = fh.read()
+    keep_r = os.path.join(REPO, '.keep_r')   # docs/r/ は試作の置き場所（本編とは別に置いたもの）。作り直しても残す
+    if os.path.isdir(os.path.join(OUT, 'r')):
+        shutil.move(os.path.join(OUT, 'r'), keep_r)
     shutil.rmtree(OUT)
 os.makedirs(OUT)
 for f, data in keep_md.items():
@@ -149,6 +152,8 @@ self.addEventListener('fetch',e=>{{
   e.respondWith(caches.match(r).then(x=>x||fetch(r).then(res=>{{if(res.ok){{const cp=res.clone();caches.open(CACHE).then(c=>c.put(r,cp))}}return res}})));
 }});
 ''')
+if os.path.isdir(os.path.join(REPO, '.keep_r')):   # 版の計算が終わってから戻す（試作を置きかえても、本編の版は変わらない）
+    shutil.move(os.path.join(REPO, '.keep_r'), os.path.join(OUT, 'r'))
 # GitHub Pages: serve files as-is
 open(os.path.join(OUT, '.nojekyll'), 'w').close()
 
