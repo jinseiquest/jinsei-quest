@@ -9955,33 +9955,41 @@ const dollBeat=()=>!!(UI.mode==='talk'&&TK&&(TK.mode==='doll'||(TK.mode==='line'
 const dollBg=()=>dollOn()&&(dollBeat()||(UI.mode==='talk'&&!!TK&&TK.banner!=='訃報'&&(/^home/.test(TK.bg||'')||TK.bg===homeBg())));
 const dollCalm=()=>nhCalm()||(s&&kurashi().grief==='fresh');
 
-/* ---- 素材の差し替え口 ----（作り方と大きさは docs/doll_assets.md。下敷きの画像は tools/doll_guide/）
-   絵を assets/doll/ に置き、ここにファイル名を書くと、その物だけ仮の絵と入れ替わる。書いていない物は仮の絵のまま
-   shell：床・壁・庭・道だけの家の絵（2:3）。{0:'shell_haru.webp',1:…,2:…,3:…}（春夏秋冬）＋ night（夜）。無い季節は春の絵
-   things：{名前:'desk.webp'}。下敷きと同じ縦横比で描いてあれば、場所も大きさもそのまま合う。季節で変わる物は 'tree_2' のように書き足す
-   people：{me|mom|dad:'me.webp'}。横4×縦4コマ・1コマは正方形。並びは DPOSE の順。左向きは反転して使う
-   pixel：1＝ドット絵。画面全体を横390ドットで描いてから拡大する（1ドット＝座標2つぶん。物の位置もドットにそろえる）
-   素材の取り込みは tools/doll_import.py（シートを切り分け、ドットの大きさをそろえて assets/doll/ に置く） */
-const DOLL_ART={shell:{},things:{},people:{},pixel:1};
-const DPOSE={walkF:[0,1,2,3],walkB:[4,5,6,7],sitF:[8],sitB:[9],workB:[10,11],workF:[12,13],lie:[14],happy:[15]};
+/* ---- 素材の差し替え口 ----（一覧と寸法は docs/doll_assets.md、下敷きは tools/doll_guide/、取り込みは tools/doll_import.py）
+   GBAのころのドット絵。画面の横幅＝240ドット。どの絵も1ドット＝1画素で assets/doll/ に置く
+   shell：家の1枚絵 240×426（家具こみ・人なし）。{0:春,1:夏,2:秋,3:冬,night:夜}。無い季節は春の絵に色をかける
+   people：1人1枚 256×256、横4×縦4コマ（DPOSE の順）、1コマ64ドット、中心32・足もと60。右向きだけ描き、左向きは反転
+   things：残る物。置き場所は DKP・DPICP・DCARDP */
+const DOLL_ART={"shell":{"0":"shell_0.webp"},"people":{"dad":"p_dad.webp","me":"p_me.webp","mom":"p_mom.webp"},"things":{"art":"art.webp","ball":"ball.webp","blocks":"blocks.webp","book1":"book1.webp","book2":"book2.webp","book3":"book3.webp","books":"books.webp","bugcage":"bugcage.webp","card1":"card1.webp","card2":"card2.webp","card3":"card3.webp","card4":"card4.webp","instrument":"instrument.webp","news":"news.webp","pet":"pet.webp","piano":"piano.webp","pic1":"pic1.webp","pic2":"pic2.webp","pic3":"pic3.webp","pic4":"pic4.webp","pic5":"pic5.webp","pic6":"pic6.webp","robot":"robot.webp","rope":"rope.webp","sport":"sport.webp","toycar":"toycar.webp"}};
+const DPOSE={walkF:[0,1,0,2],happy:[3],walkB:[4,5,4,6],lie:[7],sitF:[8],floorF:[9],floorB:[10],chairB:[11],workF:[12,13],workB:[14,15]};
 
-/* ---- 家の見取り図（床の座標 x：右下へ／y：左下へ。1＝半畳ほど） ---- */
-const dSn=v=>DOLL_ART.pixel?Math.round(v/2)*2:v;
-const DW=780,DH=1500,DY0=-240,DSY=-135,DSH=1170,DHW=46,DHH=26.5,DOX=390,DOY=190;
-const iso=(x,y,z=0)=>[DOX+(x-y)*DHW,DOY+(x+y)*DHH-z];
-/* 通り道：u＝ひとつ手前の点。玄関ホール（H）を根にした木なので、道すじは表をたどるだけで決まる */
-const DN={H:[6,5.1],G:[7.35,6.15,'H'],D:[8.65,6.15,'G'],R:[11,6.15,'D'],off:[11.2,-.6,'R'],Y:[8.75,9.2,'D'],yard:[6.9,9.6,'Y'],
- K1:[5,4,'H'],K2:[5.3,2.7,'K1'],K3:[6.25,2.7,'K2'],
- L1:[5,4.85,'H'],L2:[4.1,5.25,'L1'],L3:[4.35,7.3,'L2'],S:[2.2,5.4,'L2'],C1:[3.4,4,'L2'],C2:[3.35,3.35,'C1'],C3:[3.35,1.35,'C2'],C4:[.55,3.45,'C2']};
-/* 立ち寄り場所：p＝場所、u＝手前の点、f＝向き（px 右下／py 左下／nx 左上／ny 右上）、z＝腰かけの高さ、d＝奥行きの足し算 */
+/* ---- 家の見取り図 ----（座標＝家の絵 941×1672 の画素。人の位置は足もと） */
+const DW=941,DH=1672,DU=64,DQ=240/DW;   /* DU：歩幅の1単位、DQ：座標→ドット */
+const dP=(x,y,z=0)=>[x,y-z];
+/* 通り道：3つめ＝ひとつ手前の点。玄関ホール（H）を根にした木なので、道すじは表をたどるだけで決まる */
+const DN={H:[695,985],G:[608,966,'H'],P2:[522,975,'G'],P1:[450,912,'P2'],D1:[349,884,'P1'],D0:[349,622,'D1'],K:[345,604,'D0'],S:[312,900,'D1'],RG:[520,1062,'P2'],
+ U1:[716,900,'H'],U0:[716,668,'U1'],N:[690,650,'U0'],T:[705,1078,'H'],E:[672,1368,'T'],GT:[655,1500,'E'],R:[640,1592,'GT'],Y:[560,1372,'E']};
+/* 立ち寄り場所：p＝足もと、u＝手前の点、f＝向き（px 右下／py 左下／nx 左上／ny 右上）、d＝重なり順の足し算 */
 const DS={
- desk:{p:[5.25,1.4],u:'K2',f:'ny',pose:'workB'},bed:{p:[7.2,1.15],u:'K3',f:'py',pose:'lie',z:36,d:2.2},toy:{p:[6.5,3.15],u:'K3',f:'px',pose:'workF'},
- rug:{p:[5.9,2.3],u:'K2',f:'py',pose:'sitF'},tv:{p:[1.75,6.35],u:'S',f:'nx',pose:'sitB'},sofa1:{p:[1.15,4.7],u:'S',f:'py',pose:'sitF',z:22,d:.7},sofa2:{p:[2.15,4.7],u:'S',f:'py',pose:'sitF',z:22,d:.7},
- low:{p:[3.2,7.35],u:'L3',f:'ny',pose:'sitB'},cook:{p:[1.35,1.25],u:'C3',f:'ny',pose:'workB'},sink:{p:[2.4,1.25],u:'C3',f:'ny',pose:'workB'},
- table1:{p:[2.95,2.45],u:'C2',f:'nx',pose:'workB'},table2:{p:[1.6,3.3],u:'C2',f:'ny',pose:'sitB'},table3:{p:[.6,2.45],u:'C4',f:'px',pose:'sitF'},
- door:{p:[7.3,5.5],u:'G',f:'px',pose:'stand'},yard:{p:[6.9,9.6],u:'Y',f:'py',pose:'play'},wash:{p:[4.2,9.75],u:'yard',f:'ny',pose:'workB'},off:{p:[11.2,-.6],u:'R',f:'ny',pose:'stand',out:1}};
+ desk:{p:[626,612],u:'N',f:'ny',pose:'chairB'},bed:{p:[784,546],u:'N',f:'px',pose:'lie'},toy:{p:[738,662],u:'N',f:'px',pose:'workF'},table2:{p:[676,648],u:'N',f:'px',pose:'floorF'},
+ rug:{p:[512,1078],u:'RG',f:'py',pose:'floorF'},tv:{p:[438,1086],u:'RG',f:'ny',pose:'floorB'},low:{p:[352,1092],u:'RG',f:'ny',pose:'floorB'},table1:{p:[486,1004],u:'P2',f:'py',pose:'workF'},table3:{p:[560,986],u:'P2',f:'nx',pose:'workB'},
+ sofa1:{p:[208,1008],u:'S',f:'px',pose:'sitF',d:60},sofa2:{p:[300,946],u:'S',f:'px',pose:'sitF'},
+ cook:{p:[408,590],u:'K',f:'ny',pose:'workB'},sink:{p:[268,582],u:'K',f:'ny',pose:'workB'},
+ door:{p:[716,1066],u:'T',f:'px',pose:'stand'},yard:{p:[456,1342],u:'Y',f:'py',pose:'happy'},wash:{p:[300,1322],u:'Y',f:'nx',pose:'workB'},off:{p:[-130,1520],u:'R',f:'ny',pose:'stand',out:1}};
+/* 手前に重なる物：[足もとの高さ, 形…]。人の足もとがこれより奥（上）なら、家の絵のこの部分を人の上に描き直す */
+const DOC=[
+ [866,[[84,588],[440,632],[880,686],[892,700],[880,965],[764,952],[746,876],[690,868],[612,890],[605,850],[411,866],[398,862],[398,692],[300,684],[300,850],[262,846],[60,760]],[[692,706],[741,712],[741,872],[692,866]]],   /* 台所・子ども部屋の手前の壁（戸口は空く） */
+ [547,[[748,540],[770,522],[842,496],[900,520],[900,612],[748,580]]],   /* ふとん */
+ [613,[[602,526],[610,524],[647,518],[653,519],[653,606],[601,616]]],          /* 机のいすの背 */
+ [1052,[[268,984],[320,908],[445,926],[441,985],[380,1052],[276,1036]]],   /* 低い机 */
+ [1130,[[545,1112],[592,1026],[614,1030],[602,1102],[560,1150]]],     /* 居間と玄関の低い壁 */
+ [1352,[[558,1096],[810,1130],[832,1150],[832,1300],[760,1352],[596,1336],[534,1290],[536,1182]]],   /* 玄関の屋根と戸 */
+ [1372,[[318,1330],[340,1322],[392,1340],[392,1372],[318,1366]]],     /* 庭の白い花 */
+ [1440,[[0,1322],[20,1322],[500,1374],[496,1436],[0,1384]]],         /* 柵 */
+ [1492,[[492,1298],[520,1293],[560,1300],[560,1480],[545,1497],[494,1490]]],[1522,[[746,1300],[790,1299],[844,1312],[836,1528],[748,1520]]],   /* 門柱 */
+ [9999,[[0,1522],[72,1528],[108,1552],[184,1552],[226,1592],[212,1628],[278,1640],[278,1672],[0,1672]]]];   /* 手前の植え込み */
 /* 家族の用事（いつもの行き先）。主人公は、選ぶまでのあいだだけ気ままに過ごす */
-const DROUTE={mom:['cook','table1','cook','sink','table1','wash','sink','sofa2'],dad:['sofa1','sofa1','table3','sofa1','door','wash','tv'],me:['rug','toy','tv','low','sofa2','rug','table2','desk']};
+const DROUTE={mom:['cook','table1','cook','sink','table1','wash','sink','sofa2'],dad:['sofa1','sofa1','table3','sofa1','door','wash','sofa2'],me:['rug','toy','tv','low','sofa2','rug','table2','desk']};
 /* 選んだ過ごし方 → 行き先と、あとに残る物 */
 function dollPlan(o){const id=String(o.id||'');
   if(o.rest)return{to:'bed'};if(o.clinic)return{to:'off',by:['mom','dad']};if(o.play)return{to:'toy',mark:'toy'};
@@ -10001,12 +10009,12 @@ function dollWay(a,b){const A=dnUp(a),B=dnUp(b),j=A.findIndex(x=>B.includes(x)),
   return[...A.slice(0,j+1),...B.slice(0,B.indexOf(c)).reverse()].map(dnP).concat([DS[b].p])}
 const dollFree=(k,me)=>!Object.values(DL.P).some(p=>p.id!==me&&p.to===k);
 function dollGo(p,k,max=9e9,now=performance.now()){   /* k へ歩く。かかる時間(ms)を返す */
-  const at=dollAt(p,now),pts=[[at.x,at.y],...dollWay(p.to,k)],len=[0];for(let i=1;i<pts.length;i++)len.push(len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+  const at=dollAt(p,now),pts=[[at.x,at.y],...dollWay(p.to,k)],len=[0];for(let i=1;i<pts.length;i++)len.push(len[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1])/DU);
   const L=len[len.length-1];p.from=p.to;p.to=k;p.hop=0;p.prop=null;if(L<.05||dollCalm()){p.w=null;p.t1=now;return 0}
   const dur=Math.min(max,L/(p.id==='me'?3.1:2.3)*1000);p.w={pts,len,L,t0:now,dur};p.t1=now+dur;return dur}
 function dollAt(p,now){const S=DS[p.to],w=p.w;if(!w||now>=w.t0+w.dur){p.w=null;return{x:S.p[0],y:S.p[1],z:S.z||0,f:S.f,pose:S.pose,d:S.d||0,at:1}}
   const l=w.L*Math.max(0,(now-w.t0)/w.dur);let i=1;while(i<w.len.length-1&&w.len[i]<l)i++;const a=w.pts[i-1],b=w.pts[i],q=(l-w.len[i-1])/Math.max(.001,w.len[i]-w.len[i-1]),dx=b[0]-a[0],dy=b[1]-a[1];
-  return{x:a[0]+dx*q,y:a[1]+dy*q,z:0,f:Math.abs(dx)>=Math.abs(dy)?(dx>=0?'px':'nx'):(dy>=0?'py':'ny'),pose:'walk',d:0,ph:l}}
+  return{x:a[0]+dx*q,y:a[1]+dy*q,z:0,f:dy<-.45*Math.abs(dx)?(dx>=-1?'ny':'nx'):(dx>=-1?'px':'py'),pose:'walk',d:0,ph:l}}
 function dollPut(p,k){p.to=k;p.w=null;p.t1=performance.now();p.prop=null}
 function dollHush(){DL.B.forEach(b=>b.el.remove());DL.B=[]}
 function dollSync(){const now=performance.now();   /* 家にいる人を、暮らしに合わせる */
@@ -10035,7 +10043,7 @@ function dollStep(L){   /* TK の {doll:…} の行。待つときだけ true */
   if(!dollOn())return false;dollSync();const p=DL.P.me,P=L.doll,now=performance.now();DL.sp=null;dollHush();DL.nm=L.n;DL.cap='';
   const by=(P.by||[]).map(k=>DL.P[k]).find(Boolean);
   if(UI.fast||dollCalm()){dollPut(p,P.to);p.prop=P.prop||null;if(by)dollPut(by,'off');return false}
-  const far=p.to===P.to,d=dollGo(p,P.to,P.to==='off'?2700:2300,now);p.prop=P.prop||null;p.bag=!!P.bag;if(by){dollGo(by,'off',2900,now);by.next=now+1e4}
+  const far=p.to===P.to,d=dollGo(p,P.to,P.to==='off'?3200:2500,now);p.prop=P.prop||null;p.bag=!!P.bag;if(by){dollGo(by,'off',3400,now);by.next=now+1e4}
   TK.mode='doll';TK.dl=1;TK.line=L;UI.beatAt=Date.now();renderAll();se('sel');
   dollTimer(d+(far?300:750));return true}
 function dollTimer(ms){clearTimeout(tw.auto);const q=tw.seq;tw.auto=setTimeout(function f(){if(q!==tw.seq||!TK||!dollBeat())return;if(UI.sheet){tw.auto=setTimeout(f,400);return}nextLine()},ms)}
@@ -10050,7 +10058,7 @@ function dollSay(who,t,nm,beat){const box=$('nhsay');if(!box||!t)return;const el
 function dollBub(now){const c=$('dlc');if(!c)return;const W=c.clientWidth,H=c.clientHeight,k=W/DW,cam=DL.cam||0,R=[];
   DL.B=DL.B.filter(b=>{if(now>b.end||!b.el.isConnected||(b.end-now>5e4&&!dollBeat())){b.el.remove();return false}return true});
   for(let i=DL.B.length-1;i>=0;i--){const b=DL.B[i],p=DL.P[b.who]||(/^(door|phone)$/.test(b.who)?null:DL.P.me);let x,y,h=0;
-    if(p){const a=dollAt(p,now);[x,y]=iso(a.x,a.y,a.z);h=dollTall(p.id)*(a.pose==='lie'?.45:/^sit/.test(a.pose)?.86:1)}else[x,y]=iso(7.5,b.who==='door'?6.15:4.6,60);
+    if(p){const a=dollAt(p,now);[x,y]=dP(a.x,a.y);h=dollTall(p.id)*(a.pose==='lie'?.5:/^floor/.test(a.pose)?.74:/^(sit|chair)/.test(a.pose)?.9:1)}else[x,y]=b.who==='door'?[680,1190]:[800,900];
     const X=Math.max(5,Math.min(W-b.w-5,x*k-b.w/2));let Y=Math.max(5,Math.min(H-b.h-8,(y-h-cam)*k-b.h-7));
     for(const r of R)if(X<r[0]+r[2]&&X+b.w>r[0]&&Y<r[1]+r[3]+3&&Y+b.h+3>r[1])Y=r[1]-b.h-4<4?r[1]+r[3]+4:r[1]-b.h-4;
     R.push([X,Y,b.w,b.h]);b.el.style.transform=`translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)`;b.el.style.setProperty('--tx',Math.max(10,Math.min(b.w-10,x*k-X)).toFixed(0)+'px')}}
@@ -10076,167 +10084,60 @@ function dollCover(){const on=dollBeat(),g=$('game');let c=$('dtap');g.classList
 function dollLoop(t){DL.raf=0;const c=$('dlc');if(!c||!s||!dollOn())return;DL.raf=requestAnimationFrame(dollLoop);
   const now=performance.now(),calm=dollCalm();if(now-DL.last<(UI.sheet?400:calm?200:31))return;DL.last=now;dollTick(now);dollDraw(c,now,calm);dollBub(now)}
 
-/* ---- 仮の絵（本番の素材が届くまでの、簡単な家と人形） ---- */
-const DLN='#4A2C20',dollTall=k=>k==='me'?82+Math.max(0,Math.min(5,s.age-6))*3:k==='mom'?110:116;
-function dPoly(g,P,f,l,lw=2){g.beginPath();P.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();if(f){g.fillStyle=f;g.fill()}if(l){g.strokeStyle=l;g.lineWidth=lw;g.lineJoin='round';g.stroke()}}
-const dFlat=(g,x,y,w,d,f,l,z=0,lw)=>dPoly(g,[iso(x,y,z),iso(x+w,y,z),iso(x+w,y+d,z),iso(x,y+d,z)],f,l,lw);
-function dBox(g,x,y,w,d,h,[t,a,b],l=DLN,z=0,lw=2){const X=x+w,Y=y+d;dPoly(g,[iso(x,Y,z),iso(X,Y,z),iso(X,Y,z+h),iso(x,Y,z+h)],a,l,lw);dPoly(g,[iso(X,y,z),iso(X,Y,z),iso(X,Y,z+h),iso(X,y,z+h)],b,l,lw);dFlat(g,x,y,w,d,t,l,z+h,lw)}
-const dWy=(g,x0,x1,z0,z1,f,l,lw)=>dPoly(g,[iso(x0,0,z0),iso(x1,0,z0),iso(x1,0,z1),iso(x0,0,z1)],f,l,lw);   /* 右奥の壁（y=0）に貼る */
-const dWx=(g,y0,y1,z0,z1,f,l,lw)=>dPoly(g,[iso(0,y0,z0),iso(0,y1,z0),iso(0,y1,z1),iso(0,y0,z1)],f,l,lw);   /* 左奥の壁（x=0）に貼る */
-function dBall(g,x,y,r,f,l=DLN,lw=2){g.beginPath();g.arc(x,y,r,0,7);if(f){g.fillStyle=f;g.fill()}if(l){g.strokeStyle=l;g.lineWidth=lw;g.stroke()}}
-const DSE=[{g:'#A9CF7E',g2:'#9CC471',t:'#F6BBCB',t2:'#E89DB4',h:'#8DBB63'},{g:'#8FC568',g2:'#82B95B',t:'#6FAF55',t2:'#559443',h:'#6BAA50'},{g:'#C3BC74',g2:'#B7AE66',t:'#E79A48',t2:'#CC7A33',h:'#A9A052'},{g:'#EEF3F4',g2:'#E1E9EC',t:'#F7FAFB',t2:'#D5DFE4',h:'#DCE7E6'}];
-/* 床・壁・庭・道（家具なし）。素材では shell の1枚にあたる */
-function dShell(g,se,night){const C=DSE[se];g.fillStyle=C.g;g.fillRect(0,DY0,DW,DH);
-  for(let i=0;i<120;i++){const x=(i*173)%DW,y=DY0+(i*317)%DH;g.fillStyle=C.g2;g.beginPath();g.ellipse(x,y,9+(i%5)*3,3+(i%3),0,0,7);g.fill()}
-  /* 前の道 */
-  dFlat(g,9.55,-12,3.2,40,'#D9D2C4');dFlat(g,9.95,-12,2.4,40,'#A7A6A4');for(let y=-6;y<20;y+=2)dFlat(g,11.08,y,.1,1.05,'#F3F0E6');dPoly(g,[iso(9.55,-12),iso(9.55,28),iso(9.95,28),iso(9.95,-12)],null,'#BDB5A5',1.5);
-  /* 飛び石・畑・庭の土 */
-  [[8.5,6.15],[9.15,6.15]].forEach(([x,y])=>dFlat(g,x-.26,y-.34,.52,.68,'#E5DDCB','#B8AD96',0,1.5));dFlat(g,5.6,8.75,3,1.75,se===3?'#E3E4E0':'#D9C79C');dFlat(g,.6,8.8,1.9,1.5,'#9A7350','#7B5A3C',0,1.5);
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++){const[p,q]=iso(.95+j*.6,9.1+i*.45);dBall(g,p,q-5,5.5,se===3?'#B9C9A4':'#6FA04B','#4F7A35',1.2)}
-  /* 基礎と床 */
-  dBox(g,-.14,-.14,8.28,8.28,10,['#CFC6B4','#B9AE9A','#A79C88'],'#7A6A58',-11);
-  const fl=(x,y,w,d,a,b,n)=>{dFlat(g,x,y,w,d,a);for(let i=0;i<n;i++)if(i%2)dFlat(g,x,y+d*i/n,w,d/n,b)};
-  dFlat(g,0,0,4,4,'#F3E9D6');for(let i=0;i<8;i++)for(let j=0;j<8;j++)if((i+j)%2)dFlat(g,i/2,j/2,.5,.5,'#E6D6BB');
-  fl(4,0,4,4,'#E7BE8B','#DFB37D',10);fl(0,4,5,4,'#D9A871','#D09C64',10);fl(5,4,3,4,'#E3B682','#DAAA74',8);dFlat(g,6.85,5.2,1.15,1.9,'#A9A39A','#8A8479',0,1.5);for(let i=1;i<4;i++)dPoly(g,[iso(6.85,5.2+i*.475),iso(8,5.2+i*.475)],null,'#98928A',1);
-  /* ラグ */
-  dFlat(g,5.15,1.7,1.35,1.5,'#9CC7DE','#6E9DB8',0,2);dFlat(g,5.3,1.85,1.05,1.2,'#B9DAEA');dFlat(g,1.3,5.45,3.1,2.05,'#E9D9B4','#C7AF7E',0,2);dFlat(g,1.5,5.62,2.7,1.71,null,'#D8C08E',0,2);dFlat(g,6.05,5.4,.7,1.4,'#B5705A','#8E523F',0,1.5);
-  /* 奥の壁2枚 */
-  const Hh=128;dWx(g,0,4,0,Hh,'#FBEFD5');dWx(g,4,8,0,Hh,'#EFE6C8');dWy(g,0,4,0,Hh,'#F5E4C2');dWy(g,4,8,0,Hh,'#CFE3EA');
-  for(let i=4.5;i<8;i+=.5)dPoly(g,[iso(i,0,0),iso(i,0,Hh)],null,'#C1D8E1',2);dWx(g,0,8,0,9,'#B98A5C');dWy(g,0,8,0,9,'#A97B50');
-  dPoly(g,[iso(4,0,0),iso(4,0,Hh)],null,'#B98A5C',7);dPoly(g,[iso(0,4,0),iso(0,4,Hh)],null,'#C99A6B',7);dPoly(g,[iso(0,0,0),iso(0,0,Hh)],null,'#C9AE86',2);
-  dPoly(g,[iso(0,0,Hh),iso(0,8,Hh),iso(-.16,8.0,Hh),iso(-.16,-.16,Hh),iso(8,-.16,Hh),iso(8,0,Hh)],'#8B5E3C',DLN,2);dPoly(g,[iso(0,8,0),iso(0,8,Hh),iso(-.16,8,Hh),iso(-.16,8,0)],'#A87650',DLN,2);dPoly(g,[iso(8,0,0),iso(8,0,Hh),iso(8,-.16,Hh),iso(8,-.16,0)],'#94643F',DLN,2);
-  /* 窓・時計・カレンダー */
-  const sky=night?'#33456E':'#BFE4F5',win=(F,a,b,z0,z1)=>{F(g,a-.07,b+.07,z0-5,z1+5,'#FFFDF5','#A9835C',2);F(g,a,b,z0,z1,sky,'#A9835C',1.5);F(g,(a+b)/2-.025,(a+b)/2+.025,z0,z1,'#FFFDF5')};
-  win(dWy,1.1,2.4,66,104);win(dWy,6.75,7.75,60,106);dWy(g,6.55,6.8,52,112,'#F3B95F','#C98F3C',1.5);dWy(g,7.7,7.95,52,112,'#F3B95F','#C98F3C',1.5);win(dWx,5.75,7.3,58,106);dWx(g,5.5,5.82,48,112,'#8FBF9A','#628F6C',1.5);dWx(g,7.22,7.54,48,112,'#8FBF9A','#628F6C',1.5);
-  {const[x,y]=iso(0,2.1,96);dBall(g,x,y,12,'#FFFDF5','#8B5E3C',3);dPoly(g,[[x,y],[x,y-8]],null,DLN,2);dPoly(g,[[x,y],[x+5,y+2]],null,DLN,2)}
-  dWx(g,2.8,3.4,60,98,'#FFFDF5','#B9A98C',1.5);dWx(g,2.8,3.4,88,98,'#E07A5F')}
-function dTree(g,x,y,k,C,r=1){const[a,b]=iso(x,y);g.fillStyle='#3a553022';g.beginPath();g.ellipse(a,b,30*r,12*r,0,0,7);g.fill();dPoly(g,[[a-5*r,b],[a+5*r,b],[a+4*r,b-34*r],[a-4*r,b-34*r]],'#8B6242',DLN,2);
-  for(const[u,v,q]of[[-17,-46,19],[17,-46,19],[0,-64,23],[0,-44,20]])dBall(g,a+u*r,b+v*r,q*r,C.t2,DLN,2.4);for(const[u,v,q]of[[-17,-47,17],[17,-47,17],[0,-45,19],[0,-65,21]])dBall(g,a+u*r,b+v*r,q*r,C.t,null);for(const[u,v]of[[-12,-60],[8,-72],[16,-48],[-20,-44]])dBall(g,a+u*r,b+v*r,4*r,C.t2,null)}
-/* 家具・小物の表：[名前, x,y,幅,奥行き,高さ, 描き方, 奥行きの順の足し算] */
-const wood=['#E8BE8A','#C6925C','#B07E4B'],white=['#FFFDF6','#E9E1D0','#D8CEBA'];
-function dItems(se){const C=DSE[se],I=[],A=(k,x,y,w,d,h,f,o=0,pad=8)=>I.push({k,x,y,w,d,h,f,dp:x+w/2+y+d/2+o,pad});
-  const low=(x,y,w,d,h=30)=>A((h<30?'front':'low')+(w>d?'x':'y'),x,y,w,d,h,g=>dBox(g,x,y,w,d,h,['#FFF9EA','#E3CFA8','#D2BB90'],'#8B6A48'));
-  for(const y of[0,1])low(3.95,y+.02,.12,1);low(3.95,2.02,.12,.75);for(const x of[0,.95,1.9])low(x,3.95,.95,.12);low(6.2,3.95,.9,.12);low(7.1,3.95,.9,.12);low(4.95,5.75,.12,1.1);low(4.95,6.85,.12,1.15);
-  for(let i=0;i<8;i++)low(i,7.92,1,.12,20);for(const y of[0,1,2,3,4])low(7.92,y,.12,1,20);low(7.92,5,.12,.5,20);low(7.92,6.8,.12,1.2,20);
-  A('door',7.9,5.5,.16,1.3,74,g=>{for(const y of[5.46,6.72])dBox(g,7.9,y,.16,.12,72,['#A97B50','#8B5E3C','#7C5233']);dBox(g,7.88,5.46,.2,1.38,8,['#A97B50','#8B5E3C','#7C5233'],DLN,72)},0,10);
-  A('counter',.25,.04,2.95,.78,42,g=>{dBox(g,.25,.04,2.95,.78,42,['#F7EFE0','#C98F5C','#B67C4B']);for(const x of[1.2,2.2])dPoly(g,[iso(x,.82,4),iso(x,.82,36)],null,'#8B5E3C',2);dFlat(g,1.95,.2,.85,.42,'#B9CBD2','#7F949C',42,1.5);const[a,b]=iso(2.4,.16,42);dPoly(g,[[a,b],[a,b-14],[a+8,b-11]],null,'#7F949C',3);dFlat(g,.85,.16,.9,.5,'#5B5B60','#3A3A3E',42,1.5);const[p,q]=iso(1.3,.4,44);dPoly(g,[[p-13,q-13],[p+13,q-13],[p+11,q+2],[p-11,q+2]],'#E07A5F',DLN,2);g.fillStyle='#F39A80';g.beginPath();g.ellipse(p,q-13,13,5,0,0,7);g.fill();g.strokeStyle=DLN;g.stroke()});
-  A('fridge',3.24,.05,.66,.72,94,g=>{dBox(g,3.24,.05,.66,.72,94,['#FFFFFF','#EDF1EE','#D3DCDA']);dPoly(g,[iso(3.24,.77,58),iso(3.9,.77,58)],null,'#9DAAA8',2);dPoly(g,[iso(3.36,.77,66),iso(3.36,.77,82)],null,'#9DAAA8',3)});
-  A('table',1.05,1.9,1.45,1,34,g=>{for(const[x,y]of[[1.1,2.75],[2.35,2.75],[2.35,1.95]])dBox(g,x,y,.1,.1,30,wood);dBox(g,1.05,1.9,1.45,1,6,['#F0CB98','#CF9B64','#B98650'],DLN,28);for(const[x,y]of[[1.4,2.55],[2.1,2.25]]){const[a,b]=iso(x,y,34);g.fillStyle='#FFFDF6';g.strokeStyle='#A98F6A';g.lineWidth=1.5;g.beginPath();g.ellipse(a,b,10,5.5,0,0,7);g.fill();g.stroke()}const[a,b]=iso(1.75,2.35,34);dPoly(g,[[a-5,b-13],[a+5,b-13],[a+4,b],[a-4,b]],'#8FC2D6',DLN,1.5);for(const u of[-6,0,6])dBall(g,a+u,b-18-(u?0:4),5,['#F2A7B5','#F7D26B','#F2A7B5'][u/6+1],'#B87384',1.2)});
-  A('chair',1.35,3.1,.5,.45,20,g=>dBox(g,1.35,3.1,.5,.45,18,wood));A('chair',2.72,2.2,.45,.5,20,g=>dBox(g,2.72,2.2,.45,.5,18,wood));A('chair',.38,2.2,.45,.5,20,g=>dBox(g,.38,2.2,.45,.5,18,wood));
-  A('desk',4.4,.08,1.75,.8,38,g=>{dBox(g,4.42,.1,.1,.72,34,wood);dBox(g,5.5,.1,.62,.72,34,wood);for(const z of[13,24])dPoly(g,[iso(5.5,.82,z),iso(6.12,.82,z)],null,'#8B5E3C',1.5);dBox(g,4.4,.08,1.75,.8,5,['#F0CB98','#CF9B64','#B98650'],DLN,33);const[a,b]=iso(4.65,.25,38);dPoly(g,[[a-1,b],[a-1,b-16],[a+9,b-24]],null,'#5E8CA8',3);dPoly(g,[[a+4,b-30],[a+17,b-22],[a+10,b-15]],'#7FB4D1',DLN,1.5)});
-  A('dchair',5,1.12,.5,.46,18,g=>dBox(g,5,1.12,.5,.46,16,['#7FB4D1','#5E96B5','#4F85A3']),-.1);
-  A('bed',6.6,.12,1.3,2.35,40,g=>{dBox(g,6.6,.12,1.3,2.35,16,wood);dBox(g,6.64,.2,1.22,2.22,12,['#FFFDF6','#EDE4D2','#DCD1BB'],DLN,16);dBox(g,6.62,1.05,1.26,1.4,5,['#8DB8E0','#6C9BC8','#5C8AB6'],DLN,26);dBox(g,6.6,.06,1.3,.1,46,wood);dBox(g,6.8,.28,.86,.5,6,['#FFFFFF','#E6E2D8','#D6D1C4'],'#A99F8C',28)});
-  A('sofa',.62,4.12,2.05,.86,48,g=>{dBox(g,.62,4.12,2.05,.24,48,['#F2B98E','#E39F6E','#CF8957']);dBox(g,.62,4.12,.2,.86,34,['#F2B98E','#E39F6E','#CF8957']);dBox(g,.82,4.36,1.65,.62,22,['#F8CBA6','#E7A877','#CF8957']);dPoly(g,[iso(1.65,4.36,22),iso(1.65,4.98,22),iso(1.65,4.98,2)],null,'#C58455',2);dBox(g,2.47,4.12,.2,.86,34,['#F2B98E','#E39F6E','#CF8957'])});
-  A('tv',.05,5.65,.5,1.45,72,g=>{dBox(g,.05,5.65,.5,1.45,22,wood);dBox(g,.2,5.78,.1,1.18,46,['#4B4B52','#3B3B42','#2F2F36'],'#222',24)});
-  A('lowt',2.62,5.9,1.15,.78,20,g=>{for(const[x,y]of[[2.68,6.55],[3.62,6.55],[3.62,5.95]])dBox(g,x,y,.09,.09,14,wood);dBox(g,2.62,5.9,1.15,.78,5,['#F0CB98','#CF9B64','#B98650'],DLN,14);const[a,b]=iso(3.0,6.25,19);g.fillStyle='#E9A23B';for(const[u,v]of[[-6,0],[6,0],[0,-5]])dBall(g,a+u,b-5+v,6,'#F0A43C','#B9741F',1.3);g.fillStyle='#C98F5C';g.beginPath();g.ellipse(a,b,13,5,0,0,3.15);g.fill();g.strokeStyle=DLN;g.lineWidth=1.5;g.stroke()});
-  A('shoes',7.15,4.12,.75,.5,40,g=>{dBox(g,7.15,4.12,.75,.5,40,wood);for(const z of[14,27])dPoly(g,[iso(7.15,4.62,z),iso(7.9,4.62,z)],null,'#8B5E3C',1.5);const[a,b]=iso(7.5,4.35,40);dBall(g,a,b-8,7,'#8FBF9A',DLN,1.5);dPoly(g,[[a-5,b-5],[a+5,b-5],[a+3,b+2],[a-3,b+2]],'#E07A5F',DLN,1.5)});
-  A('plant',5.2,7.3,.45,.45,58,g=>{const[a,b]=iso(5.42,7.52);dPoly(g,[[a-10,b-18],[a+10,b-18],[a+7,b+2],[a-7,b+2]],'#F3E3C8',DLN,2);for(const[u,v,r]of[[-10,-30,9],[10,-30,9],[0,-42,11],[0,-27,9]])dBall(g,a+u,b+v,r,'#6FAF72','#447A48',1.8)});
-  A('kids',7.05,4.95,.8,.2,8,g=>{for(const[x,y,c]of[[7.15,5.0,'#E0594B'],[7.4,5.02,'#F2A65A'],[7.68,5.0,'#4B5B7D']]){const[a,b]=iso(x,y);for(const u of[0,7]){g.fillStyle=c;g.beginPath();g.ellipse(a+u,b+u*.5,5,3,0.5,0,7);g.fill();g.strokeStyle=DLN;g.lineWidth=1.2;g.stroke()}}});
-  /* 庭と道ばた */
-  for(let y=-3;y<14;y+=1){if(y===6||y===5)continue;A('hedge',9.15,y,.34,1,20,g=>dBox(g,9.15,y,.34,1,20,[C.h,C.t2===DSE[0].t2?'#6F9E4B':'#5D8F45','#4F7F3B'],'#3F6530'))}
-  A('post',9.1,6.95,.3,.3,46,g=>{dBox(g,9.2,7.05,.1,.1,30,wood);dBox(g,9.08,6.93,.34,.34,16,['#EE7B62','#D9604A','#C2503B'],DLN,28)});
-  A('pole',3.1,8.95,2.3,.3,74,g=>{for(const x of[3.15,5.25]){const[a,b]=iso(x,9.1);dPoly(g,[[a,b],[a,b-66]],null,'#8A97A0',4)}dPoly(g,[iso(3.0,9.1,64),iso(5.4,9.1,64)],null,'#B9C6CE',4);for(const[x,c]of[[3.35,'#FFFFFF'],[4.0,'#8DB8E0'],[4.55,'#F6D27A']])dPoly(g,[iso(x,9.1,63),iso(x+.5,9.1,63),iso(x+.5,9.1,30),iso(x,9.1,30)],c,DLN,1.8)});
-  A('tree',4.2,11.8,.8,.8,96,g=>dTree(g,4.6,12.2,'',C,1.05),0,40);A('tree2',-1.7,6.9,.8,.8,96,g=>dTree(g,-1.3,7.3,'',C,.9),0,40);A('tree3',13.6,10.4,.8,.8,96,g=>dTree(g,14,10.8,'',C,1.15),0,50);A('tree4',13.7,6.6,.8,.8,96,g=>dTree(g,14.1,7,'',C,1),0,40);A('tree5',15.2,14.2,.8,.8,96,g=>dTree(g,15.6,14.6,'',C,1.1),0,50);
-  A('tree6',-3.4,-1.6,.8,.8,96,g=>dTree(g,-3,-1.2,'',C,.95),0,40);A('tree7',3.6,-5.6,.8,.8,96,g=>dTree(g,4,-5.2,'',C,1.05),0,40);A('tree8',-5.9,1.6,.8,.8,96,g=>dTree(g,-5.5,2,'',C,1),0,40);
-  A('lamp',9.55,13.2,.2,.2,190,g=>{const[a,b]=iso(9.6,13.3);dPoly(g,[[a-4,b],[a+4,b],[a+3,b-180],[a-3,b-180]],'#A59C90',DLN,2);dPoly(g,[[a-22,b-166],[a+22,b-172]],null,DLN,4)},0,24);
-  return I}
-
-/* 小さな人：f＝向き、pose、ph＝歩いた距離、t＝時刻 */
-const DWEAR={me:{hair:'#6B3E2B',top:'#5FA9E6',bot:'#2F3E73',shoe:'#E0483C'},mom:{hair:'#7A4630',top:'#F29A3E',bot:'#8E6A58',shoe:'#C98F5C',apron:1,bun:1},dad:{hair:'#6E4431',top:'#38466F',bot:'#7C7468',shoe:'#5A4636',gray:1}};
-function dRR(g,x,y,w,h,r,f,l=DLN,lw=2.4){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(l){g.strokeStyle=l;g.lineWidth=lw;g.stroke()}}
-/* シートの1コマ：コマの高さ＝座標128（64ドット）、足もとは下から4ドット */
-function dCell(g,A,n,x,y){const c=A.naturalWidth/4;g.drawImage(A,(n%4)*c,(n>>2)*c,c,c,dSn(x)-64,dSn(y)-120,128,128)}
-function dDoll(g,W,{q,P,back,walk,sit,work,st,t,a,p,id}){
-  const hop=P==='play'?Math.abs(Math.sin(st/210))*9:0,talk=DL.sp===id&&!walk?Math.abs(Math.sin(st/170))*3:0,sw=walk?Math.sin(a.ph*7.2):0,bob=(walk?Math.abs(Math.cos(a.ph*7.2))*3:Math.sin(st/900+q*9)*.7)+hop+talk;
-  g.scale(q,q);const by=(sit?9:0)-bob;
-  /* 足 */
-  if(sit){for(const u of[-3,9])dRR(g,u-5,back?-10:-9,back?12:17,9,4.5,W.bot);if(!back)for(const u of[8,20])dRR(g,u-2,-7,9,8,4,W.shoe)}
-  else for(const[u,v]of[[-8,sw],[4,-sw]]){const ly=-Math.max(0,v)*6-hop,lx=v*4;dRR(g,u-2+lx,-19+ly,10,15,4,W.bot);dRR(g,u-3+lx,-7+ly,13,8,4,W.shoe)}
-  g.translate(0,by);
-  /* 体 */
-  dRR(g,-15,-45,30,29,10,W.top);if(W.apron&&!back){dRR(g,-8,-38,21,22,5,'#FFF3DC','#C9A877',1.8)}if(W.apron&&back)dPoly(g,[[-13,-28],[13,-28]],null,'#FFF3DC',4);if(W.gray&&!back)dPoly(g,[[1,-45],[12,-45],[7,-30]],'#F5EBD2',DLN,1.6);
-  if(p&&p.bag&&(back||walk))dRR(g,back?-12:-21,-44,back?24:11,22,5,'#D9584A');
-  /* 腕 */
-  {const wv=work?Math.sin(st/150)*3:0,arm=(x,y,u,v)=>{g.strokeStyle=DLN;g.lineCap='round';g.lineWidth=11.5;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();g.strokeStyle=W.top;g.lineWidth=7;g.beginPath();g.moveTo(x,y);g.lineTo((x*.5+u*.5),(y*.5+v*.5));g.stroke();g.strokeStyle='#FBD3B0';g.beginPath();g.moveTo((x*.45+u*.55),(y*.45+v*.55));g.lineTo(u,v);g.stroke()};
-   if(P==='play'){arm(-13,-38,-22,-50);arm(13,-38,22,-50)}else if(work){arm(-12,-38,back?-14:4,-30+wv);arm(13,-38,back?17:20,-32-wv)}else if(sit){arm(-13,-38,-9,-23);arm(13,-38,14,-23)}else{arm(-14,-38,-17+sw*6,-23);arm(14,-38,17-sw*6,-23)}}
-  /* 頭 */
-  g.translate(0,-68);if(W.bun)dBall(g,back?0:-6,-31,11,W.hair);
-  if(back){g.beginPath();g.ellipse(0,0,29,27,0,0,7);g.fillStyle='#FBD3B0';g.fill();g.beginPath();g.ellipse(0,-3,30,27,0,0,7);g.fillStyle=W.hair;g.fill();g.strokeStyle=DLN;g.lineWidth=2.4;g.stroke();if(id==='me')dPoly(g,[[-8,-27],[-2,-39],[4,-28],[12,-35],[13,-25]],W.hair,DLN,2.2);g.fillStyle='#ffffff1c';g.beginPath();g.ellipse(8,-14,12,6,.4,0,7);g.fill();if(W.gray)for(const u of[-26,26])dBall(g,u,6,4,'#B9B4AE',null)}
-  else{g.beginPath();g.ellipse(-1,-3,31,28,0,0,7);g.fillStyle=W.hair;g.fill();g.strokeStyle=DLN;g.lineWidth=2.4;g.stroke();if(id==='me')dPoly(g,[[-14,-26],[-9,-39],[-1,-29],[8,-38],[12,-26]],W.hair,DLN,2.2);
-    g.beginPath();g.ellipse(4,5,24.5,20,0,0,7);g.fillStyle='#FDDCBD';g.fill();g.beginPath();g.moveTo(-25,4);g.quadraticCurveTo(-20,-24,6,-25);g.quadraticCurveTo(29,-22,28,3);g.quadraticCurveTo(22,-9,15,-12);g.lineTo(12,-4);g.lineTo(4,-13);g.lineTo(-2,-4);g.lineTo(-9,-11);g.quadraticCurveTo(-17,-6,-19,8);g.closePath();g.fillStyle=W.hair;g.fill();if(W.gray)dBall(g,-20,6,4,'#B9B4AE',null);
-    const bl=!dollCalm()&&(t+q*3000)%3900<130;for(const u of[-3,14]){g.fillStyle='#3B2118';g.beginPath();g.ellipse(u,6,3.3,bl?.8:4.8,0,0,7);g.fill();if(!bl){g.fillStyle='#fff';g.beginPath();g.arc(u+1,4,1.4,0,7);g.fill()}}for(const u of[-9,20]){g.fillStyle='#F6A58E99';g.beginPath();g.ellipse(u,13,4.5,2.6,0,0,7);g.fill()}
-    g.strokeStyle='#8A3B2C';g.lineWidth=2;g.beginPath();if(P==='play'||DL.sp===id&&Math.sin(st/110)>0){g.fillStyle='#C9503F';g.ellipse(6,15,4,3.6,0,0,7);g.fill()}else g.arc(6,12,4,.35,2.8);g.stroke()}}
-function dMan(g,id,a,t,p){const[X,Y]=iso(a.x,a.y,a.z).map(dSn),W=DWEAR[id],back=a.f==='nx'||a.f==='ny',L=a.f==='py'||a.f==='nx',q=dollTall(id)/100,P=a.pose,walk=P==='walk',sit=/^sit/.test(P),work=/^work/.test(P),st=dollCalm()?0:t;
-  if(P==='lie')return dLie(g,id,a,t);const A=dIm(DOLL_ART.people[id]);
-  g.save();g.translate(X,Y);g.fillStyle='#3a241433';g.beginPath();g.ellipse(0,1,20*q,8*q,0,0,7);if(!a.z)g.fill();g.scale(L?-1:1,1);
-  if(A){const n=P==='play'?DPOSE.happy:sit||work?DPOSE[P]:back?DPOSE.walkB:DPOSE.walkF;dCell(g,A,n[walk?Math.floor(a.ph*3)%4:n.length===2?Math.floor(st/320)%2:0],0,0)}
-  else dDoll(g,W,{q,P,back,walk,sit,work,st,t,a,p,id});
-  g.restore();
-  if(a.at&&id==='dad'&&p.to==='sofa1'){const[u,v]=iso(a.x,a.y,a.z);dPoly(g,[[u-24,v-41],[u-3,v-36],[u-3,v-9],[u-24,v-15]],'#FBF7EA',DLN,2);dPoly(g,[[u-3,v-36],[u+17,v-43],[u+17,v-16],[u-3,v-9]],'#EFE9D8',DLN,2);for(let i=0;i<4;i++){dPoly(g,[[u-20,v-35+i*5],[u-7,v-32+i*5]],null,'#A9A394',1.4);dPoly(g,[[u+1,v-32+i*5],[u+13,v-36+i*5]],null,'#A9A394',1.4)}}}
-function dLie(g,id,a,t){const W=DWEAR[id],[x,y]=iso(7.22,.62,38);const A=dIm(DOLL_ART.people[id]);if(A)dCell(g,A,14,x,y+22);else{g.save();g.translate(x,y-4);dBall(g,0,0,23,W.hair);g.beginPath();g.ellipse(-2,5,18,14,0,0,7);g.fillStyle='#FDDCBD';g.fill();g.strokeStyle='#3B2118';g.lineWidth=2;for(const u of[-10,4]){g.beginPath();g.arc(u,5,3.5,.2,2.9);g.stroke()}g.restore()}
-  dBox(g,6.62,1.02,1.26,1.43,13,['#9CC4E8','#6C9BC8','#5C8AB6'],DLN,28);
-  if(!dollCalm())for(let i=0;i<2;i++){const q=((t/1900+i/2)%1);g.globalAlpha=Math.sin(q*3.14);g.font=`bold ${13+q*9}px sans-serif`;g.fillStyle='#5A7FA5';g.fillText('z',x+20+q*18,y-20-q*30);g.globalAlpha=1}}
-const dArt=(n,se)=>dIm(DOLL_ART.things[n+'_'+se])||dIm(DOLL_ART.things[n]);
-/* 残る物を絵に差し替えるときの置き場所 [左,上,幅,高さ]（画面の座標。下敷きの大きさと同じ） */
-const DKP={books:[622,288,38,40],ball:[334,624,20,20],bugcage:[230,558,38,40],rope:[264,582,38,18],blocks:[530,360,36,40],toycar:[498,430,36,34],robot:[422,372,18,30],piano:[462,308,76,62]};
+/* ---- 描く（横240ドットの小さな画面に描いて、そのまま拡大する） ---- */
+const DTALL={me:42,mom:52,dad:56},dGrow=()=>Math.max(0,Math.min(2,(s.age-6)>>1)),dollTall=k=>(DTALL[k]+(k==='me'?dGrow():0))/DQ;
+const dD=v=>Math.round(v*DQ);
 function dIm(f){if(!f)return null;let i=DL.im[f];if(!i){i=DL.im[f]=new Image();i.src='assets/doll/'+f}return i.complete&&i.naturalWidth?i:null}
-function dHome(g,k,x,y,z,w){let i=dArt(k)||DL.im['h'+k];if(!i){i=DL.im['h'+k]=new Image();i.src=`assets/home/${k}.webp`}if(!i.complete||!i.naturalWidth)return;const[a,b]=iso(x,y,z),h=w*i.naturalHeight/i.naturalWidth,o=g.imageSmoothingEnabled;g.imageSmoothingEnabled=i.naturalWidth>w;g.imageSmoothingQuality='high';g.drawImage(i,dSn(a-w/2),dSn(b-h),w,h);g.imageSmoothingEnabled=o}
-
-/* 過ごした年が残した物（壁と床）。いま現れたばかりの物は、少し弾む */
-const DPIC=[['#FCE38A','#F38181'],['#BDE3F2','#5B9BD5'],['#D8F0C8','#6FA04B'],['#FAD1DE','#D9739A'],['#FFE0B8','#E08A3C'],['#DCD3F2','#7E6BB8']];
-/* 壁に沿って傾けて貼る（dir 1＝右奥の壁、-1＝左奥の壁） */
-function dWall(g,i,[x,y],w,h,dir){g.save();g.transform(DHW*w/i.naturalWidth,(dir>0?1:-1)*DHH*w/i.naturalWidth,0,h/i.naturalHeight,x,y);g.imageSmoothingEnabled=true;g.drawImage(i,0,0);g.restore()}
-function dKeep(g,now){const pop=(k,i)=>DL.pop&&DL.pop.k===k&&i===dollN(k)-1?Math.min(1,(now-DL.pop.t)/420):1,E=(k,i,f)=>{const q=pop(k,i);if(q<=0)return;f(q<1?1+Math.sin(q*3.14)*.35:1)};
-  for(let i=0;i<dollN('pic');i++)E('pic',i,r=>{const x=4.5+(i%3)*.76,z=i>2?66:102,[a,b]=DPIC[i],e=.31*r,h=15*r,im=dArt('pic'+(i+1));if(im)return dWall(g,im,iso(x-e,0,z+h),e*2,h*2,1);dWy(g,x-e,x+e,z-h,z+h,'#FFFDF6','#B9A98C',1.5);dWy(g,x-e*.82,x+e*.82,z-h*.78,z+h*.78,a);const[p,q]=iso(x,0,z);if(i%3===0){dBall(g,p-5,q-6,5*r,b,null);dPoly(g,[iso(x-e*.8,0,z-h*.7),iso(x+e*.8,0,z-h*.7),iso(x+.03,0,z+h*.1)],'#8DBB63')}else if(i%3===1){dPoly(g,[[p-10*r,q+4],[p,q-10*r],[p+10*r,q+10]],b)}else{for(const u of[-5,5])dBall(g,p+u,q+u*.5,4.6*r,b,null)}});
-  for(let i=0;i<dollN('card');i++)E('card',i,r=>{const y=4.55+(i%2)*.5,z=i>1?72:98,im=dArt('card'+(i+1));if(im)return dWall(g,im,iso(0,y+.17*r,z+9*r),.34*r,18*r,-1);dWx(g,y-.17*r,y+.17*r,z-9*r,z+9*r,['#FFF','#FDEBC8','#E2F1F7','#FBE0E6'][i],'#B9A98C',1.5);const[p,q]=iso(0,y,z);dBall(g,p,q-1,4*r,['#F2A65A','#5B9BD5','#D9739A','#6FA04B'][i],null)})}
-function dKeepItems(L){const K=kurashi(),pop=(k,i)=>DL.pop&&DL.pop.k===k&&i===dollN(k)-1&&performance.now()-DL.pop.t<420?1+Math.sin((performance.now()-DL.pop.t)/420*3.14)*.4:1,has=k=>K.things.some(t=>t.k===k);
-  const n=dollN('book');if(n)L.push([5.75,g=>{for(let i=0;i<n;i++)dBox(g,5.62,.2,.42,.34,5.5*pop('book',i),[['#EE9A7E','#D9705A','#C25F4A'],['#8DB8E0','#6C9BC8','#5C8AB6'],['#F6D27A','#DDB453','#C79E3F'],['#A9CF8B','#86B266','#739E55'],['#C9B3E3','#A98FCB','#947ab5']][i],DLN,38+i*6,1.4)},'books']);
-  if(dollN('out')>0)L.push([15.3,g=>{const[a,b]=iso(8.05,9.05);if(!(DL.P.me&&DL.P.me.prop==='ball'))dBall(g,a,b-9*pop('out',0),9*pop('out',0),'#F4F1E8',DLN,2),dPoly(g,[[a-5,b-14],[a+4,b-10],[a-2,b-3]],null,'#E0594B',2)},'ball']);
-
-  if(dollN('out')>1)L.push([14.4,g=>{const r=pop('out',1);dBox(g,5.75,8.85,.42*r,.34*r,16*r,['#8FD0A0','#CFE9D3','#B6DBBD'],'#3F7A50',0,1.8);const[a,b]=iso(5.95,9.0,17);dPoly(g,[[a-8,b],[a,b-9],[a+8,b]],null,'#3F7A50',2)},'bugcage']);
-
-  if(dollN('out')>2)L.push([14.7,g=>{const[a,b]=iso(6.35,8.75),r=pop('out',2);g.strokeStyle='#E0719A';g.lineWidth=3;g.beginPath();g.ellipse(a,b,13*r,6*r,.2,0,7);g.stroke();dPoly(g,[[a+10,b+2],[a+20,b+7]],null,'#5B9BD5',5)},'rope']);
-
-  if(dollN('toy')>0)L.push([7.1,g=>{const r=pop('toy',0);for(const[x,y,z,c]of[[5.25,1.95,0,0],[5.5,1.9,0,1],[5.37,1.92,11,2]])dBox(g,x,y,.22,.22,11*r,[['#F6D27A','#DDB453','#C79E3F'],['#EE9A7E','#D9705A','#C25F4A'],['#8DB8E0','#6C9BC8','#5C8AB6']][c],DLN,z*r,1.5)},'blocks']);
-
-  if(dollN('toy')>1)L.push([9.4,g=>{const r=pop('toy',1);dBox(g,6.1,3.5,.5,.24,10*r,['#A9CF8B','#86B266','#739E55'],DLN,3,1.5);for(const x of[6.2,6.5]){const[a,b]=iso(x,3.74,2);dBall(g,a,b,3.6,'#4B4B52',null)}},'toycar']);
-
-  if(dollN('toy')>2)L.push([9.35,g=>{const[a,b]=iso(4.45,3.55),r=pop('toy',2);dRR(g,a-8*r,b-15*r,16*r,14*r,3,'#B9CBD2',DLN,1.8);dRR(g,a-7*r,b-28*r,14*r,12*r,3,'#DCE7EA',DLN,1.8);for(const u of[-3,3])dBall(g,a+u,b-22*r,1.7,'#E0594B',null)},'robot']);
-
-  if(dollN('piano'))L.push([5.9,g=>{dBox(g,4.12,1.35,.42,1.15,8,['#3E3E46','#34343B','#2A2A30'],DLN,18);dFlat(g,4.32,1.42,.2,1.0,'#FFFDF6','#888',26,1);for(const y of[1.45,2.35])dBox(g,4.25,y,.08,.08,18,['#555','#444','#333'],null)},'piano']);
-
-  L.push([10.85,g=>{dBox(g,7.12,2.95,.72,.62,6,['#C98F5C','#B67C4B','#9E693C'],DLN,0,1.6);dHome(g,'toys',7.5,3.5,2,74)}]);
-  if(has('pet'))L.push([11.6,g=>dHome(g,'pet',4.35,7.15,0,48)]);if(has('inst'))L.push([5.05,g=>dHome(g,'instrument',4.3,.62,0,36)]);if(has('sport'))L.push([11.9,g=>dHome(g,'sport',6.1,4.35,0,44)]);
-  if(has('book'))L.push([5.74,g=>dHome(g,'book',4.95,.62,38,28)]);if(has('art'))L.push([5.73,g=>dHome(g,'art',5.35,.75,38,30)])}
-/* していること（机の上の紙・本、庭のボール） */
+/* 中央 x・下 y に置く。up＝浮かせるドット数 */
+function dPut(g,n,x,y,up=0,flip){const i=dIm(DOLL_ART.things[n]);if(!i)return;const w=i.naturalWidth,h=i.naturalHeight;g.save();g.translate(dD(x),dD(y)-up);if(flip)g.scale(-1,1);g.drawImage(i,-(w>>1),-h);g.restore()}
+/* 小さな人：a＝場所と姿勢、t＝時刻 */
+function dMan(g,id,a,t,p){const A=dIm(DOLL_ART.people[id]);if(!A)return;const P=a.pose,walk=P==='walk',back=a.f==='nx'||a.f==='ny',st=dollCalm()?0:t,x=dD(a.x),y=dD(a.y);
+  const n=P==='stand'||walk?back?DPOSE.walkB:DPOSE.walkF:DPOSE[P],c=n[walk?Math.floor(a.ph*2)%4:n.length===2?Math.floor(st/320)%2:0],up=P==='happy'?Math.round(Math.abs(Math.sin(st/210))*4):DL.sp===id&&!walk&&P!=='lie'?Math.round(Math.abs(Math.sin(st/170))):0;
+  g.save();if(walk&&a.y>1352&&a.y<1376)g.globalAlpha=Math.min(1,(a.y-1350)/20);   /* 玄関の戸から出るところ */
+  if(!/^(sitF|chairB|lie)$/.test(P)){g.fillStyle='#3a241440';for(const[w,v]of[[14,-2],[18,-1],[18,0],[14,1]])g.fillRect(x-w/2,y+v,w,1)}
+  g.translate(x,y-up);if(a.f==='py'||a.f==='nx')g.scale(-1,1);
+  /* 主人公は、年とともに胴が1ドットずつのびる */
+  const X=(c%4)*64,Y=(c>>2)*64,G=id==='me'&&(P==='stand'||walk||/^(work|happy)/.test(P))?dGrow():0,M=46;
+  if(G){g.drawImage(A,X,Y,64,M,-32,-60-G,64,M);for(let i=0;i<G;i++)g.drawImage(A,X,Y+M-1,64,1,-32,-60+M-1-i,64,1);g.drawImage(A,X,Y+M-1,64,64-M+1,-32,-61+M,64,65-M)}else g.drawImage(A,X,Y,64,64,-32,-60,64,64);
+  if(p.bag&&walk){const f=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y-G,w,h)};if(back){f('#3A2228',-6,-18,12,11);f('#D9584A',-5,-17,10,9);f('#A83C38',-5,-13,10,1);f('#F8D848',-1,-13,2,2)}else{f('#3A2228',-10,-17,4,9);f('#D9584A',-9,-16,3,7)}}   /* かばん */
+  g.restore();
+  if(a.at&&id==='dad'&&/^sofa/.test(p.to))dPut(g,'news',a.x+14,a.y-34);
+  if(P==='lie'&&st)for(let i=0;i<2;i++){const q=(t/1900+i/2)%1,u=x+9+Math.round(q*7),v=y-22-Math.round(q*12);g.fillStyle='#5A7FA5';for(const[a,b,w]of[[0,0,4],[2,1,1],[1,2,1],[0,3,4]])g.fillRect(u+a,v+b,w,1)}}
+/* 過ごした年が残した物。[中央 x, 下 y]。いま現れたばかりの物は、少しはねる */
+const DKP={book:[626,512],ball:[476,1352],bugcage:[726,1424],rope:[602,1412],blocks:[590,640],toycar:[652,622],robot:[540,632],piano:[420,1152],pet:[268,1122],instrument:[566,604],sport:[770,1010],books:[588,524],art:[664,528]};
+const DPICP=[[776,384],[823,391],[869,398],[776,434],[823,441],[869,448]],DCARDP=[[512,680],[553,686],[512,720],[553,726]];
+const dPop=(k,i)=>{if(!DL.pop||DL.pop.k!==k||i!==dollN(k)-1)return 0;const q=(performance.now()-DL.pop.t)/460;return q<1?Math.round(Math.sin(q*3.14)*6):0};
+function dKeep(g){for(let i=0;i<dollN('pic');i++)dPut(g,'pic'+(i+1),DPICP[i][0],DPICP[i][1]+22,dPop('pic',i));for(let i=0;i<dollN('card');i++)dPut(g,'card'+(i+1),DCARDP[i][0],DCARDP[i][1]+17,dPop('card',i))}
+function dKeepItems(L){const has=k=>kurashi().things.some(t=>t.k===k),put=(n,k,i)=>L.push([DKP[n][1],g=>dPut(g,n,...DKP[n],k?dPop(k,i):0)]);
+  const n=dollN('book');if(n)L.push([519,g=>{for(let i=0;i<n;i++)dPut(g,'book'+(i%3+1),DKP.book[0]+(i%2?4:0),DKP.book[1],i*3+dPop('book',i))}]);
+  if(!(DL.P.me&&DL.P.me.prop==='ball')&&dollN('out')>0)put('ball','out',0);['bugcage','rope'].forEach((k,i)=>dollN('out')>i+1&&put(k,'out',i+1));
+  ['blocks','toycar','robot'].forEach((k,i)=>dollN('toy')>i&&put(k,'toy',i));if(dollN('piano'))put('piano','piano',0);
+  for(const[k,n]of[['pet','pet'],['inst','instrument'],['sport','sport'],['book','books'],['art','art']])if(has(k))put(n)}
+/* していること（机の紙・本、庭のボール） */
 function dProp(g,p,a,now){if(!a.at||!p.prop)return;
-  if(p.prop==='draw'||p.prop==='book'){dFlat(g,4.95,.28,.52,.46,'#FFFFFF','#A99F8C',38.5,1.5);const q=dollCalm()?1:Math.min(1,(now-p.t1)/3800);
-    if(p.prop==='draw'){const[c,d]=DPIC[Math.min(5,(s.doll||{}).pic?Math.min(5,s.doll.pic-1):0)],n=Math.ceil(q*7);for(let i=0;i<n;i++)dPoly(g,[iso(5.0+i*.06,.34+(i%2)*.04,39),iso(5.04+i*.06,.68-(i%3)*.05,39)],null,i%2?c:d,4)}
-    else{dPoly(g,[iso(5.21,.28,39),iso(5.21,.74,39)],null,'#A99F8C',1.5);for(let i=0;i<Math.ceil(q*4);i++)dPoly(g,[iso(5.0,.36+i*.09,39),iso(5.16,.36+i*.09,39)],null,'#8A8478',1.4)}}
-  if(p.prop==='ball'){const h=dollCalm()?0:Math.abs(Math.sin(now/330))*62,[x,y]=iso(a.x+.05,a.y+.62);g.fillStyle='#3a241433';g.beginPath();g.ellipse(x,y,9,4,0,0,7);g.fill();dBall(g,x,y-9-h,9,'#F4F1E8',DLN,2);dPoly(g,[[x-5,y-14-h],[x+4,y-10-h],[x-2,y-3-h]],null,'#E0594B',2)}}
-function dollDraw(c,now,calm){const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const px=DOLL_ART.pixel,R=Math.min(2,devicePixelRatio||1),k=W/DW,K=kurashi(),q=px?.5:k*R,cw=px?DW:Math.round(W*R),ch=px?Math.round(H/k/2)*2:Math.round(H*R);
-  if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
-  const b=px?DL.buf=DL.buf||document.createElement('canvas'):c;if(px&&(b.width!==cw/2||b.height!==ch/2)){b.width=cw/2;b.height=ch/2}
-  const A=DOLL_ART.shell,se=A[0]&&!A[K.season]?0:K.season;   /* その季節の家の絵がまだ無いあいだは、木も春にそろえる */
-  const skin=[se,K.night,q.toFixed(3)].join();
-  if(DL.skin!==skin){DL.skin=skin;const mk=(w,h)=>{const e=document.createElement('canvas');e.width=Math.ceil(w*q);e.height=Math.ceil(h*q);const g=e.getContext('2d');g.setTransform(q,0,0,q,0,0);return[e,g]};
-    {const[e,g]=mk(DW,DH);g.translate(0,-DY0);dShell(g,se,K.night);DL.shell=e}
-    DL.items=dItems(se).map(o=>{const x0=dSn(iso(o.x,o.y+o.d)[0]-o.pad),x1=iso(o.x+o.w,o.y)[0]+o.pad,y0=dSn(iso(o.x,o.y,o.h)[1]-o.pad),y1=iso(o.x+o.w,o.y+o.d)[1]+o.pad;const[e,g]=mk(x1-x0,y1-y0);g.translate(-x0,-y0);o.f(g);return[o.dp,e,x0,y0,o.k.replace(/\d+$/,'')]})}
-  const g=b.getContext('2d'),vh=H/k,me=DL.P.me,ma=dollAt(me,now),my=iso(Math.min(ma.x,9),ma.y)[1]-50;
-  const want=vh>=860?450-vh/2:Math.max(20,Math.min(880-vh,my-vh*.52));DL.cam=DL.cam==null||calm||DL.vh!==vh?want:DL.cam+(want-DL.cam)*.09;DL.vh=vh;const cam=dSn(DL.cam);
-  g.setTransform(q,0,0,q,0,-cam*q);g.imageSmoothingEnabled=!px;
-  const sh=(K.night&&dIm(A.night))||dIm(A[se]);if(sh){g.fillStyle=DSE[se].g;g.fillRect(0,DY0,DW,DH);g.drawImage(sh,0,DSY,DW,DSH)}else g.drawImage(DL.shell,0,DY0,DW,DH);dKeep(g,now);
-  const L=[];for(const[d,e,x,y,n]of DL.items){const i=dArt(n,se);L.push([d,g=>g.drawImage(i||e,x,y,e.width/q,e.height/q)])}
-  dKeepItems(L);for(const l of L)if(l[2]){const i=dArt(l[2]),k=DKP[l[2]];if(i)l[1]=g=>g.drawImage(i,k[0],k[1]+k[3]-k[2]*i.naturalHeight/i.naturalWidth,k[2],k[2]*i.naturalHeight/i.naturalWidth)}
-  const P=Object.values(DL.P),tv=P.some(p=>p.to==='tv'&&!p.w);
-  if(tv)L.push([6.75,g=>dPoly(g,[iso(.31,5.84,30),iso(.31,6.9,30),iso(.31,6.9,66),iso(.31,5.84,66)],calm?'#9FD3E6':['#9FD3E6','#B7E0D0','#F3DFA8'][Math.floor(now/1400)%3])]);
-  for(const p of P){const a=dollAt(p,now);L.push([a.x+a.y+a.d,g=>dMan(g,p.id,a,now,p)]);if(p.prop)L.push([p.prop==='ball'?a.x+a.y+.7:6.2,g=>dProp(g,p,a,now)])}
+  if(p.prop==='ball'){const h=dollCalm()?0:Math.round(Math.abs(Math.sin(now/330))*24),x=dD(a.x-66),y=dD(a.y+8);g.fillStyle='#3a241440';g.fillRect(x-4,y-1,8,2);return dPut(g,'ball',a.x-66,a.y+8,h)}
+  const q=dollCalm()?1:Math.min(1,(now-p.t1)/3800),x=dD(652),y=dD(498);for(let i=0;i<6;i++){g.fillStyle=i===5?'#A99F8C':'#FFFFFF';g.fillRect(x-(i>>1),y+i,10,1)}
+  const C=p.prop==='draw'?['#E0594B','#4C8FD0','#6FA04B']:['#8A8478'];for(let i=0;i<Math.ceil(q*6);i++){g.fillStyle=C[(i>>1)%C.length];g.fillRect(x+1+(i%2)*4,y+1+(i>>1),3,1)}}
+const dCan=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;const g=e.getContext('2d');g.imageSmoothingEnabled=false;return[e,g]};
+function dollDraw(c,now,calm){const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const n=Math.max(2,Math.ceil(W*(devicePixelRatio||1)/240)),K=kurashi(),cw=240*n,ch=Math.round(cw*H/W),h=Math.ceil(ch/n);
+  if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}if(!DL.lo||DL.lo[0].height!==h)DL.lo=dCan(240,h);
+  const A=DOLL_ART.shell,f=K.night&&A.night?A.night:A[K.season]||A[0],im=dIm(f),out=c.getContext('2d'),g=DL.lo[1],vh=h/DQ,me=DL.P.me,ma=dollAt(me,now);
+  /* 絵がそろうまでは下地だけ。1枚ずつぱらぱら出さない（読めない絵があるときは4秒で見切る） */
+  if(!DL.ok){DL.t0=DL.t0||now;const F=[f,...Object.values(DOLL_ART.people),...Object.values(DOLL_ART.things)].map(dIm);DL.ok=F.every(Boolean)||now-DL.t0>4000}if(!im||!DL.ok){out.fillStyle='#8FB06A';out.fillRect(0,0,cw,ch);return}
+  /* 手前に重なる部分を、家の絵から1ドット単位で切り抜いておく */
+  if(DL.skin!==f){DL.skin=f;DL.occ=DOC.map(([d,...P])=>{const X=P[0].map(p=>p[0]*DQ),Y=P[0].map(p=>p[1]*DQ),x0=Math.floor(Math.min(...X)),y0=Math.floor(Math.min(...Y)),[e,g]=dCan(Math.ceil(Math.max(...X))-x0,Math.ceil(Math.max(...Y))-y0),Z=new Path2D();
+    for(const p of P){p.forEach((v,i)=>Z[i?'lineTo':'moveTo'](v[0]*DQ-x0,v[1]*DQ-y0));Z.closePath()}for(let y=0;y<e.height;y++)for(let x=0;x<e.width;x++)if(g.isPointInPath(Z,x+.5,y+.5,'evenodd'))g.fillRect(x,y,1,1);g.globalCompositeOperation='source-in';g.drawImage(im,-x0,-y0);return[d,e,x0,y0]})}
+  /* 家が画面に入る高さに合わせ、小さい画面と外出のときは主人公を追う */
+  const base=vh>=1150?800-vh/2:Math.max(210,Math.min(1420-vh,ma.y-vh*.6)),go=me.w&&ma.y>base+vh-70?ma.y+90-vh:base,want=Math.max(0,Math.min(DH-vh,go));DL.cam=DL.cam==null||calm||DL.vh!==vh?want:DL.cam+(want-DL.cam)*.09;DL.vh=vh;
+  g.setTransform(1,0,0,1,0,-dD(DL.cam));g.drawImage(im,0,0);dKeep(g);
+  const L=DL.occ.map(([d,e,x,y])=>[d,g=>g.drawImage(e,x,y)]);dKeepItems(L);
+  if(Object.values(DL.P).some(p=>p.to==='tv'&&!p.w))L.push([867,g=>{g.fillStyle=calm?'#9FD3E6':['#9FD3E6','#B7E0D0','#F3DFA8'][Math.floor(now/1400)%3];for(let x=0;x<19;x++)g.fillRect(120+x,195+(x*.42|0),1,15);g.fillStyle='#6FA04B';for(let x=0;x<19;x++)g.fillRect(120+x,206+(x*.42|0),1,4)}]);
+  for(const p of Object.values(DL.P)){const a=dollAt(p,now);L.push([a.y+a.d,g=>dMan(g,p.id,a,now,p)]);if(p.prop)L.push([p.prop==='ball'?a.y+12:520,g=>dProp(g,p,a,now)])}
   L.sort((a,b)=>a[0]-b[0]).forEach(l=>l[1](g));
   /* 季節と時間の光 */
-  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='multiply';g.fillStyle=K.grief||K.dim&&!K.night?'#B4B8CC':K.night?'#A3ABD6':['#FFF6F4','#FAFFFB','#FFEBD2','#EAF0FA'][K.season];g.fillRect(0,0,b.width,b.height);
-  if(K.night&&!K.grief){g.setTransform(q,0,0,q,0,-cam*q);g.globalCompositeOperation='soft-light';for(const[x,y]of[[2,2],[6,2],[2.5,6],[6.5,6]]){const[a,b]=iso(x,y,40),G=g.createRadialGradient(a,b,8,a,b,170);G.addColorStop(0,'#FFE9A8ee');G.addColorStop(1,'#FFE9A800');g.fillStyle=G;g.fillRect(a-170,b-170,340,340)}}
-  g.globalCompositeOperation='source-over';
-  if(px){const o=c.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(b,0,0,cw,ch)}}
+  g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='multiply';g.fillStyle=K.grief||K.dim&&!K.night?'#B4B8CC':K.night?A.night?'#FFFFFF':'#7F8AC4':A[K.season]?'#FFFFFF':['#FFFAF6','#F6FFF6','#FFE6C6','#DCE6F8'][K.season];g.fillRect(0,0,240,h);
+  if(K.night&&!K.grief&&!A.night){g.setTransform(1,0,0,1,0,-dD(DL.cam));g.globalCompositeOperation='soft-light';g.fillStyle='#FFE9A8a8';g.beginPath();for(const[a,b]of[[210,236],[934,352],[905,690],[842,1120],[540,1112],[24,1100],[24,480]])g.lineTo(a*DQ,b*DQ);g.fill()}
+  g.globalCompositeOperation='source-over';out.imageSmoothingEnabled=false;out.drawImage(DL.lo[0],0,0,240*n,h*n)}
 /* ▲▲ 見下ろしの家 ▲▲ */
 function renderAll(){
   if(s&&s.dead&&!UI.sheet&&UI.mode!=='talk'&&UI.mode!=='title'){UI.sheet='result';renderSheet()}   /* 亡くなったあとにホームの操作が見えないように */
