@@ -26,7 +26,12 @@ for vid, v in json.loads(m.group(1)).items():
             continue
         for p in (v.get(kind) or {}).values():
             files.add('assets/chara/' + p)
-for d in ('proto', 'bg', 'audio', 'title', 'shop'):
+# 部屋着の全身絵（room_<表情>.webp）と、部屋に置く物・人影の本番素材（assets/home/）
+for v in os.listdir(os.path.join(ROOT, 'assets/chara')):
+    if v.startswith('me_'):
+        files.update(f'assets/chara/{v}/{f}' for f in os.listdir(os.path.join(ROOT, 'assets/chara', v)) if f.startswith('room_'))
+os.makedirs(os.path.join(ROOT, 'assets/home'), exist_ok=True)
+for d in ('home', 'proto', 'bg', 'audio', 'title', 'shop'):
     for f in os.listdir(os.path.join(ROOT, 'assets', d)):
         files.add(f'assets/{d}/{f}')
 files.add('thumb.jpg')
