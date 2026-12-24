@@ -9996,13 +9996,13 @@ const DS={
  door:{p:[716,1066],u:'T',f:'px',pose:'stand'},yard:{p:[456,1342],u:'Y',f:'py',pose:'happy'},wash:{p:[300,1322],u:'Y',f:'nx',pose:'workB'},off:{p:[-130,1520],u:'R',f:'ny',pose:'stand',out:1}};
 /* 手前に重なる物：[足もとの高さ, 形…]。人の足もとがこれより奥（上）なら、家の絵のこの部分を人の上に描き直す */
 const DOC=[
- [866,[[84,588],[440,632],[880,686],[892,700],[880,965],[764,952],[746,876],[690,868],[612,890],[605,850],[411,866],[398,862],[398,692],[300,684],[300,850],[262,846],[60,760]],[[692,706],[741,712],[741,872],[692,866]]],   /* 台所・子ども部屋の手前の壁（戸口は空く） */
+ [866,[[84,588],[440,632],[880,686],[892,700],[880,965],[764,952],[746,876],[690,868],[612,890],[605,850],[411,866],[398,862],[398,692],[300,684],[300,850],[262,846],[60,760]],[[630,712],[736,724],[736,874],[690,868],[630,884]]],   /* 台所・子ども部屋の手前の壁（戸口は空く） */
  [547,[[748,540],[770,522],[842,496],[900,520],[900,612],[748,580]]],   /* ふとん */
  [613,[[602,526],[610,524],[647,518],[653,519],[653,606],[601,616]]],          /* 机のいすの背 */
  [1052,[[268,984],[320,908],[445,926],[441,985],[380,1052],[276,1036]]],   /* 低い机 */
  [1130,[[545,1112],[592,1026],[614,1030],[602,1102],[560,1150]]],     /* 居間と玄関の低い壁 */
  [1352,[[558,1096],[810,1130],[832,1150],[832,1300],[760,1352],[596,1336],[534,1290],[536,1182]]],   /* 玄関の屋根と戸 */
- [1372,[[318,1330],[340,1322],[392,1340],[392,1372],[318,1366]]],     /* 庭の白い花 */
+ [1372,[[290,1352],[300,1336],[322,1318],[345,1314],[372,1338],[372,1366],[330,1372],[292,1368]]],     /* 庭の白い花 */
  [1440,[[0,1322],[20,1322],[500,1374],[496,1436],[0,1384]]],         /* 柵 */
  [1492,[[492,1298],[520,1293],[560,1300],[560,1480],[545,1497],[494,1490]]],[1522,[[746,1300],[790,1299],[844,1312],[836,1528],[748,1520]]],   /* 門柱 */
  [9999,[[0,1522],[72,1528],[108,1552],[184,1552],[226,1592],[212,1628],[278,1640],[278,1672],[0,1672]]]];   /* 手前の植え込み */
@@ -10136,6 +10136,8 @@ function dProp(g,p,a,now){if(!a.at||!p.prop)return;
   if(p.prop==='ball'){const h=dollCalm()?0:Math.round(Math.abs(Math.sin(now/330))*24),x=dD(a.x-66),y=dD(a.y+8);g.fillStyle='#3a241440';g.fillRect(x-4,y-1,8,2);return dPut(g,'ball',a.x-66,a.y+8,h)}
   const q=dollCalm()?1:Math.min(1,(now-p.t1)/3800),x=dD(652),y=dD(498);for(let i=0;i<6;i++){g.fillStyle=i===5?'#A99F8C':'#FFFFFF';g.fillRect(x-(i>>1),y+i,10,1)}
   const C=p.prop==='draw'?['#E0594B','#4C8FD0','#6FA04B']:['#8A8478'];for(let i=0;i<Math.ceil(q*6);i++){g.fillStyle=C[(i>>1)%C.length];g.fillRect(x+1+(i%2)*4,y+1+(i>>1),3,1)}}
+/* 階段の途中：上の階の床をはさんで、頭と足が別々に見えないよう、片方の階だけに描く */
+function dStair(g,p,a,f){const e=[[716,666],[349,621]].find(v=>p.w&&Math.abs(a.x-v[0])<24&&a.y<866&&a.y>v[1]+12);if(!e)return f();const y=Math.round(e[1]*DQ);g.save();g.beginPath();if(a.y>e[1]+130)g.rect(0,y,240,426);else g.rect(0,0,240,y);g.clip();f();g.restore()}
 const dCan=(w,h)=>{const e=document.createElement('canvas');e.width=w;e.height=h;const g=e.getContext('2d');g.imageSmoothingEnabled=false;return[e,g]};
 function dollDraw(c,now,calm){const W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;const n=Math.max(2,Math.ceil(W*(devicePixelRatio||1)/240)),K=kurashi(),cw=240*n,ch=Math.round(cw*H/W),h=Math.ceil(ch/n);
   if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}if(!DL.lo||DL.lo[0].height!==h)DL.lo=dCan(240,h);
@@ -10150,7 +10152,7 @@ function dollDraw(c,now,calm){const W=c.clientWidth,H=c.clientHeight;if(!W||!H)r
   g.setTransform(1,0,0,1,0,-dD(DL.cam));g.drawImage(im,0,0);dKeep(g);
   const L=DL.occ.map(([d,e,x,y])=>[d,g=>g.drawImage(e,x,y)]);dKeepItems(L);
   if(Object.values(DL.P).some(p=>p.to==='tv'&&!p.w))L.push([867,g=>{g.fillStyle=calm?'#9FD3E6':['#9FD3E6','#B7E0D0','#F3DFA8'][Math.floor(now/1400)%3];for(let x=0;x<19;x++)g.fillRect(120+x,195+(x*.42|0),1,15);g.fillStyle='#6FA04B';for(let x=0;x<19;x++)g.fillRect(120+x,206+(x*.42|0),1,4)}]);
-  for(const p of Object.values(DL.P)){const a=dollAt(p,now);L.push([a.y+a.d,g=>dMan(g,p.id,a,now,p)]);if(p.prop)L.push([p.prop==='ball'?a.y+12:520,g=>dProp(g,p,a,now)])}
+  for(const p of Object.values(DL.P)){const a=dollAt(p,now);L.push([a.y+a.d,g=>dStair(g,p,a,()=>dMan(g,p.id,a,now,p))]);if(p.prop)L.push([p.prop==='ball'?a.y+12:520,g=>dProp(g,p,a,now)])}
   L.sort((a,b)=>a[0]-b[0]).forEach(l=>l[1](g));
   /* 季節と時間の光 */
   g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='multiply';g.fillStyle=K.grief||K.dim&&!K.night?'#B4B8CC':K.night?A.night?'#FFFFFF':'#7F8AC4':A[K.season]?'#FFFFFF':['#FFFAF6','#F6FFF6','#FFE6C6','#DCE6F8'][K.season];g.fillRect(0,0,240,h);

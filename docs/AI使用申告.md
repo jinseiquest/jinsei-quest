@@ -44,6 +44,7 @@
 | 主人公・子ども版／中高生版／大学生版の全身絵の表情追加（inbox/full 2026-12-24） | 主人公・子ども版（me_child）・中高生版（me_teen）・大学生版（me_univ）の全身：笑顔（happy）・悲しい（sad）。それぞれ2人の横並びシート（1536×1024・白背景）を tools/cut_sheet.py で切り分けて背景を透過し、高さ1000pxに配置（拡大縮小以外の加工なし・絵柄の変更なし） | ChatGPT画像生成 |
 | 部屋の季節・昼夜の背景（inbox/bg 2026-12-24） | bg_apartment（秋・冬・昼）、bg_newlywed（秋・冬・夜）、bg_myhome_room（秋・冬・夜）、bg_tower（昼）、bg_teenroom（ギターのない版に差し替え）の11点。1086×1448 の原画を 720×960 の webp に縮小（縮小以外の加工なし） | ChatGPT画像生成 |
 | 見下ろしの家の仮の絵（試作。inbox/kairo 2026-12-24） | assets/doll。家（shell_0）は、採用案の静止画 house_jikka_A_dot.png から人と小物を消し、240×426ドットに粗くしたもの。人物3枚の頭は、既存の立ち絵（me_child・mom・dad_middle）をドットに粗くし、体はプログラムで描いた。小物は手打ちのドットと assets/home の絵から。本番の素材が届いたら差し替える | 画像生成AI・プログラム・手作業 |
+| 見下ろしの家の母・父・家・小物・絵（inbox/doll 2026-12-24） | assets/doll の p_mom・p_dad・shell_0・小物16点・絵と写真10点。下敷き（母と父は既存の立ち絵も）を渡して作った。1ドット＝1画素に縮め、背景の白を取った。母と父は同じ向きの顔を1つにそろえ、父の口は縮めたときにつぶれたので数ドット描き足した。上の行の仮の絵は、これで全部置きかわった | ChatGPT画像生成＋プログラム |
 | 見下ろしの家の主人公（inbox/doll 2026-12-24） | assets/doll/p_me。下敷きと既存の立ち絵を渡して作った16コマ。1ドット＝1画素に縮め、背景の白とふちの明るい点を取り、歩くコマの足は「立つ」コマの足から組み直した | ChatGPT画像生成＋プログラム |
 | 部屋に置く物の絵・人影・自宅の背景（inbox/home・inbox/bg 2026-12-24） | assets/home の物10点（car luxcar pet art painting instrument sport book toys mug）と人影6点（sil_adult1・2、sil_child1・2、sil_elder1・2）、bg_myhome_room（物のない正式版）。物は余白を切って縮小し、囲まれた部分に残った白を抜いた。人影と背景は縮小のみ | ChatGPT画像生成 |
 

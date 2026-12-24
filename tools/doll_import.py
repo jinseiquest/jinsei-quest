@@ -35,6 +35,10 @@ def palette(im, n):
 def dots(im, w, h, n=15):
     """w×h ドットに粗くする。平均ではなく多数決なので、にじまない。輪郭の濃い色は少し優先する"""
     a = palette(im.convert('RGBa').resize((w * K, h * K), Image.BOX).convert('RGBA'), n)
+    return vote(a, w, h)
+
+
+def vote(a, w, h):
     p, o = a.load(), Image.new('RGBA', (w, h))
     q = o.load()
     for y in range(h):
@@ -45,6 +49,43 @@ def dots(im, w, h, n=15):
                 continue
             c = {k: v * (1.5 if sum(k[:3]) < 210 else 1) for k, v in c.items() if k[3] > 127}
             q[x, y] = max(c, key=c.get)
+    return o
+
+
+def snap(im, n):
+    """人物のコマを1つずつ粗くする。升目の切り方を 4×4 通りためし、元の絵にいちばん近いものを使う（目や口がつぶれにくい）"""
+    a, S = palette(im.convert('RGBa').convert('RGBA'), n), CELL * K
+    o = Image.new('RGBA', (CELL * 4, CELL * 4))
+    for i in range(16):
+        x, y = i % 4 * S, i // 4 * S
+        c = a.crop((x, y, x + S, y + S))
+        best = None
+        cb = bbox(c)
+        mx, y1 = (cb[0] + cb[2]) // 2, cb[1] + (cb[3] - cb[1]) * 2 // 5
+        face = (mx - 8 * K, y1 - 6 * K, mx + 8 * K, y1 + 6 * K)   # 目と口のあたりは重く見る
+        for dx in range(K):
+            for dy in range(K):
+                m = Image.new('RGBA', (S, S))
+                m.paste(c, (dx - 1, dy - 1))
+                d = vote(m, CELL, CELL)
+                e = ImageChops.difference(d.resize((S, S), Image.NEAREST).convert('RGBa'), m.convert('RGBa'))
+                e = sum(v * k * n for z, n in ((e, 1), (e.crop(face), 4)) for b in z.split() for v, k in enumerate(b.histogram()))
+                if best is None or e < best[0]:
+                    best = (e, d)
+        d, b = best[1], bbox(best[1])
+        foot = round(bbox(c)[3] / K)
+        o.paste(d.crop((0, b[1], CELL, b[3])), (i % 4 * CELL, i // 4 * CELL + foot - (b[3] - b[1])))
+    return o
+
+
+def exact(im, f):
+    """升目のそろった小物を、f×f 点ごとの多数決でそのまま読む"""
+    w, h = round(im.width / f), round(im.height / f)
+    p, o, al = im.load(), Image.new('RGBA', (w, h)), Counter(zip(*[iter(im.tobytes())] * 4))
+    for y in range(h):
+        for x in range(w):
+            c = Counter(p[u, v] if p[u, v][3] > 127 else (0, 0, 0, 0) for u in range(x * f, min(im.width, x * f + f)) for v in range(y * f, min(im.height, y * f + f)))
+            o.putpixel((x, y), max(c, key=lambda v: (c[v], sum(v[:3]) > 210, al[v])))   # 同数なら、輪郭より中の色、さらに絵の中で多いほうの色
     return o
 
 
@@ -201,8 +242,26 @@ def people(n, path, L, warn):
         cell = Image.new('RGBA', (CELL * q, CELL * q))
         cell.paste(s, (px, g[i][3] * q - s.height), s)
         sheet.paste(cell, (i % 4 * CELL * q, i // 4 * CELL * q))
-    o = sheet if nat else dehalo(dots(sheet, C, C, 22))
+    o = sheet if nat else dehalo(snap(sheet, 22))
     neck = L['neck']
+    for i, x0, x1, y in L.get('mouth', ()):   # つぶれた口の両はしに、同じ色のドットを1つ上に足す（元の絵のほほえみに戻す）
+        x, y = i % 4 * CELL, i // 4 * CELL + y
+        for u in (x0 - 1, x1 + 1):
+            o.putpixel((x + u, y - 1), o.getpixel((x + x0, y)))
+    if not nat:   # 同じ向きの顔は、立つコマの顔にそろえる（姿勢が変わっても表情がぶれない）
+        for a, ws in ((0, (8, 9, 12, 13)), (4, (10, 11, 14, 15))):
+            box = lambda i: (i % 4 * CELL, i // 4 * CELL, i % 4 * CELL + CELL, i // 4 * CELL + CELL)
+            A = o.crop(box(a))
+            t0 = bbox(A)[1]
+            hd = A.crop((0, t0, CELL, neck))
+            for w in ws:
+                X = o.crop(box(w))
+                t = bbox(X)[1]
+                ha, hx = head(A, bbox(A)), head(X.crop((0, 0, CELL, t + neck - t0)), (0, t, CELL, t + neck - t0))
+                dx = round((hx[0] + hx[1] - ha[0] - ha[1]) / 2)
+                X.paste(Image.new('RGBA', (CELL, t + neck - t0)), (0, 0))
+                X.paste(hd, (dx, t))
+                o.paste(X, box(w))
     for a, ws in ((0, (1, 2)), (4, (5, 6))):   # 歩くコマの頭は、立つコマの頭をそのまま使う
         for w in ws:
             y = a // 4 * CELL
@@ -247,8 +306,15 @@ def main():
                 w2, h2 = max(1, round((b[2] - b[0]) * q)), max(1, round((b[3] - b[1]) * q))
                 if w2 < w * .8 or h2 < h * .8:
                     warn.append(f'{n}: {name} の縦横比が下敷きとちがう（{w2}×{h2}、下敷きは {w}×{h}）')
-                d = dehalo(dots(cell.crop(b), w2, h2))
-                if L.get('wall'):   # 奥の壁は右へ行くほど下がるので、右半分を1ドット下げる
+                if name in L.get('hole', ()):   # 輪の内側に残った背景の白も抜く
+                    cell.putdata([(0, 0, 0, 0) if min(v[:3]) > 244 else v for v in zip(*[iter(cell.tobytes())] * 4)])
+                f = max(1, round((b[2] - b[0]) / w))
+                fit = native(Image.open(path), *(v // 4 for v in im.size)) and f % 4 == 0
+                d = palette(exact(cell.crop(b), f), 15) if fit else dehalo(dots(cell.crop(b), w2, h2))
+                w2, h2 = d.size
+                if L.get('wall'):
+                    for x, y in ((0, 0), (w2 - 1, 0), (0, h2 - 1), (w2 - 1, h2 - 1)):   # 額の角だけ色がちがって見えるのを防ぐ
+                        d.putpixel((x, y), d.getpixel((min(max(x, 1), w2 - 2), y)))   # 奥の壁は右へ行くほど下がるので、右半分を1ドット下げる
                     o = Image.new('RGBA', (w2, h2 + 1))
                     o.paste(d.crop((0, 0, w2 // 2, h2)), (0, 0))
                     o.paste(d.crop((w2 // 2, 0, w2, h2)), (w2 // 2, 1))
