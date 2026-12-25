@@ -2333,7 +2333,7 @@ const YOUTH=[
  {id:'y_rinkan',k:'es',a:[10,11],lines:()=>{const f=yF('es',['ren','hinata']);s.flags.yf=f;return[{bg:'countryside'},['nar','','林間学校の夜。キャンプファイヤーのあとは、肝試しだ。'],...(f==='ren'?[['ren','smug','お前、こわいんだろ？ 先に行けよ']]:f?[[f,'h','ねえ、いっしょに回ろうよ！']]:[])]},
   choices:()=>[{label:s.flags.yf==='ren'?'蓮と張り合って先に進む':'肝試しに参加する',sub:'友だちと仲良くなる',run(c){if(s.flags.yf)evUp(s.flags.yf,8);if(s.flags.yf==='hinata')omoAdd('hinata','kimo','肝試しで、暗い林の道をふたりで走り抜けた');ymSet('kimodameshi');c.h+=1;return[['nar','','暗い林の道を、ふたりで走り抜けた。'],['me','excited','……こ、こわくなかったし！']]}},
    {label:'こっそり星を眺める',sub:'ストレスが減る',run(c){stress(-6);c.h+=1;return[['nar','','空いっぱいの星。町では見たことのない数だった。'],['me','h','（……きれいだな）']]}}]},
- {id:'y_shuugaku_es',k:'es',a:[12,12],lines:()=>[{bg:'station'},['nar','','小学校の修学旅行。自由行動の時間に、お土産屋さんの前で足が止まった。']],
+ {id:'y_shuugaku_es',k:'es',a:[11,11],lines:()=>[{bg:'station'},['nar','','小学校の修学旅行。自由行動の時間に、お土産屋さんの前で足が止まった。']],
   choices:()=>[{label:'家族へのお土産を選ぶ',sub:'家族の絆が深まる',run(c){s.bond=clamp(s.bond+4,0,100);c.h+=1;omoAdd('mom','omamori','修学旅行のお土産に、お守りを買ってきた','母さんのかばんに、修学旅行のお土産のお守りが下がっていた。');return[['nar','','おこづかいで、小さなお守りを買った。'],['mom','h','あら、ありがとう。……大事にするね']]}},
    {label:'班のみんなと食べ歩きを満喫',sub:'友だちと仲良くなる',run(c){const f=yF('es');if(f)evUp(f,6);c.h+=1.5;return[['nar','','おこづかいは、ほとんどおやつに消えた。'],['me','h','たのしかったー！']]}}]},
  /* 中学校 */
@@ -2380,7 +2380,7 @@ const YOUTH=[
    {label:'バイト代をためて、仲間と旅行',sub:'友だちと仲良くなる',run(c){const f=yF('un');if(f)evUp(f,6);c.h+=1.5;return[['nar','','安い宿で、朝まで笑っていた。'],['me','excited','また来ような！']]}}]}];
 function youthEv(){const k=ybKey();if(!k||s.flags.yAt===s.age)return null;s.flags.yAt=s.age;if(rnd()>.6)return null;   /* 抽選は本編と同じ。合唱祭がまだのときは、中学さいごの年の終わりに足す（ほかの行事は押しのけない） */
   const P=YOUTH.filter(e=>e.k===k&&!s.flags['ev_'+e.id]&&s.age>=e.a[0]&&s.age<=e.a[1]&&(!e.cond||e.cond()));if(!P.length)return null;
-  const e=pick(P);s.flags['ev_'+e.id]=1;return{...e,banner:'青春'}}
+  const e=P.find(e=>e.id==='y_shuugaku_es')||pick(P);s.flags['ev_'+e.id]=1;return{...e,banner:'青春'}}   /* 小6の年は、修学旅行を先に */
 /* ---- 前イベ・後イベ（2026-12-16）：学生のあいだ、毎ターンだれかとの短い接点 ----
    ・その年の行動に紐づく人（習い事＝その先生／勉強＝担任・教授／部活＝顧問か友人／遊び・バイト・創作＝友人／休む＝家族）が、
      行動の前（pre）か後（post）のどちらか一方に1〜3行だけ出る。失敗・ケガの年は後（ng）で気づかってくれる
@@ -3670,6 +3670,17 @@ function meetPre(){const f=yF('jh',['hinata','ren']);return[['nar','','会場の
 function meetPost(win){const f=yF('jh',['hinata','ren']);return[['nar','',win?'試合は、最後の最後までもつれた。仲間からのパスを、夢中で前へつなぐ。——終わりの笛。':'前半は、互角だった。後半、少しずつ足が重くなる。あと一歩が届かないまま、終わりの笛が鳴った。'],
   ...(win?[]:[['nar','','地区大会、2回戦敗退。入賞には、届かなかった。'],['me','s','……負けた'],['nar','','部長が、泣きながら笑った。「お前らと、ここまで来られてよかった」']]),
   ...(f?[f==='hinata'?['hinata',win?'excited':'happy',win?'すごい、すごいよ！ 声、かれちゃった！':'……ジュース、今日はわたしがおごる。ずっと走ってたの、見てたから']:['ren',win?'happy':'normal',win?'……やるじゃないか。少しだけ、見直した':'最後まで、足は止まってなかったぞ']]:[])]}
+/* 部活の最後の大会：最終学年の年の会話（年齢が進む前＝中3は14歳、高3は17歳）で開く。
+   冬の受験・推薦の話（年齢が進んだあとの transitions）は、この結果（sportsRec・hsWin）を見て組み立てるので、必ず先に終わらせる */
+function finalMeet(){const a=s.age;
+  if(a===14&&!s.hs&&s.club&&s.club.t==='sports'&&!s.flags.midMeet){s.flags.midMeet=1;s.flags.meetAt=a;
+    return[{clear:1,kpEv:1},{bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],...meetPre(),{judge:{title:'中学最後の大会',st:'body',val:()=>s.stats.body,need:40,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
+      okL:()=>[...meetPost(1),['me','excited','やった……！ 入賞だ！'],...clubSeedDone(1),['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？'],...(s.mid?[['sys','','中高一貫校から、外部のスポーツ強豪校へ進むこともできる。']]:[])],
+      ngL:()=>[...meetPost(0),['nar','','それでも、仲間と走り抜けた夏は、ずっと忘れないだろう。'],...clubSeedDone(0)]}}]}
+  if(a===17&&stage()==='teen'&&s.club&&s.club.t&&!s.flags.hsMeet){s.flags.hsMeet=s.flags.meetAt=a;const k=Object.keys(s.club.g)[0],CF=clubFin();
+    return[{clear:1,kpEv:1},...CF.open,{judge:{title:CF.ti,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?48:60,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(s.club.id==='artc'?'美術部の最後の展覧会で、優秀賞をもらった':s.club.id==='council'?'生徒会で、最後の文化祭をやりとげた':s.club.id==='science'?'科学コンテストで入賞':`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
+    okL:()=>[...CF.ok(),...clubSeedDone(1)],ngL:()=>[...CF.ng(),...clubSeedDone(0)]}}]}
+  return[]}
 const EVENTS=[
  {id:'sing',once:1,cond:()=>s.age<=14&&!(s.age>=13&&s.flags.jhSing),lines:()=>s.age>=13?choirLines():[['nar','',EVENTS.find(e=>e.id==='sing').text()]],text:()=>T('music')>=4?'音楽の授業で、歌声を先生に絶賛された。':T('music')<=2?'歌のテストで声が裏返り、教室が笑いに包まれた。':'合唱コンクールで無難に歌った。',run(c){expose('music',1);c.h+=T('music')>=4?1.5:T('music')<=2?-.5:0},re:()=>s.age>=13?null:T('music')>=4?['h','（歌うのって、楽しいかも！）']:T('music')<=2?['s','（うう、恥ずかしい……）']:null},
  {id:'race',once:1,cond:()=>s.age<=11,text:()=>T('sports')>=4?'運動会のかけっこで1位になった！':T('sports')<=2?'運動会のかけっこでビリだった……':'運動会のかけっこは真ん中くらい。',run(c){expose('sports',1);c.h+=T('sports')>=4?2:T('sports')<=2?-1:0},re:()=>T('sports')>=4?['excited','やったー！ いちばんだ！']:T('sports')<=2?['s','……足、遅いのかなあ']:null},
@@ -4952,13 +4963,15 @@ const LES_SEED={
    ksC('今回は、大道具をやる','発表会で、大道具を作った',[['nar','','自分で作った木の書き割りの前で、みんながお辞儀をした。'],[tc,'h','あの森、あなたが作ったのね。いい舞台だったわ']])])}};
 /* 部活の「やってみたいこと」 */
 const CLUB_SEED={
- sport:['最後の大会で、悔いのない試合をしたい','最後の大会に、全力で出た','試合が終わったあと、みんなで泣いて、それから笑った。'],
+ sport:['大会で、悔いのない試合をしたい','部活の大会に、全力で出た','試合が終わったあと、みんなで泣いて、それから笑った。'],
  brass:['演奏会で、自分のパートを吹ききりたい','演奏会で、自分のパートを吹ききった','最後の音が消えたあと、客席から拍手がわいた。'],
  artc:['展覧会に、一枚出してみたい','美術部の作品を、展覧会に出した','会場のすみに、自分の絵が飾られていた。知らない人が、足を止めて見ていた。'],
  council:['学校の行事を、ひとつ変えてみたい','生徒会で、学校の行事をひとつ変えた','新しくした行事の日、後輩が「楽しかった」と言いに来てくれた。'],
  science:['自由研究で、自分だけの問いを確かめてみたい','科学部で、自分だけの問いを確かめた','結果は予想とちがった。でも、そのちがいのほうが面白かった。']};
 /* 最後の大会・展覧会で、部活の希望が叶う（美術・科学は出した時点で、運動部は出場した時点で、吹奏楽は入賞したとき。生徒会の「行事を変える」は別の話） */
-function clubSeedDone(w){const c=s.club&&s.club.id;if(!(['artc','science','sport'].includes(c)||c==='brass'&&w))return[];s.flags.clubFin=s.age;const id='k_club_'+c,x=(s.seeds||[]).find(y=>y.id===id);if(!x)return[];
+/* 運動部の「大会で、悔いのない試合を」は、最後の大会がある年なら、その大会そのもので叶う（同じ年に、別の大会の場面を重ねない） */
+const meetYear=()=>!!(s.club&&s.club.id==='sport'&&(s.flags.meetAt===s.age||s.age===14&&!s.hs&&!s.flags.midMeet||s.age===17&&!s.flags.hsMeet));
+function clubSeedDone(w){const c=s.club&&s.club.id;if(!(['artc','science','sport'].includes(c)||c==='brass'&&w))return[];if(s.age>=17)s.flags.clubFin=s.age;const id='k_club_'+c,x=(s.seeds||[]).find(y=>y.id===id);if(!x)return[];if(!w&&c==='sport')hl(`${s.age<17?'中学':'高校'}最後の大会に、全力で出た`);
   s.seeds=s.seeds.filter(y=>y!==x);(s.flags.seedUsed=s.flags.seedUsed||{})[id]=-1;if(s.flags.seedGo===id)s.flags.seedGo=null;return[['sys','',`🌱 叶った：「${x.t}」`]]}
 /* 部活の希望が叶う日：始まる前・見せ場・結果・まわりの反応 */
 function clubDay(h,l){const c=s.club.id,k=s.age<15?'jh':'hs',f=yF(k,['chihiro','hinata','ren']),tc=k==='jh'?s.flags.tIntro_takahashi&&'takahashi':s.flags.tIntro_saeki&&'saeki',w=Math.floor(s.stats[{sport:'body',brass:'sense',artc:'sense',council:'social',science:'mind'}[c]])>=(k==='jh'?30:45),
@@ -5237,10 +5250,10 @@ function seedTick(){if(!s||s.dead)return;if(s.age<6||s.bedridden){s.seeds=[];ret
   const u=/^k_/.test(x.id)?Math.max(s.age,Math.min(x.until??99,s.age+3+ri(0,2))):x.src==='new'?s.age+3+ri(0,2):x.until??s.age+6+ri(0,3);SN[x.id]=(SN[x.id]||0)+1;   /* 同じ種は1つの人生で2回まで（新しい入口は1回）。新しい入口は短めに入れかわる */   /* 子ども時代の種は、その時期の終わり（until）か3〜5年のうち早いほうまで */
   S.push({id:x.id,t:x.t,src:x.src,a:s.age,h:0,u,g:x.gone,w:x.w||'',f:x.fld||null})}
 /* 種の場面：関係する過ごし方を選んだターンに来やすい。ひと段落で選んだ種は次のターンに */
-function seedEv(){const S=s.seeds||[];if(!S.length)return null;if(CUR_O&&(CUR_O.rest||CUR_O.clinic))return null;   /* 休む・通院のターンには、種の場面を起こさない（叶えに行く予定の場面も、次のターンへ。第8回d） */const C=seedCands(),byId={};for(const x of C)byId[x.id]=x;
+function seedEv(){const my=meetYear();if(my&&s.flags.seedGo==='k_club_sport')return null;const S=s.seeds||[];if(!S.length)return null;if(CUR_O&&(CUR_O.rest||CUR_O.clinic))return null;   /* 休む・通院のターンには、種の場面を起こさない（叶えに行く予定の場面も、次のターンへ。第8回d） */const C=seedCands(),byId={};for(const x of C)byId[x.id]=x;
   const go=s.flags.seedGo;let x=null;
   if(go){s.flags.seedGo=null;x=S.find(y=>y.id===go)||null}
-  if(!x)for(const y of S){const cd=byId[y.id];if(!cd||cd.src==='soon'||y.a>=s.age)continue;const rel=!!(CUR_O&&cd.rel&&cd.rel(CUR_O));if(rnd()<(rel?.6:.18)){x=y;break}}
+  if(!x)for(const y of S){const cd=byId[y.id];if(!cd||cd.src==='soon'||y.a>=s.age||my&&y.id==='k_club_sport')continue;const rel=!!(CUR_O&&cd.rel&&cd.rel(CUR_O));if(rnd()<(rel?.6:.18)){x=y;break}}
   if(!x)return null;const cd=byId[x.id]||(UI.aimCd&&UI.aimCd.id===x.id?UI.aimCd:null);if(!cd||cd.src==='soon')return null;
   S.splice(S.indexOf(x),1);(s.flags.seedUsed=s.flags.seedUsed||{})[x.id]=-1;
   if(cd.act){const A0={k:cd.act,w:resW(),who:cd.who,ppl:[],ch:[],log:[]};if(cd.act==='ppl')A0.who=cd.who;return actEvObj(cd.act,0,A0)}
@@ -7166,8 +7179,9 @@ function act(o){
   else if(chId&&s.cs[chId]&&!(s.partner&&s.partner.id===chId&&s.cs[chId].step>=3)){s.cs[chId].ev=Math.min(100,s.cs[chId].ev+(has('g_charisma')?20:has('listen')?15:10)*(PEOPLE[chId].love||chId==='hinata'?(s.age<19?3:2):1)*(has('h_ichigo')?1.3:1));const ce=charEventLines(chId);if(ce)L.push(...ce);else if(secondLove().includes(chId)){s.flags.slForce=chId;s.flags.slNow=s.age;L.push(...eventLines(EVENTS.find(e=>e.id==='second_love')))}else if(chId==='hinata'&&!s.flags.ev_hinata_love&&hinataLoveOK()&&(!(s.partner&&s.partner.st===2)||tmpOK())){if(s.partner&&s.partner.st===2)tmpMark();s.flags.ev_hinata_love=1;L.push(...eventLines(EVENTS.find(e=>e.id==='hinata_love')))}}
   else if(chId){if(s.partner&&s.partner.st===1&&s.partner.id===chId&&gfEv())evUp(chId,4);else s.bond=clamp(s.bond+(4),0,100)}   /* 交際中の恋人と一緒：好感度+4（結婚後・モブは家族の絆+4） */
   /* やってみたいことを叶えに行った年は、その場面を必ず出す（ほかの出来事・打ち明け話に枠を取られない）。出せないときは🍂で知らせる（第9回a） */
+  const mt=finalMeet();if(mt.length)L.push(...mt,{clear:1},{bg});   /* 夏の大会は、秋の合唱祭など、その年のほかの行事より先に */
   const aimed=UI.aimNow;UI.aimNow=0;let sg=null;
-  if(s.flags.seedGo&&!o.rest&&!o.clinic&&!s.bedridden&&(aimed||!griefFresh())){const x=(s.seeds||[]).find(y=>y&&y.id===s.flags.seedGo),cd=x&&(seedCands().find(y=>y.id===x.id)||(UI.aimCd&&UI.aimCd.id===x.id?UI.aimCd:null));   /* 過ごした結果で条件が変わっても（才能に気づいた・年ぶりの記録が動いた など）、選んだ年の場面は必ず出す */
+  if(s.flags.seedGo&&!(s.flags.seedGo==='k_club_sport'&&meetYear())&&!o.rest&&!o.clinic&&!s.bedridden&&(aimed||!griefFresh())){const x=(s.seeds||[]).find(y=>y&&y.id===s.flags.seedGo),cd=x&&(seedCands().find(y=>y.id===x.id)||(UI.aimCd&&UI.aimCd.id===x.id?UI.aimCd:null));   /* 過ごした結果で条件が変わっても（才能に気づいた・年ぶりの記録が動いた など）、選んだ年の場面は必ず出す */
     if(cd&&cd.src!=='soon'){sg=seedEv();if(sg)s.flags.midEvAt=s.age}
     else if(x){s.flags.seedGo=null;s.seeds=s.seeds.filter(y=>y!==x);(s.flags.seedUsed=s.flags.seedUsed||{})[x.id]=s.age;seedFadeNote(x,x.g||`「${x.t}」は、またいつか。`)}}
   if(sg){L.push(...eventLines(sg));const an=annivEv();if(an)L.push(...eventLines(an));const k2=kaiForcedEv();if(k2)L.push(...eventLines(k2))}
@@ -7175,10 +7189,12 @@ function act(o){
   else{const e=rollEvent();if(e)L.push(...eventLines(e));
   if(span()>1&&rnd()<.5&&!(e&&e.id==='sick')){const e2=rollEvent();if(e2&&e2!==e&&e2.id!=='aga')L.push(...eventLines(e2))}   /* 病気が見つかったターンには、ほかの出来事を重ねない。薄毛の二択は2件目には出さない */
   {const k2=kaiForcedEv();if(k2)L.push(...eventLines(k2))}}
+  /* 修学旅行は、小6の年に必ず1回（ほかの出来事で抽選が飛んだ年は、その年の終わりに足す） */
+  if(s.age===11&&!s.flags.ev_y_shuugaku_es&&!griefFresh()&&!s.flags.ltPend&&!s.bedridden){s.flags.ev_y_shuugaku_es=1;const y=YOUTH.find(e=>e.id==='y_shuugaku_es');L.push({clear:1,kpEv:1},...eventLines({...y,banner:'青春',keep:1}))}
   /* 合唱祭は、中学のあいだに必ず1回。希望を叶えに行った年や、ほかの出来事があった年は学年の出来事の抽選が飛ぶので、中学さいごの年にまだなら、その年の終わりに足す */
   if(s.age===14&&stage()==='teen'&&!s.flags.jhSing&&!griefFresh()&&!s.flags.ltPend&&!s.bedridden){s.flags.ev_y_gassho=1;const y=YOUTH.find(e=>e.id==='y_gassho');L.push({clear:1,kpEv:1},...eventLines({...y,banner:'青春',keep:1}))}
   /* 前イベ・後イベ：同じ人がこの年のイベントに出るときは出さない */
-  {const fi=L.findIndex(x=>x&&x.flush),kp=L.findIndex(x=>x&&x.kpEv),ex=new Set(L.slice(fi,kp<0?L.length:kp).filter(Array.isArray).map(x=>x[0])),T=tMeet?null:tchLines(o,res,chId,ex);
+  {const fi=L.findIndex(x=>x&&x.flush),kp=L.findIndex(x=>x&&x.kpEv&&!mt.includes(x)),ex=new Set(L.slice(fi,kp<0?L.length:kp).filter(x=>Array.isArray(x)&&!mt.includes(x)).map(x=>x[0])),T=tMeet?null:tchLines(o,res,chId,ex);
     if(T){ybAdd(T.id);if(T.w==='post')L.splice(postAt,0,...T.lines);else L.splice(2,0,...T.lines)}}
   if(rnd()<(s.bad.worry?.16:.08))yaruki(-1);
   {const ck=annivCake(o);if(ck)L.push(...ck,{flush:1});else{const sl=ssnLines(o,c);if(sl)L.push(...sl)}}   /* 季節の節目（2026-12-22） */
@@ -7544,7 +7560,7 @@ function qualName(lv){const k=indOf()||'',j=s.job&&!s.retired?s.job.id:'';
 function qualPassLines(){const lv=s.flags.qualPend;if(!lv)return null;s.flags.qualPend=0;s.flags['qualP'+lv]=s.age;const n=qualName(lv);licAdd('qual'+lv,n);s.flags.qual=1;hl(`${n}に合格した`);skMs(`${n}に合格した`);
   return[{banner:'合格'},{bg:'lecture'},['nar','',lv===1?`${s.qualY}年かけて勉強してきた「${n}」の試験に、合格した。`:`勉強を続けて、とうとう「${n}」にも合格した。`],['me','excited',lv===1?'……受かった！ 付箋だらけの参考書、とっておこう':'……ここまで来られるとは、思わなかった'],['sys','',`「${n}」を取った（履歴書の「免許・資格」に載る。転職で評価されやすくなる）`]]}
 function transitions(pending,mk,pa){
-  const a=s.age,first=s.half===0,L=[];pa=pa??a-1;const ages=[];for(let x=pa+1;x<=a;x++)ages.push(x);const hit=f=>ages.some(f);
+  const a=s.age,first=s.half===0,L=[];pa=pa??a-1;const ages=[];for(let x=pa+1;x<=a;x++)ages.push(x);const hit=f=>ages.some(f);if(a<18&&s.flags.hsMeet==null)s.flags.hsMeet=0;   /* 0＝高校最後の大会は、これから */
   griefTick(pa,ages);
   ykMend(L);
   {const q=qualPassLines();if(q)L.push(...q)}
@@ -7592,11 +7608,6 @@ function transitions(pending,mk,pa){
       okL:()=>[['me','excited','あった……！ 合格だ！'],['mom','excited','やったね！ ずっとがんばってたもんね'],['sys','',pub?`${schoolNames().jh}（中高一貫校）に進学する。高校受験はなく、そのまま進学校に進める。`:`${schoolNames().jh}（私立の中高一貫校）に進学する。高校受験はなく、そのまま進学校に進める。${s.fam.id==='normal'?'（学費が家計にのしかかり、お小遣いが減る。社会に出るときの支度金もなくなる）':'（学費のぶん、お小遣いが少し減る）'}`]],
       ngL:()=>s.ped==='strict'?[['nar','','結果は、不合格だった。'],['me','s','……番号、なかった'],['mom','s','……あんなに塾に行かせたのに'],['me','sad','（……ごめんなさい）'],['sys','',`地元の${schoolNames().jh}に進む。お母さんとのあいだに、少し気まずい空気が流れた……（ストレス +15）`],['sys','','高校受験で、進学校を目指すこともできる。']]
         :[['nar','','結果は、不合格だった。'],['me','s','……ダメだった'],['mom','h','よくがんばったよ。地元の中学にも、楽しいことはたくさんあるからね'],['sys','',`地元の${schoolNames().jh}に進む。高校受験で、進学校を目指すこともできる。`]]}})}
-  /* ---- 中学最後の大会（運動部）→ スポーツ推薦の話 ---- */
-  if(hit(x=>x===14||x===15)&&!s.hs&&s.club&&s.club.t==='sports'&&!s.flags.midMeet){s.flags.midMeet=1;
-    L.push({bg:'field'},['nar','','中学3年の夏。運動部、最後の大会。'],...meetPre(),{judge:{title:'中学最後の大会',st:'body',val:()=>s.stats.body,need:40,ok(c){s.flags.sportsRec=1;c.h+=2;kotsu('clutch');hl('中学最後の大会で入賞')},ng(c){c.h+=.3},
-      okL:()=>[...meetPost(1),['me','excited','やった……！ 入賞だ！'],['nar','','試合のあと、強豪高校の監督が声をかけてきた。「うちに来ないか？ スポーツ推薦の枠がある」'],['me','surprised','ぼくが……推薦！？'],...(s.mid?[['sys','','中高一貫校から、外部のスポーツ強豪校へ進むこともできる。']]:[])],
-      ngL:()=>[...meetPost(0),['nar','','それでも、仲間と走り抜けた夏は、ずっと忘れないだろう。']]}})}
   if(first&&(a===12||a===13))L.push(...ybLines('es'));   /* 小学校の卒業（寄せ書き） */
   if(first&&(a===12||(a>12&&a<=14&&!s.club&&!s.hs)))L.push(['sys','','― 中高生編 ―'],...jhEnterL(),{bg:'home'},['mom','n','もう中学生ね。部活は何にするか決めた？'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;s.flags.clubA=s.age;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
@@ -7614,9 +7625,6 @@ function transitions(pending,mk,pa){
       {label:'近所の普通の高校へ',sub:'勉強も部活もほどほどに',run(c){s.hs='normal';fork('hs','推薦を断って、近所の高校でのんびり過ごした','推薦で強豪校に進んだ同じ部の子は、いまはコーチとして子どもたちを教えているらしい');const n=schoolNames().hs;hl(`${n}に進学`);return[['me','h','近所の高校で、のんびりやるよ'],hsLate(`― ${n}に進学 ―`)]}}]});
     else L.push(...examL)}
   if(first&&(a===15||a===16))L.push(...ybLines('jh'));L.push({fn:()=>{const h=UI.hsL;UI.hsL=null;if(h)TK.lines.splice(TK.i,0,['sys','',h])}});   /* 進学の一文は、中学の卒業式のあとに */   /* 中学校の卒業（寄せ書き） */
-  if(a===17&&s.club&&s.club.t){const k=Object.keys(s.club.g)[0],CF=clubFin();L.push(...CF.open,
-    {judge:{title:CF.ti,st:PK[k],val:()=>s.stats[PK[k]],need:s.hs==='sports'?48:60,ok(c){s.flags.hsWin=1;c.h+=3;kotsu('clutch');expose(s.club.t,1.5);hl(s.club.id==='artc'?'美術部の最後の展覧会で、優秀賞をもらった':s.club.id==='council'?'生徒会で、最後の文化祭をやりとげた':s.club.id==='science'?'科学コンテストで入賞':`${s.club.name}で大会入賞`)},ng(c){c.h+=.5},
-    okL:()=>[...CF.ok(),...clubSeedDone(1)],ngL:()=>[...CF.ng(),...clubSeedDone(0)]}})}
   if(s.kn&&!s.kn.done&&!s.kn.told&&s.kn.k!=='none'&&a>=12&&a<18)L.push(...knTellLines());
   const kn18=first&&a===18;UI.grN=0;
   if(s.kn&&!s.kn.done&&a>=18&&!kn18)L.push(...knGetLines());
@@ -8530,6 +8538,8 @@ function migrate(){try{if(s&&s.paths)delete s.paths.refuse}catch(e){}
   try{const H=s&&s.cs&&s.cs.hinata;if(s&&s.flags&&s.flags.reu65&&s.flags.trPromise==null&&H&&H.met&&!H.dead&&!s.dead){s.flags.trPromise=s.age-1;if(s.flags.treasure==null)s.flags.treasure=-1}}catch(e){}
   /* 大きな買い物の提案（2026-12-21）：前の版のセーブは賃貸の年数を記録していないので、22歳から借りていたとみなす */
   try{if(s&&s.flags&&s.flags.rentY==null&&s.flags.rentTier&&!s.flags.house&&!s.flags.tower&&s.age>=18)s.flags.rentY=Math.max(0,s.age-22)}catch(e){}   /* 「無理な頼みを断る」は道ではないので外す（2026-12-21 第5回） */
+  /* 前の版は、高校最後の大会が高2の終わりにあった。17歳まで進んだ古いセーブでは、もう済んでいる */
+  try{if(s&&s.flags&&s.flags.hsMeet==null&&s.age>=17)s.flags.hsMeet=17}catch(e){}
   try{lcMigrate()}catch(e){}try{spOmoMigrate()}catch(e){}try{paintYMigrate()}catch(e){}try{postMigrate()}catch(e){}try{indMigrate()}catch(e){}try{growMigrate()}catch(e){}try{linesMigrate()}catch(e){}try{houseMigrate()}catch(e){}
   try{if(s&&s.flags&&s.flags.growTold==null&&s.age>=24&&typeof growAuto==='function'&&growAuto())s.flags.growTold=1}catch(e){}   /* 大人期の説明（2026-12-20）は、すでに大人のセーブには出さない */
   try{if(s&&s.flags){const J=(s.cv&&s.cv.j)||[];if(J.some(e=>e.id==='athlete'))s.flags.exPro=1;   /* 元プロ（コーチの道）と、受験に届かず働きはじめた人（学び直し）を、記録から補う */
@@ -10245,7 +10255,7 @@ const TWSN=['春','夏','秋','冬'],TWSE=[   /* g＝草（ふつう・濃い・
   {g:['#eef4fb','#dbe5f1','#ffffff'],pk:['#f2f7fd','#e0e9f4','#ffffff'],sd:['#eaf0f8','#d6e0ec'],wk:['#d6dbe7','#b9c1d2','#eaeef6'],rd:['#7f8399','#73778c','#a4a9bd'],h:'#467f50',hd:'#ffffff',t:['','#3f7d4f',''],v:['#5f93bd','#a3c6e0','#4b7ba4']}];
 const twR=i=>{const v=Math.sin(i*127.1+11.7)*43758.5;return v-Math.floor(v)};   /* いつも同じ散らばり方 */
 /* 街の大きさ（マス）。TWM＝街のはずれの余白（林と畑） */
-const TWNX=50,TWNY=58,TWM=8,TWO=[(TWNY+TWM*2)*16,TWM*16+72],TWK='#2b2034',TWHM=[8,8,14,13];
+const TWNX=50,TWNY=58,TWM=8,TWO=[(TWNY+TWM*2)*16,TWM*16+72],TWK='#2b2034',TWHM=[7,7,14,13];
 const TWGW=(TWNX+TWNY+TWM*4)*16,TWGH=(TWNX+TWNY+TWM*4)*8+72;
 /* 行けるところ（年齢で広がる）：[年齢, x の端, y の端, ひとこと] */
 /* 学年：本編の進み方にそろえる。ホームの年齢がそのまま学年（6歳＝小1、12歳＝中1、15歳＝高1）。
@@ -10447,8 +10457,8 @@ const TWX=[[],[['pool',20,21],['sun',18,13],['sun',20,13],['sun',17,21],['sun',1
 /* 街の並び：[物, x, y, …描き方への指定]。区画の考え方は docs/town_plan.md */
 const TW_MAP=[
   /* わが家のまわり */
-  ['lsink',8,8],['lfridge',10,8],['desk',11,8],['bed',13,8],['lsofa',8,10],['ltable',10,10],['blocks',13,10],['shelf',12,8],['lplant',8,12],['lshelf',8,8.95],['ltv',9,12],['lbin',10.98,8.62],
-  ['hx',7,13,5],['gate',11.6,13],['post',13.1,13],['bush',13,7,'#ff9ab8'],['tree',7,10],['tree',7,7],['tree',10,7,'#74bf4c'],['tree',12,7,'#5fb548','#ffc2d6'],
+  ['lsink',7,7],['lfridge',9,7],['cclo',10,7],['cdesk',11,7],['cbed',13,7],['lsofa',7,10],['ltable',9,10],['cbox',13,9],['cshelf',12,7],['lplant',7,12],['lshelf',7,8.5],['ltv',8,12],['lbin',7.02,8],['lpx',9.94,7],['lpy',11,9.94],
+  ['hx',7,13,5],['gate',11.6,13],['post',13.1,13],['bush',13,6,'#ff9ab8'],['tree',6,7],['tree',9,6,'#74bf4c'],['tree',11,6,'#5fb548','#ffc2d6'],['fl',6,12],
   ['house',1,8,'#f8ecd2','#4d86d6','u'],['house',8,1,'#fbe6c0','#e0893a','v'],['house',1,1,'#f3ead8','#8a6cc0','u'],['tree',0,13,'#74bf4c'],['tree',6,0],['tree',13,0,'#74bf4c'],['tree',13,5],['carY',5.4,9,'#f4f1ea'],['dry',3,13],
   /* 小学校 */
   ['art',18,8],['kom',17,-3],['house',24,-4,'#f8ecd2','#d8584a'],['tree',17,13,'#5fb548','#ffc2d6'],['bush',19,13,'#ffd23e'],['bush',21,13,'#ff9ab8'],['tree',20,4],['fl',18,4],['fl',19,5],['bench',18,6],['bike',22,8],
@@ -10483,15 +10493,15 @@ function twTy(x,y){const rx=x===15||x===33,wx=x===14||x===16||x===32||x===34;if(
 let TWD=null;
 function twDress(){if(TWD)return TWD;const O=new Set(),F=new Set(),k=(x,y)=>x+','+y;for(const m of[...TW_MAP,...TWX.flat()]){const[n,x,y,e]=m,w=n==='hx'?e:TWI[n][0],d=n==='hy'?e:TWI[n][1];for(let j=Math.floor(y);j<y+d;j++)for(let i=Math.floor(x);i<x+w;i++)O.add(k(i,j));if(w*d>8)for(let i=0;i<w+3;i++)for(let j=0;j<d+3;j++)if(i>=w||j>=d)F.add(k(x+i,y+j))}
   for(const L of TWPO)for(const[x,y]of L)O.add(k(Math.floor(x+.5),Math.floor(y+.5)));const D=[];
-  for(let y=-TWM;y<TWNY+TWM;y++)for(let x=-TWM;x<TWNX+TWM;x++){if(twTy(x,y)!=='g'||O.has(k(x,y)))continue;if(x>=7&&x<=14&&y>=7&&y<=13)continue;const r=twR(x*37+y*101),q=twR(x*11+y*53),out=x<0||y<0||x>=TWNX||y>=TWNY,low=F.has(k(x,y));
+  for(let y=-TWM;y<TWNY+TWM;y++)for(let x=-TWM;x<TWNX+TWM;x++){if(twTy(x,y)!=='g'||O.has(k(x,y)))continue;if(x>=6&&x<=14&&y>=6&&y<=13)continue;const r=twR(x*37+y*101),q=twR(x*11+y*53),out=x<0||y<0||x>=TWNX||y>=TWNY,low=F.has(k(x,y));
     if(out){if(!low&&r<.34)D.push([r<.1?'cedar':'tree',x,y,q<.3?'#74bf4c':'#5fb548',q>.86?'#ffc2d6':0]);else if(r<.44)D.push(['bush',x,y,'#ff9ab8']);else if(r<.6)D.push(['tuft',x,y]);continue}
     if(y===41){if(r<.4)D.push([r<.2?'tuft':'bush',x,y,'#ffd23e']);continue}
     if(!low&&r<.2&&!(x>=24&&y>=24&&y<=27&&x<32))D.push(['tree',x,y,q<.35?'#74bf4c':'#5fb548',q>.84?'#ffc2d6':0]);else if(r<.38)D.push(['bush',x,y,q<.5?'#ffd23e':'#ff9ab8']);else if(r<.52)D.push(['fl',x,y]);else if(r<.56)D.push(['rock',x,y]);else if(r<.74)D.push(['tuft',x,y])}
   return TWD=D}
 let TWIN=0;   /* 建物の中の物を作っているあいだは1（雪をのせない） */
 const twC2=new Map(),TWNE=new Set(['hx','hy','fl','tuft','veg']);   /* 同じ絵は使い回す */
-function twItem(q0){if(TWKB[q0[0]])return twKItem(q0);const[k,x,y,...a]=q0;const[w,d,h,f]=TWI[k],inn=twIn(x,y)||TWIN,sd=Math.abs(Math.round(x*3+y*7))%({tree:4,bush:4,hx:3,hy:3,fl:4,tuft:3,pole:3,house:997,cedar:1,rock:1}[k]||97),key=[k,a,sd,twS,inn,['toys','shelf','ltable','lshelf','lfridge','sand','board','pots'].includes(k)?JSON.stringify(twN):''].join('|');let q=twC2.get(key);
-  if(!q){const c=document.createElement('canvas');c.width=(w+d)*16+40;c.height=(w+d)*8+h+22;const ox=d*16+20,oy=h+10,pn=twPen(c.getContext('2d',{willReadFrequently:true}),ox,oy);pn.snow=twS===3&&!inn&&k[1]!=='_';pn.s=sd;f(pn,...a);if(!TWNE.has(k))twEdge(c);if(/^l(sofa|table|shelf|tv|plant|sink|fridge|bin|dog)$/.test(k))lvSnap(c);q={c,ox,oy};twC2.set(key,q)}
+function twItem(q0){if(TWKB[q0[0]])return twKItem(q0);const[k,x,y,...a]=q0;const[w,d,h,f]=TWI[k],inn=twIn(x,y)||TWIN,sd=Math.abs(Math.round(x*3+y*7))%({tree:4,bush:4,hx:3,hy:3,fl:4,tuft:3,pole:3,house:997,cedar:1,rock:1}[k]||97),key=[k,a,sd,twS,inn,['toys','shelf','ltable','lshelf','lfridge','sand','board','pots'].includes(k)?JSON.stringify(twN):/^c(clo|desk|bed|shelf|box)$/.test(k)?ckAge()+ckClub()+twN.read:''].join('|');let q=twC2.get(key);
+  if(!q){const c=document.createElement('canvas');c.width=(w+d)*16+40;c.height=(w+d)*8+h+22;const ox=d*16+20,oy=h+10,pn=twPen(c.getContext('2d',{willReadFrequently:true}),ox,oy);pn.snow=twS===3&&!inn&&k[1]!=='_';pn.s=sd;f(pn,...a);if(!TWNE.has(k))twEdge(c);if(/^l(sofa|table|shelf|tv|plant|sink|fridge|bin|dog|px|py)$|^c(clo|desk|bed|shelf|box)$/.test(k))lvSnap(c);q={c,ox,oy};twC2.set(key,q)}
   const p=twAt(x,y);return{n:k,c:q.c,x,y,w:k==='hx'||k==='hy'?1:w,d,X:Math.round(p[0]-q.ox),Y:Math.round(p[1]-q.oy-twZ(x,y)),k:x+y+(w+d)/2}}
 const twIn=(x,y)=>x>=TWHM[0]&&y>=TWHM[1]&&x<TWHM[2]&&y<TWHM[3],twZ=(x,y)=>twIn(x,y)?3:0,twAt=(x,y)=>[TWO[0]+(x-y)*16,TWO[1]+(x+y)*8];
 /* 描く順：重なる物どうしで、奥にある物を先に */
@@ -10536,34 +10546,28 @@ function* twMakeG(){const se=twS;twGC[se]=yield*twGroundG();for(const q of[...TW
 function twRun(se,ms){const G=twGN[se]||(twGN[se]=twMakeG()),o=twS,t=performance.now();twS=se;let r;do{r=G.next()}while(!r.done&&performance.now()-t<ms);twS=o;if(r.done)twGD[se]=1}
 function twGround(){while(!twGC[twS])twRun(twS,50);return twGC[twS]}
 /* 自宅の床と壁（小さな1枚。家具はこの上に置く） */
-const TWHO=[TWO[0]-96,TWO[1]+68];
-function twHome(){const c=document.createElement('canvas');c.width=208;c.height=172;const g=c.getContext('2d'),p=twPen(g,TWO[0]-TWHO[0],TWO[1]-TWHO[1]);
-  const[a,b,A,B]=TWHM,H=40,wl='#ffe6b8';p.box(a-.2,b-.2,A,B,0,3,'#b0713c');for(let i=0;i<24;i++)p.ln(a+i*.25,B,0,a+i*.25,B,3,'#8a5530');
+const TWHO=[TWO[0]-112,TWO[1]+52];
+function twHome(){const c=document.createElement('canvas');c.width=240;c.height=188;const g=c.getContext('2d'),p=twPen(g,TWO[0]-TWHO[0],TWO[1]-TWHO[1]);
+  const[a,b,A,B]=TWHM,H=40,wl='#ffe6b8';p.box(a-.2,b-.2,A,B,0,3,'#b0713c');for(let i=0;i<28;i++)p.ln(a+i*.25,B,0,a+i*.25,B,3,'#8a5530');
   /* 床：子ども部屋（奥の右）の明るい板。居間と台所は lvRoom が上から描く */
-  for(let j=0;j<Math.round((B-b)*3.5);j++){const y=b+j/3.5,Y=Math.min(B,b+(j+1)/3.5),kid=y<11.9;for(const[X0,X1,C,s]of[[y<b+1.99?11:a,kid?12:A,['#e0a25a','#d6964f','#e6ac66'],'#b9783c'],...(kid?[[12,A,['#efc88c','#e8bd7e','#f4d29a'],'#cf9c5c']]:[])]){let x=X0-twR(j*7+3)*1.5;while(x<X1){const X=x+1.2+twR(j*13+Math.round(x*5))*1.1;p.top(Math.max(X0,x),y,Math.min(X1,X),Y,3,C[Math.floor(twR(j*17+Math.round(x*9))*3)]);x=X;if(x<X1)p.ln(x,y,3,x,Y,3,s)}p.ln(X0,y,3,X1,y,3,twSh(s,1.1))}}
-  p.L(b,a,A,3,H,wl);p.R(a,b,B,3,H,twSh(wl,.92));for(let i=0;i<24;i++)p.ln(a+i*.25,b,3,a+i*.25,b,H,twSh(wl,.965));for(let i=0;i<20;i++)p.ln(a,b+i*.25,3,a,b+i*.25,H,twSh(wl,.885));
+  p.L(b,a,A,3,H,wl);p.R(a,b,B,3,H,twSh(wl,.92));for(let i=0;i<28;i++)p.ln(a+i*.25,b,3,a+i*.25,b,H,twSh(wl,.965));for(let i=0;i<24;i++)p.ln(a,b+i*.25,3,a,b+i*.25,H,twSh(wl,.885));
   p.L(b,a,A,3,7,'#c98a52');p.R(a,b,B,3,7,'#b0713c');p.ln(a,b,7,A,b,7,'#e2ab72');p.ln(a,b,7,a,B,7,'#cf935a');p.L(b,a,A,H-3,H-1,twSh(wl,1.4));for(const q of[[a-.2,b-.2,A,b],[a-.2,b,a,B]]){p.box(...q,H-1,H+2,'#d9774a');if(twS===3)p.top(...q,H+2,'#fafdff')}p.L(b,A-.12,A,3,H,'#c98a52');p.R(a,B-.12,B,3,H,'#b0713c');
-  twWdw(p.L,b,a+3.9,a+5,20,34);p.L(b,a+3.65,a+3.95,15,36,'#ffd23e');p.L(b,a+4.95,a+5.25,15,36,'#ffd23e');p.L(b,a+3.72,a+3.78,15,36,'#e8b02e');p.L(b,a+5.05,a+5.1,15,36,'#e8b02e');p.L(b,a+3.6,a+5.3,35.5,36.5,'#8a5230');
-  if(twN.draw<4)p.L(b,a+3.25,a+3.6,22,31,'#fffdf2'),p.L(b,a+3.25,a+3.6,28.5,31,'#e8483b'),p.L(b,a+3.32,a+3.53,23.5,27,['#ff8fb4','#3b9fe0','#e8743b','#8fb0d8'][twS]);
-  lvRoom(p);
+  lvRoom(p);ckRoom(p);
   /* 玄関 */
   for(const[x,y,k]of[[11.9,12.55,'#5a3a30'],[13.05,12.5,'#d86a8a'],[13.15,12.8,'#e0503f']]){p.px(x,y,3,0,-1,3,2,k);p.px(x,y,3,4,0,3,2,k)}
   p.box(13.55,12.5,13.8,12.75,3,10,'#7f9c8a');p.px(13.66,12.6,10,-1,-7,1,8,'#e8483b');p.px(13.66,12.6,10,1,-6,1,7,'#3b7fd9');
-  p.oval(13.3,10.75,3,0,0,15,7,'#7ab8e0');p.oval(13.3,10.75,3,0,0,13,6,'#a8d8f0');p.oval(13.3,10.75,3,0,0,8,3,'#d4eefa');
   /* 絵がまだない場所には、暮らしの物を（時計・時間割・かばん） */
   {const n=twN.draw,sm=twYa()<12;if(n<1){p.oval(a,b+.42,30,1,1,5,6,TWLC.C3);p.oval(a,b+.42,30,0,0,5,6,TWLC.D1);p.oval(a,b+.42,30,0,0,4,5,TWLC.W0);p.px(a,b+.42,30,0,-3,1,4,TWLC.K0);p.px(a,b+.42,30,-2,0,2,1,TWLC.K0)}
-   if(n<2){p.L(b,a+5.3,a+5.82,22,33,'#fffdf4');p.L(b,a+5.3,a+5.82,31,33,'#7cc4ea');for(let i=0;i<4;i++)for(let j=0;j<4;j++)p.L(b,a+5.34+i*.12,a+5.42+i*.12,23+j*2,24.4+j*2,['#ffb8c8','#ffe08a','#b8e0a0','#a8d4f0'][(i*3+j)%4])}
-   if(n<3){p.R(a,b+4.2,b+4.85,32,33,'#8a5230');for(const u of[4.3,4.7])p.R(a,b+u,b+u+.06,30,32,'#5a3a26');p.R(a,b+4.24,b+4.55,18,30,sm?'#c8323c':'#3a4668');p.R(a,b+4.28,b+4.51,24,29,sm?'#e0505a':'#53628c');p.R(a,b+4.36,b+4.43,22,25,'#ffe08a');p.R(a,b+4.63,b+4.82,20,30,'#f0b84a');p.R(a,b+4.63,b+4.82,20,22,'#e0a030')}
+   if(n<3){p.R(a,b+5.2,b+5.85,32,33,'#8a5230');for(const u of[5.3,5.7])p.R(a,b+u,b+u+.06,30,32,'#5a3a26');p.R(a,b+5.24,b+5.55,18,30,sm?'#c8323c':'#3a4668');p.R(a,b+5.28,b+5.51,24,29,sm?'#e0505a':'#53628c');p.R(a,b+5.36,b+5.43,22,25,'#ffe08a');p.R(a,b+5.63,b+5.82,20,30,'#f0b84a');p.R(a,b+5.63,b+5.82,20,22,'#e0a030')}
    /* スイッチとコンセント、台所のふきん、子ども部屋の旗かざり */
-   p.L(b,a+3.68,a+3.8,12.5,14.5,'#ffffff');p.L(b,a+5.86,a+5.94,14,17,'#ffffff');
-   for(let i=0;i<6;i++)p.L(b,a+4.05+i*.3,a+4.2+i*.3,36.4-(i%2),38.6,['#e8483b','#ffd23e','#3fa65a','#3b7fd9','#ff9ab8','#f29a3c'][i])}
-  [[p.R,a,b+.25,b+.95,21,32],[p.L,b,a+5.3,a+5.85,22,32],[p.R,a,b+4.25,b+4.8,21,32],[p.L,b,a+3.2,a+3.75,25.5,35]].slice(0,Math.min(4,twN.draw)).forEach((q,i)=>twPic(...q,i));
+}
+  [[p.R,a,b+.25,b+.95,21,32],[p.L,b,a+6.3,a+6.85,22,32],[p.R,a,b+5.25,b+5.8,21,32],[p.L,b,a+4.2,a+4.75,25.5,35]].slice(0,Math.min(4,twN.draw)).forEach((q,i)=>twPic(...q,i));
   return c}
 /* いまの季節の街の、動かない物ぜんぶ */
-function twStatic(T){const M=[...(T.xt||[]),...(twN.piano?TW_MAP.map(q=>q[0]==='lplant'?['upi',8,12]:q):TW_MAP),...TWPO.flat().map(q=>['pole',q[0]-.5,q[1]-.5]),...TWX[twS],...(twN.play&&twS===3?[['man',20,21]]:[]),...(twN.play||twN.toy?[['toys',13,11]]:[]),...(s&&s.flags&&s.flags.pet?[['ldog',9.86,11.04]]:[]),...(twN.card?[['bike',7,11.6,Math.min(3,twN.card)]]:[]),...(twN.draw?[['board',14,18]]:[]),...(twS===0&&twN.read?[['wagon',18,15]]:[])];
+function twStatic(T){const M=[...(T.xt||[]),...(twN.piano?TW_MAP.map(q=>q[0]==='lplant'?['upi',7,12]:q):TW_MAP),...TWPO.flat().map(q=>['pole',q[0]-.5,q[1]-.5]),...TWX[twS],...(twN.play&&twS===3?[['man',20,21]]:[]),...(twN.play||twN.toy?[['toys',13,11]]:[]),...(s&&s.flags&&s.flags.pet?[['ldog',8.86,11.04]]:[]),...(twN.card?[['bike',6,10.9,Math.min(3,twN.card)]]:[]),...(twN.draw?[['board',14,18]]:[]),...(twS===0&&twN.read?[['wagon',18,15]]:[])];
   const X=new Set(TWX[twS].map(q=>q[1]+','+q[2])),h=twHome(),L=[...M,...twDress().filter(q=>!X.has(q[1]+','+q[2]))].flatMap(q=>q[0]==='hx'||q[0]==='hy'?Array.from({length:q[3]},(_,i)=>q[0]==='hx'?['hx',q[1]+i,q[2]]:['hy',q[1],q[2]+i]):[q]).map(twItem);
-  TWNW=1;const hn=twHome();TWNW=0;L.push({n:'home',home:1,c:h,cn:hn,x:8,y:8,w:6,d:5,X:TWHO[0],Y:TWHO[1],k:21.5});return[M,twSort(L)]}
-/* ▼ 実家のリビング（基準の部屋）。決まりは docs/アートバイブル.md。承認されるまで、ほかの部屋では使わない ▼ */
+  TWNW=1;const hn=twHome();TWNW=0;L.push({n:'home',home:1,c:h,cn:hn,x:7,y:7,w:7,d:6,X:TWHO[0],Y:TWHO[1],k:20.5});return[M,twSort(L)]}
+/* ▼ 実家のリビング（基準の部屋）。決まりは docs/アートバイブル.md。ほかの部屋も、この色と部品で描く ▼ */
 /* 48色。K 線　W 白・灰　C 壁　F 床　D 家具の木　R 赤　P 桃　Y 黄・橙　G 緑　T 青緑　B 青　V 紫　S 肌　H 髪。数字が大きいほど暗い */
 const TWLC={K0:'#2b2440',K1:'#474350',W0:'#fffaef',W1:'#f0e6d3',W2:'#dccdb5',W3:'#bda98f',W4:'#93806e',W5:'#625660',C0:'#f8edd4',C1:'#ecdcbc',C2:'#dfc9a4',C3:'#b89a72',F0:'#d6a670',F1:'#c8965e',F2:'#ab784c',F3:'#865a3b',D0:'#bd8550',D1:'#986039',D2:'#73462d',D3:'#4e302b',R0:'#e6a184',R1:'#d3664d',R2:'#ac4340',R3:'#7c2c40',P0:'#fbdccd',P1:'#efaeaa',P2:'#cf7088',Y0:'#ffeaa6',Y1:'#fccb55',Y2:'#ec9a3e',Y3:'#bf6b32',G0:'#b3cd86',G1:'#80ae5e',G2:'#548d4c',G3:'#386b47',G4:'#254a48',T0:'#62b8ac',T1:'#38808a',B0:'#d2e8ea',B1:'#93c2da',B2:'#4d8cd0',B3:'#365fa4',B4:'#2c3b70',V0:'#b9a4d4',V1:'#7c68a6',S0:'#fbcfa4',S1:'#e6ad84',H0:'#6e4532'};
 /* 接地影：濃い青よりの半透明。一色で、ぼかさない */
@@ -10582,11 +10586,11 @@ function lvSd(p,x,y,X,Y,h=.2){p.q([[x-.06,y,3],[x-.06,Y+.08,3],[X+.03,Y+.08,3],[
 /* 床・左の壁・窓・敷物・影（自宅の1枚絵に描きたす） */
 function lvRoom(p){const[a,b,A,B]=TWHM,H=40,g=p.g,L=TWLC,nw=TWNW;
   /* 床：幅そろいの板。板ごとの色のちがいと、弱い木目 */
-  for(let j=-8;j<12;j++){const y=10+j*.25,Y=y+.25,E=y<10?11:y<12?12:A,o=[0,1.25,.5,1.75][(j+8)%4];for(let x=a-o,n=0;x<E;x+=2.5,n++){const l=Math.max(a,x),r=Math.min(E,x+2.5);if(r<=l)continue;const c=(j*3+n*5+28)%7<3?L.F0:L.F1;p.top(l,y,r,Y,3,c);const w=l+.3+twR(j*9+n+99)*.9;if(w+.4<r)lvLn(p,w,y+.125,3,w+.4,y+.125,c===L.F0?L.F1:L.F0);if(r<E)lvLn(p,r,y,3,r,Y,L.F2)}}
-  for(let j=-7;j<12;j++){const y=10+j*.25;lvLn(p,a,y,3.5,y<=10?11:y<=12?12:A,y,L.F2)}lvLn(p,12,12,3.5,A,12,L.F2)
+  for(let j=-12;j<12;j++){const y=10+j*.25,Y=y+.25,E=y<10?10:A,o=[0,1.25,.5,1.75][(j+12)%4];for(let x=a-o,n=0;x<E;x+=2.5,n++){const l=Math.max(a,x),r=Math.min(E,x+2.5);if(r<=l)continue;const c=(j*3+n*5+36)%7<3?L.F0:L.F1;p.top(l,y,r,Y,3,c);const w=l+.3+twR(j*9+n+99)*.9;if(w+.4<r)lvLn(p,w,y+.125,3,w+.4,y+.125,c===L.F0?L.F1:L.F0);if(r<E)lvLn(p,r,y,3,r,Y,L.F2)}}
+  for(let j=-11;j<12;j++){const y=10+j*.25;lvLn(p,a,y,3.5,y<=10?10:A,y,L.F2)}lvLn(p,10,10,3.5,A,10,L.F2)
   p.L(B,a,A,0,3,L.W3);p.L(B,a,A,1.5,3,L.D1);lvLn(p,a,B,3,A,B,L.F0);
   /* 台所：奥の壁。白いタイル、小窓、つり戸棚、換気扇。となりの部屋との境に柱 */
-  {const w=11,y=b;p.L(y,a,w,3,H,L.C0);for(let i=0;i<24;i++)for(const z of[27,35])p.px(a+(i+.5)*.125,y,z+(i%2)*4,0,0,1,1,L.C1);
+  {const w=a+3,y=b;p.L(y,a,w,3,H,L.C0);for(let i=0;i<24;i++)for(const z of[27,35])p.px(a+(i+.5)*.125,y,z+(i%2)*4,0,0,1,1,L.C1);
   p.L(y,a,w,3,7,L.D0);p.L(y,a,w,15,27,L.W0);for(const z of[19,23])lvLn(p,a,y,z,w,y,L.W2);for(let r=0;r<3;r++)for(let i=0;i<13;i++){const x=a+.12+i*.25-(r&1)*.12;p.ln(x,y,15.5+r*4,x,y,18+r*4,L.W2)}lvLn(p,a,y,27.5,w,y,L.C3);
   p.L(y,a,w,H-3,H-1,L.D1);lvLn(p,a,y,H-3,w,y,L.C3);
   /* 小窓：外の緑と空。台に小さな鉢 */
@@ -10600,34 +10604,35 @@ function lvRoom(p){const[a,b,A,B]=TWHM,H=40,g=p.g,L=TWLC,nw=TWNW;
   p.top(a+.56,y+1.02,a+2.02,y+1.5,3,LVSH);p.top(a+.5,y+1,a+1.96,y+1.44,3.5,L.G1);p.top(a+.58,y+1.07,a+1.88,y+1.37,3.5,L.G0);p.top(a+.64,y+1.12,a+1.82,y+1.32,3.5,L.G1);
   p.top(a,y+.86,a+2,y+1.0,3,LVSH);lvSd(p,a+2.08,y+.08,a+2.9,y+.86,.12)}
   /* 左の壁：弱い点の柄の壁紙と、太い巾木。上のふちは明るく、その下に濃い回り縁 */
-  p.R(a,b,B,3,H,L.C1);for(let i=0;i<40;i++)for(const z of[0,8,16,24])p.px(a,b+(i+.5)*.125,10+z+(i%2)*4,0,0,1,1,L.C2);
+  p.R(a,b,B,3,H,L.C1);for(let i=0;i<48;i++)for(const z of[0,8,16,24])p.px(a,b+(i+.5)*.125,10+z+(i%2)*4,0,0,1,1,L.C2);
   p.R(a,b,B,3,7,L.D0);lvLn(p,a,b,7,a,B,L.F0);lvLn(p,a,b,3,a,B,L.D2);
   p.R(a,b,B,H-3,H-1,L.D1);lvLn(p,a,b,H-3,a,B,L.C3);p.R(a,b,b+.13,3,H-1,L.C2);p.R(a,B-.13,B,3,H,L.C3);
   for(const q of[[a-.2,b-.2,A,b],[a-.2,b,a,B]])lvBox(p,...q,H-1,H+2,[twS===3?L.W0:L.C0,L.D1,L.D2,L.W1]);p.top(a-.2,b-.2,a,B,H+2,twS===3?L.W0:L.C0);p.top(a-.2,b-.2,A,b,H+2,twS===3?L.W0:L.C0);lvLn(p,a,b,H+2,a,B,L.D1);lvLn(p,a,b,H+2,A,b,L.D1);
   /* エアコン：上面・前面・吹き出し口と、壁に落ちる影 */
-  p.R(a,b+1.99,b+2.7,26.5,35,L.C3);lvBox(p,a,b+1.94,a+.2,b+2.64,28.5,36.5,[L.W0,L.W3,L.W1,L.W0,L.W5]);p.ln(a+.2,b+2.64,28.5,a+.2,b+2.64,36.5,L.W4);p.R(a+.2,b+2,b+2.58,30,31.5,L.W4);lvLn(p,a+.2,b+1.96,33.5,a+.2,b+2.62,L.W2);p.px(a+.2,b+2.54,33,0,0,1,1,L.G2);
+  p.R(a,b+2.55,b+3.26,26.5,35,L.C3);lvBox(p,a,b+2.5,a+.2,b+3.2,28.5,36.5,[L.W0,L.W3,L.W1,L.W0,L.W5]);p.ln(a+.2,b+3.2,28.5,a+.2,b+3.2,36.5,L.W4);p.R(a+.2,b+2.56,b+3.14,30,31.5,L.W4);lvLn(p,a+.2,b+2.52,33.5,a+.2,b+3.18,L.W2);p.px(a+.2,b+3.1,33,0,0,1,1,L.G2);
   /* 窓：わく・2枚のガラス・外の緑・窓台。ガラスの光は左上から */
-  const u=b+2.98,U=b+4.06,k0=nw?L.B4:L.B1,k1=nw?L.K0:L.B0;p.R(a,u-.06,U+.06,18,35,L.D2);p.R(a,u,U,19,34,L.W1);for(const[y,Y]of[[u+.06,u+.5],[u+.58,U-.06]]){p.R(a,y,Y,20.5,33,k1);p.R(a,y,Y,29,33,k0);p.R(a,y,Y,20.5,24.5,nw?L.G4:L.G0);for(let i=0;i<4;i++)p.px(a,y+.06+i*.11,26+(i*7)%4,0,0,2,4,nw?L.G4:i%2?L.G1:L.G0);p.ln(a,Y-.08,25,a,y+.12,32,nw?L.B3:L.W0);lvLn(p,a,y,33,a,Y,nw?L.K0:L.B2)}p.R(a+.12,u-.12,U+.12,17,18.5,L.D1);p.top(a,u-.12,a+.12,U+.12,18.5,L.F0);
+  const u=b+3.68,U=b+4.76,k0=nw?L.B4:L.B1,k1=nw?L.K0:L.B0;p.R(a,u-.06,U+.06,18,35,L.D2);p.R(a,u,U,19,34,L.W1);for(const[y,Y]of[[u+.06,u+.5],[u+.58,U-.06]]){p.R(a,y,Y,20.5,33,k1);p.R(a,y,Y,29,33,k0);p.R(a,y,Y,20.5,24.5,nw?L.G4:L.G0);for(let i=0;i<4;i++)p.px(a,y+.06+i*.11,26+(i*7)%4,0,0,2,4,nw?L.G4:i%2?L.G1:L.G0);p.ln(a,Y-.08,25,a,y+.12,32,nw?L.B3:L.W0);lvLn(p,a,y,33,a,Y,nw?L.K0:L.B2)}p.R(a+.12,u-.12,U+.12,17,18.5,L.D1);p.top(a,u-.12,a+.12,U+.12,18.5,L.F0);
   /* カーテン：ひだ3本ずつと、まとめた帯 */
   for(const[y,Y]of[[u-.24,u+.14],[U-.14,U+.24]]){p.R(a+.06,y,Y,12,35,L.C0);p.ln(a+.06,Y,12,a+.06,Y,35,L.C3);p.ln(a+.06,y,12,a+.06,y,35,L.C3);for(let i=0;i<3;i++)p.ln(a+.06,y+.08+i*.125,12.5,a+.06,y+.08+i*.125,34,i%2?L.W2:L.C2);p.R(a+.06,y,Y,20,21.5,L.C3);lvLn(p,a+.06,y,13,a+.06,Y,L.C3)}p.R(a+.08,u-.34,U+.34,34.5,36,L.D2);lvLn(p,a+.08,u-.34,36,a+.08,U+.34,L.D0);for(const y of[u-.36,U+.32])p.px(a+.08,y,36.5,-1,0,2,3,L.D1);
   /* 敷物：ふさ・二重のふち・織り柄 */
-  p.top(9.06,9.96,12.06,12.12,3,LVSH);p.top(9,9.94,12,12.04,4,L.C0);p.top(9.12,10.06,11.88,11.92,4,L.R0);p.top(9.2,10.14,11.8,11.84,4,L.C0);p.top(9.34,10.28,11.66,11.7,4,L.C2);p.top(9.4,10.34,11.6,11.64,4,L.C1);
-  for(let i=0;i<10;i++)for(let j=0;j<6;j++)if((i+j*2)%4===0){const c=[L.R0,L.G1,L.Y2][(i+j)%3];p.px(9.5+i*.22,10.44+j*.22,4,-2,0,5,1,c);p.px(9.5+i*.22,10.44+j*.22,4,-1,-1,3,3,c);p.px(9.5+i*.22,10.44+j*.22,4,0,0,1,1,L.W0)}else if((i+j*2)%4===2)p.px(9.5+i*.22,10.44+j*.22,4,0,0,2,1,L.C3);
-  for(let i=0;i<24;i++)p.px(9.06+i*.125,12.04,4,0,1,1,1,i%2?L.C3:L.C0);
+  p.top(8.06,9.96,11.06,12.12,3,LVSH);p.top(8,9.94,11,12.04,4,L.C0);p.top(8.12,10.06,10.88,11.92,4,L.R0);p.top(8.2,10.14,10.8,11.84,4,L.C0);p.top(8.34,10.28,10.66,11.7,4,L.C2);p.top(8.4,10.34,10.6,11.64,4,L.C1);
+  for(let i=0;i<10;i++)for(let j=0;j<6;j++)if((i+j*2)%4===0){const c=[L.R0,L.G1,L.Y2][(i+j)%3];p.px(8.5+i*.22,10.44+j*.22,4,-2,0,5,1,c);p.px(8.5+i*.22,10.44+j*.22,4,-1,-1,3,3,c);p.px(8.5+i*.22,10.44+j*.22,4,0,0,1,1,L.W0)}else if((i+j*2)%4===2)p.px(8.5+i*.22,10.44+j*.22,4,0,0,2,1,L.C3);
+  for(let i=0;i<24;i++)p.px(8.06+i*.125,12.04,4,0,1,1,1,i%2?L.C3:L.C0);
   /* 窓から入る日：ふちのくっきりした2枚の面。床・敷物の色を、48色の中で1段明るい色に替える */
-  if(!nw){const c=document.createElement('canvas');c.width=g.canvas.width;c.height=g.canvas.height;const h=c.getContext('2d',{willReadFrequently:true}),r=twPen(h,TWO[0]-TWHO[0],TWO[1]-TWHO[1]);for(const x of[9.7,10.75])r.q([[x,11.35,3],[x+.92,11.35,3],[x+1.32,12.72,3],[x+.4,12.72,3]],'#fff');
-    const M=h.getImageData(0,0,c.width,c.height).data,I=g.getImageData(0,0,c.width,c.height),D=I.data,n=q=>parseInt(q.slice(1),16),U2=new Map([[L.F2,L.F1],[L.F1,L.F0],[L.F0,L.Y0],[L.C1,L.W0],[L.C0,L.W0],[L.C2,L.C1],[L.C3,L.C2]].map(q=>q.map(n)));U2.set(n(L.F0),n(L.C2));
-    for(let i=0;i<D.length;i+=4)if(M[i+3]>127){const v=U2.get(D[i]<<16|D[i+1]<<8|D[i+2]);if(v!=null){D[i]=v>>16;D[i+1]=v>>8&255;D[i+2]=v&255}}g.putImageData(I,0,0)}
+  if(!nw)lvSun(p,[8.7,9.75].map(x=>[[x,11.35,3],[x+.92,11.35,3],[x+1.32,12.72,3],[x+.4,12.72,3]]));
   /* 床の小物：上がりぶちのマット、スリッパ、ソファのわきの紙袋、敷物の上の積み木（小さいうちだけ） */
   p.top(12.1,12.1,12.92,12.95,3,L.Y3);p.top(12.14,12.14,12.88,12.91,3,L.Y0);for(let i=0;i<5;i++)for(let j=0;j<4;j++)if((i+j)&1)p.px(12.22+i*.14,12.24+j*.17,3,0,0,2,1,L.C3);
   for(const[x,y]of[[11.72,12.2],[11.86,12.42]]){p.px(x,y,3,-3,0,7,2,LVSH);p.px(x,y,3,-4,-2,7,3,L.C2);p.px(x,y,3,-4,0,7,1,L.D1);p.px(x,y,3,0,-3,3,3,L.R1);p.px(x,y,3,0,-3,3,1,L.R0)}
-  lvSd(p,9.12,9.66,9.4,9.88,.12);p.box(9.12,9.66,9.4,9.88,3,10,L.C3,L.D0,L.D1);lvLn(p,9.12,9.88,10,9.4,9.88,L.F0);p.px(9.2,9.77,10,-1,-3,2,4,L.W0);p.px(9.28,9.77,10,0,-4,2,5,L.B2);p.px(9.34,9.74,10,1,-2,2,3,L.R1);
-  if(twYa()<10)for(const[x,y,c]of[[11.5,10.4,'R1'],[11.66,10.56,'B2'],[11.42,10.66,'Y1'],[11.7,10.28,'G1']])p.box(x,y,x+.11,y+.11,4,7,twSh(L[c],1.25),L[c],twSh(L[c],.75));
+  lvSd(p,8.12,9.66,8.4,9.88,.12);p.box(8.12,9.66,8.4,9.88,3,10,L.C3,L.D0,L.D1);lvLn(p,8.12,9.88,10,8.4,9.88,L.F0);p.px(8.2,9.77,10,-1,-3,2,4,L.W0);p.px(8.28,9.77,10,0,-4,2,5,L.B2);p.px(8.34,9.74,10,1,-2,2,3,L.R1);
+  if(twYa()<10)for(const[x,y,c]of[[10.5,10.4,'R1'],[10.66,10.56,'B2'],[10.42,10.66,'Y1'],[10.7,10.28,'G1']])p.box(x,y,x+.11,y+.11,4,7,twSh(L[c],1.25),L[c],twSh(L[c],.75));
   /* 影：壁ぎわ、ソファ、テーブル、植木、本棚、テレビ台 */
-  p.top(a,10.02,a+.12,B,3,LVSH);lvSd(p,8,10,8.98,12,.24);lvSd(p,8.24,12.24,8.76,12.76,.3);lvSd(p,8,8.95,8.42,9.82,.16);lvSd(p,9.3,12.42,10.9,12.92,.24);
-  p.q([[9.98,10.1,4],[9.98,11.1,4],[11.02,11.1,4],[11.28,10.96,4],[11.28,9.96,4],[10.1,9.96,4]],LVSH);
+  p.top(a,10.02,a+.12,B,3,LVSH);lvSd(p,7,10,7.98,12,.24);lvSd(p,7.24,12.24,7.76,12.76,.3);lvSd(p,7,8.5,7.42,9.37,.16);lvSd(p,8.3,12.42,9.9,12.92,.24);p.top(a,b+1,a+.12,8.5,3,LVSH);
+  p.q([[8.98,10.1,4],[8.98,11.1,4],[10.02,11.1,4],[10.28,10.96,4],[10.28,9.96,4],[9.1,9.96,4]],LVSH);
   }
 Object.assign(TWI,{
+  /* 子ども部屋との境：手前を切り取った低い壁。上の面は、外の壁の切り口と同じ色 */
+  lpx:[.12,3,9,p=>{const L=TWLC;lvBox(p,0,.02,.12,3,0,8,[L.C0,L.D1,L.D2,L.W1,L.D3])}],
+  lpy:[3,.12,9,p=>{const L=TWLC;lvBox(p,0,0,3,.12,0,8,[L.C0,L.D1,L.D2,L.W1,L.D3]);lvLn(p,.03,.12,3,2.98,.12,L.D2)}],
   /* ソファ：背もたれ・2つの座面・丸いひじかけ。座る高さは、人の置き場所（TWS）に合わせてある */
   lsofa:[1,2,19,p=>{const L=TWLC;
     for(const y of[.06,1.84])p.box(.8,y,.92,y+.12,0,4,L.D1,L.D2,L.D3);p.box(.08,1.84,.2,1.96,0,4,L.D1,L.D2,L.D3);
@@ -10691,24 +10696,101 @@ Object.assign(TWI,{
     /* 葉：[根もとの x,y, 左右, 明るさ]。すき間をあけて、影だけでも葉とわかるように */
     const lf=(X,Y,s,k)=>{const c=[[L.G3,L.G4,L.G2],[L.G2,L.G3,L.G1],[L.G1,L.G2,L.G0]][k];for(const[a,b,w,n]of[[1,0,2,1],[2,-1,5,1],[2,-2,6,0],[3,-3,6,0],[4,-4,5,2],[6,-5,3,2]])q(s>0?X+a:X-a-w+1,Y+b,w,1,c[n])};
     for(const l of[[0,-10,1,0],[0,-11,-1,1],[0,-16,1,1],[0,-17,-1,2],[0,-22,1,1],[0,-23,-1,2]])lf(...l);for(const[y,w,c]of[[-31,2,L.G0],[-30,3,L.G0],[-29,4,L.G1],[-28,4,L.G1],[-27,4,L.G1],[-26,3,L.G2],[-25,2,L.G2]])q(1-(w>>1),y,w,1,c)}]});
+/* ▼ 子ども部屋（2部屋目。決まりと部品は、居間と同じ） ▼ */
+/* 窓から入る日：ふちのくっきりした面。床・敷物の色を、48色の中で1段明るい色に替える */
+function lvSun(p,P){const g=p.g,L=TWLC,c=document.createElement('canvas');c.width=g.canvas.width;c.height=g.canvas.height;const h=c.getContext('2d',{willReadFrequently:true}),r=twPen(h,TWO[0]-TWHO[0],TWO[1]-TWHO[1]);for(const q of P)r.q(q,'#fff');
+  const M=h.getImageData(0,0,c.width,c.height).data,I=g.getImageData(0,0,c.width,c.height),D=I.data,n=q=>parseInt(q.slice(1),16),U=new Map([[L.F2,L.F1],[L.F1,L.F0],[L.F0,L.C2],[L.C1,L.W0],[L.C0,L.W0],[L.C2,L.C1],[L.C3,L.C2],[L.B1,L.B0],[L.B0,L.W0],[L.B2,L.B1]].map(q=>q.map(n)));
+  for(let i=0;i<D.length;i+=4)if(M[i+3]>127){const v=U.get(D[i]<<16|D[i+1]<<8|D[i+2]);if(v!=null){D[i]=v>>16;D[i+1]=v>>8&255;D[i+2]=v&255}}g.putImageData(I,0,0)}
+/* いまの年ごろ：0 小学校の低い学年　1 高い学年　2 中学生　3 高校生 */
+const ckAge=()=>{const a=twYa();return a<10?0:a<12?1:a<15?2:3},ckClub=()=>twYa()>=12&&s&&s.club&&s.club.t?s.club.id:'';
+function ckRoom(p){const[,b,A]=TWHM,a=10,H=40,L=TWLC,nw=TWNW,g=ckAge();
+  /* 床：居間より明るい板 */
+  for(let j=0;j<12;j++){const y=b+j*.25,o=[0,1.25,.5,1.75][j%4];for(let x=a-o,n=0;x<A;x+=2.5,n++){const l=Math.max(a,x),r=Math.min(A,x+2.5);if(r<=l)continue;const c=(j*3+n*5)%7<3?L.C2:L.F0;p.top(l,y,r,y+.25,3,c);const w=l+.3+twR(j*9+n+199)*.9;if(w+.4<r)lvLn(p,w,y+.125,3,w+.4,y+.125,c===L.C2?L.F0:L.F1);if(r<A)lvLn(p,r,y,3,r,y+.25,L.F1)}if(j)lvLn(p,a,y,3.5,A,y,L.F1)}
+  /* 壁：細い縦じまの壁紙と巾木・回り縁 */
+  p.L(b,a,A,3,H,L.C0);for(let i=0;i<16;i++)p.L(b,a+.06+i*.25,a+.18+i*.25,7,H-3,L.B0);p.L(b,a,A,3,7,L.D0);lvLn(p,a,b,7,A,b,L.F0);lvLn(p,a,b,3.5,A,b,L.D2);p.L(b,a,A,H-3,H-1,L.D1);lvLn(p,a,b,H-3,A,b,L.C3);p.L(b,a,a+.08,3,H-1,L.D1);p.L(b,A-.12,A,3,H,L.D0);p.ln(A-.12,b,3,A-.12,b,H-1,L.D2);
+  /* 窓と、黄色いカーテン */
+  const u=11.98,U=13;p.L(b,u-.06,U+.06,18.5,35,L.D2);p.L(b,u,U,19.5,34,L.W1);for(const[x,X]of[[u+.06,u+.47],[u+.55,U-.06]]){p.L(b,x,X,21,33,nw?L.K0:L.B0);p.L(b,x,X,28.5,33,nw?L.B4:L.B1);p.L(b,x,X,21,25,nw?L.G4:L.G0);for(let i=0;i<4;i++)p.px(x+.05+i*.1,b,27-(i*5)%3,0,0,2,3,nw?L.G4:i%2?L.G1:L.G0);p.ln(x+.08,b,27,x+.3,b,32,nw?L.B3:L.W0);lvLn(p,x,b,33,X,b,nw?L.K0:L.B2)}p.L(b+.1,u-.12,U+.12,17.5,19,L.D1);p.top(u-.12,b,U+.12,b+.1,19,L.F0);
+  for(const[x,X]of[[u-.24,u+.12],[U-.12,U+.24]]){p.L(b+.05,x,X,13,35,L.Y1);for(let i=0;i<3;i++)p.ln(x+.08+i*.115,b+.05,13.5,x+.08+i*.115,b+.05,34,i%2?L.Y0:L.Y2);p.ln(x,b+.05,13,x,b+.05,35,L.Y3);p.L(b+.05,x,X,20.5,22,L.Y3);lvLn(p,x,b+.05,14,X,b+.05,L.Y2)}p.L(b+.07,u-.34,U+.34,34.5,36,L.D2);lvLn(p,u-.34,b+.07,36,U+.34,b+.07,L.D0);
+  /* 旗かざり（小学生のあいだ）、時間割（絵の2枚目がかかるまで） */
+  if(g<2)for(let i=0;i<5;i++){p.L(b+.08,u-.02+i*.21,u+.13+i*.21,32.5-(i%2),35,[L.R1,L.W0,L.G1,L.B2,L.P2][i])}
+  if(twN.draw<2){p.L(b,13.32,13.86,21,32.5,L.W4);p.L(b,13.34,13.84,21.5,32,L.W0);p.L(b,13.34,13.84,30,32,g<2?L.B2:L.G2);for(let i=0;i<4;i++)for(let j=0;j<4;j++)p.px(13.39+i*.12,b,29-j*2,0,0,1,1,[L.P2,L.Y2,L.G1,L.B2][(i*3+j)%4])}
+  if(twN.draw<4){p.L(b,11.1,11.5,23,32.5,L.W4);p.L(b,11.12,11.48,23.5,32,g<2?L.Y0:L.W0);if(g<2){p.px(11.3,b,29,-1,0,3,3,L.R1);p.px(11.3,b,29,0,-1,1,1,L.G2);lvLn(p,11.17,b,26,11.43,b,L.W4);lvLn(p,11.17,b,25,11.36,b,L.W4)}else{p.L(b,11.12,11.48,29,32,L.B3);for(const z of[28,27,26,25])lvLn(p,11.17,b,z,11.36+(z&1)*.08,b,L.W4)}}
+  p.px(10.98,b,16,0,0,2,3,L.W0);
+  /* 丸い敷物：ふち・輪・点の柄 */
+  {const x=12.1,y=9,o=(...q)=>p.oval(x,y,3,...q);o(1,1,21,10,LVSH);o(0,0,21,10,L.B2);o(0,-1,21,10,L.B1);o(0,-1,18,8,L.W0);o(0,-1,17,8,L.B0);o(0,-1,11,5,L.B1);o(0,-1,10,4,L.B0);for(let i=0;i<14;i++){const t=i/14*6.283;p.px(x,y,3,Math.round(Math.cos(t)*14),Math.round(Math.sin(t)*6.5)-1,2,1,i%2?L.Y1:L.B2)}}
+  if(!nw)lvSun(p,[[[11.75,8.05,3],[12.2,8.05,3],[12.75,9.35,3],[12.3,9.35,3]],[[12.32,8.05,3],[12.78,8.05,3],[13.33,9.35,3],[12.87,9.35,3]]]);
+  /* 影 */
+  p.top(a,b,A,b+.1,3,LVSH);lvSd(p,10.06,7.02,10.94,7.5,.18);lvSd(p,11.04,7.05,11.96,7.82,.2);lvSd(p,12.06,7.04,12.96,7.46,.16);lvSd(p,13.02,7.04,13.86,8.96,.1);lvSd(p,13.2,9.2,13.8,9.76,.16);
+  p.ln(10,9.94,3,10.98,9.94,3,L.F2);p.top(10.06,9.94,10.98,10.06,3,L.D0);lvLn(p,10.06,9.94,3.5,10.98,9.94,L.F0)}
+const ckBk=()=>{const L=TWLC;return[L.B3,L.R1,L.G2,L.Y2,L.B2,L.V1,L.W0,L.T1,L.R2,L.Y1]};
+Object.assign(TWI,{
+  /* 洋服だんす：両びらきの戸と、下の引き出し。小学生は黄色い帽子、中学からは部活のタオルをかける */
+  cclo:[1,1,40,p=>{const L=TWLC,g=ckAge(),Y=.5;p.L(.47,.1,.9,0,2,L.D3);lvBox(p,.06,.02,.94,Y,1.5,33,[L.C1,L.F0,L.F2,L.C0,L.D3]);lvLn(p,.06,Y,10.5,.94,Y,L.D1);lvLn(p,.06,Y,9.5,.94,Y,L.C2);p.ln(.5,Y,11,.5,Y,32,L.D1);for(const[x,X]of[[.13,.44],[.56,.87]]){p.L(Y,x,X,13,30.5,L.F1);p.L(Y,x+.04,X-.02,13.5,29.5,L.F0);lvLn(p,x,Y,13.5,X,Y,L.C2);p.px(x<.5?.46:.52,Y,21,0,0,1,3,L.W5)}for(const x of[.3,.7])p.px(x,Y,6.5,-1,0,3,1,L.W5);
+    p.box(.16,.1,.56,.4,33,37,L.C1,L.C3,L.W4);lvLn(p,.18,.4,35.5,.54,.4,L.W1);p.px(.74,.28,33,-3,-3,6,3,L.B2);p.px(.74,.28,33,-3,-4,6,1,L.B1);
+    if(g<2){p.px(.72,Y,24,-3,-1,7,1,L.Y3);p.px(.72,Y,24,-2,-4,5,3,L.Y1);p.px(.72,Y,24,-2,-4,2,1,L.Y0);p.px(.72,Y,24,0,0,1,3,L.W4)}else{p.L(Y+.02,.6,.8,16,25,L.W0);p.L(Y+.02,.6,.8,17.5,19,[L.B2,L.R1][g-2]);p.L(Y+.02,.77,.8,16,25,L.W2)}}],
+  /* 勉強机：天板・袖の引き出し・本立て・電気スタンド・ノート。いすは、しまってある */
+  cdesk:[1,1,30,p=>{const L=TWLC,g=ckAge(),B=ckBk(),Y=.82;p.L(.12,.1,.62,1,12,L.D3);p.box(.03,.1,.12,.78,0,12,L.D1,L.D1,L.D2);lvBox(p,.62,.08,.98,.78,0,12,[L.D0,L.D0,L.D2,L.F1,L.D3]);for(const z of[4,8])lvLn(p,.63,.78,z,.97,.78,L.D2);for(const z of[2.5,6.5,10.5])p.px(.8,.78,z,-1,0,3,1,L.Y0);
+    lvBox(p,0,.04,1,Y,12,14,[L.F0,L.D0,L.D1,L.C2,L.D2]);for(const[y,x,X]of[[.3,.1,.5],[.5,.5,.9],[.68,.08,.42]])lvLn(p,x,y,14,X,y,L.F1);
+    /* 本立て：学年が上がると、教科書がふえる */
+    p.box(.1,.06,.62,.22,14,15,L.D1,L.D1,L.D2);{const n=4+g*2;for(let i=0;i<n;i++){const x=.13+i*.0625;if(x>.6)break;p.px(x,.22,15,0,-6-(i*3%2),1,6+(i*3%2),B[(i*3+g)%10]);p.px(x,.16,15,1,-7-(i*3%2),1,1,B[(i*3+g)%10])}}
+    /* 電気スタンド */
+    p.oval(.84,.24,14,0,0,3,1,L.K1);p.px(.84,.24,14,0,-13,1,13,L.W5);p.px(.84,.24,14,-3,-14,4,1,L.W5);p.px(.84,.24,14,-7,-15,5,1,g<2?L.Y0:L.W0);p.px(.84,.24,14,-8,-14,7,2,g<2?L.Y1:L.W1);p.px(.84,.24,14,-9,-12,9,1,g<2?L.Y2:L.W3);p.px(.84,.24,14,-6,-11,3,1,L.Y0);
+    /* 広げたノートと、えんぴつ立て */
+    p.top(.2,.36,.6,.66,14.5,L.W3);p.top(.2,.34,.6,.64,15,L.W0);lvLn(p,.4,.34,15,.4,.64,L.W3);for(const y of[.42,.5,.58]){lvLn(p,.24,y,15,.36,y,L.W4);if(y<.55)lvLn(p,.44,y,15,.55,y,L.W4)}p.px(.52,.6,15,0,-1,3,1,L.Y2);p.px(.52,.6,15,3,-1,1,1,L.R1);p.px(.8,.6,14,-1,-3,3,3,g<2?L.R1:L.B3);p.px(.8,.6,14,-1,-6,1,3,L.Y2);p.px(.8,.6,14,1,-5,1,2,L.G2);
+    /* いす */
+    for(const[x,y]of[[.2,.98],[.5,.98]])p.px(x,y,0,0,-7,1,7,L.D3);p.box(.17,.66,.55,1,7,8.5,L.R1,L.R2,L.R3);p.L(1,.19,.53,11,17,L.D1);p.L(1,.23,.49,12.5,15.5,L.F0);lvLn(p,.19,1,17,.53,1,L.F0);for(const x of[.2,.5])p.px(x,1,7,0,-5,1,5,L.D2)}],
+  /* ベッド：木わく・まくら・折り返したふとん。柄は年ごろで変わる */
+  cbed:[1,2,24,p=>{const L=TWLC,g=ckAge(),Q=g<2?[L.B1,L.B2,L.B3]:g<3?[L.B2,L.B3,L.B4]:[L.T0,L.T1,L.G4];
+    lvBox(p,.02,.02,.92,.12,0,17,LVW);p.L(.12,.12,.82,11,14.5,L.F0);p.box(.04,.12,.9,1.96,2,6.5,L.D1,L.D1,L.D2);lvLn(p,.9,.14,6.5,.9,1.94,L.F1);for(const y of[.2,1.8])p.R(.88,y,y+.1,0,2,L.D3);p.L(1.95,.06,.16,0,2,L.D3);p.L(1.95,.76,.86,0,2,L.D3);
+    lvBox(p,.07,.14,.87,1.9,6.5,10,[L.W0,L.W1,L.W2,L.W0]);lvBox(p,.2,.2,.74,.52,10,12.5,[L.W0,L.W1,L.W3,L.W0,L.W3]);lvLn(p,.28,.36,12.5,.62,.36,L.W2);
+    p.L(1.96,.04,.91,4.5,11.5,Q[1]);p.R(.91,.66,1.96,4.5,11.5,Q[2]);p.top(.04,.66,.91,1.96,11.5,Q[0]);p.top(.04,.66,.91,.9,11.5,L.W0);p.R(.91,.66,.9,5,11.5,L.W2);lvLn(p,.04,.9,11.5,.91,.9,Q[2]);lvLn(p,.04,1.96,11.5,.91,1.96,L.B0);lvLn(p,.91,.92,11.5,.91,1.96,Q[0]);lvLn(p,.04,1.96,5,.91,1.96,Q[2]);
+    if(g<2)for(const[x,y]of[[.2,1.12],[.62,1.06],[.42,1.34],[.76,1.42],[.2,1.6],[.58,1.74]]){p.px(x,y,11.5,-1,0,3,1,L.Y0);p.px(x,y,11.5,0,-1,1,3,L.Y1)}else for(const y of[1.1,1.32,1.54,1.76]){lvLn(p,.06,y,11.5,.9,y,Q[1]);if(g>2)lvLn(p,.06,y+.06,11.5,.9,y+.06,L.W1)}
+    p.ln(.3,1.96,6,.3,1.96,10.5,Q[2]);p.ln(.65,1.96,6,.65,1.96,10.5,Q[2]);
+    /* くまのぬいぐるみ：小さいうちは枕もと。高学年からは、本棚の上へ */
+    if(g<1){const q=(...a)=>p.px(.66,.62,12,...a);q(-4,-5,8,6,L.D0);q(-4,-5,3,3,L.F0);q(-3,-12,7,7,L.D0);q(-4,-13,2,2,L.D1);q(3,-13,2,2,L.D1);q(-3,-12,4,2,L.F0);q(-1,-8,3,2,L.C1);q(-2,-10,1,1,L.K0);q(2,-10,1,1,L.K0);q(0,-8,1,1,L.K0);q(-1,-5,3,1,L.R1)}
+    else if(g>1){p.box(.26,1,.5,1.2,11.5,12.5,L.W0,L.W3,L.W4);lvLn(p,.38,1.02,12.5,.38,1.18,L.W3)}}],
+  /* 低い本棚：読んだぶんだけ、本がふえる。上には、地球儀と小物 */
+  cshelf:[1,1,34,p=>{const L=TWLC,B=ckBk(),g=ckAge(),Y=.42;lvBox(p,.04,.02,.96,Y,0,17,[L.D0,L.D1,L.D2,L.F1,L.D3]);for(const[z,Z]of[[2,8],[9.5,15.5]]){p.L(Y,.1,.9,z,Z,L.D3);lvLn(p,.1,Y,z,.9,Y,L.D0)}
+    const n=Math.min(22,3+twN.read*4);for(let i=0;i<n;i++){const r=i%22>10?0:1,k=i%11,z=r?9.5:2,h=5-(k*5%3===0);p.ln(.12+k*.0625,Y,z+.5,.12+k*.0625,Y,z+h,B[(i*3+r)%10])}
+    if(n<12){p.L(Y,.5,.88,2,6,[L.Y1,L.Y1,L.G1,L.W3][g]);lvLn(p,.5,Y,6,.88,Y,L.W0);p.px(.68,Y,4,0,0,2,1,L.D3)}
+    /* 地球儀 */
+    p.oval(.28,.22,17,0,0,3,1,L.D2);p.px(.28,.22,17,0,-3,1,3,L.W5);p.oval(.28,.22,17,0,-7,4,4,L.B3);p.oval(.28,.22,17,-1,-8,3,3,L.B2);p.px(.28,.22,17,-3,-9,3,2,L.G1);p.px(.28,.22,17,0,-7,3,3,L.G2);p.px(.28,.22,17,-2,-11,2,1,L.B0);p.px(.28,.22,17,5,-10,1,6,L.W4);
+    if(g===0){const q=(...a)=>p.px(.72,.22,17,...a);q(-3,-3,7,3,L.R1);q(-2,-5,4,2,L.R0);q(-3,-1,2,2,L.K0);q(2,-1,2,2,L.K0);q(-1,-5,2,1,L.B0)}
+    else if(g===1){const q=(...a)=>p.px(.72,.24,17,...a);q(-3,-4,6,5,L.D0);q(-2,-9,5,5,L.D0);q(-3,-10,2,2,L.D1);q(2,-10,2,2,L.D1);q(-1,-7,1,1,L.K0);q(1,-7,1,1,L.K0);q(-2,-9,3,1,L.F0)}
+    else{p.box(.56,.12,.9,.3,17,22,L.K1,L.K0,L.K0);p.px(.72,.3,19,-3,-2,2,2,L.W4);p.px(.72,.3,19,2,0,2,2,L.W4);p.px(.72,.3,19,-1,-1,2,1,L.G1)}}],
+  /* 部屋のすみ：小さいうちは積み木の箱、中学からは、選んだ部活の道具 */
+  cbox:[1,1,30,p=>{const L=TWLC,g=ckAge(),c=ckClub(),x=.45,y=.45,q=(...a)=>p.px(x,y,0,...a),bag=(a,b,d)=>{p.box(.12,.3,.84,.7,0,7,a,b,d);lvLn(p,.12,.7,5.5,.84,.7,L.W0);p.ln(.28,.7,7,.34,.7,10.5,d);p.ln(.62,.7,7,.56,.7,10.5,d);lvLn(p,.34,.7,11,.56,.7,d)};
+    if(g===0){lvBox(p,.16,.2,.8,.72,0,7,[L.D3,L.Y1,L.Y2,L.Y0,L.Y3]);p.px(.48,.72,4,-3,-1,6,2,L.W0);for(const[X,Y,h,k]of[[.24,.3,4,'R'],[.46,.28,6,'B'],[.62,.4,3,'G'],[.34,.48,3,'P']])p.box(X,Y,X+.2,Y+.2,6,7+h,L[k+(k==='G'?0:1)],L[k+(k==='G'?1:2)],L[k==='P'?'R2':k+(k==='G'?2:3)]);p.box(.84,.82,.98,.96,0,4,L.R0,L.R1,L.R2);p.box(.62,.86,.76,1,0,4,L.G0,L.G1,L.G2)}
+    else if(g===1){lvBox(p,.14,.2,.78,.66,0,8,[L.F0,L.D0,L.D1,L.C2,L.D3]);p.px(.46,.66,5,-3,0,6,1,L.D3);p.oval(.5,.4,8,0,-4,5,5,L.W3);p.oval(.5,.4,8,-1,-5,4,4,L.W0);p.px(.5,.4,8,-2,-6,3,3,L.K1);p.px(.5,.4,8,3,-3,2,2,L.K1);p.px(.5,.4,8,-4,-2,2,1,L.K1)}
+    else if(c==='sport'){bag(L.B2,L.B3,L.B4);p.oval(.78,.92,0,1,0,6,2,LVSH);p.oval(.78,.92,0,0,-5,5,5,L.W3);p.oval(.78,.92,0,-1,-6,4,4,L.W0);p.px(.78,.92,0,-2,-7,3,3,L.K1);p.px(.78,.92,0,3,-4,2,2,L.K1);p.px(.78,.92,0,-4,-3,2,1,L.K1)}
+    else if(c==='brass'){lvBox(p,.1,.5,.86,.84,0,6,[L.K1,L.K0,L.K0,L.W5]);p.px(.4,.84,4,0,0,2,1,L.Y1);p.px(.7,.84,4,0,0,2,1,L.Y1);const m=(...a)=>p.px(.42,.3,0,...a);m(0,-20,1,20,L.W5);m(-4,0,9,1,L.K1);m(-6,-26,13,8,L.K1);m(-5,-25,11,6,L.W0);for(const j of[0,2,4])m(-4,-24+j,9,1,L.W3);m(-2,-24,1,2,L.K0);m(2,-22,1,2,L.K0)}
+    else if(c==='artc'){q(-6,-24,1,24,L.D1);q(6,-24,1,24,L.D2);q(0,-27,1,20,L.D2);q(-8,-10,17,2,L.D0);q(-7,-23,15,13,L.W3);q(-6,-22,13,11,L.W0);q(-6,-22,13,5,L.B1);q(-6,-17,13,2,L.G0);q(-6,-15,13,4,L.G2);q(-3,-20,4,3,L.Y1);q(3,-18,3,5,L.G3);p.box(.62,.78,.94,.98,0,4,L.R1,L.D0,L.D1);p.px(.78,.86,4,-2,-1,1,1,L.B2);p.px(.78,.86,4,1,-1,1,1,L.Y1)}
+    else if(c==='science'){for(const[X,k]of[[-6,0],[5,0],[0,1]])p.ln(.45,.45,14,.45+X/32,.45-X/32+k*.2,0,L.W5);p.ln(.45,.45,13,.1,.8,0,L.K1);p.ln(.45,.45,13,.8,.55,0,L.K1);for(let i=0;i<15;i++){q(-8+i,-14-Math.floor(i*.6),2,4,i<3?L.K1:i>11?L.B3:L.W1);q(-8+i,-11-Math.floor(i*.6),2,1,i<3?L.K0:i>11?L.B4:L.W3)}q(5,-26,3,6,L.B1);q(-9,-12,2,2,L.K0)}
+    else if(c==='council'){lvBox(p,.12,.24,.8,.7,0,9,[L.C1,L.C2,L.C3,L.C0,L.W4]);p.L(.7,.3,.62,3,6.5,L.W0);lvLn(p,.36,.7,5,.56,.7,L.R1);for(let i=0;i<6;i++)p.box(.18+i*.1,.3,.25+i*.1,.6,9,14-(i&1),ckBk()[i],ckBk()[i],L.W4)}
+    else{p.oval(.46,.5,0,2,0,11,4,LVSH);p.oval(.46,.5,0,0,-4,10,5,L.R2);p.oval(.46,.5,0,-1,-6,9,4,L.R1);p.oval(.46,.5,0,-2,-8,5,2,L.R0);p.px(.46,.5,0,3,-6,1,3,L.R2);p.px(.46,.5,0,-6,-4,1,2,L.R2)}}]});
+/* ▲ 子ども部屋 ▲ */
 /* 動き：その物を描いたすぐ後に重ねる（手前の人や家具の後ろに回る）。「動きを減らす」では止まる。p は街ぜんたいの座標 */
 const lvPuff=(p,x,y,z,t,n,h,w=2)=>{for(let i=0;i<n;i++){const f=(t*.34+i/n)%1,a=Math.round(Math.sin(f*6+i*2)*1.5);p.g.globalAlpha=f<.12?.5:.85*(1-f);p.px(x,y,z+f*h,a,-1,f>.35?w:1,f>.6?1:2,TWLC.W0)}p.g.globalAlpha=1},
 LVMV={
   /* 部屋：日ざしの中のほこり、小窓の雲と鳥、時計の針、テレビの明かり */
-  home(p,t,T,n){const L=TWLC;if(n<.3&&(T.ev||0)<.3){for(let i=0;i<9;i++){const f=(t*.05+twR(i+3))%1,x=9.95+twR(i+11)*1.5+Math.sin(t*.3+i)*.08,y=11.5+twR(i+23)*.9;if(Math.sin(t*1.1+i*2.3)>-.1)p.px(x,y,5+f*17,0,0,1,1,i%3?L.Y0:L.W0)}
-      const c=(t*.02)%1.5;for(const[d,z,w]of[[0,31,.16],[.05,32,.08]]){const x=8.26+(c+d)*.5;if(x+w<8.82&&x>8.26)p.L(8,x,x+w,z-1,z,L.W0)}
-      const b=t%19;if(b<1.6)p.px(8.28+b/1.6*.5,8,29+Math.sin(b*4),0,0,2,1,L.K1)}
-    if(twN.draw<1){const h=Math.floor(t)%4;p.px(8,8.42,30,[0,1,0,-1][h],[-3,0,2,0][h],1,1,L.R1)}
-    if(['dad','mom'].some(w=>T.P[w]&&/^(sofa|rest)$/.test(T.P[w].sp||''))){const c=[L.B1,L.Y0,L.B2,L.P1,L.B1,L.T0][Math.floor(t*1.4+Math.sin(t*.7))%6]||L.B1;p.g.globalAlpha=.1+n*.24+(T.ev||0)*.1;p.q([[9.85,11.45,4],[10.8,11.45,4],[10.95,12.05,4],[9.8,12.05,4]],c);p.q([[9.95,11.15,4],[10.7,11.15,4],[10.8,11.45,4],[9.85,11.45,4]],c);p.g.globalAlpha=1}},
+  home(p,t,T,n){const L=TWLC;if(n<.3&&(T.ev||0)<.3){for(let i=0;i<9;i++){const f=(t*.05+twR(i+3))%1,x=8.95+twR(i+11)*1.5+Math.sin(t*.3+i)*.08,y=11.5+twR(i+23)*.9;if(Math.sin(t*1.1+i*2.3)>-.1)p.px(x,y,5+f*17,0,0,1,1,i%3?L.Y0:L.W0)}
+      const c=(t*.02)%1.5;for(const[d,z,w]of[[0,31,.16],[.05,32,.08]]){const x=7.26+(c+d)*.5;if(x+w<7.82&&x>7.26)p.L(7,x,x+w,z-1,z,L.W0)}
+      const b=t%19;if(b<1.6)p.px(7.28+b/1.6*.5,7,29+Math.sin(b*4),0,0,2,1,L.K1)}
+    if(twN.draw<1){const h=Math.floor(t)%4;p.px(7,7.42,30,[0,1,0,-1][h],[-3,0,2,0][h],1,1,L.R1)}
+    if(['dad','mom'].some(w=>T.P[w]&&/^(sofa|rest)$/.test(T.P[w].sp||''))){const c=[L.B1,L.Y0,L.B2,L.P1,L.B1,L.T0][Math.floor(t*1.4+Math.sin(t*.7))%6]||L.B1;p.g.globalAlpha=.1+n*.24+(T.ev||0)*.1;p.q([[8.85,11.45,4],[9.8,11.45,4],[9.95,12.05,4],[8.8,12.05,4]],c);p.q([[8.95,11.15,4],[9.7,11.15,4],[9.8,11.45,4],[8.85,11.45,4]],c);p.g.globalAlpha=1}},
+  /* 勉強机：夜、机に向かっているあいだは、スタンドの明かりがつく。ノートに、えんぴつの線がのびる */
+  cdesk(p,t,T,n){const L=TWLC,m=T.P.me,on=m&&!m.path.length&&m.sp==='desk';if(on&&n>.2){p.g.globalAlpha=.5;p.oval(11.6,7.4,14,0,0,12,5,L.Y0);p.g.globalAlpha=.45;for(let i=0;i<10;i++)p.px(11.84,7.24,14,-9-(i>>2),-11+i,9+(i>>1),1,L.Y0);p.g.globalAlpha=1;p.px(11.84,7.24,14,-8,-13,7,1,L.W0);p.px(11.84,7.24,14,-7,-11,5,1,L.W0)}if(on)lvLn(p,11.44,7.58,15,11.44+(t*.35%1)*.12,7.58,L.B3)},
+  /* ベッド：小さいころだけ、くまの耳がぴくりと動く */
+  cbed(p,t){if(ckAge()<1&&t%11<.5)p.px(13.66,7.62,12,3,-14,2,2,TWLC.D0)},
   /* 台所：なべの湯気（母さんか父さんが立つと、火がついてよく出る）、蛇口のしずく */
-  lsink(p,t,T){const L=TWLC,on=['mom','dad'].some(w=>T.P[w]&&T.P[w].sp==='cook');if(on){for(let i=0;i<4;i++)p.px(9.5,8.5,17,-4+i*3,-1-(Math.floor(t*9+i*1.7)&1),1,2,i&1?L.B1:L.B2);if(Math.floor(t*5)%7===0)p.px(9.5,8.5,24,-2,-1,4,1,L.R0)}lvPuff(p,9.5,8.5,28,t,on?5:2,on?17:10,on?3:2);const f=t%2.6;if(f<.3)p.px(8.47,8.2,20-f*18,-3,0,1,1,L.B0)},
+  lsink(p,t,T){const L=TWLC,on=['mom','dad'].some(w=>T.P[w]&&T.P[w].sp==='cook');if(on){for(let i=0;i<4;i++)p.px(8.5,7.5,17,-4+i*3,-1-(Math.floor(t*9+i*1.7)&1),1,2,i&1?L.B1:L.B2);if(Math.floor(t*5)%7===0)p.px(8.5,7.5,24,-2,-1,4,1,L.R0)}lvPuff(p,8.5,7.5,28,t,on?5:2,on?17:10,on?3:2);const f=t%2.6;if(f<.3)p.px(7.47,7.2,20-f*18,-3,0,1,1,L.B0)},
   /* 炊飯器：ときどき湯気 */
-  lfridge(p,t){if(t%15<6)lvPuff(p,10.66,8.34,40,t,3,8)},
+  lfridge(p,t){if(t%15<6)lvPuff(p,9.66,7.34,40,t,3,8)},
   /* 座卓：湯のみの湯気（夏は冷たい麦茶なので出ない） */
-  ltable(p,t){if(twS===1)return;if(twN.help){lvPuff(p,10.92,10.4,17,t,2,8);return}lvPuff(p,10.24,10.3,17,t,2,9);lvPuff(p,10.8,10.72,17,t+1.3,2,9)},
-  ltv(p,t){p.px(9.56,12.8,12.8,0,0,1,1,Math.floor(t*1.5)%4?TWLC.G1:TWLC.G3)},
+  ltable(p,t){if(twS===1)return;if(twN.help){lvPuff(p,9.92,10.4,17,t,2,8);return}lvPuff(p,9.24,10.3,17,t,2,9);lvPuff(p,9.8,10.72,17,t+1.3,2,9)},
+  ltv(p,t){p.px(8.56,12.8,12.8,0,0,1,1,Math.floor(t*1.5)%4?TWLC.G1:TWLC.G3)},
   /* 鉢植え：葉先が、ときどきゆれる */
-  lplant(p,t){const w=Math.sin(t*.8)+Math.sin(t*2.1)*.5;if(w>.55)for(const[a,b]of[[8,-13],[8,-19],[8,-25]])p.px(8.5,12.5,3,a,b,1,2,TWLC.G1);else if(w<-.55)for(const[a,b]of[[-8,-14],[-8,-20],[-8,-26]])p.px(8.5,12.5,3,a,b,1,2,TWLC.G0)},
+  lplant(p,t){const w=Math.sin(t*.8)+Math.sin(t*2.1)*.5;if(w>.55)for(const[a,b]of[[8,-13],[8,-19],[8,-25]])p.px(7.5,12.5,3,a,b,1,2,TWLC.G1);else if(w<-.55)for(const[a,b]of[[-8,-14],[-8,-20],[-8,-26]])p.px(7.5,12.5,3,a,b,1,2,TWLC.G0)},
   /* 子犬：寝息と、しっぽ */
   ldog(p,t,T,n,i){const L=TWLC,x=i.x+.5,y=i.y+.45,b=Math.sin(t*2)>0;if(b){p.px(x,y,4,-3,-8,7,1,L.F0);p.px(x,y,4,-4,-9,1,1,L.D2);p.px(x,y,4,-3,-9,7,1,L.D2)}if(t%7<1.6&&Math.floor(t*7)&1){p.px(x,y,4,9,-8,2,2,L.F0);p.px(x,y,4,10,-7,2,1,L.C0)}}};
 /* ▲ 実家のリビング ▲ */
@@ -10859,7 +10941,7 @@ function twHanabi(g,W,H){const T=TW;if(!T.fw||!T.nt)return;const st=nhCalm(),R=[
     const q=(f-.24)/.76,e=1-Math.pow(1-Math.min(1,q*1.7),3),A=q<.55?1:(1-q)/.45;if(q<.16){g.globalAlpha=.16;g.fillStyle=a;g.fillRect(0,0,W,H)}
     for(const[n,k,cl]of[[20,1,a],[14,.66,b],[8,.33,'#ffffff']])for(let j=0;j<n;j++){const t=j/n*Math.PI*2+k;if(q>.6&&(j+i)%2&&Math.sin(T.t*22+j)>0)continue;for(let m=0;m<2;m++){const d=r*k*e*(1-m*.16);g.globalAlpha=Math.max(0,A)*(m?.5:1);g.fillStyle=cl;g.fillRect(Math.round(x+Math.cos(t)*d),Math.round(y+Math.sin(t)*d+q*q*9),m?1:2,m?1:2)}}});g.globalAlpha=1}
 function twNight(g,e,W,H,cx,cy){const T=TW,E=T.ev,N=T.ni,A=Math.max(E*.75,N);if(A<=.01)return;g.globalCompositeOperation='multiply';if(E){g.globalAlpha=E*.6;g.fillStyle='#ffb98a';g.fillRect(0,0,W,H)}if(N){g.globalAlpha=T.nt?.95:N*.8;g.fillStyle=T.nt?'#4b59b0':'#5f6fc0';g.fillRect(0,0,W,H)}g.globalCompositeOperation='screen';const h=twHalo(),L=(x,y,z,s,a)=>{const p=twAt(x,y),X=Math.round(p[0]-cx-60*s),Y=Math.round(p[1]-z-cy-35*s);if(X>W||Y>H||X+121*s<0||Y+71*s<0)return;g.globalAlpha=A*a;g.drawImage(h,X,Y,121*s,71*s)};
-  for(const i of T.items){if(i.n==='lamp'){L(i.x+.5,i.y+.5,0,.8,1);L(i.x+.5,i.y+.5,44,.3,1.0)}else if(['shop','yao','hana','hon','cafe','conv','sta','vend'].includes(i.n))L(i.x+i.w,i.y+i.d/2,8,i.n==='vend'?.5:.9,.9)}g.globalCompositeOperation='soft-light';for(let i=0;i<2;i++)L(11,10.6,10,2.3,1);g.globalAlpha=A*.85;{const p=twAt(11,10.6),q=g.createRadialGradient(p[0]-cx,p[1]-cy-12,10,p[0]-cx,p[1]-cy-12,112);twBand(q,[['rgba(255,226,150,1)',.45],['rgba(255,212,135,.85)',.7],['rgba(255,200,120,.6)',.86],['rgba(255,190,110,.3)',.999],['rgba(255,190,110,0)',1]]);g.fillStyle=q;g.fillRect(0,0,W,H)}g.globalCompositeOperation='screen';
+  for(const i of T.items){if(i.n==='lamp'){L(i.x+.5,i.y+.5,0,.8,1);L(i.x+.5,i.y+.5,44,.3,1.0)}else if(['shop','yao','hana','hon','cafe','conv','sta','vend'].includes(i.n))L(i.x+i.w,i.y+i.d/2,8,i.n==='vend'?.5:.9,.9)}g.globalCompositeOperation='soft-light';for(let i=0;i<2;i++)L(10.4,10.1,10,2.3,1);g.globalAlpha=A*.85;{const p=twAt(10.4,10.1),q=g.createRadialGradient(p[0]-cx,p[1]-cy-12,10,p[0]-cx,p[1]-cy-12,112);twBand(q,[['rgba(255,226,150,1)',.45],['rgba(255,212,135,.85)',.7],['rgba(255,200,120,.6)',.86],['rgba(255,190,110,.3)',.999],['rgba(255,190,110,0)',1]]);g.fillStyle=q;g.fillRect(0,0,W,H)}g.globalCompositeOperation='screen';
   for(const c of T.C||[]){const f=c.u+1+c.d*1.9,p=c.a==='x'?[f,c.r+.5]:[c.r+.5,f];L(...p,3,.42,.9)}
   g.globalCompositeOperation='source-over';g.globalAlpha=A;g.drawImage(e,0,0,W,H,0,0,W,H);g.globalAlpha=1;
   if(twS===1&&N>.3)for(let i=0;i<16;i++){const x=(twR(i+40)*2-.5)*TWNX*.6+4,y=35.3+twR(i+80)*5,p=twAt(x+Math.sin(T.t*.5+i)*.6,y+Math.cos(T.t*.4+i*2)*.5),b=Math.sin(T.t*1.6+i*1.7);if(b<.1)continue;g.globalAlpha=b*N;g.fillStyle='#d8ff7a';g.fillRect(Math.round(p[0]-cx),Math.round(p[1]-cy-9),2,2);g.globalAlpha=b*N*.3;g.fillRect(Math.round(p[0]-cx)-2,Math.round(p[1]-cy-11),6,6)}g.globalAlpha=1}
@@ -10868,16 +10950,16 @@ function twAlive(g,W,H,cx,cy){if(nhCalm())return;const T=TW,t=T.t,dot=(x,y,w,h,c
   for(const i of T.items){if(i.X-cx>W||i.Y-cy-40>H||i.X+i.c.width<cx||i.Y+i.c.height<cy)continue;
     if(i.n==='yu'){const p=twAt(i.x+.12,i.y+.12);for(let j=0;j<6;j++){const f=(t*.22+j/6)%1,r=2+Math.round(f*5);g.globalAlpha=(1-f)*.75;const x=p[0]+Math.sin(f*5+j)*4+f*16,y=p[1]-68-f*40;dot(x-r,y-r+1,r*2,r*2-2,'#ffffff');dot(x-r+1,y-r,r*2-2,r*2,'#ffffff')}g.globalAlpha=1}
     else if(i.n==='fount'&&twS<3){const p=twAt(i.x+1,i.y+1);for(let j=0;j<18;j++){const f=(t*.9+j/18)%1,a=j*2.4;dot(p[0]+Math.cos(a)*f*13,p[1]-13-Math.sin(f*Math.PI)*13+f*9+Math.sin(a)*f*5,1,2,j%3?'#dff6ff':'#8fd8f4')}}}
-  if(twS<2&&!(T.ni>.2))for(let i=0;i<7;i++){const q=[[20,20],[18.5,22.5],[13.5,14],[26,12],[37,18],[22,30],[12,7]][i],p=twAt(q[0]+Math.sin(t*.35+i*2)*1.6,q[1]+Math.cos(t*.28+i)*1.6),z=14+Math.sin(t*2+i)*4,w=Math.floor(t*7+i)%2,c=['#ffffff','#ffe066','#ffb0d0'][i%3];if(w){dot(p[0]-2,p[1]-z-1,2,2,c);dot(p[0]+1,p[1]-z-1,2,2,c)}else{dot(p[0]-1,p[1]-z-2,1,3,c);dot(p[0]+1,p[1]-z-2,1,3,c)}dot(p[0],p[1]-z,1,2,'#4a3a40')}
-  if(!(T.ni>.4)){const f=t%26;if(f<14)for(let i=0;i<5;i++){const x=cx-40+f*(W+200)/14-[0,11,13,24,27][i],y=cy+H*.62-f*(H*.5)/14+[0,-7,8,-13,15][i],w=Math.floor(t*6+i*.7)%3,hm=(X,Y)=>{const a=(X-TWO[0])/16,b=(Y-TWO[1])/8;return Math.abs(a)<7&&b>10.5&&b<28};/* わが家の中には、鳥も影も重ねない */if(!hm(x,y+52)){g.globalAlpha=.16;dot(x-3,y+52,7,2,'#1a2a3a')}if(hm(x,y))continue;g.globalAlpha=1;const c=twS===2?'#5a4a5a':'#ffffff',k='#46506e';dot(x-1,y,3,1,c);if(w===0){dot(x-4,y-2,2,1,c);dot(x-2,y-1,1,1,c);dot(x+2,y-1,1,1,c);dot(x+3,y-2,2,1,c)}else if(w===1)dot(x-4,y,9,1,c);else{dot(x-3,y+1,2,1,c);dot(x+2,y+1,2,1,c)}dot(x-1,y+1,3,1,k)}}}
+  if(twS<2&&!(T.ni>.2))for(let i=0;i<7;i++){const q=[[20,20],[18.5,22.5],[13.5,14],[26,12],[37,18],[22,30],[16,5.5]][i],p=twAt(q[0]+Math.sin(t*.35+i*2)*1.6,q[1]+Math.cos(t*.28+i)*1.6),z=14+Math.sin(t*2+i)*4,w=Math.floor(t*7+i)%2,c=['#ffffff','#ffe066','#ffb0d0'][i%3];if(w){dot(p[0]-2,p[1]-z-1,2,2,c);dot(p[0]+1,p[1]-z-1,2,2,c)}else{dot(p[0]-1,p[1]-z-2,1,3,c);dot(p[0]+1,p[1]-z-2,1,3,c)}dot(p[0],p[1]-z,1,2,'#4a3a40')}
+  if(!(T.ni>.4)){const f=t%26;if(f<14)for(let i=0;i<5;i++){const x=cx-40+f*(W+200)/14-[0,11,13,24,27][i],y=cy+H*.62-f*(H*.5)/14+[0,-7,8,-13,15][i],w=Math.floor(t*6+i*.7)%3,hm=(X,Y)=>{const a=(X-TWO[0])/16,b=(Y-TWO[1])/8;return Math.abs(a)<8&&b>8.5&&b<28};/* わが家の中には、鳥も影も重ねない */if(!hm(x,y+52)){g.globalAlpha=.16;dot(x-3,y+52,7,2,'#1a2a3a')}g.globalAlpha=1;if(hm(x,y))continue;const c=twS===2?'#5a4a5a':'#ffffff',k='#46506e';dot(x-1,y,3,1,c);if(w===0){dot(x-4,y-2,2,1,c);dot(x-2,y-1,1,1,c);dot(x+2,y-1,1,1,c);dot(x+3,y-2,2,1,c)}else if(w===1)dot(x-4,y,9,1,c);else{dot(x-3,y+1,2,1,c);dot(x+2,y+1,2,1,c)}dot(x-1,y+1,3,1,k)}}}
 /* まだ行けないところは、引いて見たときに、うすく見える */
 function twFog(g,W,H,cx,cy,z){const R=TWR[twLv()];if(R[1]>=TWNX&&R[2]>=TWNY||z>.9)return;g.save();g.beginPath();g.rect(0,0,W,H);[[-TWM,-TWM],[R[1],-TWM],[R[1],R[2]],[-TWM,R[2]]].forEach((q,i)=>{const p=twAt(...q);g[i?'lineTo':'moveTo'](p[0]-cx,p[1]-cy)});g.closePath();g.fillStyle=`rgba(240,236,222,${Math.min(.66,(.9-z)*2)})`;g.fill('evenodd');g.restore()}
 
 /* ---- 立ち位置：[x, y, 向き, しぐさ, 高さ]。向き px＝右下 py＝左下 nx＝左上 ny＝右上 ---- */
-const TWS={cook:[9,9,'ny','cook'],fridge:[10,9,'ny','stand'],table:[11,10,'nx','wipe'],sofa:[8.25,10.95,'px','read',3],rest:[8.25,10.05,'px','sit',3],toy:[12,10,'px','floor'],rug:[11,11,'py','floor'],desk:[11,9,'ny','stand'],greet:[12,11,'py','stand'],mgreet:[11,12,'px','stand'],door:[12,12,'py','stand'],
+const TWS={cook:[8,8,'ny','cook'],fridge:[9,8,'ny','stand'],table:[10,10,'nx','wipe'],sofa:[7.25,10.95,'px','read',3],rest:[7.25,10.05,'px','sit',3],toy:[12,9,'px','floor'],rug:[10,11,'py','floor'],desk:[10.87,7.56,'ny','swrite',3],greet:[12,11,'py','stand'],mgreet:[11,12,'px','stand'],door:[12,12,'py','stand'],
   see:[18,19,'px','stand'],meet:[18,20,'px','stand'],bar:[20.05,18.02,'py','hang',8],hsw:[18,22,'px','stand'],hsl:[21,21,'px','stand'],hbe:[22,18,'px','book'],hsa:[21,22,'py','floor'],side:[19,19,'py','stand'],bye:[19,19,'py','wave'],pm:[19,21,'px','stand'],ph:[20,20,'py','stand'],
-  draw:[11,9,'ny','draw'],sk1:[18,20,'py','sketch'],sk2:[22,18,'px','sketch'],kot:[11,11,'py','fsketch'],shop:[19,16,'ny','stand'],bk1:[19,19,'py','fbook'],bk2:[8.25,10.05,'px','sbook',3],bk3:[11,11,'py','fbook'],
-  hc:[10,9,'ny','cook'],hw:[18,14,'ny','water'],hs:[13,14,'px','sweep'],hd:[14,12,'py','sweep'],hm:[12,12,'py','stand'],w1:[14,3,'py','stand'],w2:[14,13,'py','stand'],w3:[2,14,'px','stand'],w4:[16,30,'ny','stand'],w5:[16,23,'ny','stand'],w6:[30,16,'nx','stand'],a1:[26,14,'py','stand'],a2:[16,9,'ny','stand'],a3:[32,12,'py','stand'],b1:[14,24,'nx','stand'],b2:[14,20,'nx','stand'],b3:[14,31,'py','stand'],c1:[16,47,'px','stand'],c2:[24,51,'ny','stand'],c3:[32,45,'nx','stand'],d1:[16,36,'px','stand'],d2:[34,30,'px','stand'],d3:[24,32,'ny','stand'],
+  draw:[11,8,'ny','draw'],sk1:[18,20,'py','sketch'],sk2:[22,18,'px','sketch'],kot:[10,11,'py','fsketch'],shop:[19,16,'ny','stand'],bk1:[19,19,'py','fbook'],bk2:[7.25,10.05,'px','sbook',3],bk3:[10,11,'py','fbook'],
+  hc:[9,8,'ny','cook'],hw:[18,14,'ny','water'],hs:[13,14,'px','sweep'],hd:[14,12,'py','sweep'],hm:[12,12,'py','stand'],w1:[14,3,'py','stand'],w2:[14,13,'py','stand'],w3:[2,14,'px','stand'],w4:[16,30,'ny','stand'],w5:[16,23,'ny','stand'],w6:[30,16,'nx','stand'],a1:[26,14,'py','stand'],a2:[16,9,'ny','stand'],a3:[32,12,'py','stand'],b1:[14,24,'nx','stand'],b2:[14,20,'nx','stand'],b3:[14,31,'py','stand'],c1:[16,47,'px','stand'],c2:[24,51,'ny','stand'],c3:[32,45,'nx','stand'],d1:[16,36,'px','stand'],d2:[34,30,'px','stand'],d3:[24,32,'ny','stand'],
   e1:[14,20,'nx','stand'],e2:[14,28,'nx','stand'],e3:[6,14,'py','stand'],e4:[8,16,'ny','stand'],e5:[16,26,'px','stand'],e6:[14,17,'nx','stand'],f1:[22,14,'ny','stand'],f2:[30,14,'ny','stand'],f3:[16,12,'px','stand'],f4:[22,16,'py','stand'],f5:[32,20,'nx','stand'],f6:[16,18,'px','stand'],g1:[14,5,'nx','stand'],g2:[16,3,'px','stand'],g3:[10,14,'py','stand'],g4:[26,16,'py','stand'],g5:[32,26,'nx','stand'],g6:[18,16,'py','stand'],h1:[20,32,'py','stand'],h2:[28,32,'py','stand'],h3:[16,29,'px','stand'],h4:[14,45,'nx','stand'],h5:[16,50,'px','stand'],h6:[14,35,'nx','stand']};
 const TWL={mom:['cook','fridge','table','rest'],dad:['sofa','sofa','cook','rest'],me:['toy','rug','desk'],hinata:['hsw','hsa','bar','hbe','hsl'],n1:['w1','w2','w3'],n2:['w4','w5','w6'],n3:['a1','a2','a3'],n4:['b1','b2','b3'],n5:['c1','c2','c3'],n6:['d1','d2','d3'],n7:['e1','e2','e3'],n8:['e4','e5','e6'],n9:['f1','f2','f3'],n10:['f4','f5','f6'],n11:['g1','g2','g3'],n12:['g4','g5','g6'],n13:['h1','h2','h3'],n14:['h4','h5','h6']};
 /* いまの季節の街を組み立てる */
@@ -10891,7 +10973,7 @@ function twPut(w,sp){const T=TW,q=TWS[sp];const a=T.P[w]=Object.assign(T.P[w]||{
 function twFace(a,d){a.back=d[0]==='n';a.flip=d==='nx'||d==='py'}
 function twOk(x,y){if(TW.wall.has(x+','+y))return false;if(twIn(x,y)||x===12&&y===13||x>16&&x<24&&y>16&&y<24)return true;const rx=x===15||x===33,ry=y===15||y===33||y===52;if(rx&&[13,17,31,35,50,54].includes(y)||ry&&[13,17,31,35].includes(x))return true;/* 横断歩道 */return!rx&&!ry&&y!==54&&([14,16,32,34].includes(x)||[14,16,32,34,51,53].includes(y))&&x>=0&&y>=0&&x<TWNX&&y<TWNY}
 /* 家の出入りは玄関（12,12）だけ、公園は入口（17,17）だけ */
-function twStep(x,y,X,Y){const h=twIn(x,y),H=twIn(X,Y);if(h!==H)return h?x===12&&y===12&&Y===13:X===12&&Y===12&&y===13;const p=x>16&&y>16&&x<24&&y<24,Q=X>16&&Y>16&&X<24&&Y<24;return p===Q||(p?x===17&&y===17:X===17&&Y===17)}
+function twStep(x,y,X,Y){const h=twIn(x,y),H=twIn(X,Y);if(h!==H)return h?x===12&&y===12&&Y===13:X===12&&Y===12&&y===13;if(h){/* 子ども部屋の出入りは、あいている所（10,9〜10）だけ */if(y!==Y&&Math.min(y,Y)===9&&x>10||x!==X&&Math.min(x,X)===9&&y<10)return false}const p=x>16&&y>16&&x<24&&y<24,Q=X>16&&Y>16&&X<24&&Y<24;return p===Q||(p?x===17&&y===17:X===17&&Y===17)}
 function twWay(a,b){const S=a.map(Math.round),E=b.map(Math.round),K=p=>p[0]+','+p[1],e=K(E),pv=new Map([[K(S),null]]),q=[S];while(q.length){const c=q.shift();if(K(c)===e)break;for(const[i,j]of[[0,1],[1,0],[0,-1],[-1,0]]){const n=[c[0]+i,c[1]+j],k=K(n);if(pv.has(k)||!twStep(c[0],c[1],n[0],n[1])||k!==e&&!twOk(n[0],n[1]))continue;pv.set(k,c);q.push(n)}}
   if(!pv.has(e))return[b];const L=[];for(let c=E;c&&K(c)!==K(S);c=pv.get(K(c)))L.unshift(c);if(L.length)L[L.length-1]=b;else L.push(b);return L}
 function twGo(w,sp,v=1.9){const a=TW.P[w],q=TWS[sp];if(a.sp===sp&&!a.path.length)return;a.v=v;a.to=sp;a.lift=0;a.x=Math.round(a.x);a.y=Math.round(a.y);a.path=twWay([a.x,a.y],[q[0],q[1]]);a.sp=null}
@@ -10917,12 +10999,12 @@ function twDraw(dt){const T=TW,v=T.el.children[1],cw=v.clientWidth,ch=v.clientHe
   const gl=T.gl;let ge=0;if(gl){gl.t+=dt;ge=gl.d?Math.min(1,gl.t/gl.d):0;ge=ge*ge*(3-2*ge);T.k=gl.k+(T.kt-gl.k)*ge}else if(!T.pz&&T.k!==T.kt){const d=T.kt-T.k;T.k=Math.abs(d)<.03||nhCalm()?T.kt:T.k+d*(1-Math.exp(-dt*13))}
   const k=T.k,u=k/r,w=cw/u,h=ch/u,W=Math.ceil(w)+1,H=Math.ceil(h)+1,A32=n=>Math.ceil(n/32)*32,CW=Math.round(cw*r),CH=Math.round(ch*r);
   if(L.width!==A32(W)||L.height!==A32(H)){L.width=A32(W);L.height=A32(H)}if(c.width!==CW||c.height!==CH){c.width=CW;c.height=CH;c.style.width=cw+'px';c.style.height=ch+'px'}
-  const h0=ch*r/k0,A=twAt(8,8)[1]-58,Z=twAt(24,24)[1]+4,fit=Z-A<=h0+14,mid=twAt(16,15.5)[0],f=T.follow&&T.P[T.follow],q=f&&twAt(f.x+.5,f.y+.5),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
+  const h0=ch*r/k0,A=twAt(7,7)[1]-58,Z=twAt(24,24)[1]+4,fit=Z-A<=h0+14,mid=twAt(16,15.5)[0],f=T.follow&&T.P[T.follow],q=f&&twAt(f.x+.5,f.y+.5),cl=(x,a,b)=>Math.max(a,Math.min(b,x));
   let C=T.look?twAt(...T.look):[q?cl(q[0],mid-26,mid+26):T.view==='park'?mid+4:mid,(fit?(A+Z-h0)/2:q?cl(q[1]-h0*.55,A,Z-h0):T.view==='park'?Z-h0:A)+h0/2];
   const C0=C;if(!T.look&&!T.busy){const z=T.pz||T.za;if(z)T.pan=[0,1].map(i=>z.w[i]-z.m[i]/u+[w,h][i]/2-C0[i]);if(T.za&&T.k===T.kt)T.za=null;if(T.fl){T.pan=T.pan.map((x,i)=>x+T.fl[i]*dt);T.fl=T.fl.map(x=>x*Math.exp(-dt*4.2));if(Math.hypot(...T.fl)<5)T.fl=null}
     if(T.pan[0]||T.pan[1]){const R=TWR[twLv()],a=(C[0]+T.pan[0]-TWO[0])/16,b=(C[1]+T.pan[1]-TWO[1])/8;C=twAt(cl((a+b)/2,7,R[1]-3),cl((b-a)/2,7,R[2]-3));T.pan=[C[0]-C0[0],C[1]-C0[1]]}}   /* 見わたせるのは、いま行けるところまで */
   /* 窓が開いているあいだは、窓にかくれない帯の中に、わが家を置く（見ていた場所は覚えたまま） */
-  if(T.win&&!T.busy){const F=twAt(11.5,11);C=[F[0],F[1]+h/2-T.win/u*.52]}
+  if(T.win&&!T.busy){const F=twAt(11,10.5);C=[F[0],F[1]+h/2-T.win/u*.52]}
   if(gl&&!T.cut&&T.cc&&!nhCalm()){if(!gl.d)gl.d=.75+Math.min(.85,Math.hypot(C[0]-gl.a[0],C[1]-gl.a[1])/700);T.cc=gl.a.map((x,i)=>x+(C[i]-x)*ge);if(gl.t>=gl.d){T.gl=null;T.k=T.kt;T.cc=[...C]}}else if(T.gl=null,!T.cc||T.cut||nhCalm()||T.drag||T.pz||T.fl||T.k!==T.kt&&!T.busy){T.cc=[...C];T.cut=0}else{const e=1-Math.exp(-dt*(T.look?4:6));T.cc=T.cc.map((x,i)=>x+(C[i]-x)*e)}
   T.cam=[T.cc[0]-w/2,T.cc[1]-h/2];const cx=Math.floor(T.cam[0]),cy=Math.floor(T.cam[1]),g=L.getContext('2d');g.imageSmoothingEnabled=false;g.globalCompositeOperation='source-over';g.fillStyle=TWSE[twS].g[1];g.fillRect(0,0,W,H);g.drawImage(T.bg,cx,cy,W,H,0,0,W,H);twWater(g,W,H,cx,cy);twCloud(g,W,H,cx,cy);T.off=[...T.cam,u];twTime(dt);twZshow();
   const li=Math.max(T.ev||0,T.ni||0)>.01;let e=null,lb=3;if(li){const l=T.lit||(T.lit=document.createElement('canvas'));if(l.width!==L.width||l.height!==L.height){l.width=L.width;l.height=L.height}e=l.getContext('2d');e.globalCompositeOperation='source-over';e.clearRect(0,0,l.width,l.height)}
@@ -10931,17 +11013,17 @@ function twDraw(dt){const T=TW,v=T.el.children[1],cw=v.clientWidth,ch=v.clientHe
   for(const c of T.C||[]){const e=c.a==='x'?['car',Math.round(c.u*16)/16,c.r]:['carY',c.r,Math.round(c.u*16)/16],i=twRid(e[0],e[1],e[2],c.c,c.d<0);V.push({cx:c.a==='x'?c.u+1:c.r+.5,cy:c.a==='x'?c.r+.5:c.u+1,k:e[1]+e[2]+1.5,X:i.X,Y:i.Y,w:i.c.width,h:i.c.height,i})}
   if(T.tr)for(let j=0;j<1;j++){const i=twRid('train',Math.round(T.tr.x*16)/16,42);V.push({cx:T.tr.x+7,cy:42.5,k:T.tr.x+50,X:i.X,Y:i.Y,w:i.c.width,h:i.c.height,i,long:1})}
   const J=new Map();for(const m of V){if(m.X-cx>W||m.Y-cy>H||m.X+m.w<cx||m.Y+m.h<cy)continue;let n=D.findIndex(i=>!(m.X>=i.X+i.c.width||i.X>=m.X+m.w||m.Y>=i.Y+i.c.height||i.Y>=m.Y+m.h)&&!(m.long?42.5>=i.y+i.d:m.cx>=i.x+i.w||m.cy>=i.y+i.d||m.cx>i.x&&m.cy>i.y&&(i.home||m.k>i.k)));if(n<0)n=D.length;(J.get(n)||J.set(n,[]).get(n)).push(m)}
-  const put=n=>{const l=J.get(n);if(l)for(const m of l.sort((a,b)=>a.k-b.k)){const lt=m.a&&T.xk==='fest'&&m.a.away||m.cx>8&&m.cy>8&&m.cx<14&&m.cy<13,G=m.a?x=>twMan(x,m.a,cx,cy):x=>x.drawImage(m.i.c,m.i.X-cx,m.i.Y-cy);G(g);if(e){e.globalCompositeOperation=lt?'source-over':'destination-out';G(e)}}};
-  D.forEach((i,n)=>{put(n);if(i.bd)return twKShow(g,e,i,cx,cy);const X=i.X-cx+Math.round((i.dx||0)*16),Y=i.Y-cy+Math.round((i.dx||0)*8),ic=i.cn&&(T.ni||0)>.5?i.cn:i.c,mv=!nhCalm()&&LVMV[i.n],MV=G=>mv(twPen(G,TWO[0]-cx,TWO[1]-cy),T.t,T,T.ni||0,i);g.drawImage(ic,X,Y);if(mv)MV(g);if(e){e.globalCompositeOperation=i.n==='yatai'||i.x>=8&&i.y>=8&&i.x<14&&i.y<13?'source-over':'destination-out';e.drawImage(ic,X,Y);if(mv){e.globalCompositeOperation='source-over';MV(e)}if(TWLK.has(i.n)&&(TWLT.has(i.c)||lb-->0)){e.globalCompositeOperation='source-over';e.drawImage(twLit(i.c,i.n),X,Y)}}});put(D.length);twWire(g,W,H,cx,cy);twStar(g,cx,cy,dt);
+  const put=n=>{const l=J.get(n);if(l)for(const m of l.sort((a,b)=>a.k-b.k)){const lt=m.a&&T.xk==='fest'&&m.a.away||twIn(m.cx,m.cy),G=m.a?x=>twMan(x,m.a,cx,cy):x=>x.drawImage(m.i.c,m.i.X-cx,m.i.Y-cy);G(g);if(e){e.globalCompositeOperation=lt?'source-over':'destination-out';G(e)}}};
+  D.forEach((i,n)=>{put(n);if(i.bd)return twKShow(g,e,i,cx,cy);const X=i.X-cx+Math.round((i.dx||0)*16),Y=i.Y-cy+Math.round((i.dx||0)*8),ic=i.cn&&(T.ni||0)>.5?i.cn:i.c,mv=!nhCalm()&&LVMV[i.n],MV=G=>mv(twPen(G,TWO[0]-cx,TWO[1]-cy),T.t,T,T.ni||0,i);g.drawImage(ic,X,Y);if(mv)MV(g);if(e){e.globalCompositeOperation=i.n==='yatai'||twIn(i.x,i.y)?'source-over':'destination-out';e.drawImage(ic,X,Y);if(mv){e.globalCompositeOperation='source-over';MV(e)}if(TWLK.has(i.n)&&(TWLT.has(i.c)||lb-->0)){e.globalCompositeOperation='source-over';e.drawImage(twLit(i.c,i.n),X,Y)}}});put(D.length);twWire(g,W,H,cx,cy);twStar(g,cx,cy,dt);
   twAlive(g,W,H,cx,cy);twAir(g,W,H,cx,cy);if(e){e.globalCompositeOperation='source-atop';e.fillStyle='rgba(74,58,120,.2)';e.fillRect(0,0,W,H);e.globalCompositeOperation='source-over'}if(e)twNight(g,T.lit,W,H,cx,cy);twHanabi(g,W,H);twFog(g,W,H,cx,cy,k/k0);twPhoto(g,W,H,dt);
-  if(T.tint>.01){g.globalCompositeOperation='multiply';g.globalAlpha=T.tint;g.fillStyle='#ffc7a4';g.fillRect(0,0,W,H);g.globalCompositeOperation='soft-light';const h=twAt(11,10.5),q=g.createRadialGradient(h[0]-cx,h[1]-cy-10,6,h[0]-cx,h[1]-cy-10,100);twBand(q,[['rgba(255,240,180,.8)',.35],['rgba(255,232,165,.5)',.65],['rgba(255,220,130,.22)',.999],['rgba(255,220,130,0)',1]]);g.fillStyle=q;g.fillRect(0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
+  if(T.tint>.01){g.globalCompositeOperation='multiply';g.globalAlpha=T.tint;g.fillStyle='#ffc7a4';g.fillRect(0,0,W,H);g.globalCompositeOperation='soft-light';const h=twAt(10.5,10),q=g.createRadialGradient(h[0]-cx,h[1]-cy-10,6,h[0]-cx,h[1]-cy-10,100);twBand(q,[['rgba(255,240,180,.8)',.35],['rgba(255,232,165,.5)',.65],['rgba(255,220,130,.22)',.999],['rgba(255,220,130,0)',1]]);g.fillStyle=q;g.fillRect(0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
   /* 季節の入れかわり：いちど明るくかすんで、次の季節が見えてくる（ひとつの画面に、2つの季節を並べない） */
   if(T.turn&&T.turn.p<1){const q=T.turn.p;if(q<.5)g.drawImage(T.turn.o,0,0);g.globalAlpha=1-Math.abs(q*2-1);g.fillStyle='#fff8ea';g.fillRect(0,0,W,H);g.globalAlpha=1}
   const o=c.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(L,0,0,W,H,-Math.round((T.cam[0]-cx)*k),-Math.round((T.cam[1]-cy)*k),W*k,H*k);twBubPos()}
 const twRC={};
 function twRid(k,x,y,c,b){const q=twRC[k+c+b+(twS===3)]||(twRC[k+c+b+(twS===3)]=twItem([k,20,42,c,b])),p=twAt(x,y),z=twAt(20,42);return{c:q.c,X:Math.round(q.X+p[0]-z[0]),Y:Math.round(q.Y+p[1]-z[1])}}
 /* 電線 */
-function twWire(g,W,H,cx,cy){const hm=(X,Y)=>{const a=(X-TWO[0])/16,b=(Y-TWO[1])/8,c=b+5.25;return a>-5.2&&a<6.2&&(a+b)/2<14&&(b-a)/2<13&&(a+c)/2>7.8&&(c-a)/2>7.8};   /* わが家の上には、電線を重ねない */
+function twWire(g,W,H,cx,cy){const hm=(X,Y)=>{const a=(X-TWO[0])/16,b=(Y-TWO[1])/8,c=b+5.25;return a>-6.2&&a<7.2&&(a+b)/2<14&&(b-a)/2<13&&(a+c)/2>6.8&&(c-a)/2>6.8};   /* わが家の上には、電線を重ねない */
   g.globalAlpha=.5;g.fillStyle='#3a3444';for(const L of TWPO)for(let i=1;i<L.length;i++){const a=twAt(...L[i-1]),b=twAt(...L[i]);if(Math.max(a[0],b[0])+9<cx||Math.min(a[0],b[0])-9>cx+W||Math.max(a[1],b[1])<cy||Math.min(a[1],b[1])-62>cy+H)continue;const n=Math.abs(b[0]-a[0]);for(const o of[-8,8])for(let j=0;j<=n;j++){const t=j/n,X=Math.round(a[0]+(b[0]-a[0])*t)+o-cx,Y=Math.round(a[1]+(b[1]-a[1])*t-57+Math.sin(t*Math.PI)*7);if(X>=0&&X<W&&!hm(X+cx,Y))g.fillRect(X,Y-cy,1,1)}}g.globalAlpha=1}
 /* 川のきらめき */
 function twWater(g,W,H,cx,cy){if(nhCalm())return;const t=Math.floor(TW.t*2);g.fillStyle=TWSE[twS].v[1];for(let i=0;i<70;i++){const x=-TWM+twR(i+t%3*200)*(TWNX+TWM*2-1),y=36.6+twR(i+300+t%3*200)*3.2;if(twTy(Math.floor(x),37)!=='v'||twTy(Math.floor(x+.6),37)!=='v')continue;const p=twAt(x,y),X=Math.round(p[0]-cx),Y=Math.round(p[1]-cy)+5;if(X>-6&&X<W&&Y>0&&Y<H)g.fillRect(X,Y,3+i%3,1)}}
@@ -10986,8 +11068,8 @@ function twBubPos(){const T=TW;if(!T||!T.off)return;const[cx,cy,z]=T.off,m=$('tw
   const l=L[d._k];d.style.visibility=d._c<3?'hidden':'';d.style.transform=`translate(${Math.round(l)}px,${Math.round(y)}px)`;d.style.setProperty('--tx',Math.max(9,Math.min(w-9,x-l))+'px')}}
 /* ---- 進行 ---- */
 const twStop=()=>{throw{tw:1}};
-function twUntil(f){const T=TW,r=T.run;return new Promise((ok,ng)=>{const q=()=>{if(TW!==T||T.run!==r)return ng({tw:1});if(f())return ok();requestAnimationFrame(q)};q()})}
-function twWait(ms){const T=TW;let t0=T.t;return twUntil(()=>T.skip||T.fast||T.t-t0>=ms/1000)}
+function twUntil(f){const T=TW;if(!T)return Promise.reject({tw:1});const r=T.run;return new Promise((ok,ng)=>{const q=()=>{if(TW!==T||T.run!==r)return ng({tw:1});if(f())return ok();requestAnimationFrame(q)};q()})}
+function twWait(ms){const T=TW;if(!T)return Promise.reject({tw:1});let t0=T.t;return twUntil(()=>T.skip||T.fast||T.t-t0>=ms/1000)}
 const twStill=()=>twUntil(()=>Object.values(TW.P).every(a=>!a.key||!a.path.length));/* ---- 本編とつなぐ ----
    街は、本編の画面の見せ方。人生のデータ（s）・会話（TK）・コマンド（s.offer）を読んで描くだけで、進行は本編の act／talk／nextLine が受け持つ */
 const TOWN={on:false};try{TOWN.on=localStorage.getItem('jq-town')==='1'}catch(e){}
@@ -11073,7 +11155,7 @@ function twScn(){const T=TW;if(!T||!T.ready||T.play)return;const tb=$('tban');
 /* 小さな顔（過ごし方の札）。会話の顔は、本編の立ち絵の顔 portrait() を使う */
 function twFaceDraw(c,w,e){const g=c.getContext('2d'),a=TW&&TW.P[w];c.width=c.height=68;g.imageSmoothingEnabled=false;g.fillStyle='#bfe6dc';g.fillRect(0,0,68,68);g.fillStyle='#a8d8cc';g.fillRect(0,52,68,16);g.drawImage(twSpr(w,'stand',0,0,twEx(e),a?twWear(a):0),6,twKid(w)===1?15:twKid(w)?13:12,17,17,0,0,68,68)}
 /* 春：年が明けて、選んだことの跡が、家と街に現れる */
-const TWG={play:()=>[[13.5,12.3,8],[22.8,23.3,12]],draw:n=>[[[8,8.6,26],[13.6,8,27],[8,12.5,26],[11.5,8,30],[8,10.1,27],[10.6,8.9,27]][Math.min(5,n-1)],[14.5,18.5,14]],read:()=>[[12.5,8.4,14],[19.5,15.8,18]],toy:()=>[[13.5,11.8,8]],card:()=>[[7.5,12,8]],piano:()=>[[8.5,12.5,20]]},
+const TWG={play:()=>[[13.5,11.3,8],[22.8,23.3,12]],draw:n=>[[[7,7.6,26],[13.6,7,27],[7,12.5,26],[11.5,7,30],[7,9.4,27],[9.6,7.9,27]][Math.min(5,n-1)],[14.5,18.5,14]],read:()=>[[12.5,7.4,14],[19.5,15.8,18]],toy:()=>[[13.5,11.8,8]],card:()=>[[6.5,11.4,8]],piano:()=>[[7.5,12.5,20]]},
  TWRE={play:[['mom','このボール、泥だらけね'],['dad','今年も、よく遊んだなあ']],draw:[['dad','この絵、いいな'],['mom','ここに、かざろうか']],read:[['mom','本、増えたねえ'],['dad','それ、父さんにも貸してくれ']],card:[['mom','自転車、また増えてる'],['dad','にぎやかだったなあ']],piano:[['dad','いまの曲、もう一回'],['mom','いい音ねえ']],toy:[['mom','足の踏み場がないわね'],['dad','お、これ、なつかしいな']]};
 async function twSpring(yr){const T=TW,M=twMarks(),mk=Object.keys(M).find(k=>M[k]>twN[k]),lv=twLv(),w0=T.lv;T.run++;T.turn=null;T.seen=s.age;T.ent=0;T.lv=lv;
   try{const put=()=>{T.age=Math.max(6,s.age);twTeen=twG()[0]==='es'?0:1;T.gk=twG().join('');twN=M;twCast(1);if(yr){twPut('me','greet');if(T.P.mom)twPut('mom','mgreet')}T.cut=1};
