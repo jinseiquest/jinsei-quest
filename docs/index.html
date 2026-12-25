@@ -2077,7 +2077,7 @@ function ybLines(k){const fk='yb_'+k;if(s.flags[fk])return[];s.flags[fk]=1;const
   const L=[{bg:D.bg},{banner:`${D.n} 卒業`},['nar','',k==='un'?`${sn}の卒業式。ゼミの部屋で、卒業アルバムに一言ずつ書き合った。`:`${sn}の卒業式。最後のホームルームで、寄せ書きの色紙が回ってきた。`]];
   if(!W.length)L.push(['nar','','色紙のすみに、自分で小さく「ありがとう」と書いた。'],['me','n','（……いろいろ、あったな）']);
   else{for(const id of W)L.push([id,'h',ybMsg(id,k)]);L.push(['me','h',k==='un'?'（……この一冊は、ずっと手元に置いておこう）':'（……この色紙は、大事にしよう）'])}
-  L.push({fn:()=>{const e={age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`},i=k==='hs'?UI.ybAt:null;UI.ybAt=null;if(i!=null&&i<=s.highlights.length)s.highlights.splice(i,0,e);else s.highlights.push(e);s.highlights=hlFix(s.highlights)}});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
+  L.push({fn:()=>{const e={age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`},i=k==='hs'?UI.ybAt:null;UI.ybAt=null;if(i!=null&&i<=s.highlights.length)s.highlights.splice(i,0,e);else s.highlights.push(e);s.highlights=hlFix(s.highlights)}},{fn:()=>{TK.lines.splice(TK.i,0,...skGrad(k))}});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
 /* ---- 青春イベント（学年ごとの候補から抽選） ---- */
 /* 彼女へのプレゼント：好感度のある固有キャラの恋人なら、その好感度。モブの恋人は null */
 function gfEv(){const P=s&&s.partner;if(!P||P.st!==1||!P.id)return null;const c=s.cs&&s.cs[P.id];return c&&c.met&&c.ev!=null?c:null}
@@ -2910,9 +2910,9 @@ function skCands(n,must,pk){const okP=k=>!pk||(((SKILLS[k].cost||{})[pk]||0)>0&&
   return out}
 function skLearn(k,from){if(s.skills[k])return;s.skills[k]=1;delete s.kotsu[k];(s.skFrom=s.skFrom||{})[k]={a:s.age,f:from};dexAdd('skills',k)}
 /* 選ぶ場面。lead：ふりかえりの一文、from：結果画面に残す「どこで身についたか」 */
-function skOfferLines(lead,from0,must,pk){const from=from0,mf=s.skQf,frm=k=>pk&&must&&must.includes(k)&&!((SKILLS[k].cost||{})[pk]>0)&&mf?mf:from,C=skCands(must&&must.length?Math.max(2,must.length+1):(rnd()<.5?2:3),must,pk);if(!C.length)return[];s.flags.skAt=s.age;s.skQ=[];
+function skOfferLines(lead,from0,must,pk,ttl){const from=from0,mf=s.skQf,frm=k=>pk&&must&&must.includes(k)&&!((SKILLS[k].cost||{})[pk]>0)&&mf?mf:from,C=skCands(must&&must.length?Math.max(2,must.length+1):(rnd()<.5?2:3),must,pk);if(!C.length)return[];s.flags.skAt=s.age;s.skQ=[];
   if(C.length===1){const k=C[0];return[['nar','',lead],{fn:()=>skLearn(k,frm(k))},['sys','',`身についたこと：「${SKILLS[k].name}」……${skSay(k)}`]]}
-  return[{banner:'身についたこと'},['nar','',lead],['sys','','この時期に身についたことを、ひとつ選ぼう'],
+  return[...(ttl?[]:[{banner:'身についたこと'}]),['nar','',lead],['sys','',`${ttl?ttl+'のころに':''}身についたことを、ひとつ選ぼう`],
     {choice:C.map(k=>({label:SKILLS[k].name,sub:`${skWhy(k)}${skSay(k)}`,run(){skLearn(k,frm(k));const N=s.skNo=s.skNo||{};for(const x of C)if(x!==k)N[x]=(N[x]||0)+1;se(SKILLS[k].gold?'gold':'skill');return[['sys','',`「${SKILLS[k].name}」が身についた`]]}}))}]}
 /* 候補の理由の一行：実際にしてきたことから（きっかけの出来事＞その分野で打ち込んだ過ごし方）。分からないときは出さない */
 /* 過ごし方から身につくもの（理由に過ごし方の名前を出す）。それ以外は、暮らしの事実があるときだけ理由を出す */
@@ -7163,7 +7163,7 @@ function endTurn(){
     const tot=`${g>=0?'+':''}${fmtMoney(Math.round(g))}`;s.mkLast={a:s.age,y:M.length,tot,parts};   /* まとめには合計だけ。年ごと・資産ごとの内訳は、資産運用の画面に出す（2026-12-21） */
     c.logs.push(`運用成績${M.length>1?`（${M.length}年間の合計）`:''} ${tot}`)}
   if(c.autoInv)c.logs.push(`自動投資：${fmtMoney(Math.round(c.autoInv))}を運用へ`);
-  const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0)];s.autoRepLast=c.autoRep||null;joyTick();
+  const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0)];yearMsgs.dl=c.doLine;s.autoRepLast=c.autoRep||null;joyTick();
   UI.sfx0=c.st0?{st0:c.st0,hp0:c.hp0}:null;ctx=null;
   if(s.age>=6&&deathCheck())return endGame();
   s.half=0;s.age++;
@@ -7254,7 +7254,7 @@ function transitions(pending,mk,pa){
     L.push({fn:()=>cutin('カードローンで借金','金利15%','bad')},['sys','',`⚠【借金】お金が足りず、カードローン（金利15%）で ${fmtMoney(Math.round(N.amt))} 借りました。借金残高 ${fmtMoney(Math.round(N.bal))}${N.pay?`・返済は毎年 約${fmtMoney(Math.round(N.pay))}`:''}。`],
       ...(N.first?[['me','worried','……借金をしてしまった。金利15%は重い。早めに返さないと'],['sys','','借金はお金の画面（自分の顔→お金）で確認できます。買い物・毎年の購入・サブスクを見直すか、運用資産を取り崩して早めに返しましょう。']]:[]))}
   const SUM=[];   /* 定型報告は、ターンの最後の「まとめ」へ（危険は、ここで1行ずつ見せる） */
-  if(pending&&pending.length)for(const t of pending){if(SUM_DANGER.test(t))L.push(['sys','',t]);else SUM.push(t)}
+  if(pending&&pending.length)for(const t of pending){if(t!==pending.dl&&SUM_DANGER.test(t))L.push(['sys','',t]);else SUM.push(t)}   /* その年の過ごし方の一文は、危険の知らせではない（「図鑑を借りてきた」が「借」で外に出ていた） */
   if(s.autoRepLast||(s.autoRepIds&&s.autoRepIds.length)){const A=Object.values(s.autoRepLast||{});s.autoRepLast=null;const ok=A.filter(r=>r.n);
     for(const x of autoRepLines(ok,A)){if(x[0]==='sys')SUM.push(x[2]);else L.push(x)}
     const ms=A.filter(r=>r.miss);if(ms.length)L.push(['sys','',`お金が足りず買えなかった：${ms.map(r=>r.name).join('、')}`])}
@@ -8274,7 +8274,13 @@ function focusLines(k){const w=k.startsWith('w:'),L=[];
     {choice:[...Object.keys(FOCUS_OPT).map(pk=>({label:FOCUS_OPT[pk][w?1:0],sub:`この時期のあいだ、${STAT[PK[pk]]}の伸びが+${Math.round((FOCUS_M-1)*100)}%`,run(){s.focus={pk,k};return[['me','determined',pick(['よし、これでいこう','やってみよう','……うん、決めた'])]]}})),
       {label:'とくに決めない',sub:'いろいろやってみる',run(){s.focus=null;return[['me','h','まずは、いろいろやってみよう']]}}]});
   return L}
-const SK_FROM={jh:'小学校のころ',hs:'中学校のころ',stu:'高校のころ'};
+/* 学校の段階のふりかえり：卒業式の場面の中で、その段階につき1回だけ（s.flags.skG）。入学したあとに出すと、始まったばかりの学校をふりかえったように見えた（2026-12-25）。
+   式のない道（中退・途中からのセーブなど）だけ、次の時期に入るとき（msPrompt）に補う。「この時期」とは書かない */
+const SK_PAST={es:'小学校',jh:'中学校',hs:'高校',stu:'学生'};
+function skGrad(k){const o=k==='un'?'stu':k,n=SK_PAST[o],G=s.flags.skG=s.flags.skG||{},g=o==='stu'?'stu'+(s.flags.univEnd||''):o;if(!n||G[g])return[];G[g]=1;
+  return skOfferLines(`${n}の日々をふりかえると、こんなことが身についていた。`,`${n}のころ`,s.skQ,null,n)}
+/* 卒業の前の年は、任意の「身についたこと」を出さず、きっかけを卒業のふりかえりの候補へ回す（続けて出ると、入学の節目とふりかえりが1年おくれていた） */
+const skPreGrad=()=>s.age===11||s.age===14&&!s.hs||s.age===17;
 /* 大人の「身についたこと」（勤続・続けてきたこと・転職のふりかえり）は、前の「身についたこと」から4年あける（第7回7。出来事の中で身についたものも数える） */
 const SK_GAP=4;
 /* 節目バッジの場面（節目・身についたこと・暮らしの節目）は、続けて2ターン出さない（2026-12-21：大学入学のころに毎ターン続いていたため） */
@@ -8286,10 +8292,15 @@ function msPrompt(){if(!s||s.dead||UI.coach!=null)return false;const k=perKey();
        （第7回7：33・35・39歳と転職のたびに節目と「身についたこと」が続いていた） */
     const wq=k&&String(k).startsWith('w:')&&old&&String(old).startsWith('w:')&&s.flags.focAt!=null&&s.age-s.flags.focAt<SK_GAP;
     if(wq){if(s.focus)s.focus.k=k}else s.focus=null;
-    if(k&&k!=='pre'&&!wq){L=[{banner:'節目'},...focusLines(k)];s.flags.focAt=s.age;   /* 大学（浪人）に入ったときも選ぶ（2026-12-21 第5回） */
-      if((old&&old!=='pre'&&old!=='es'||k==='jh')&&(!String(old).startsWith('w:')||s.age-(s.flags.skAt??-9)>=SK_GAP)){   /* 前の仕事のふりかえりは、前の「身についたこと」から SK_GAP 年あいたときだけ */const from=String(old).startsWith('w:')?`${(JOBS.find(j=>j.id===old.slice(2))||{}).name||'前の仕事'}として働いたころ`:SK_FROM[k]||(old==='stu'?'学生のころ':'これまでの日々');
-        L.push(...skOfferLines(String(old).startsWith('w:')?'前の仕事をふりかえると、こんなことが身についていた。':`${from==='これまでの日々'?from:from.replace(/のころ$/,'')+'の日々'}をふりかえると、こんなことが身についていた。`,from,s.skQ))}}}
-  if(!L&&!badgeOK())return false;   /* ここから下は任意の「身についたこと」：前のターンに節目があれば、次の機会に回す */
+    /* 並びは「終わった時期のふりかえり」→「新しい時期のはじまり」（逆だと、入学した直後に、新しい学校をもうふりかえったように見えた。2026-12-25） */
+    const ps=SK_PAST[old]||(!old&&k==='jh'?'小学校':''),B=[];
+    if(ps){const X=skGrad(old||'es');if(X.length)B.push({banner:`${ps}のふりかえり`},...X)}
+    if(k&&k!=='pre'&&!wq){
+      if(!ps&&old&&old!=='pre'&&(!String(old).startsWith('w:')||s.age-(s.flags.skAt??-9)>=SK_GAP)){   /* 前の仕事のふりかえりは、前の「身についたこと」から SK_GAP 年あいたときだけ */const w=String(old).startsWith('w:');
+        B.push(...skOfferLines(w?'前の仕事をふりかえると、こんなことが身についていた。':'これまでの日々をふりかえると、こんなことが身についていた。',w?`${(JOBS.find(j=>j.id===old.slice(2))||{}).name||'前の仕事'}として働いたころ`:'これまでの日々',s.skQ))}
+      B.push({banner:'節目'},...focusLines(k));s.flags.focAt=s.age}   /* 大学（浪人）に入ったときも選ぶ（2026-12-21 第5回） */
+    if(B.length)L=B}
+  if(!L&&(!badgeOK()||skPreGrad()))return false;   /* ここから下は任意の「身についたこと」：前のターンに節目があれば、次の機会に回す */
   if(!L&&working()&&!s.retired&&s.age>=22){const y=yrsIn(s.job.id),m=[10,20,30].filter(n=>y>=n&&!(s.flags.skJy||{})[s.job.id+n]).pop();
     if(m){const F=s.flags.skJy=s.flags.skJy||{};[10,20,30].filter(n=>n<=m).forEach(n=>F[s.job.id+n]=1);if(s.age-(s.flags.skAt??-9)>=SK_GAP){SK_CTX={job:s.job.name,y:m};let X;try{X=skOfferLines(`${s.job.name}として働いて、${m}年になった。ふりかえると、身についたことがある。`,`${s.job.name}として${m}年働くうちに`,s.skQ)}finally{SK_CTX=null}if(X.length)L=X}}}   /* 勤続の節目（2026-12-21 第5回） */
   if(!L&&s.skHito&&s.age>=13&&(s.age<18||s.age-(s.flags.skAt??-9)>=SK_GAP)){const H=s.skHito;s.skHito=null;const X=skOfferLines(`${H.t}。続けてきたことから、身についたことがある。`,H.t,s.skQ,H.pk);if(X.length)L=X}
