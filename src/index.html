@@ -3422,12 +3422,13 @@ function newTurn(){
   const same=s.turnKey===s.age&&!!s.chMap;
   if(!same){const sp=span();if(s.flags.spanPrev!=null&&sp>s.flags.spanPrev)s.flags.spanNote=sp;s.flags.spanPrev=sp}   /* 1ターンの年数が増えた最初のターンに、1回だけ知らせる（減るときは知らせない） */
   if(!same){s.bought={};for(const id in(s.autoDone||{}))if(s.autoBuy&&s.autoBuy[id])s.bought[id]='auto';s.autoDone={};s.freeBase=freeYear();s.freeLeft=Math.round(s.freeBase*span()*10)/10}
+  const esT=id=>TOWN.on&&id==='oomori'&&s.age>=12;   /* 街の画面：小学校の担任は、中1（12歳の春）からは授業の相手に出ない */
   const opts=baseOptions();
   if(skTimeOK()){const i=opts.findIndex(o=>o.rest);opts.splice(i<0?opts.length:i,0,O('sktime','身につける時間にあてる','habit',null,{},12,{skT:1}))}   /* 時間で取る道（2026-12-21 第1部） */
   if(s.partner&&s.partner.id){const f=opts.find(o=>o.id==='family'||(o.play&&o.pmode));if(f)f.ch=s.partner.id}
   if(same){
     for(const[id,oid]of Object.entries(s.chMap)){
-      if(!active(id))continue;
+      if(!active(id)||esT(id))continue;
       const tg=FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags;
       let o=opts.find(x=>x.id===oid&&!x.ch&&tg.includes(x.tag)&&!mateNG(id,x));   /* 古いセーブで大森先生が習い事に割り当たっていても、外れるように */
       if(!o)o=opts.find(x=>(FRIENDS.includes(id)?fTags(id):PEOPLE[id].tags).includes(x.tag)&&!x.ch&&!x.clinic&&!x.rest&&!mateNG(id,x));   // その行動がなくなったときだけ、近い行動へ
@@ -3437,7 +3438,7 @@ function newTurn(){
     /* 友人：評価はないので、顔を出すかどうかだけ（半分くらいの年に顔を出す） */
     for(const id of FRIENDS){if(!fActive(id)||rnd()>.5)continue;const cand=opts.filter(o=>fTags(id).includes(o.tag)&&!o.ch&&!o.clinic&&!o.rest&&!(o.fx&&(o.fx.konkatsu||o.fx.secret))&&o.id!=='konkatsu'&&o.id!=='secret');   /* 婚活・こっそりデートには仲間を同行させない（出会う相手と食い違うため） */if(cand.length)pick(cand).ch=id}
     for(const id of NAKAMA){
-      if(!active(id))continue;
+      if(!active(id)||esT(id))continue;
       if(PEOPLE[id].love&&s.partner&&s.partner.id!==id&&s.cs[id].step>=3)continue;
       if(s.partner&&s.partner.id===id)continue;
       if(rnd()>(s.age>=28&&secondLove().includes(id)?.85:PEOPLE[id].love&&!s.partner?.72:.55))continue;
@@ -10247,6 +10248,12 @@ const twR=i=>{const v=Math.sin(i*127.1+11.7)*43758.5;return v-Math.floor(v)};   
 const TWNX=50,TWNY=58,TWM=8,TWO=[(TWNY+TWM*2)*16,TWM*16+72],TWK='#2b2034',TWHM=[8,8,14,13];
 const TWGW=(TWNX+TWNY+TWM*4)*16,TWGH=(TWNX+TWNY+TWM*4)*8+72;
 /* 行けるところ（年齢で広がる）：[年齢, x の端, y の端, ひとこと] */
+/* 学年：本編の進み方にそろえる。ホームの年齢がそのまま学年（6歳＝小1、12歳＝中1、15歳＝高1）。
+   1年を過ごしたあとの会話は、年齢がもう1つ進んでいるが、まだ前の学年の話（「小学6年の冬」は12歳、「中学3年の冬」は15歳、「高校3年の秋」は18歳）。
+   卒業式の次の場面・入学の一文からは、新しい学年。札・教室・校庭・制服・顔・持ち物は、すべてここから引く（s.age で直接わけない） */
+const twYa=()=>!s?6:TW&&TW.s===s&&TW.seen<s.age&&!TW.ent?s.age-1:s.age,twG=()=>{const a=Math.max(6,Math.min(17,twYa()));return a<12?['es',a-5]:a<15?['jhs',a-11]:['hs',a-14]},
+ /* その学校の札の学年：通っていれば今の学年。入る前は1年、出たあとは最後の学年 */
+ twGn=k=>{const o=['es','jhs','hs'],[c,y]=twG(),d=o.indexOf(k)-o.indexOf(c);return d>0?1:d<0?[6,3][o.indexOf(k)]:y};
 const TWR=[[6,32,24,''],[8,33,35,'商店街の先の、図書館や習い事の建物まで'],[10,33,58,'橋の向こうの、駅前まで'],[12,50,58,'大きな道の向こう、中学校の町まで']],twSt=a=>a<8?0:a<10?1:a<12?2:3;
 /* 場所の名前：[名前, x, y, 行けるようになる段階, 高さ] */
 const TWPL=[['わが家',11,10,0,30],['公園',20,20,0,10],['パン屋',12.5,18.5,0,30],['小学校',27.5,5,0,44],['八百屋',12.5,24.5,1,26],['花屋',12.5,30.5,1,20],['銭湯',5.5,28.5,1,34],['図書館',29.5,19.5,1,30],['絵の教室',19.5,10,0,30],['音楽教室',22.5,30,1,24],['プール',29.5,30,1,24],['川の土手',23,36,2,6],['駅',22.5,45,2,30],['本屋',12.5,45.5,2,28],['喫茶店',12.5,55.5,2,20],['病院',4,46,2,50],['中学校',40.5,4,3,50],['神社',45,26,3,30],['高校',40.5,19.5,3,60],['団地',40.5,55.5,3,50],['公民館',18.5,-1,0,26],['市役所',38,46,3,40],['会社',24.5,55.5,2,40],['塾',46.5,46,3,40]];
@@ -10544,7 +10551,7 @@ function twHome(){const c=document.createElement('canvas');c.width=208;c.height=
   p.box(13.55,12.5,13.8,12.75,3,10,'#7f9c8a');p.px(13.66,12.6,10,-1,-7,1,8,'#e8483b');p.px(13.66,12.6,10,1,-6,1,7,'#3b7fd9');
   p.oval(13.3,10.75,3,0,0,15,7,'#7ab8e0');p.oval(13.3,10.75,3,0,0,13,6,'#a8d8f0');p.oval(13.3,10.75,3,0,0,8,3,'#d4eefa');
   /* 絵がまだない場所には、暮らしの物を（時計・時間割・かばん） */
-  {const n=twN.draw,sm=s?s.age<12:1;if(n<1){p.oval(a,b+.42,30,1,1,5,6,TWLC.C3);p.oval(a,b+.42,30,0,0,5,6,TWLC.D1);p.oval(a,b+.42,30,0,0,4,5,TWLC.W0);p.px(a,b+.42,30,0,-3,1,4,TWLC.K0);p.px(a,b+.42,30,-2,0,2,1,TWLC.K0)}
+  {const n=twN.draw,sm=twYa()<12;if(n<1){p.oval(a,b+.42,30,1,1,5,6,TWLC.C3);p.oval(a,b+.42,30,0,0,5,6,TWLC.D1);p.oval(a,b+.42,30,0,0,4,5,TWLC.W0);p.px(a,b+.42,30,0,-3,1,4,TWLC.K0);p.px(a,b+.42,30,-2,0,2,1,TWLC.K0)}
    if(n<2){p.L(b,a+5.3,a+5.82,22,33,'#fffdf4');p.L(b,a+5.3,a+5.82,31,33,'#7cc4ea');for(let i=0;i<4;i++)for(let j=0;j<4;j++)p.L(b,a+5.34+i*.12,a+5.42+i*.12,23+j*2,24.4+j*2,['#ffb8c8','#ffe08a','#b8e0a0','#a8d4f0'][(i*3+j)%4])}
    if(n<3){p.R(a,b+4.2,b+4.85,32,33,'#8a5230');for(const u of[4.3,4.7])p.R(a,b+u,b+u+.06,30,32,'#5a3a26');p.R(a,b+4.24,b+4.55,18,30,sm?'#c8323c':'#3a4668');p.R(a,b+4.28,b+4.51,24,29,sm?'#e0505a':'#53628c');p.R(a,b+4.36,b+4.43,22,25,'#ffe08a');p.R(a,b+4.63,b+4.82,20,30,'#f0b84a');p.R(a,b+4.63,b+4.82,20,22,'#e0a030')}
    /* スイッチとコンセント、台所のふきん、子ども部屋の旗かざり */
@@ -10615,7 +10622,7 @@ function lvRoom(p){const[a,b,A,B]=TWHM,H=40,g=p.g,L=TWLC,nw=TWNW;
   p.top(12.1,12.1,12.92,12.95,3,L.Y3);p.top(12.14,12.14,12.88,12.91,3,L.Y0);for(let i=0;i<5;i++)for(let j=0;j<4;j++)if((i+j)&1)p.px(12.22+i*.14,12.24+j*.17,3,0,0,2,1,L.C3);
   for(const[x,y]of[[11.72,12.2],[11.86,12.42]]){p.px(x,y,3,-3,0,7,2,LVSH);p.px(x,y,3,-4,-2,7,3,L.C2);p.px(x,y,3,-4,0,7,1,L.D1);p.px(x,y,3,0,-3,3,3,L.R1);p.px(x,y,3,0,-3,3,1,L.R0)}
   lvSd(p,9.12,9.66,9.4,9.88,.12);p.box(9.12,9.66,9.4,9.88,3,10,L.C3,L.D0,L.D1);lvLn(p,9.12,9.88,10,9.4,9.88,L.F0);p.px(9.2,9.77,10,-1,-3,2,4,L.W0);p.px(9.28,9.77,10,0,-4,2,5,L.B2);p.px(9.34,9.74,10,1,-2,2,3,L.R1);
-  if(!s||s.age<10)for(const[x,y,c]of[[11.5,10.4,'R1'],[11.66,10.56,'B2'],[11.42,10.66,'Y1'],[11.7,10.28,'G1']])p.box(x,y,x+.11,y+.11,4,7,twSh(L[c],1.25),L[c],twSh(L[c],.75));
+  if(twYa()<10)for(const[x,y,c]of[[11.5,10.4,'R1'],[11.66,10.56,'B2'],[11.42,10.66,'Y1'],[11.7,10.28,'G1']])p.box(x,y,x+.11,y+.11,4,7,twSh(L[c],1.25),L[c],twSh(L[c],.75));
   /* 影：壁ぎわ、ソファ、テーブル、植木、本棚、テレビ台 */
   p.top(a,10.02,a+.12,B,3,LVSH);lvSd(p,8,10,8.98,12,.24);lvSd(p,8.24,12.24,8.76,12.76,.3);lvSd(p,8,8.95,8.42,9.82,.16);lvSd(p,9.3,12.42,10.9,12.92,.24);
   p.q([[9.98,10.1,4],[9.98,11.1,4],[11.02,11.1,4],[11.28,10.96,4],[11.28,9.96,4],[10.1,9.96,4]],LVSH);
@@ -10893,7 +10900,7 @@ function twWalk(a,dt){let d=a.v*dt;while(d>0&&a.path.length){const[x,y]=a.path[0
 /* 鉄棒から飛び降りる → 着地 → 目的の場所へ */
 function twFall(a,dt){if(TW.skip||nhCalm())return twLand(a);if(a.air==='land'){if((a.at0-=dt)<=0){a.air=null;twGo(a.w,a.nx,4)}return}a.vy-=150*dt;a.lift+=a.vy*dt;if(a.lift<=0){a.lift=0;a.air='land';a.at0=.26}}
 function twLand(a){a.air=null;a.lift=0;twGo(a.w,a.nx,4);if(a.path.length)twArrive(a)}
-const twEmo=(w,e,t=1.4)=>{const a=TW.P[w];a.emo=e;a.emoT=t};
+const twEmo=(w,e,t=1.4)=>{const a=TW.P[w];if(a){a.emo=e;a.emoT=t}};
 /* ふだんの動き。母も父も、料理をしたり、ソファで休んだりする。近所の人は歩道を歩く */
 function twLife(dt){if(nhCalm())return;const T=TW;for(const w in TWL){const a=T.P[w];if(!a||a.path.length||a.hold)continue;if((a.wt=(a.wt==null?2+Math.random()*4:a.wt)-dt)>0)continue;a.wt=w[0]==='n'?1.5+Math.random()*4:5+Math.random()*6;a.li=((a.li||0)+1)%TWL[w].length;const to=TWL[w][a.li];if(Object.values(T.P).some(o=>o!==a&&(o.sp===to||o.to===to&&o.path.length)))continue;twGo(w,to);if(Math.random()<.3)twEmo(w,a.w==='me'?'note':'dots')}}
 /* ---- 描く ---- */
@@ -10997,15 +11004,15 @@ const TWB={home:{m:[11,11,'px'],lv:0},park:{m:[19,21,'px'],lv:0},park2:{m:[20,23
   jhs:{m:[40,10,'px'],lv:3},hs:{m:[36,26,'px'],lv:3},gym:{m:[44,9,'px'],lv:3},shrine:{m:[44,31,'px'],lv:3},juku:{m:[46,51,'px'],lv:3},office:{m:[27,55,'px'],lv:2},hall:{m:[36,49,'px'],lv:3}};
 /* 相手は、主人公の右どなりに。ふたりとも少し内がわを向き、顔が見える */
 for(const k in TWB){const m=TWB[k].m;TWB[k].y=[m[0]+.7,m[1]-.7,'py']}
-const twSch=()=>s.age<12?'elem':s.age<15?'jhs':'hs';
+const twSch=()=>({es:'elem',jhs:'jhs',hs:'hs'})[twG()[0]];
 /* 会話の背景の名前 → 街の場所。街に無いところは、いちばん近い場所で */
 const TWBGM={park:'park',town:'shops',shotengai:'shops',shop_inside:'shops',countryside:'river',seaside:'river',shrine:'shrine',matsuri:'shrine',city_night:'sta',xmas_town:'sta',station:'sta',konkatsu:'cafe',cafe:'cafe',hospital_room:'hosp',office:'office',meeting:'office',bank:'office',lecture:'hall',stage:'kom',soroban:'kom',pool:'swim',teenroom:'home',home:'home',jikka:'home'};
 function twPlace(bg){bg=bg||'';const r=TK&&TK.right,b=(TK&&TK.banner)||'';if(r==='miura'||/三浦/.test(b)||/サッカー教室/.test((TW&&TW.txn)||''))return'elem';
-  if(/^(school|schoolyard|elementary|sakura|field|gym)$/.test(bg)){if(r==='oomori'||/小学校/.test(b)||bg==='elementary')return'elem';if(r==='takahashi'||/中学校/.test(b))return'jhs';if(r==='saeki'||/高校/.test(b))return'hs';if(bg==='gym'&&s.age>=12)return'gym';if(r==='kuroki')return'juku';return twSch()}
+  if(/^(school|schoolyard|elementary|sakura|field|gym)$/.test(bg)){if(r==='oomori'||/小学校/.test(b)||bg==='elementary')return'elem';if(r==='takahashi'||/中学校/.test(b))return'jhs';if(r==='saeki'||/高校/.test(b))return'hs';if(bg==='gym'&&twYa()>=12)return'gym';if(r==='kuroki')return'juku';return twSch()}
   if(bg==='exam')return s.age<13?'jdoor':s.age<17?'hdoor':'hall';   /* 受験は、受ける学校の玄関の前 */if(bg==='studio')return r==='sakakibara'||(s.lessons||[]).includes('paint')&&r!=='otowa'?'art':'piano';
   if(/^home_/.test(bg))return'home';if(/^(apartment|geshuku|newlywed|myhome|tower)/.test(bg))return'apt';return TWBGM[bg]||'sta'}
 /* 行動 → 場所と、そこですること。家で過ごすものは、季節ごとに家や近くの場所を使う */
-const TWID={outside:'park',play:()=>s.age<12?'shops':'sta',friends:()=>s.age<12?'park2':twSch(),club:twSch,training:twSch,baito:'conv',juku:'juku',l_soccer:'elem',l_swim:'swim',l_piano:'piano',l_paint:'art',l_juku:'juku',l_abacus:'kom',l_drama:'kom'},
+const TWID={outside:'park',play:()=>twYa()<12?'shops':'sta',friends:()=>twYa()<12?'park2':twSch(),club:twSch,training:twSch,baito:'conv',juku:'juku',l_soccer:'elem',l_swim:'swim',l_piano:'piano',l_paint:'art',l_juku:'juku',l_abacus:'kom',l_drama:'kom'},
  TWHS={craft:['draw','sk1','sk2','kot'],study:['draw','bk1','bk2','bk3'],sktime:['draw','bk2','draw','bk3'],rest:['bk2','bk1','rest','bk3']};
 function twPlan(o){const id=o.rest?'rest':o.clinic?'clinic':o.play?'play':String(o.id||''),h=TWHS[id],k=h?null:o.clinic?'hosp':TWID[id]?typeof TWID[id]==='function'?TWID[id]():TWID[id]:'park',B=k&&TWB[k],tc=o.tag==='lesson'?lesTeacher(o):id==='juku'?'kuroki':null;
   return{id,place:k,home:!!h,lv:B?B.lv:0,run:/^(outside|play|friends|club|training|l_soccer)$/.test(id),who:[...new Set([o.ch,tc].filter(w=>w&&PEOPLE[w]))],n:cfName(o),at:i=>h?{m:TWS[h[i]]}:{m:[...B.m,'stand'],y:[...B.y,'stand']}}}
@@ -11015,7 +11022,7 @@ const TWEX={h:'happy',n:'normal',a:'angry',s:'sad',o:'surprised',shock:'surprise
 function twUp(){if(TW&&TW.s===s&&$('twc')&&TW.el.children[1].contains($('twc')))return;if(TW)twDown();const g=$('game'),v=$('scene');g.classList.remove('dl','beat');for(const[k,c]of[['game','tw'],['hud','twh'],['scene','twv'],['panel','twp']])$(k).classList.add(c);{const c=$('dtap');if(c)c.remove()}
   v.classList.remove('still');v.dataset.mode='town';v.dataset.bg='';v.innerHTML=`<canvas id="twc" role="img" aria-label="家と近所の街"></canvas><div class="twb" id="twb"></div><div class="tws" id="tws" aria-live="polite"><span class="tww">街をつくっています……</span></div><div id="tban"></div><button type="button" class="twff" id="twff" hidden>▶▶ 早送り中<b>止める</b></button><span class="twk" id="twk" hidden>タップで次へ</span><div id="nhsay" hidden></div>`;
   const T=TW={el:g,s,P:{},cam:null,pan:[0,0],view:'home',tint:0,tint1:0,run:0,skip:false,fast:0,age:Math.max(6,s.age),star:null,turn:null,t:0,last:0,raf:0,busy:false,play:0,al:[],ready:0,seen:s.age,lv:twLv(),scn:null,ac:new AbortController(),low:document.createElement('canvas')};
-  twTeen=s.age>=12?1:0;twN=twMarks();twS=0;twDot();T.k=T.kt=T.k0;twTouch(v);twZbtn();
+  twTeen=twG()[0]==='es'?0:1;T.gk=twG().join('');twN=twMarks();twS=0;twDot();T.k=T.kt=T.k0;twTouch(v);twZbtn();
   g.addEventListener('click',e=>{if(TW===T&&UI.sheet&&e.target.closest('#scene,#panel,#hud')){e.stopPropagation();const x=$('shclose');return x?x.click():closeSheet()}if(TW===T&&T.play&&!e.target.closest('button'))twTap()},{capture:true,signal:T.ac.signal});
   setTimeout(()=>{if(TW!==T)return;twCast(1);twBuild();$('tws').textContent='';T.ready=1;T.cut=1;twScn();twSkin($('panel'));T.last=performance.now();T.raf=requestAnimationFrame(twTick)},40)}
 function twDown(){const T=TW;if(!T)return;TW=null;T.run++;cancelAnimationFrame(T.raf);T.ac.abort();if(T.map)T.map.remove();const v=$('scene');v.onpointerdown=v.onpointermove=v.onpointerup=v.onpointercancel=null;v.innerHTML='';v.dataset.mode='';v.dataset.bg='';{const h=$('sheet');h.classList.remove('twwin','in');h.style.maxHeight='';$('game').classList.remove('win')}for(const[k,c]of[['game','tw'],['hud','twh'],['scene','twv'],['panel','twp']])$(k).classList.remove(c)}
@@ -11031,7 +11038,7 @@ const twClr=()=>{const b=$('twb');if(b)b.innerHTML=''};
 /* 街の名前だけでは決まらない場面は、これから話される言葉から場所を決める */
 const twTx=(nr)=>{const L=TK.lines,t=[];if(TK.line&&TK.line.t&&(!nr||TK.line.w==='nar'))t.push(TK.line.t);for(let i=TK.i;i<L.length&&t.length<4;i++){const l=L[i];if(l&&(l.banner||l.bg))break;if(Array.isArray(l)&&(!nr||l[0]==='nar'))t.push(l[2])}return t.filter(x=>typeof x==='string'&&!/のまとめ】/.test(x)).join('')};   /* nr＝地の文だけ */
 /* そのひとことだけで、場所が決まるもの。母さん・父さんの見送りと出迎えは家で。受験の結果は、部屋の外で */
-function twLn(){const T=TW,t=(TK.line&&TK.line.t)||'',r=TK.right;if(TK.mode==='judge')T.exj=TK;else if(TK.bg==='exam'&&(T.exj===TK||/^……?(番号|受かった|あった)|^結果は/.test(t)))T.exo=1;if(/^本番。/.test(t)&&TK.banner==='青春')T.stk=s.age<=12?'stage':'gst',T.so={};
+function twLn(){const T=TW,t=(TK.line&&TK.line.t)||'',r=TK.right;if(TK.mode==='judge')T.exj=TK;else if(TK.bg==='exam'&&(T.exj===TK||/^……?(番号|受かった|あった)|^結果は/.test(t)))T.exo=1;if(/^本番。/.test(t)&&TK.banner==='青春')T.stk=twG()[0]==='es'?'stage':'gst',T.so={};
   return(r==='mom'||r==='dad')&&(TK.bg==='exam'||/いってらっしゃい|忘れ物はない|いってこい|おかえり/.test(t))?'home':null}
 function twOv(){{const x=twTx();if(TK.banner==='EVENT'){if(/今日からうちの家族|子犬|海外旅行|熱っぽい|熱があるじゃない/.test(x))return'home';if(/フリマ/.test(x))return'park';if(/運動会|学級委員|音楽の授業|歌のテスト|合唱コンクール|読書感想文|いじめ/.test(x))return twSch();if(/^図書館で/.test(x))return'lib'}if(/図書館の前/.test(x))return'lib'}
   if(TK.pl&&TWB[TK.pl])return TK.pl;const b=TK.bg||'',L=TK.lines,t=[];if(TK.line&&TK.line.t)t.push(TK.line.t);for(let i=TK.i;i<L.length&&t.length<5;i++){const l=L[i];if(l&&(l.banner||l.bg))break;if(Array.isArray(l)&&l[0]==='nar')t.push(l[2])}const x=t.join('');
@@ -11050,9 +11057,12 @@ function twScn(){const T=TW;if(!T||!T.ready||T.play)return;const tb=$('tban');
   if(UI.mode!=='talk'||!TK){if(tb)tb.innerHTML='';T.nt=0;T.so={};T.stk=0;twXt(null);const yr=T.seen!==s.age;T.rm=null;if(T.scn||yr){T.yr=0;T.scn=null;twClr();T.busy=false;T.fast=0;T.skip=false;T.look=null;if(!yr)twGlide();twSpring(yr)}else if(T.busy){T.busy=false;T.look=null}else twCast();twHead();return}
   if(TK.mode==='town')return twHead();
   {const b=$('tws').querySelector('b');if(b)b.remove()}   /* 会話の場面に、季節の札を残さない */
+  /* 卒業式の次の場面・入学の一文から、新しい学年。学年が変わったら、街（札・家の中の物）を作り直す */
+  if(T.seen<s.age&&!T.ent&&(/入学した。$/.test((TK.line&&TK.line.t)||'')||T.bn0&&/^(小学校|中学校|高校) 卒業$/.test(T.bn0)&&TK.banner!==T.bn0))T.ent=1;
+  {const q=twG().join('');if(T.gk!==q){T.gk=q;twBuild()}}
   if(!T.scn){T.run++;T.turn=null;T.star=null;$('tws').textContent='';twClr()}
   T.age=Math.max(6,s.age);   /* 年が明けたあとの場面は、新しい年齢で（季節の場面を省く早送り・動きを減らす設定でも） */
-  T.busy=true;T.pan=[0,0];if(T.bg0!==TK.bg||T.seg||T.tk0!==TK||T.bn0!==TK.banner){T.tk0=TK;T.bn0=TK.banner;T.exo=T.stk=0;T.so={};T.ov=twOv();T.tx=twTx();T.txn=twTx(1)}const nr=narRun(),w=!nr&&PEOPLE[TK.right]?TK.right:TK.banner==='青春'&&/^(matsuri|city_night)$/.test(TK.bg)&&frOK(s.flags.yf)?s.flags.yf:null,ln=(twSpot(),twLn()),sk=T.stk||'',pl0=ln||(sk[0]==='@'?sk.slice(1):T.ov||twPlace(TK.bg));T.rm=ln||sk[0]==='@'?null:sk||twRmOf(TK.bg||'',pl0,T.tx);twXt(T.so.t||(T.exo&&/^[jh]door$/.test(pl0)?'b'+pl0[0]:null));if(s.age>=12){if(s.age<=12&&/^(es|musE|x_exam|x_town|x_camp)$/.test(T.rm||''))twTeen=0;else if(T.rm||pl0==='jdoor')twTeen=1}   /* 進級してすぐの会話でも、教室と制服をそろえる */const pl=T.rm?'#'+T.rm:pl0,k=pl+'|'+(w||'')+'|'+(T.so.x?1:0),B=T.rm?TWB['#'+T.rm]:TWB[pl],P=T.P;T.fw=/matsuri|city_night/.test(TK.bg||'')&&TK.lines.slice(0,TK.i+1).some(l=>Array.isArray(l)&&/花火/.test(l[2]))&&!/夏期講習/.test((UI.tlog||[]).slice(-3).map(q=>q.t).join(''))?1:0;T.nt=/city_night|matsuri|xmas/.test(TK.bg||'')||/花火|夜の/.test(TK.banner||'')||T.so.n?1:0;
+  T.busy=true;T.pan=[0,0];if(T.bg0!==TK.bg||T.seg||T.tk0!==TK||T.bn0!==TK.banner){T.tk0=TK;T.bn0=TK.banner;T.exo=T.stk=0;T.so={};T.ov=twOv();T.tx=twTx();T.txn=twTx(1)}const nr=narRun(),w=!nr&&PEOPLE[TK.right]?TK.right:TK.banner==='青春'&&/^(matsuri|city_night)$/.test(TK.bg)&&frOK(s.flags.yf)?s.flags.yf:null,ln=(twSpot(),twLn()),sk=T.stk||'',pl0=ln||(sk[0]==='@'?sk.slice(1):T.ov||twPlace(TK.bg));T.rm=ln||sk[0]==='@'?null:sk||twRmOf(TK.bg||'',pl0,T.tx);twXt(T.so.t||(T.exo&&/^[jh]door$/.test(pl0)?'b'+pl0[0]:null));twTeen=twG()[0]==='es'?0:1;   /* 制服は、話の中の学年で（卒業式までは前の学校の服） */const pl=T.rm?'#'+T.rm:pl0,k=pl+'|'+(w||'')+'|'+(T.so.x?1:0),B=T.rm?TWB['#'+T.rm]:TWB[pl],P=T.P;T.fw=/matsuri|city_night/.test(TK.bg||'')&&TK.lines.slice(0,TK.i+1).some(l=>Array.isArray(l)&&/花火/.test(l[2]))&&!/夏期講習/.test((UI.tlog||[]).slice(-3).map(q=>q.t).join(''))?1:0;T.nt=/city_night|matsuri|xmas/.test(TK.bg||'')||/花火|夜の/.test(TK.banner||'')||T.so.n?1:0;
   if(T.bg0!==TK.bg){T.bg0=TK.bg;T.seg=1}   /* 見出しのない場面（受験など）も、場所が変わったら季節を見直す */
   if(T.seg){T.seg=0;const q=twSea();if(q!==twS){twS=q;twBuild();T.cut=1}}
   if(T.scn!==k){const o=T.scn;T.scn=k;for(const x in P)if(P[x].away&&x!=='me'&&x!==w){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();twPutAt('me',T.so.h?[400,0,'px']:B.m);if(w)twPutAt(w,B.y);twWith(T.rm,w);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&!/^x_(cine|live|exh)$/.test(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else twGlide()}}
@@ -11065,8 +11075,8 @@ function twFaceDraw(c,w,e){const g=c.getContext('2d'),a=TW&&TW.P[w];c.width=c.he
 /* 春：年が明けて、選んだことの跡が、家と街に現れる */
 const TWG={play:()=>[[13.5,12.3,8],[22.8,23.3,12]],draw:n=>[[[8,8.6,26],[13.6,8,27],[8,12.5,26],[11.5,8,30],[8,10.1,27],[10.6,8.9,27]][Math.min(5,n-1)],[14.5,18.5,14]],read:()=>[[12.5,8.4,14],[19.5,15.8,18]],toy:()=>[[13.5,11.8,8]],card:()=>[[7.5,12,8]],piano:()=>[[8.5,12.5,20]]},
  TWRE={play:[['mom','このボール、泥だらけね'],['dad','今年も、よく遊んだなあ']],draw:[['dad','この絵、いいな'],['mom','ここに、かざろうか']],read:[['mom','本、増えたねえ'],['dad','それ、父さんにも貸してくれ']],card:[['mom','自転車、また増えてる'],['dad','にぎやかだったなあ']],piano:[['dad','いまの曲、もう一回'],['mom','いい音ねえ']],toy:[['mom','足の踏み場がないわね'],['dad','お、これ、なつかしいな']]};
-async function twSpring(yr){const T=TW,M=twMarks(),mk=Object.keys(M).find(k=>M[k]>twN[k]),lv=twLv(),w0=T.lv;T.run++;T.turn=null;T.seen=s.age;T.lv=lv;
-  try{const put=()=>{T.age=Math.max(6,s.age);twTeen=s.age>=12?1:0;twN=M;twCast(1);if(yr){twPut('me','greet');if(T.P.mom)twPut('mom','mgreet')}T.cut=1};
+async function twSpring(yr){const T=TW,M=twMarks(),mk=Object.keys(M).find(k=>M[k]>twN[k]),lv=twLv(),w0=T.lv;T.run++;T.turn=null;T.seen=s.age;T.ent=0;T.lv=lv;
+  try{const put=()=>{T.age=Math.max(6,s.age);twTeen=twG()[0]==='es'?0:1;T.gk=twG().join('');twN=M;twCast(1);if(yr){twPut('me','greet');if(T.P.mom)twPut('mom','mgreet')}T.cut=1};
     if(yr||twS)await twTurn(0,put,yr?s.age+'歳の春':'');else{put();if(mk)twBuild()}
     if(!yr)return;const free=()=>twUntil(()=>!twWy()&&!T.wq);await free();if(mk&&TWG[mk]){T.star={t:2.6,L:TWG[mk](M[mk])};se('ok');twEmo('me','!');const r=TWRE[mk][M[mk]-1],vo=kuraS().vo;if(r&&T.P[r[0]]&&!(vo&&vo.a===s.age)){await twWait(500);twBub(r[0],r[1],2300).catch(()=>{})}await twWait(1500)}
     await free();if(lv>w0){T.look=[0,[23,27],[20,46],[41,13]][lv];$('tws').innerHTML=`<span class="tww">見える街が、広がった<br>${TWR[lv][3]}</span>`;await twWait(2300);T.look=null;$('tws').textContent=''}
@@ -11226,12 +11236,12 @@ Object.assign(TWI,{
 Object.assign(TWW,{s1:{h:'me',k:1,H:'#3a3040',t:'#ffc62e',p:'#3b5a9a',b:'#2b2034',m:'#5fb58a'},s2:{h:'long',k:1,H:'#5b3a2a',t:'#ff9ab8',p:'#6a5f86',b:'#5a3a30',m:'#ffd23e',sk:1},s3:{h:'me',k:1,H:'#6a4630',t:'#5fb548',p:'#4a5a8a',b:'#2b2034',m:'#ffd23e'},s4:{h:'hinata',k:1,H:'#2f2a3a',t:'#8fc3e8',p:'#5a5f78',b:'#5a3a30',m:'#e8829a',sk:1}});
 for(const w of['s1','s3'])TWT[w]=TWT.ren;for(const w of['s2','s4'])TWT[w]=TWT.chihiro;
 /* いまの場面が、どの部屋の中か（外なら null）。k＝街の場所、t＝これから話される言葉 */
-const twCls=()=>s.age<=12&&twSch()==='elem'||/小学校/.test((TK&&TK.banner)||'')?'es':s.age<=15&&twSch()==='jhs'||/中学校/.test((TK&&TK.banner)||'')?'jhs':'hs';
+const twCls=()=>{const b=(TK&&TK.banner)||'';return/小学校/.test(b)?'es':/中学校/.test(b)?'jhs':/高校/.test(b)?'hs':twG()[0]};
 const twClsAt=pl=>pl==='elem'?'es':pl==='jhs'?'jhs':pl==='hs'?'hs':twCls();
 function twRmOf(b,pl,x){const bn=TK.banner||'',T=TW;if(pl==='exh')return'x_exh';if(pl==='home')return null;
   if(/黒木/.test(bn)||pl==='juku')return'juku';if(/卒業$/.test(bn)&&TWTR[TK.right])return TWTR[TK.right];
   if(/図書館の前|帰り道|かけっこ|運動会|体育祭|騎馬戦|校門|校庭|グラウンド|通学路/.test(T.txn||'')&&!/卒業$/.test(bn))return null;
-  if(/図書館で|図書室|テスト前の図書館/.test(x))return'lib';if(/美術室|美術部/.test(x)&&s.age>12)return twAgeR('art');if(/音楽室/.test(x))return twAgeR('mus');
+  if(/図書館で|図書室|テスト前の図書館/.test(x))return'lib';if(/美術室|美術部/.test(x)&&twG()[0]!=='es')return twAgeR('art');if(/音楽室/.test(x))return twAgeR('mus');
   if(/^(school|elementary)$/.test(b))return pl==='hall'?'stage':(!bn||/部活/.test(bn))&&T.pid&&T.pid[1]===s.age&&/^(club|training)$/.test(T.pid[0])&&twClub()||twClsAt(pl);
   if(bn==='EVENT'&&/学級委員|音楽の授業|歌のテスト|合唱コンクール|読書感想文|いじめ/.test(x))return twCls();
   if(b==='stage')return'stage';if(b==='exam')return T.exo?null:'x_exam';if(b==='studio')return pl==='art'?'art':'piano';
@@ -11248,9 +11258,8 @@ const TWKB={},TWKR={},TWKZ=3,TWKH=40;
 const TWDG={1:['0110','1110','0110','0110','0110','0110'],2:['1110','0011','0011','0110','1100','1111'],3:['1110','0011','0110','0011','0011','1110'],4:['0011','0111','1011','1111','0011','0011'],5:['1111','1100','1110','0011','0011','1110'],6:['0111','1100','1110','1101','1101','0110'],'-':['0000','0000','0000','1110','0000','0000']};
 /* 壁に数字を書く */
 const twKnum=(p,k,a,z,t,c)=>[...t].forEach((q,n)=>TWDG[q].forEach((l,j)=>[...l].forEach((v,i)=>v==='1'&&p.px(a+n*5/16,k,z,i,j,1,1,c))));
-const twKgr=()=>Math.max(1,Math.min(6,(TW?TW.age:s.age)-5));
-/* 街の人（建物の中にいる人）：g＝小学生 u＝中学生・高校生 r＝大人 */
-{const U=(H,h,sk,m)=>({h,H,k:2,b:sk?'#5a3a30':'#2b2034',m,su:sk?0:'#ffffff',...(sk?{t:'#fffdf7',p:'#3a4676',sk:1,sl:'#3a4676',rb:'#e8483b'}:{t:'#343a56',p:'#2e334c',bt:'#ffd23e'})}),V=(H,h,sk,m)=>({h,H,k:2,b:'#3a2c30',m,su:sk?0:'#ffffff',...(sk?{t:'#5a6a86',p:'#7a3a4a',sk:1,co:'#ffffff',ti:'#d8403a'}:{t:'#5a6a86',p:'#4a4f5e',co:'#ffffff',ti:'#3f6f57'})});
+/* 街の人（建物の中にいる人）：g＝小学生 u＝中学生 v＝高校生 r＝大人。制服は、本編の立ち絵（中学・高校とも同じ学生服）にそろえる */
+{const U=(H,h,sk,m)=>({h,H,k:2,b:sk?'#5a3a30':'#2b2034',m,su:sk?0:'#ffffff',...(sk?{t:'#fffdf7',p:'#3a4676',sk:1,sl:'#3a4676',rb:'#e8483b'}:{t:'#343a56',p:'#2e334c',bt:'#ffd23e'})}),V=U;
 Object.assign(TWW,{g1:{h:'me',k:1,H:'#5a3a2a',t:'#e8705a',p:'#3b5a9a',b:'#2b2034',m:'#ffd23e'},g2:{h:'long',k:1,H:'#2f2a3a',t:'#ffd23e',p:'#8a5a9a',b:'#5a3a30',m:'#ff9ab8',sk:1},g3:{h:'me',k:1,H:'#2a2230',t:'#5fa8d8',p:'#6a5a4a',b:'#2b2034',m:'#5fb548'},g4:{h:'hinata',k:1,H:'#8a5a38',t:'#8fce7a',p:'#4a5a8a',b:'#5a3a30',m:'#7cc4ea',sk:1},g5:{h:'long',lh:1,k:1,H:'#6a4630',t:'#f4f1ea',p:'#c8505e',b:'#5a3a30',m:'#b79cff',sk:1},g6:{h:'me',k:1,H:'#8a6a4a',t:'#f29a3c',p:'#3f6f57',b:'#3a3040',m:'#e8483b'},
  u1:U('#2f2a34','me',0,'#4a5a7a'),u2:U('#4a3228','long',1,'#ff9ab8'),u3:U('#5a4030','me',0,'#5fb58a'),u4:U('#2a2230','hinata',1,'#ffd23e'),v1:V('#2f2a34','me',0,'#4a5a7a'),v2:V('#5b3a2a','long',1,'#ff9ab8'),v3:V('#6a4630','me',0,'#5fb58a'),v4:V('#2f2a3a','hinata',1,'#ffd23e'),
  r1:{h:'mom',H:'#6a4030',t:'#f4c9a0',p:'#5a6a8a',b:'#5a3a30',m:'#e8829a',ap:'#e87a9a'},r2:{h:'dad',H:'#3a3040',t:'#5f8a6a',p:'#5a5266',b:'#2b2034',m:'#ffd23e'},r3:{h:'long',H:'#3a2c30',t:'#b8a0d4',p:'#5a4a6a',b:'#5a3a30',m:'#ffffff'},r4:{h:'dad',H:'#cfc9cf',t:'#8a6a4a',p:'#5a4a40',b:'#3a2c26',m:'#c8604a'},r5:{h:'bun',H:'#d8d2d8',t:'#7a8ab0',p:'#5a5f78',b:'#4a3a40',m:'#e8d0a0'},r6:{h:'dad',H:'#5a4030',t:'#f4f1ea',p:'#4a5266',b:'#2b2034',m:'#4a5a7a',ti:'#3f6fb5'},r7:{h:'long',lh:1,H:'#7a4a34',t:'#f4f1ea',p:'#4a5266',b:'#3a2c30',m:'#c8604a',sk:1},r8:{h:'dad',H:'#8a5a34',t:'#f4f1ea',p:'#6a5a4a',b:'#3a2c26',m:'#ffffff',ap:'#c8743c'},r9:{h:'mom',H:'#4a3228',t:'#8fc3a8',p:'#5a5266',b:'#4a3a30',m:'#ffd23e',ap:'#fffaf0'},rn:{h:'bun',H:'#6a4030',t:'#f7fbfc',p:'#cfe6ee',b:'#f4f1ea',m:'#ffffff',sk:1},rs:{h:'dad',H:'#2f2a34',t:'#2f4676',p:'#2b3a5a',b:'#2b2034',m:'#ffd23e',bt:'#ffd23e',co:'#ffffff'},rk:{h:'dad',H:'#4a4048',t:'#fbfbf6',p:'#6fc0c8',b:'#f4f1ea',m:'#ffffff'},
@@ -11278,7 +11287,7 @@ TWKB.school={w:10,d:4,day:1,cap:'#eef3f8',cs:'#9db0c6',z:[[0,7,'wd',WD,'#b0743a'
   L(0,4.2,4.26,Z+13,Z+27,'#5fa07c');for(const z of[24,21,18])L(0,4.36,4.5,Z+z,Z+z+1.2,'#eaf4ec');L(0,3.95,4.1,Z+25,Z+26.5,'#e8483b');L(0,3.7,3.85,Z+25,Z+26.5,'#ffd23e');
   p.box(1.15,0,4.7,.1,Z+9,Z+10.5,'#c98f54');p.box(2.2,.02,2.55,.1,Z+10.5,Z+12.5,'#3b6fc4');for(const[u,c]of[[2.8,'#ffffff'],[3,'#ffb3c0'],[3.15,'#ffe27a']])L(.1,u,u+.1,Z+10.5,Z+11.5,c);
   /* クラスの札・時計・スピーカー */
-  p.box(2.3,-.02,3.5,.14,Z+30,Z+40,'#fffdf4','#fffdf4','#d8ccb0');L(.14,2.3,3.5,Z+30,Z+31,'#8a5a34');twKnum(p,.15,2.44,Z+38,twKgr()+'-2','#2f3f70');
+  p.box(2.3,-.02,3.5,.14,Z+30,Z+40,'#fffdf4','#fffdf4','#d8ccb0');L(.14,2.3,3.5,Z+30,Z+31,'#8a5a34');twKnum(p,.15,2.44,Z+38,twGn('es')+'-2','#2f3f70');
   p.L(0,4.98,5.42,Z+22,Z+34,'#ffe9a8');p.L(0,5.06,5.34,Z+30,Z+31.5,'#e8483b');p.L(0,5.06,5.3,Z+26,Z+27,'#8a7a6a');p.L(0,5.06,5.34,Z+24,Z+25,'#8a7a6a');
   /* 時間割・子どもの絵・習字 */
   L(0,.14,.98,Z+13,Z+30,'#c98f54');L(0,.2,.92,Z+14,Z+29,'#fffdf4');L(0,.2,.92,Z+26.5,Z+29,'#5f9fd8');for(let i=0;i<4;i++)for(let j=0;j<4;j++)L(0,.24+i*.17,.37+i*.17,Z+15+j*2.8,Z+17+j*2.8,['#ffd9a0','#cfe8b8','#bfe6f4','#ffd0da'][(i*2+j)%4]);
@@ -11295,7 +11304,7 @@ TWKB.school={w:10,d:4,day:1,cap:'#eef3f8',cs:'#9db0c6',z:[[0,7,'wd',WD,'#b0743a'
 TWKR.es=['school',0,0,7,4,{m:[2.1,.95,'px'],y:[2.85,.2,'py'],y2:[1.35,.3,'px']}];TWKR.musE=['school',7,0,10,4,{m:[8.3,2.35,'px'],y:[9.2,1.45,'py'],y2:[7.6,2,'px']}];
 /* 中学校・高校：教室と、音楽室と、美術室 */
 const hi=(n,o)=>{TWKB[n]={w:10,d:4,day:1,cap:o.cap,cs:o.cs,z:[[0,4.9,'wd',o.f,o.sm,o.wl,o.dd],[4.9,7.5,'cp',o.f2,'',o.w2,o.d2],[7.5,10,'tl',o.f3,'',o.w3,o.d3]],
- wall(p,e){const L=p.L,R=p.R;brd(p,.55,3.5,o.ch,o.bc);p.box(1.4,-.02,2.6,.14,Z+29,Z+38,'#fffdf4','#fffdf4','#d8ccb0');twKnum(p,.15,1.56,Z+37,o.no,'#2f3f70');p.L(0,2.88,3.2,Z+21,Z+33,'#fffdf4');p.L(0,2.94,3.14,Z+28,Z+30.5,'#e8483b');p.L(0,2.94,3.12,Z+25,Z+26,'#8a7a6a');p.L(0,2.94,3.14,Z+23,Z+24,'#8a7a6a');twRnote(L,0,3.8,4.7,Z+12,Z+26,3);
+ wall(p,e){const L=p.L,R=p.R;brd(p,.55,3.5,o.ch,o.bc);p.box(1.4,-.02,2.6,.14,Z+29,Z+38,'#fffdf4','#fffdf4','#d8ccb0');twKnum(p,.15,1.56,Z+37,twGn(o.id)+'-'+o.no,'#2f3f70');p.L(0,2.88,3.2,Z+21,Z+33,'#fffdf4');p.L(0,2.94,3.14,Z+28,Z+30.5,'#e8483b');p.L(0,2.94,3.12,Z+25,Z+26,'#8a7a6a');p.L(0,2.94,3.14,Z+23,Z+24,'#8a7a6a');twRnote(L,0,3.8,4.7,Z+12,Z+26,3);
   for(const y of[.5,2.3])win(p,R,y,y+1.3,e,o.cu);R(0,1.95,2.2,Z+20,Z+31,'#fffdf4');R(0,2,2.15,Z+27,Z+30,'#e8483b');
   par(p,4.9,4,o.wl,o.cap);L(0,5.15,6.75,Z+12,Z+27,'#a8784e');L(0,5.22,6.68,Z+13,Z+26,'#fcfeff');for(const z of[16,18,20,22])L(0,5.3,6.6,Z+z,Z+z+.6,'#8a8494');for(const[u,z]of[[.25,17],[.6,19],[.95,21]]){L(0,5.22+u,5.42+u,Z+z,Z+z+2,TWK);L(0,5.38+u,5.42+u,Z+z,Z+z+5,TWK)}for(let i=0;i<4;i++){L(0,5.2+i*.4,5.46+i*.4,Z+29,Z+36,'#8a5a34');L(0,5.23+i*.4,5.43+i*.4,Z+30,Z+35,'#fff3d0')}
   par(p,7.5,4,o.w2,o.cap);twPic(L,0,7.75,8.35,Z+22,Z+32,3);twPic(L,0,8.5,9.2,Z+20,Z+33,o.pc);twPic(L,0,9.33,9.8,Z+23,Z+32,5);L(0,7.7,9.85,Z+35,Z+36,'#8a5a34')},
@@ -11305,8 +11314,8 @@ const hi=(n,o)=>{TWKB[n]={w:10,d:4,day:1,cap:o.cap,cs:o.cs,z:[[0,4.9,'wd',o.f,o.
   ['r_piano',5.05,.02],['r_stool',5.95,1.2],['r_stand',5.6,2.5],['r_drum',6.35,1.55],['k_stl',6.6,2.95],['k_ash',7.75,.05],['r_easel',7.95,1.55,0],['r_easel',8.95,2.2,4],['k_stl',8.15,2.75],['k_stl',9.2,3.2]],
  men:()=>[[o.p[0],1.32,2.28,'ny','swrite'],[o.p[1],2.87,2.32,'ny','shand'],[o.p[2],4.27,2.6,'ny','sread'],[o.p[3],1.42,3.58,'ny','swrite'],[o.p[1],6.4,1.62,'ny','swrite'],[o.p[2],6.05,3.35,'ny','stand'],[o.p[3],9.4,3.15,'ny','draw']]};
  const K=o.k;TWKR[o.id]=[n,0,0,4.9,4,{m:[1.55,.85,'px'],y:[2.3,.2,'py'],y2:[.9,.3,'px']}];TWKR['mus'+K]=[n,4.9,0,7.5,4,{m:[5.95,2.25,'px'],y:[6.6,1.4,'py'],y2:[5.3,2,'px']}];TWKR['art'+K]=[n,7.5,0,10,4,{m:[8.75,1.75,'px'],y:[9.5,1.15,'py'],y2:[7.75,1.4,'px']}]};
-hi('jhs',{id:'jhs',k:'J',no:'2-1',p:['u1','u2','u3','u4'],bg:'#e8483b',cap:'#dfe8f0',cs:'#7f94ae',f:['#d6a874','#cc9c67','#deb381'],sm:'#a87c4c',wl:'#f3eee0',dd:'#c39a6c',f2:'#a86a5a',w2:'#f6ecd8',d2:'#8a5a4a',f3:'#dfe0d8',w3:'#f8f4ea',d3:'#8fa6a0',cu:'#f4ead0',pc:0,ch:[[.15,1.6,22],[.15,1.2,18.5,'#ffe27a'],[.15,1.8,15],[2.1,.6,20,'#ffb3c0']]});
-hi('hs',{id:'hs',k:'H',no:'3-2',p:['v1','v2','v3','v4'],bg:'#2f6f57',cap:'#f6ead2',cs:'#a8604a',f:['#c99a72','#bf8f66','#d3a67e'],sm:'#976c48',wl:'#eef0ec',dd:'#a9b6bd',f2:'#5f7a9a',w2:'#f0ece2',d2:'#4a6078',f3:'#e2d8c8',w3:'#fbf7ee',d3:'#a88a6a',cu:'#cfdde6',pc:2,bc:'#2f6a5c',ch:[[.15,2.2,22],[.15,1.5,18.5],[.15,1,15,'#ffe27a'],[2,.7,16,'#9fd0ea']]});
+hi('jhs',{id:'jhs',k:'J',no:1,p:['u1','u2','u3','u4'],bg:'#e8483b',cap:'#dfe8f0',cs:'#7f94ae',f:['#d6a874','#cc9c67','#deb381'],sm:'#a87c4c',wl:'#f3eee0',dd:'#c39a6c',f2:'#a86a5a',w2:'#f6ecd8',d2:'#8a5a4a',f3:'#dfe0d8',w3:'#f8f4ea',d3:'#8fa6a0',cu:'#f4ead0',pc:0,ch:[[.15,1.6,22],[.15,1.2,18.5,'#ffe27a'],[.15,1.8,15],[2.1,.6,20,'#ffb3c0']]});
+hi('hs',{id:'hs',k:'H',no:2,p:['v1','v2','v3','v4'],bg:'#2f6f57',cap:'#f6ead2',cs:'#a8604a',f:['#c99a72','#bf8f66','#d3a67e'],sm:'#976c48',wl:'#eef0ec',dd:'#a9b6bd',f2:'#5f7a9a',w2:'#f0ece2',d2:'#4a6078',f3:'#e2d8c8',w3:'#fbf7ee',d3:'#a88a6a',cu:'#cfdde6',pc:2,bc:'#2f6a5c',ch:[[.15,2.2,22],[.15,1.5,18.5],[.15,1,15,'#ffe27a'],[2,.7,16,'#9fd0ea']]});
 /* 体育館：舞台とバスケットのゴール */
 TWKB.gym={w:4,d:4,day:1,cap:'#c4d8e6',cs:'#5f8fb0',z:[[0,4,'wd',['#e8b872','#e0ae66','#eec281'],'#bd8a48','#f0ead8','#c39a6c']],
  wall(p,e){const L=p.L,R=p.R;L(0,.2,3.8,Z+8,H-2,'#5a3448');L(0,.5,3.5,Z+8,H-4,'#7fb0d8');L(0,.5,3.5,Z+8,Z+15,'#8fca6a');twRcur(L,0,.15,.75,Z+7,H-2,'#c8333f');twRcur(L,0,3.25,3.85,Z+7,H-2,'#c8333f');for(let i=0;i<10;i++)L(0,.2+i*.36,.52+i*.36,H-7,H-1,i%2?'#b02a38':'#d8434e');
@@ -11504,7 +11513,7 @@ const twKM=k=>{const q=TWKR[k];return q[6]!=null?TWHL.filter(o=>twHv(o[1],o[2])=
 for(const k in TWKR){const[,,,,,q]=TWKR[k],m=twKM(k),B=TWB['#'+k]={k,lv:0};for(const i in q)B[i]=[m[1]+q[i][0]-.5,m[2]+q[i][1]-.5,...q[i].slice(2)]}
 /* 建物の絵。c＝床と壁、I＝置く物、f＝中の人まで入れた絵（2コマ） */
 const twKc=new Map();
-function twKRoom(n,x,y,a,nt){const e={nt:nt?1:0,a,v:twHv(x,y)},id=[n,x,y,twS,e.nt,n==='school'?twKgr():n[0]==='x'?s.age<=12?0:s.age<=15?1:2:0].join();let r=twKc.get(id);if(r)return r;if(twKc.size>230)for(const[k,q]of twKc){if(q.s!==twS){twKc.delete(k);if(twKc.size<190)break}}
+function twKRoom(n,x,y,a,nt){const e={nt:nt?1:0,a,v:twHv(x,y)},id=[n,x,y,twS,e.nt,n==='school'?twGn('es'):n==='jhs'||n==='hs'?twGn(n):n[0]==='x'?twG()[0]:0].join();let r=twKc.get(id);if(r)return r;if(twKc.size>230)for(const[k,q]of twKc){if(q.s!==twS){twKc.delete(k);if(twKc.size<190)break}}
   const R=TWKB[n],{w,d}=R,Z=TWKZ,H=R.h||TWKH,cap=twS===3&&n[0]!=='x'?'#fafdff':R.cap||a[1],cs=R.cs||a[1],c=document.createElement('canvas'),ox=d*16+16,oy=H+34;c.width=(w+d)*16+32;c.height=(w+d)*8+oy+12;const p=twPen(c.getContext('2d',{willReadFrequently:true}),ox,oy),zz=R.zz?R.zz(e):R.z;p.snow=false;
   p.box(-.22,-.22,w+.12,d+.12,0,Z,cs,twSh(cs,.8),twSh(cs,.62));
   /* 床：板は1枚ずつ色がすこし違い、つなぎ目がずれる */
@@ -11542,7 +11551,7 @@ const twKLook=k=>{const[,x,y,X,Y]=TWKR[k],m=twKM(k);return[m[1]+(x+X)/2-.9,m[2]+
 /* ---- 街の外：駅から電車で出かけ、行き先は、街の上に重なる「写真の窓」に描く ----
    窓の中も、人は街と同じドット。x_…＝行き先。TWXP＝外の景色（180×116の1枚絵を、人の後ろに敷く）。TWKB の x_…＝建物の中（街の部屋と同じ作り方） */
 const TWXW=180,TWXH=116,TWX0=200,twXy=(X,Y)=>{const a=(X-90)/16,b=(Y-58)/8;return[TWX0+(a+b)/2-.5,TWX0+(b-a)/2-.5]},twXk=k=>!!k&&k[0]==='x'&&k[1]==='_';
-{const Z=TWKZ,H=TWKH,WD=['#d6a874','#cc9c67','#deb381'],kid=()=>s.age<=12?['g1','g2','g6','g4']:s.age<=15?['u1','u2','u3','u4']:['v1','v2','v3','v4'],R=TWKB;
+{const Z=TWKZ,H=TWKH,WD=['#d6a874','#cc9c67','#deb381'],kid=()=>({es:['g1','g2','g6','g4'],jhs:['u1','u2','u3','u4'],hs:['v1','v2','v3','v4']})[twG()[0]],R=TWKB;
 R.x_exam={w:6,d:5,cap:'#d8dde6',cs:'#8a94a8',z:[[0,6,'wd',WD,'#a87c4c','#f1ede2','#c0a27c']],wall(p,e){const L=p.L;L(0,.7,4.3,Z+10,Z+28,'#a9743f');L(0,.8,4.2,Z+11.5,Z+27,'#2f7a52');L(0,1.4,3.4,Z+21,Z+23,'#eaf4ec');L(0,1.4,2.8,Z+17,Z+18.5,'#ffe27a');L(0,1.4,3,Z+14,Z+15,'#eaf4ec');p.oval(5,0,Z+28,0,0,6,6,'#7a5a40');p.oval(5,0,Z+28,0,0,5,5,'#fffdf4');p.px(5,0,Z+28,0,-4,1,5,TWK);p.px(5,0,Z+28,0,0,3,1,TWK);for(const y of[.5,2.6])twRwin(p.R,0,y,y+1.5,Z+14,Z+33,e.nt)},
  on:()=>[['k_pod',4.6,.3],...[0,1,2].flatMap(j=>[0,1,2].map(i=>['k_dk',.6+i*1.8,1.25+j*1.25,i===1&&j===1?5:0,0]))],men:()=>{const K=kid();return[['r7',5.35,.45,'py','stand'],[K[0],1.22,2.05,'ny','swrite'],[K[1],4.82,2.05,'ny','swrite'],[K[2],1.22,3.3,'ny','swrite'],[K[3],4.82,3.3,'ny','swrite'],[K[1],1.22,4.55,'ny','swrite'],[K[0],3.02,4.55,'ny','swrite']]}};
 R.x_yado={w:6,d:5,cap:'#c9b48a',cs:'#8a6a4a',z:[[0,6,'tt',['#c6cc90','#bcc385','#d0d59c'],'#8a9a5a','#efe2c2','#c39a6c']],wall(p,e){const L=p.L;for(let i=0;i<4;i++){L(0,.3+i*.8,1.06+i*.8,Z,H-4,'#8a5a3a');L(0,.35+i*.8,1.01+i*.8,Z+1,H-5,'#fffaf0');for(const z of[11,20,29])L(0,.35+i*.8,1.01+i*.8,Z+z,Z+z+.8,'#c39a6c')}L(0,4,5.6,Z+2,H-2,'#d8c090');L(0,4.5,5.1,Z+11,H-5,'#fffdf4');L(0,4.65,4.95,Z+16,H-10,'#6a7a5a');for(const y of[.8,2.9])twRwin(p.R,0,y,y+1.4,Z+12,Z+31,1)},
@@ -11589,11 +11598,11 @@ Object.assign(TWI,{yatai:[2,1,40,(p,c,q)=>{p.box(0,.1,1.9,.8,0,11,'#b87838');for
  bban:[3,1,36,p=>{for(const x of[.1,2.6])p.box(x,.4,x+.12,.52,0,30,'#7a5a44');p.box(0,.36,2.82,.5,10,30,'#8a6248');p.L(.51,.1,2.72,11.5,28.5,'#fffdf4');for(let i=0;i<7;i++)for(const z of[13,16,19,22])p.L(.52,.25+i*.35,.47+i*.35,z,z+1.4,'#4a4452');p.L(.52,.9,1.9,25,27,'#e8483b')}]});
 const TWXT={fest:{it:[['yatai',24,33.05,'#e8483b','#e0a04a'],['yatai',26.6,33.05,'#3b7fd9','#ffffff'],['yatai',29.2,33.05,'#5fb548','#ff9ab8']],at:'river'},board:{at:0}};
 /* 文章で場所が決まるひとこと：[ことば, 場所, {x いっしょにいる人, n 夜, h 主人公は出ない, f たおれる}]。場所＝部屋の名前、@街の場所、x_街の外。次に場所が変わるまで続く */
-const twAgeR=a=>a+(s.age<=12?a==='mus'?'E':'J':s.age<=15?'J':'H'),TWSP=[
+const twAgeR=a=>a+({es:a==='mus'?'E':'J',jhs:'J',hs:'H'})[twG()[0]],TWSP=[
  [/^お金はね、銀行に置いておく/,'bank'],[/^科学部、最後のコンテスト/,'x_exh'],[/^公園の木に/,'@ptree'],[/裏山の茂みを抜けると/,'@koya'],
  [/ひとりの赤ちゃんが生まれた/,'born',{h:1,x:[['baby',5.2,4,'py','sit',9]]}],[/^そして、6年の月日が流れた/,'@home'],
  [/教室がざわついている/,()=>twCls()],[/^最後のコーナーで、ひとり抜いた|^最後に抜かれて、リレー|^フレー！/,'@elem'],
- [/^学芸会の劇の配役を決める日/,'es'],[/^合唱祭の本番。|^本番。(最後の和音|練習で)/,'gst'],[/^教室の帰りに、先生が/,()=>({pool:'@swim',art:'@art',piano:'@piano',soro:'@kom',stage:'@kom'})[T_les()]||'@elem'],[/^照明がまぶしくて、客席は/,'gst'],[/当日は、全員が舞台に立った/,()=>s.age<=12?'stage':'gst'],
+ [/^学芸会の劇の配役を決める日/,'es'],[/^合唱祭の本番。|^本番。(最後の和音|練習で)/,'gst'],[/^教室の帰りに、先生が/,()=>({pool:'@swim',art:'@art',piano:'@piano',soro:'@kom',stage:'@kom'})[T_les()]||'@elem'],[/^照明がまぶしくて、客席は/,'gst'],[/当日は、全員が舞台に立った/,()=>twG()[0]==='es'?'stage':'gst'],
  [/よく続けたね。続けられるのは|職員室に飾らせてもらって/,'es'],[/描いた絵を一枚、母さんに贈った/,'@home'],[/冷蔵庫に貼っておこうね/,'@home'],[/中学校?に入学した。$/,'@jdoor',{b:'中学校 入学',sn:0}],
  [/科学館で、星を見る会/,'x_sci',{n:1}],[/^明るい星が、ひとつだけ見えた/,'@home',{n:1}],[/^林間学校の夜/,'x_camp',{n:1}],[/^小学校の修学旅行。/,'x_town'],[/古い都の宿で/,'x_yado'],[/修学旅行は、南の島だった/,'x_beach',{n:1}],[/あら、ありがとう。……大事にするね/,'@home'],
  [/防波堤に行った/,'x_pier'],[/いつもとちがう電車に乗った/,'x_eki'],[/映画館で、席を|駅前の映画館に出かけた|名画座に出かけた/,'x_cine'],[/ライブハウスに出かけた/,'x_live'],[/野外の音楽フェスに/,'x_fes',{n:1}],[/遊園地で朝から閉園まで/,'x_fun'],
@@ -11617,6 +11626,9 @@ function twPhoto(g,W,H,dt){const T=TW,k=UI.mode==='talk'&&TK?T.rm:null;if(!twXk(
   else{const R=twKRoom(k,TWX0,TWX0,[],nt);cx=Math.round(R.X+R.c.width/2-90);cy=Math.round(R.Y+R.c.height/2-50);o.fillStyle=k==='x_cine'||k==='x_live'?'#231c34':'#cfe3e8';o.fillRect(0,0,TWXW,TWXH);for(const m of V)m.in=1;twKDraw(o,R,cx,cy,undefined,V)}
   const h=Math.min(TWXH,H-16),w=Math.min(TWXW,W-14),X=Math.round((W-w)/2),Y=Math.round((H-h)/2+(1-a)*8);T.po=[X-(TWXW-w)/2-cx,Y-(TWXH-h)/2-cy];
   g.globalAlpha=a*.3;g.fillStyle='#1f2440';g.fillRect(0,0,W,H);g.globalAlpha=a*.35;g.fillRect(X-3,Y+1,w+10,h+8);g.globalAlpha=a;g.fillStyle='#fffdf4';g.fillRect(X-5,Y-5,w+10,h+10);g.fillStyle='#d8cdb8';g.fillRect(X-5,Y+h+4,w+10,1);g.fillRect(X-1,Y-1,w+2,h+2);g.drawImage(c,(TWXW-w)>>1,(TWXH-h)>>1,w,h,X,Y,w,h);g.globalAlpha=1}
+
+/* 会話の顔：街の画面では、話の中の学年にそろえる（中学に上がる前の話は子どもの顔、高校3年の話は学生服）。ひなたと蓮は、主人公と同じ学年 */
+{const f0=variantOf0;variantOf0=id=>{if(twOn()&&TW&&TW.s===s&&/^(me|hinata|ren|chihiro)$/.test(id)&&twYa()<18){const v=id+(twG()[0]==='es'?'_child':'_teen');if(CHARA_ASSETS[v])return v}return f0(id)}}
 /* ▲▲ 近所の街 ▲▲ */
 /* ▼▼ 見下ろしの家 ▼▼ */
 /* =================================================================
