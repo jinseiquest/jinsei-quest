@@ -1003,6 +1003,13 @@ body{line-break:strict;overflow-wrap:break-word}
 .twh #twlg{margin-left:auto}.twh #twlg+#twm{margin-left:0}@media (max-width:350px){.tw .twh{gap:7px}.tw .twh button{padding:0 7px;font-size:14px}}
 .game:has(.cutin) .twff{visibility:hidden}
 @media (max-width:1240px){body:has(.game.tw) #zoomctl{flex-direction:column;align-items:stretch;width:86px;border-radius:14px;padding:8px 6px;text-align:center}body:has(.game.tw) #zoomctl span{white-space:normal}}
+
+/* 音のオン・オフ */
+.twh .mutebt{margin-left:auto;display:grid;place-items:center;position:relative}.tw .twh .mutebt{padding:0 3px}.twh .mutebt::after{content:"";position:absolute;inset:-7px -3px}.twh .mutebt svg{display:block;width:29px;height:22px}.twh .mutebt~#twlg{margin-left:0}
+@media (max-width:420px){.tw .twh{column-gap:6px}.tw .twh button{padding:0 8px}.tw .twh .mutebt{padding:0 2px}}
+@media (max-width:350px){.tw .twh button{padding:0 7px}.twh .mutebt svg{width:27px;height:20px}}
+.mutebt.tmute.twmu,.mutebt.tmute.twmu.muted{width:48px;height:48px;border-radius:12px;display:grid;place-content:center;justify-items:center;gap:3px;background:#fff6dc;border:2px solid #2b2034;color:#2b2034;font-family:var(--body);font-size:11px;font-weight:700;line-height:1;white-space:nowrap}.mutebt.tmute.twmu svg{width:28px;height:21px}.mutebt.tmute.twmu:focus-visible{outline:3px solid #ffd23e}
+.nhb .nhmu{position:relative;font-size:17px;padding:5px 7px}.nhb .nhmu::after{content:"";position:absolute;inset:-7px}
 /* ▲▲ 街CSS ▲▲ */
 @keyframes nodo{30%{transform:translateY(-3.5%) scaleY(1.020)}65%{transform:translateY(.5%) scaleY(.985)}}@keyframes nrak{to{transform:translateY(1.8%) scaleY(.985)}}
 .nomotion .scene *,.nomotion .hud *{animation:none!important;transition:none!important}
@@ -9702,7 +9709,7 @@ const VOL={bgm:1,se:1,mute:false};
 try{const v=JSON.parse(localStorage.getItem('jq-vol')||'{}');for(const k of['bgm','se'])if(typeof v[k]==='number'&&isFinite(v[k]))VOL[k]=Math.max(0,Math.min(1,v[k]));VOL.mute=typeof v.mute==='boolean'?v.mute:localStorage.getItem('jq-sound')==='off'}catch(e){}
 const volSave=()=>{try{localStorage.setItem('jq-vol',JSON.stringify(VOL))}catch(e){}};
 const outGain=()=>VOL.mute?0:.55;
-function muteBtn(cls=''){return`<button class="mutebt ${cls} ${VOL.mute?'muted':''}" data-mute="1" aria-pressed="${VOL.mute}" aria-label="${VOL.mute?'ミュート中（タップで音を出す）':'音を消す（ミュート）'}" title="${VOL.mute?'ミュート解除':'ミュート'}">${VOL.mute?'🔇':'🔊'}</button>`}
+function muteBtn(cls=''){return`<button class="mutebt ${cls} ${VOL.mute?'muted':''}" data-mute="1" aria-pressed="${VOL.mute}" aria-label="${VOL.mute?'ミュート中（タップで音を出す）':'音を消す（ミュート）'}" title="${VOL.mute?'ミュート解除':'ミュート'}">${/twmu/.test(cls)?twMuI()+(/tmute/.test(cls)?`<span>音 ${VOL.mute?'オフ':'オン'}</span>`:''):VOL.mute?'🔇':'🔊'}</button>`}
 function toggleMute(){VOL.mute=!VOL.mute;volSave();if(SND.out)SND.out.gain.value=outGain();if(SND.bg)for(const a of SND.bg.els)bgmApply(a);
   if(!VOL.mute){actx();bgm(stageBgm());resumeBgm()}
   document.querySelectorAll('[data-mute]').forEach(b=>{b.outerHTML=muteBtn([...b.classList].filter(c=>c!=='mutebt'&&c!=='muted').join(' '))});
@@ -10041,7 +10048,7 @@ function nhScene(sc){const K=kurashi(),R=ROOMS[K.room],still=K.grief==='fresh';
   nhLive()}
 /* ---- 上の帯・下の段 ---- */
 function nhHud(){const w=s.age>=18?deficitWarn():null;
-  return`<div class="nhb"><b>${s.age}<small>歳</small></b><span class="nss">${SEASONS[kurashi().season]}</span><button class="nmo" id="nhmoney" aria-label="所持金 ${esc(fmtMoney(Math.round(s.money)))}（くわしく見る）">${w&&w.lv===2?`<i>⚠ 年末 約${fmtMoney(w.amt)}不足</i>`:''}${fmtMoney(Math.round(s.money))}</button></div>${TOWN.on?hudStats(1):''}`}
+  return`<div class="nhb"><b>${s.age}<small>歳</small></b><span class="nss">${SEASONS[kurashi().season]}</span><button class="nmo" id="nhmoney" aria-label="所持金 ${esc(fmtMoney(Math.round(s.money)))}（くわしく見る）">${w&&w.lv===2?`<i>⚠ 年末 約${fmtMoney(w.amt)}不足</i>`:''}${fmtMoney(Math.round(s.money))}</button>${muteBtn('sndb on nhmu')}</div>${TOWN.on?hudStats(1):''}`}
 /* 街で遊んでいる人が18歳をこえて前の画面に移っても、能力と状態を見えるままにする（2026-12-24） */
 function hudStats(all){const c=(n,v,p,g)=>`<span><em>${n}</em><b>${v}</b><i><u style="width:${Math.max(0,Math.min(100,p))}%"></u></i>${g?`<small>${g}</small>`:''}</span>`;
   return`<div class="hst" onclick="openSheet('me')">${Object.keys(STAT).map(k=>{const R=rankOf(k);return c(STAT[k],`${R.v}<s>${R.l}</s>`,R.p,R.n?`${R.n}まで${R.d}`:'')}).join('')}${all?[['元気',s.genki],['やる気',(s.yaruki+2)*25,MOOD[s.yaruki+2].n],['ストレス',s.stress||0],['健康',s.health]].map(([n,v,t])=>c(n,t||Math.round(v),v,'')).join(''):''}</div>`}
@@ -11232,8 +11239,10 @@ async function twYear(P,say){const T=TW,p=T.P;await twUntil(()=>T.ready);twCast(
 function twFlow(){const T=TW,p=$('panel');if(!T||!T.play)return;p.innerHTML=`<p class="twfl"><b>${esc(T.nm||'')}</b><button type="button" class="twfs" id="twfs" data-fr="#fff6dc,n">とばす</button></p><div class="twal" role="img" aria-label="いまは${TWSN[twHd().se]}">${TWSN.map((n,i)=>`<i class="${T.al[i]?'ok':i===twHd().se&&T.al.length<4?'on':''}">${n}</i>`).join('')}</div><p class="twcp" aria-live="polite">${esc(T.cap||'')}</p>`;const o=p.querySelectorAll('.twal>i');T.al.forEach((c,i)=>c&&o[i].appendChild(c));$('twfs').onclick=()=>{T.fast=1;T.skip=true};twDeco(p)}
 /* その季節にしていたことを、小さな絵で1枚残す */
 function twSnap(i){const T=TW,me=T.P.me;T.turn=null;twDraw(0);const c=document.createElement('canvas'),p=twAt(me.x+.5,me.y+.5),X=Math.round(p[0]-T.off[0])-26,Y=Math.round(p[1]-T.off[1])-36;c.width=64;c.height=48;c.getContext('2d').drawImage(T.low,Math.max(0,Math.min(T.low.width-64,X)),Math.max(0,Math.min(T.low.height-48,Y)),64,48,0,0,64,48);T.al[i]=c}
+/* 音のオン・オフの絵（ボタンの中身と保存は、本編の muteBtn／toggleMute と同じ物） */
+const twMuI=()=>`<svg viewBox="0 0 16 12" width="32" height="24" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2b2034" d="M1 4h3v4H1zM4 3h1v6H4zM5 2h1v8H5zM6 1h2v10H6z"/>${VOL.mute?'<path fill="#e8483b" d="M10 3h1v1h-1zM14 3h1v1h-1zM11 4h1v1h-1zM13 4h1v1h-1zM12 5h1v2h-1zM11 7h1v1h-1zM13 7h1v1h-1zM10 8h1v1h-1zM14 8h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1z"/>':'<path fill="#3b7fd9" d="M10 4h1v4h-1zM12 2h1v2h-1zM13 4h1v4h-1zM12 8h1v2h-1z"/>'}</svg>`;
 /* ---- 上の帯・下の段（中身は本編の状態と、本編と同じ条件） ---- */
-function twHud(){return`<canvas class="twki twse" id="twse" data-ki="se${twS}" aria-hidden="true"></canvas><b><i id="twag0">${s.age}</i><small>歳</small></b><span id="twss" role="img"></span><button type="button" id="twlg">ログ</button><button type="button" id="twm">地図</button><div class="twhx" id="twhx">${twHudX()}</div>`}
+function twHud(){return`<canvas class="twki twse" id="twse" data-ki="se${twS}" aria-hidden="true"></canvas><b><i id="twag0">${s.age}</i><small>歳</small></b><span id="twss" role="img"></span>${muteBtn('twmu')}<button type="button" id="twlg">ログ</button><button type="button" id="twm">地図</button><div class="twhx" id="twhx">${twHudX()}</div>`}
 function twHudX(){const bar=(v,c)=>`<i><u style="width:${Math.max(0,Math.min(100,Math.round(v)))}%;background:${c}"></u></i>`,C={body:'#ff8a4c',mind:'#6cb4ff',sense:'#ff8ab4',social:'#8fdc6a'};
   return`<div class="twm1"><span>${s.age<18?'お小遣い':'所持金'}<b>${esc(fmtMoney(s.age<18?s.money:Math.round(s.money)))}</b></span>${s.age>=18?`<span>資産<b>${esc(fmtMoney(Math.round(assets())))}</b></span>`:''}</div>
   <div class="twm2">${Object.keys(STAT).map(k=>{const R=rankOf(k);return`<span${R.v>99?' class="d3"':''} aria-label="${STAT[k]} ${R.v}（${R.l}）${R.n?`、${R.n}まであと${R.d}`:''}">${twCv(k)}<em>${STAT[k]}</em><b>${R.v}<s>${R.l}</s></b>${bar(R.p,C[k])}<small>${R.n?`${R.n}まで${R.d}`:''}</small></span>`}).join('')}</div>
@@ -13871,7 +13880,7 @@ function renderTitle(){
   if(!cloudStarted){cloudStarted=1;setTimeout(cloudInit,0)}
   $('hud').hidden=true;$('panel').innerHTML='';
   const sc=$('scene');sc.dataset.mode='title';sc.dataset.bg='';
-  sc.innerHTML=muteBtn('tmute')+`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
+  sc.innerHTML=muteBtn(TOWN.on?'tmute twmu':'tmute')+`<img class="tkv" onload="bootDone()" onerror="bootDone()" src="assets/title/title_portrait.webp" alt="じんせいクエスト〜お金と幸せをめぐる冒険〜 人生育成シミュレーションRPG">`;
   document.body.classList.add('ontitle');
   const LS=lifeSlots(),sv=LS.filter(Boolean).sort((a,b)=>(b.ts||0)-(a.ts||0))[0]||null,nLife=LS.filter(Boolean).length,oldN=loadOldSlots().length;
   $('panel').innerHTML=`<div class="tform"><button class="big wide" id="townb" style="background:#FFD23E;color:#2b2034;box-shadow:0 4px 0 #b98a12">街で暮らす（試作）<small>いまの本編を、街の画面で。6〜18歳</small></button><div class="trow namer"><label for="nm">${sv?'新しい人生の名前':'あなたの名前'}</label><input type="text" id="nm" maxlength="8" value="${esc(randName())}"></div>
