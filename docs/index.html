@@ -396,7 +396,7 @@ div.sbar{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap
 .lesbar small{font-size:13px;font-weight:700;color:#7A5A20;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lesbar .lrt{font-family:var(--disp);font-size:14.5px;color:#B5651D}
 .tlogbtn{all:unset;cursor:pointer;position:absolute;top:-15px;right:14px;background:#5A6B72;color:#fff;font-family:var(--disp);font-size:13.5px;padding:2px 12px;border-radius:999px;border:3px solid #fff}
-.tlg{display:grid;gap:6px}.tlg .tli>span{white-space:pre-line}
+.tlg{display:grid;gap:6px}.tlg .tli>span{white-space:pre-line}.tlg .tl1{display:block;font-style:normal;min-height:.6em}.tlg .tl1:not(:first-child){padding-left:1em;text-indent:-1em}
 .tli{display:grid;gap:1px;background:#fff;border-radius:10px;padding:6px 10px;border:2px solid var(--cream2);font-size:15px;font-weight:700}
 .tli b{font-family:var(--disp);font-weight:400;font-size:13.5px}
 .tli.nar{background:#EDE6DA;color:#4A4038}.tli.sys{background:#FFF3D1;color:#7A4A00}
@@ -2318,10 +2318,11 @@ const YB_MSG={
 function ybMsg(id,k){const m=YB_MSG[id];if(!m)return null;if(typeof m==='function')return m();const f=m[k];return f?f():null}   /* 段階ごとの文だけ（別の段階の文は使い回さない） */
 const ybSchool=k=>k==='es'?schoolNames().es:k==='jh'?schoolNames().jh:k==='hs'?(schoolNames().hs||'高校'):univName();
 function ybLines(k){const fk='yb_'+k;if(s.flags[fk])return[];s.flags[fk]=1;const D=YB_ST[k],sn=ybSchool(k),W=ybWho(k).filter(id=>ybMsg(id,k));
-  const L=[{bg:k==='un'?D.bg:'gym'},{banner:`${D.n} 卒業`},['nar','',k==='un'?`${sn}の卒業式。ゼミの部屋で、卒業アルバムに一言ずつ書き合った。`:`${sn}の卒業式。体育館で名前を呼ばれて、卒業証書を受け取った。`],...(k==='un'?[]:[{bg:D.bg},['nar','','最後のホームルームで、寄せ書きの色紙が回ってきた。']])];
+  const L=[{bg:D.bg},{banner:`${D.n} 卒業`},['nar','',k==='un'?`${sn}の卒業式。ゼミの部屋で、卒業アルバムに一言ずつ書き合った。`:'卒業式の朝。教室で、寄せ書きの色紙が回ってきた。']];   /* 朝の教室→体育館の式→式の場でふりかえり（早送りやスキップでも、最後に残る絵が式の会場になる） */
   if(!W.length)L.push(['nar','','色紙のすみに、自分で小さく「ありがとう」と書いた。'],['me','n','（……いろいろ、あったな）']);
   else{for(const id of W)L.push([id,'h',ybMsg(id,k)]);L.push(['me','h',k==='un'?'（……この一冊は、ずっと手元に置いておこう）':'（……この色紙は、大事にしよう）'])}
-  L.push({fn:()=>{const e={age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`},i=k==='hs'?UI.ybAt:null;UI.ybAt=null;if(i!=null&&i<=s.highlights.length)s.highlights.splice(i,0,e);else s.highlights.push(e);s.highlights=hlFix(s.highlights)}},{fn:()=>{TK.lines.splice(TK.i,0,...skGrad(k))}});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
+  if(k!=='un')L.push({bg:'gym'},{fn:()=>{TK.right=null}},['nar','',`${sn}の卒業式。体育館で名前を呼ばれて、卒業証書を受け取った。`]);
+  L.push({fn:()=>{const e={age:k==='es'?12:k==='jh'?15:s.age,t:`${D.n}の卒業式。${k==='un'?'卒業アルバムに一言ずつ書き合った':'寄せ書きをもらった'}`},i=k==='hs'?UI.ybAt:null;UI.ybAt=null;if(i!=null&&i<=s.highlights.length)s.highlights.splice(i,0,e);else s.highlights.push(e);s.highlights=hlFix(s.highlights)}},{fn:()=>{TK.lines.splice(TK.i,0,...skGrad(k),...(k==='un'?[]:[{bg:D.bg}]))}});return L}   /* 年表の年齢は履歴書に合わせる（小学校12歳・中学校15歳で卒業） */
 /* ---- 青春イベント（学年ごとの候補から抽選） ---- */
 /* 彼女へのプレゼント：好感度のある固有キャラの恋人なら、その好感度。モブの恋人は null */
 function gfEv(){const P=s&&s.partner;if(!P||P.st!==1||!P.id)return null;const c=s.cs&&s.cs[P.id];return c&&c.met&&c.ev!=null?c:null}
@@ -7519,7 +7520,7 @@ function endTurn(){
     const tot=`${g>=0?'+':''}${fmtMoney(Math.round(g))}`;s.mkLast={a:s.age,y:M.length,tot,parts};   /* まとめには合計だけ。年ごと・資産ごとの内訳は、資産運用の画面に出す（2026-12-21） */
     c.logs.push(`運用成績${M.length>1?`（${M.length}年間の合計）`:''} ${tot}`)}
   if(c.autoInv)c.logs.push(`自動投資：${fmtMoney(Math.round(c.autoInv))}を運用へ`);
-  const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0)];s.autoRepLast=c.autoRep||null;joyTick();
+  const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0)];yearMsgs.dl=c.doLine;s.autoRepLast=c.autoRep||null;joyTick();
   UI.sfx0=c.st0?{st0:c.st0,hp0:c.hp0}:null;ctx=null;
   if(s.age>=6&&deathCheck())return endGame();
   s.half=0;s.age++;
@@ -7610,7 +7611,7 @@ function transitions(pending,mk,pa){
     L.push({fn:()=>cutin('カードローンで借金','金利15%','bad')},['sys','',`⚠【借金】お金が足りず、カードローン（金利15%）で ${fmtMoney(Math.round(N.amt))} 借りました。借金残高 ${fmtMoney(Math.round(N.bal))}${N.pay?`・返済は毎年 約${fmtMoney(Math.round(N.pay))}`:''}。`],
       ...(N.first?[['me','worried','……借金をしてしまった。金利15%は重い。早めに返さないと'],['sys','','借金はお金の画面（自分の顔→お金）で確認できます。買い物・毎年の購入・サブスクを見直すか、運用資産を取り崩して早めに返しましょう。']]:[]))}
   const SUM=[];   /* 定型報告は、ターンの最後の「まとめ」へ（危険は、ここで1行ずつ見せる） */
-  if(pending&&pending.length)for(const t of pending){if(SUM_DANGER.test(t))L.push(['sys','',t]);else SUM.push(t)}
+  if(pending&&pending.length)for(const t of pending){if(t!==pending.dl&&SUM_DANGER.test(t))L.push(s.age<=18&&a-pa===1?{w:'sys',e:'',t,yr:pa}:['sys','',t]);else SUM.push(t)}   /* その年の過ごし方の一文は、危険の知らせではない（「図鑑を借りてきた」が外に出て、翌年の話に見えていた） */
   if(s.autoRepLast||(s.autoRepIds&&s.autoRepIds.length)){const A=Object.values(s.autoRepLast||{});s.autoRepLast=null;const ok=A.filter(r=>r.n);
     for(const x of autoRepLines(ok,A)){if(x[0]==='sys')SUM.push(x[2]);else L.push(x)}
     const ms=A.filter(r=>r.miss);if(ms.length)L.push(['sys','',`お金が足りず買えなかった：${ms.map(r=>r.name).join('、')}`])}
@@ -7651,7 +7652,7 @@ function transitions(pending,mk,pa){
       ngL:()=>s.ped==='strict'?[['nar','','結果は、不合格だった。'],['me','s','……番号、なかった'],['mom','s','……あんなに塾に行かせたのに'],['me','sad','（……ごめんなさい）'],['sys','',`地元の${schoolNames().jh}に進む。お母さんとのあいだに、少し気まずい空気が流れた……（ストレス +15）`],['sys','','高校受験で、進学校を目指すこともできる。']]
         :[['nar','','結果は、不合格だった。'],['me','s','……ダメだった'],['mom','h','よくがんばったよ。地元の中学にも、楽しいことはたくさんあるからね'],['sys','',`地元の${schoolNames().jh}に進む。高校受験で、進学校を目指すこともできる。`]]}})}
   if(first&&(a===12||a===13))L.push(...ybLines('es'));   /* 小学校の卒業（寄せ書き） */
-  if(first&&(a===12||(a>12&&a<=14&&!s.club&&!s.hs)))L.push(...jhEnterL(),['sys','','― 中高生編 ―'],['mom','n','もう中学生ね。部活は何にするか決めた？'],
+  if(first&&(a===12||(a>12&&a<=14&&!s.club&&!s.hs)))L.push(...jhEnterL(),['sys','','― 中高生編 ―'],['mom','n','もう中学生ね。部活は何にするか決めた？'],{bg:'school'},{fn:()=>{TK.right=null}},['nar','','教室で、部活の入部届が配られた。'],
     {choice:CLUBS.map(cl=>({label:cl.name,sub:cl.t?`「${TAL[cl.t]}」の適性 ${talentShort(cl.t)}`:'選べる行動は減るが、自由な時間が増える',run(){s.club=cl;s.flags.clubA=s.age;return[['me','h',cl.t?`${cl.name}に入る！`:'部活はやらないで、自由にやるよ']]}}))});
   if(hit(x=>x===15||x===16)&&!s.hs){
     const examL=[{clear:1},{bg:'exam'},['nar','','中学3年の冬。高校受験の日がやってきた。'],{judge:{title:'高校受験',st:'mind',val:()=>s.stats.mind,need:HS_NEED,
@@ -9648,7 +9649,9 @@ const hudAge=a=>UI.mode==='talk'&&TK&&s&&s.age===6&&TK.lines.slice(TK.i).some(l=
 /* 会話ログ：話した順にためる。年齢が変わったところに見出しを入れる */
 function tlPush(x,yr){const G=UI.tlog=UI.tlog||[];
   if(yr!=null&&s&&yr<s.age){   /* 過ごした年のまとめは、その年の見出しの下に入れる（まとめが出るのは、年が明けたあとのため） */
-    x={...x,t:x.t.replace('このターンのまとめ',yr+'歳のまとめ')};let i=G.length;while(--i>=0&&!(G[i].w==='age'&&G[i].t===s.age+'歳'));if(i>=0){if(!G.slice(0,i).some(g=>g.w==='age'&&g.t===yr+'歳'))G.splice(i++,0,{n:'',w:'age',t:yr+'歳'});G.splice(i,0,x);UI.tlN=(UI.tlN||0)+1;return}
+    x={...x,t:x.t.replace('このターンのまとめ',yr+'歳のまとめ')};let i=G.length;
+    if(!/のまとめ】/.test(x.t)){const j=G.map(g=>(g.t||'').startsWith(`【${yr}歳のまとめ】`)).lastIndexOf(true);if(j>=0){G.splice(j,0,x);UI.tlN=(UI.tlN||0)+1;return}}   /* その年の知らせは、その年のまとめの前に */
+    while(--i>=0&&!(G[i].w==='age'&&G[i].t===s.age+'歳'));if(i>=0){if(!G.slice(0,i).some(g=>g.w==='age'&&g.t===yr+'歳'))G.splice(i++,0,{n:'',w:'age',t:yr+'歳'});G.splice(i,0,x);UI.tlN=(UI.tlN||0)+1;return}
     UI.tlN=(UI.tlN||0)+1;if(UI.tlAge!==yr){UI.tlAge=yr;G.push({n:'',w:'age',t:yr+'歳'})}G.push(x);return}
   const A=s?hudAge():0;if(s&&!s.quest&&UI.tlAge!==A){UI.tlAge=A;G.push({n:'',w:'age',t:A+'歳'})}G.push(x);UI.tlN=(UI.tlN||0)+1;if(G.length>900)UI.tlog=tlTail(G,860)}
 /* 会話ログは、セーブと一緒に残す（開き直すと、それまでの分が消えていた）。人生ごとの印 s.flags.tlk が合うときだけ戻す */
@@ -11054,9 +11057,9 @@ const twEmo=(w,e,t=1.4)=>{const a=TW.P[w];if(a){a.emo=e;a.emoT=t}};
 /* ふだんの動き。母も父も、料理をしたり、ソファで休んだりする。近所の人は歩道を歩く */
 function twLife(dt){if(nhCalm())return;const T=TW;for(const w in TWL){const a=T.P[w];if(!a||a.path.length||a.hold)continue;if((a.wt=(a.wt==null?2+Math.random()*4:a.wt)-dt)>0)continue;a.wt=w[0]==='n'?1.5+Math.random()*4:5+Math.random()*6;a.li=((a.li||0)+1)%TWL[w].length;const to=TWL[w][a.li];if(Object.values(T.P).some(o=>o!==a&&(o.sp===to||o.to===to&&o.path.length)))continue;twGo(w,to);if(Math.random()<.3)twEmo(w,a.w==='me'?'note':'dots')}}
 /* ---- 描く ---- */
-function twTick(now){const T=TW;if(!T)return;if(!T.ready){T.last=now;T.raf=requestAnimationFrame(twTick);return}const dt=Math.min(.1,(now-T.last)/1000);T.last=now;T.t+=dt;twLife(dt);twThink(dt);twRide(dt);for(let i=0;i<4;i++)if(!twGD[i]){twRun(i,T.busy?3:6);break}
+function twTick(now){const T=TW;if(!T)return;if(!T.ready){T.last=now;T.raf=requestAnimationFrame(twTick);return}const el=(now-T.last)/1000,dt=Math.min(.1,el);T.sl=el>.2?(T.sl||0)+1:0;const rd=T.sl>1?Math.min(3,el):dt;/* コマ数の少ない環境では、場面の移動と溶け合わせだけ実際の時間で進める（前の場所が何秒も残らないように） */T.last=now;T.t+=dt;twLife(dt);twThink(dt);twRide(dt);for(let i=0;i<4;i++)if(!twGD[i]){twRun(i,T.busy?3:6);break}
   for(const k in T.P){const a=T.P[k];if(a.path.length){if((T.skip||T.fast)&&a.key||nhCalm())twArrive(a);else twWalk(a,dt)}if(a.air)twFall(a,dt);if(a.hop>0)a.hop=Math.max(0,a.hop-dt);if(a.emoT>0)a.emoT-=dt}
-  T.tint+=(T.tint1-T.tint)*(nhCalm()?1:Math.min(1,dt*2.2));if(T.turn&&(T.turn.p=T.skip||T.fast?9:T.turn.p+dt/.55)>=1)T.turn=null;if(T.wg){T.wg.d=T.skip||nhCalm()?0:Math.max(0,T.wg.d-dt*(1+T.wg.d*1.8));const i=T.items.find(i=>i.n==='wagon');if(i){i.dx=T.wg.d}if(!T.wg.d)T.wg=null}/* 広く見ていて指も動いていないときは、1コマおきに描く */T.dd=(T.dd||0)+dt;if(!(T.k<T.k0*.7&&!T.ptr.size&&!T.fl&&T.k===T.kt&&(T.odd=!T.odd))){twDraw(T.dd);T.dd=0}T.raf=requestAnimationFrame(twTick)}
+  T.tint+=(T.tint1-T.tint)*(nhCalm()?1:Math.min(1,dt*2.2));if(T.turn&&(T.turn.p=T.skip||T.fast?9:T.turn.p+rd/.55)>=1)T.turn=null;if(T.wg){T.wg.d=T.skip||nhCalm()?0:Math.max(0,T.wg.d-dt*(1+T.wg.d*1.8));const i=T.items.find(i=>i.n==='wagon');if(i){i.dx=T.wg.d}if(!T.wg.d)T.wg=null}/* 広く見ていて指も動いていないときは、1コマおきに描く */T.dd=(T.dd||0)+dt;if(T.gl)T.gl.t+=rd-dt;if(!(T.k<T.k0*.7&&!T.ptr.size&&!T.fl&&T.k===T.kt&&(T.odd=!T.odd))){twDraw(T.dd);T.dd=0}T.raf=requestAnimationFrame(twTick)}
 /* 車と電車。車は、前に人や車がいるあいだと、電車が通るあいだは待つ */
 const TWCR=[['y',15,1,'#e8483b',2,3],['y',33,-1,'#4d86d6',30,2.6],['x',33,1,'#ffd23e',4,3.2],['x',52,-1,'#f4f1ea',30,2.8],['y',15,1,'#5fb58a',44,3],['x',33,1,'#f4f1ea',34,3.2]];
 function twRide(dt){const T=TW;if(!T.C)T.C=TWCR.map(([a,r,d,c,u,v])=>({a,r,d,c,u,v}));if(nhCalm()){T.tr=null;return}T.tw0=(T.tw0??5)-dt;if(T.tw0<=0&&!T.tr){T.tr={x:-24};T.tw0=17}if(T.tr){const q=T.tr;if(q.h>0&&(!T.gl||q.h>.5))q.h-=dt;else if(q.v!=null&&q.h<=0){q.v+=dt*8;q.x+=q.v*dt}else if(q.v==null)q.x+=dt*13;if(q.x>TWNX+TWM)T.tr=null}
@@ -11086,7 +11089,7 @@ function twDraw(dt){const T=TW,v=T.el.children[1],cw=v.clientWidth,ch=v.clientHe
   twAlive(g,W,H,cx,cy);twAir(g,W,H,cx,cy);if(e){e.globalCompositeOperation='source-atop';e.fillStyle='rgba(74,58,120,.2)';e.fillRect(0,0,W,H);e.globalCompositeOperation='source-over'}if(e)twNight(g,T.lit,W,H,cx,cy);twHanabi(g,W,H);twFog(g,W,H,cx,cy,k/k0);twPhoto(g,W,H,dt);
   if(T.tint>.01){g.globalCompositeOperation='multiply';g.globalAlpha=T.tint;g.fillStyle='#ffc7a4';g.fillRect(0,0,W,H);g.globalCompositeOperation='soft-light';const h=twAt(10.5,10),q=g.createRadialGradient(h[0]-cx,h[1]-cy-10,6,h[0]-cx,h[1]-cy-10,100);twBand(q,[['rgba(255,240,180,.8)',.35],['rgba(255,232,165,.5)',.65],['rgba(255,220,130,.22)',.999],['rgba(255,220,130,0)',1]]);g.fillStyle=q;g.fillRect(0,0,W,H);g.globalAlpha=1;g.globalCompositeOperation='source-over'}
   /* 季節の入れかわり：いちど明るくかすんで、次の季節が見えてくる（ひとつの画面に、2つの季節を並べない） */
-  if(T.turn&&T.turn.p<1){/* 前の景色をうすくしながら、次の景色へ。まん中でも絵が見えるように（白一色の瞬間を作らない） */const q=T.turn.p;g.globalAlpha=1-q*q*(3-2*q);g.drawImage(T.turn.o,0,0);g.globalAlpha=.3*(1-Math.abs(q*2-1));g.fillStyle='#fff8ea';g.fillRect(0,0,W,H);g.globalAlpha=1}
+  if(T.turn&&T.turn.p<1){/* 前の景色をうすくしながら、次の景色へ。まん中でも絵が見えるように（白一色の瞬間を作らない） */const q=T.turn.p;if(T.turn.o){g.globalAlpha=1-q*q*(3-2*q);g.drawImage(T.turn.o,0,0)}g.globalAlpha=T.turn.o?.3*(1-Math.abs(q*2-1)):.45*(1-q);/* 年が明けたときは、前の年の場所を重ねない（うすいかすみだけ） */g.fillStyle='#fff8ea';g.fillRect(0,0,W,H);g.globalAlpha=1}
   const o=c.getContext('2d');o.imageSmoothingEnabled=false;o.drawImage(L,0,0,W,H,-Math.round((T.cam[0]-cx)*k),-Math.round((T.cam[1]-cy)*k),W*k,H*k);twBubPos()}
 const twRC={};
 function twRid(k,x,y,c,b){const q=twRC[k+c+b+(twS===3)]||(twRC[k+c+b+(twS===3)]=twItem([k,20,42,c,b])),p=twAt(x,y),z=twAt(20,42);return{c:q.c,X:Math.round(q.X+p[0]-z[0]),Y:Math.round(q.Y+p[1]-z[1])}}
@@ -11218,11 +11221,11 @@ function twScn(){const T=TW;if(!T||!T.ready||T.play)return;const tb=$('tban');
   T.busy=true;T.pan=[0,0];if(T.bg0!==TK.bg||T.seg||T.tk0!==TK||T.bn0!==TK.banner){T.tk0=TK;T.bn0=TK.banner;T.exo=T.stk=0;T.so={};T.ov=twOv();T.tx=twTx();T.txn=twTx(1)}const nr=narRun(),w=!nr&&PEOPLE[TK.right]&&!(T.cer&&TWTR[TK.right])?TK.right:TK.banner==='青春'&&/^(matsuri|city_night)$/.test(TK.bg)&&frOK(s.flags.yf)?s.flags.yf:null,ln=(twSpot(),twLn()),sk=T.stk||'',pl0=ln||(sk[0]==='@'?sk.slice(1):T.ov||twPlace(TK.bg));T.rm=ln||sk[0]==='@'?null:sk||twRmOf(TK.bg||'',pl0,T.tx);twXt(T.so.t||(T.exo&&/^[jh]door$/.test(pl0)?'b'+pl0[0]:null));twTeen=twG()[0]==='es'?0:1;   /* 制服は、話の中の学年で（卒業式までは前の学校の服） */const pl=T.rm?'#'+T.rm:pl0,k=pl+'|'+(w||'')+'|'+(T.so.x?1:0),B=T.rm?TWB['#'+T.rm]:TWB[pl],P=T.P;T.fw=/matsuri|city_night/.test(TK.bg||'')&&TK.lines.slice(0,TK.i+1).some(l=>Array.isArray(l)&&/花火/.test(l[2]))&&!/夏期講習/.test((UI.tlog||[]).slice(-3).map(q=>q.t).join(''))?1:0;T.nt=/city_night|matsuri|xmas/.test(TK.bg||'')||/花火|夜の/.test(TK.banner||'')||T.so.n?1:0;
   if(T.bg0!==TK.bg){T.bg0=TK.bg;T.seg=1}   /* 見出しのない場面（受験など）も、場所が変わったら季節を見直す */
   if(T.seg){T.seg=0;const q=twSeaF();if(q!==twS){twS=q;twBuild();T.cut=1}}
-  if(T.scn!==k){const o=T.scn;T.scn=k;for(const x in P)if(P[x].away&&x!=='me'&&x!==w){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();twPutAt('me',T.so.h?[400,0,'px']:B.m);if(w)twPutAt(w,B.y);twWith(T.rm,w);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&!/^x_(cine|live|exh|hall)$/.test(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else twGlide()}}
+  if(T.scn!==k){const o=T.scn;T.scn=k;for(const x in P)if(P[x].away&&x!=='me'&&x!==w){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();twPutAt('me',T.so.h?[400,0,'px']:B.m);if(w)twPutAt(w,B.y);twWith(T.rm,w);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&!/^x_(cine|live|exh|hall)$/.test(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else if(/ (卒業|入学)$/.test(TK.banner||'')){T.gl=null;T.cut=1;T.now=1}else twGlide()}}   /* 卒業式・入学は、移動を見せずに、すぐその場所 */
   if(T.so.f)P.me.pose='floor';
   const f=(x,e)=>{const a=P[x];if(!a)return;a.ex=twEx(e);if(TK.sp===x&&T.spk!==TK.i+x){T.spk=TK.i+x;a.hop=.36}};f('me',TK.meEx);if(w)f(w,TK.rEx);
   const c=$('dfc'),sp=TK.sp;if(c&&sp)faceSet(c,sp,sp==='me'?TK.meEx:TK.rEx)
-  const bn=T.so.b||TK.banner,h=bn&&bn!=='訃報'?`<div class="twbn" data-fr="#ffcf5a,n">${esc(bn==='EVENT'?'出来事':bn==='NEWS'?'ニュース':bn)}</div>`:'';if(tb&&tb.dataset.b!==h){tb.dataset.b=h;tb.innerHTML=h;twDeco(tb)}else if(tb&&h&&!tb.firstChild){tb.innerHTML=h;twDeco(tb)}twHead()}
+  const bn=T.so.b||TK.banner,h=bn&&bn!=='訃報'?`<div class="twbn" data-fr="#ffcf5a,n">${esc(bn==='EVENT'?'出来事':bn==='NEWS'?'ニュース':bn)}</div>`:'';if(tb&&tb.dataset.b!==h){tb.dataset.b=h;tb.innerHTML=h;twDeco(tb)}else if(tb&&h&&!tb.firstChild){tb.innerHTML=h;twDeco(tb)}twHead();if(T.now){T.now=0;twDraw(0)}}
 /* 小さな顔（過ごし方の札）。会話の顔は、本編の立ち絵の顔 portrait() を使う */
 function twFaceDraw(c,w,e){const g=c.getContext('2d'),a=TW&&TW.P[w];c.width=c.height=68;g.imageSmoothingEnabled=false;g.fillStyle='#bfe6dc';g.fillRect(0,0,68,68);g.fillStyle='#a8d8cc';g.fillRect(0,52,68,16);g.drawImage(twSpr(w,'stand',0,0,twEx(e),a?twWear(a):0),6,twKid(w)===1?15:twKid(w)?13:12,17,17,0,0,68,68)}
 /* 春：年が明けて、選んだことの跡が、家と街に現れる */
@@ -11237,7 +11240,7 @@ async function twSpring(yr){const T=TW,M=twMarks(),mk=Object.keys(M).find(k=>M[k
 /* 季節が進む：いまの景色を写しておき、かすませながら新しい季節へ入れかえる */
 function twTurn(se0,put,lb,now){const T=TW,o=document.createElement('canvas'),n=$('tws');o.width=T.low.width;o.height=T.low.height;if(o.width)o.getContext('2d').drawImage(T.low,0,0);T.drag=null;for(const a of Object.values(T.P)){a.air=null;a.hop=0;a.emoT=0;if(a.path.length)twArrive(a)}
   T.hd=nhCalm()||now?null:{se:twS,age:T.age};twS=se0;   /* now＝年が明けたとき：年齢の数字はもう新しいので、帯の季節もすぐ春にする */T.tint=T.tint1=0;n.innerHTML='';clearTimeout(T.sc0);if(put)put();twBuild();const end=()=>{T.hd=null;twHead();if(T.play)twFlow()};
-  const card=()=>{if(!lb)return;n.innerHTML=`<b>${lb}</b>`;T.sc0=setTimeout(()=>{const b=n.querySelector('b');if(b)b.remove()},950);   /* 札は時間で消す（動きを減らす設定では、消える動きが止まって残っていた） */};if(!nhCalm()&&o.width)T.turn={o,p:0};return twUntil(()=>!T.turn).then(()=>{end();card()},e=>{if(TW===T){T.hd=null;twHead()}throw e})}
+  const card=()=>{if(!lb)return;n.innerHTML=`<b>${lb}</b>`;T.sc0=setTimeout(()=>{const b=n.querySelector('b');if(b)b.remove()},950);   /* 札は時間で消す（動きを減らす設定では、消える動きが止まって残っていた） */};if(!nhCalm()&&o.width)T.turn={o:now?null:o,p:0};if(now)twDraw(0);/* 年が明けたら、すぐ新しい年のわが家（前の年の教室や札を残さない） */return twUntil(()=>!T.turn).then(()=>{end();card()},e=>{if(TW===T){T.hd=null;twHead()}throw e})}
 /* 小さなやり取りの声 */
 const twWy=()=>{const b=$('twb');return!!(b&&b.querySelector('.wy'))};
 function twSay(w,t,nm){const T=TW,ms=1500+t.length*75;if(!T||!T.ready)return;if(twWy()||T.wq){T.sq=[w,t,nm,s.age];return}twClr();   /* 叶え方を読んでいるあいだは、声を待たせる（吹き出しを消さない） */w=nm==='父さん'?'dad':nm==='母さん'?'mom':w;if(T.P[w])return void twBub(w,t,ms).catch(()=>{});const d=document.createElement('span');d.className='tww';d.textContent=(nm?nm+'「':'「')+t+'」';$('tws').innerHTML='';$('tws').appendChild(d);setTimeout(()=>d.remove(),ms)}
@@ -12895,7 +12898,7 @@ const TWXT={fest:{it:[['yatai',24,33.05,'#e8483b','#e0a04a'],['yatai',26.6,33.05
 /* 文章で場所が決まるひとこと：[ことば, 場所, {x いっしょにいる人, n 夜, h 主人公は出ない, f たおれる}]。場所＝部屋の名前、@街の場所、x_街の外。次に場所が変わるまで続く */
 const twAgeR=a=>a+({es:a==='mus'?'E':'J',jhs:'J',hs:'H'})[twG()[0]],TWSP=[
  [/^お金はね、銀行に置いておく/,'bank'],[/^科学部、最後のコンテスト/,'x_exh'],[/^公園の木に/,'@ptree'],[/裏山の茂みを抜けると/,'@koya'],
- [/の卒業式。体育館で/,'gst',{x:[['r6',2.55,.62,'nx','stand',7]]}],[/^最後のホームルームで、/,()=>twCls()],[/^― .*高.*進学 ―/,'@hdoor'],
+ [/の卒業式。体育館で/,'gst',{x:[['r6',2.55,.62,'nx','stand',7]]}],[/^卒業式の朝。教室で/,()=>twCls()],[/^― .*高.*進学 ―/,'@hdoor'],
  [/ひとりの赤ちゃんが生まれた/,'born',{h:1,x:[['baby',5.2,4,'py','sit',9]]}],[/^そして、6年の月日が流れた/,'@home'],
  [/教室がざわついている/,()=>twCls()],[/^最後のコーナーで、ひとり抜いた|^最後に抜かれて、リレー|^フレー！/,'@elem'],
  [/^学芸会の劇の配役を決める日/,'es'],[/^合唱祭の本番。|^本番。(最後の和音|練習で)/,'gst'],[/^教室の帰りに、先生が/,()=>({pool:'@swim',art:'@art',piano:'@piano',soro:'@kom',stage:'@kom'})[T_les()]||'@elem'],[/^照明がまぶしくて、客席は/,'gst'],[/当日は、全員が舞台に立った/,()=>twG()[0]==='es'?'stage':'gst'],
@@ -13836,7 +13839,7 @@ function renderSheet0(){
     return;
   }else if(k==='tlog'){
     const T0=UI.tlog||[];
-    body=T0.length?`<div class="tlg">${T0.map(x=>x.w==='age'?`<p class="tlage">${esc(x.t)}</p>`:x.w==='pick'?`<p class="tpick">${esc(x.t)}</p>`:`<div class="tli ${x.w==='sys'?'sys':x.w==='nar'?'nar':''}">${x.n?`<b style="color:${x.w==='me'?'var(--sky2)':PEOPLE[x.w]?PEOPLE[x.w].col:'inherit'}">${esc(x.n)}</b>`:''}<span>${esc(x.t)}</span></div>`).join('')}</div>`:'<p class="note">まだ会話がありません。</p>';
+    body=T0.length?`<div class="tlg">${T0.map(x=>x.w==='age'?`<p class="tlage">${esc(x.t)}</p>`:x.w==='pick'?`<p class="tpick">${esc(x.t)}</p>`:`<div class="tli ${x.w==='sys'?'sys':x.w==='nar'?'nar':''}">${x.n?`<b style="color:${x.w==='me'?'var(--sky2)':PEOPLE[x.w]?PEOPLE[x.w].col:'inherit'}">${esc(x.n)}</b>`:''}<span>${/\n/.test(x.t)?x.t.split('\n').map(l=>`<i class="tl1">${esc(l)}</i>`).join(''):esc(x.t)}</span></div>`).join('')}</div>`:'<p class="note">まだ会話がありません。</p>';
     sh.innerHTML=head('会話ログ')+`<div class="sbody">${body}</div>`;
     setTimeout(()=>{const sb=sh.querySelector('.sbody');if(sb)sb.scrollTop=sb.scrollHeight},0);
   }else if(k==='me'){
