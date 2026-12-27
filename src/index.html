@@ -2660,7 +2660,7 @@ const TNEWS=[
  {k:'saeki_ret',t:'saeki',ok:()=>{const A=tAgeNow('saeki');return A>=60&&A<=67},ev:()=>({lines:()=>[{bg:'home'},['nar','','高校の同級生から連絡が来た。'],['nar','','担任だった佐伯先生が、定年で退職したらしい。最後の日、進路指導室の前には、教え子たちからの花が並んだという。'],['me','n',ym('shinro')==='honne'?'（……あの日、本音を話せてよかった）':'（……「困ったことがあったら、いつでも来い」か）']],run(c){c.h+=.5;hl('高校の担任だった佐伯先生の、定年退職を知った')}})},
  {k:'shira_book',t:'shirakawa',ok:()=>tAgeNow('shirakawa')<=78,ev:()=>({lines:()=>[{bg:'town'},['nar','','書店の新刊の棚に、白川教授の名前を見つけた。'],['nar','','帯には「面白いことは、寄り道の先にある」と書いてあった。'],['me','h',ym('zemi')==='walk'?'（……あの朝の散歩の話、本になったんだ）':'（……先生、相変わらずだな）']],run(c){c.h+=.5;hl('白川教授の新しい本を、書店で見つけた')}})},
  {k:'les_close',w:1.3,pick:()=>{const L=Object.keys(LES_T).map(l=>LES_T[l]).filter(t=>{const u=(s.ura||{})['l_'+LES_OF(t)];return u&&u.n>=2&&tAgeNow(t)>=68&&tAlive(t)&&!s.flags['tnc_'+t]});return L.length?pick(L):null},
-  ev:t=>{const l=LES_OF(t),nm=PEOPLE[t].name,ln=(LESSONS.find(x=>x.id===l)||{}).name||'教室';s.flags['tnc_'+t]=1;return{lines:()=>[{bg:LES_BG[l]||'town'},['nar','',`子どものころに通った${ln}の教室が、今月いっぱいで閉まるという知らせが届いた。`],['nar','',`${nm}も、もう${tAgeNow(t)}歳になるという。`]],
+  ev:t=>{const l=LES_OF(t),nm=PEOPLE[t].name,ln=(LESSONS.find(x=>x.id===l)||{}).name||'教室';s.flags['tnc_'+t]=1;return{lines:()=>[{bg:LES_BG[l]||'town'},['nar','',`子どものころに通った${ln}の教室が、今月いっぱいで閉まるという知らせが届いた。`,t],['nar','',`${nm}も、もう${tAgeNow(t)}歳になるという。`]],
    choices:[{label:'最後のレッスンの日に顔を出す',sub:'休みを1日使って、教室へ行く',run(c){choFb(c,'恩師の教室の、最後の日に立ち会った',{st:-3});c.h+=2;hl(`${nm}の教室の、最後の日に顔を出した`);return[['nar','',`教室には、何十年分もの教え子の写真が貼ってあった。そのすみに、子どものころの自分もいた。`],[t,'h','あら……来てくれたの。大きくなったわねえ'],['me','h','先生、長いあいだ、おつかれさまでした']]}},
     {label:'手紙を書いて送る',sub:'便せん一枚。時間もお金もほとんどかからない',run(c){choFb(c,'恩師に手紙を書いた。返事が届いた',{st:-1});c.h+=1;return[['nar','',`便せん一枚に、教室で過ごした日のことを書いた。`],['nar','','しばらくして、ていねいな字の返事が届いた。「いまでも、ちゃんと覚えていますよ」']]}}]}}},
  {k:'recall',w:1.5,pick:()=>{if(!kidIn(6,12))return null;const L=Object.keys(TN_RECALL).filter(t=>tMet(t));return L.length?pick(L):null},
@@ -3926,9 +3926,9 @@ const EVENTS=[
  {id:'care',once:1,w:.8,cond:()=>s.age>=45&&s.age<=62&&!s.flags.momGone,lines:()=>[['mom','s','ごめんね、{n}……最近、体が思うように動かなくて'],['me','s','母さん……']],choices:[
    {label:'自分で介護する',sub:'元気・やる気↓',run(c){if(s.flags.careSelf==null)s.flags.careSelf=s.age;s.genki=Math.max(0,s.genki-30);yaruki(-1);c.h-=1;return[['mom','h','……ありがとう。あなたが子どもで、よかった']]}},
    {label:'施設にお願いする',sub:'-300万',run(c){s.money-=300;c.h-=.5;return[['mom','h','いいのよ。あなたはあなたの人生を生きて']]}}]},
- {id:'inherit',once:1,w:0,banner:'訃報',cond:()=>s.age>=45&&s.age<=70,lines:()=>{const mp=omoPast('mom');omoAbsSet('mom');return[{bg:'funeral'},['nar','','母さんが、静かに息を引き取った。'],...(mp?[mp]:[]),['me','s',kinBye('母さん')],...(s.fam.inherit?[]:[['nar','','古いアルバムが、一冊残った。']])]},run(c){s.money+=s.fam.inherit;s.flags.inhGot=(s.flags.inhGot||0)+s.fam.inherit;c.h-=3;yaruki(-1);s.flags.momGone=1;hl('母を見送った')}},   /* 遺産の額は、見送りの場面ではなく、まとめのお金の欄へ（2026-12-22） */
+ {id:'inherit',once:1,w:0,banner:'訃報',f:()=>'mom',cond:()=>s.age>=45&&s.age<=70,lines:()=>{const mp=omoPast('mom');omoAbsSet('mom');return[{bg:'funeral'},['nar','','母さんが、静かに息を引き取った。'],...(mp?[mp]:[]),['me','s',kinBye('母さん')],...(s.fam.inherit?[]:[['nar','','古いアルバムが、一冊残った。']])]},run(c){s.money+=s.fam.inherit;s.flags.inhGot=(s.flags.inhGot||0)+s.fam.inherit;c.h-=3;yaruki(-1);s.flags.momGone=1;hl('母を見送った')}},   /* 遺産の額は、見送りの場面ではなく、まとめのお金の欄へ（2026-12-22） */
  {id:'grand',once:1,w:2,cond:()=>s.kids.length&&s.kids.some(b=>s.age-b>=25&&s.age-b<=45),   /* 子どもが25〜45歳のあいだに（どの子でもよい） */text:'孫が生まれた！',run(c){s.flags.grand=1;s.flags.grandAge=s.age;c.h+=4;yaruki(2);hl('孫が誕生')},re:()=>s.age<58?['h','おじいちゃん……いや、まだ早いって！']:s.age<70?['h','おじいちゃん、か。……悪くない響きだ']:['relieved','この歳で、孫の顔が見られるなんて。長生きはするもんだな']},   /* 年齢で出し分ける（第8回1：74歳で「まだ早いって！」と出ていた） */
- {id:'divorce',w:()=>famRecent()?.5:2,cond:()=>s.partner&&s.partner.st===2&&s.bond<15,text:'すれ違いが続き、離婚することになった。',run(c){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;if(s.money>0){const lost=s.money*.4;s.money-=lost;c.logs.push(`財産分与で、現金が${fmtMoney(Math.round(lost))}減った（現金の4割）`)}c.h-=has('positive')?2.5:5;yaruki(-2);hl('離婚した')},re:()=>['s','……どこで間違えたんだろう']},
+ {id:'divorce',f:()=>s.partner&&s.partner.id,w:()=>famRecent()?.5:2,cond:()=>s.partner&&s.partner.st===2&&s.bond<15,text:'すれ違いが続き、離婚することになった。',run(c){const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;if(s.money>0){const lost=s.money*.4;s.money-=lost;c.logs.push(`財産分与で、現金が${fmtMoney(Math.round(lost))}減った（現金の4割）`)}c.h-=has('positive')?2.5:5;yaruki(-2);hl('離婚した')},re:()=>['s','……どこで間違えたんだろう']},
  {id:'shuraba',w:()=>(s.lovers||[]).length>=2&&s.age-(s.flags.shuAt||-9)>=3?1.2:0,cond:()=>(s.lovers||[]).length>=2&&s.age-(s.flags.shuAt||-9)>=3,lines:()=>{const[a,b]=s.lovers;s.flags.shuAt=s.age;return[{bg:'city_night'},['nar','',`${a.name}とのデート中、ばったり${b.name}と鉢合わせしてしまった。`],[b.id,'surprised','……え？ なんで、ふたりで……'],[a.id,'angry','ねえ。この人、だれ？'],['me','surprised','（ま、まずい……修羅場だ……！）']]},
    choices:()=>{const[a,b]=s.lovers;const pickOne=(k,x)=>({label:`${k.name}を選ぶ`,sub:`${x.name}とは終わる`,run(c){dropLover(x.id);c.h-=1;stress(5);return[[x.id,'angry','……最低。二度と連絡しないで'],[k.id,'embarrassed','……わたしを選んでくれるんだね'],['sys','',`${x.name}は去っていった`]]}});
     return[pickOne(a,b),pickOne(b,a),
@@ -4141,7 +4141,7 @@ const EVENTS=[
  {id:'sp_cheat',w:()=>{const T=spT();if(!s.partner||s.partner.st!==2||s.bond>=30)return 0;return (30-s.bond)/20*(T==='moody'?1.6:T==='supporter'?.4:1)*(famRecent()?.5:1)},cond:()=>s.age>=28&&s.age<=70&&s.age-(s.flags.scAt||-9)>=5,
    lines:()=>{const P=s.partner;s.flags.scAt=s.age;const no=rnd()<.25+s.stats.sense/200+(famRecent()?.4:0);s.flags.scNo=no?1:0;   /* 最近、家族と過ごす時間をとっていれば、異変に気づいて向き合える（第7回11） */
      return no?[{bg:'home'},['nar','',`最近、${P.name}の帰りが遅い。スマホを伏せて置くようになった。`],['me','worried','（……まさか）'],['sys','','早めに異変に気づけた（感性が高いほど気づきやすい）'],...(P.id?[[P.id,'worried','……なに？ じっと見て']]:[])]
-       :[{bg:'home'},['nar','',`ある日帰宅すると、${P.name}の荷物がなくなっていた。テーブルの上に、置き手紙が一枚。`],['nar','','「好きな人ができました。ごめんなさい」'],['me','surprised','うそ……だろ……']]},
+       :[{bg:'home'},['nar','',`ある日帰宅すると、${P.name}の荷物がなくなっていた。テーブルの上に、置き手紙が一枚。`,P.id],['nar','','「好きな人ができました。ごめんなさい」',P.id],['me','surprised','うそ……だろ……']]},
    choices:()=>s.flags.scNo?[
      {label:'正面から向き合う',sub:'社交と、いまの絆しだい',run(c){if(rnd()<.3+s.stats.social/200+s.bond/150){s.bond=clamp(s.bond+15,0,100);c.h-=1;hl('夫婦の危機を乗り越えた');return[...(s.partner.id?[[s.partner.id,'sad','……ごめんなさい。もう一度、ちゃんとやり直したい']]:[]),['sys','','傷は残ったが、もう一度やり直すことにした（絆 +15）']]}const m=spouseLeft(c,.3,200,rnd()<.5);return[...(s.partner?[]:[]),['nar','','話し合いは平行線のまま、別れることになった。'],['sys','',m]]}},
      {label:'離婚を切り出す',sub:'慰謝料は受け取れる',run(c){const m=spouseLeft(c,.3,300,rnd()<.6+s.stats.social/400);return[['nar','','もう、元には戻れないと思った。'],['sys','',m]]}},
@@ -6843,7 +6843,7 @@ const EV_BG={phone_scam:'home',mikoukai:'home',relatives:'home',romance:'home',b
 function eventLines(e){
   const end={flush:1},L=[];
   if(EV_LIVE.has(e.id)&&e.cond)L.push({fn:()=>{let ok=true;try{ok=!!e.cond()}catch(x){ok=false}if(!ok&&TK){const j=TK.lines.indexOf(end,TK.i);if(j>=0)TK.lines.splice(TK.i,j-TK.i+1)}}});
-  L.push({banner:e.banner||(e.rare?'超レアイベント':'EVENT'),...(e.pn?{pn:e.pn}:{})});if(e.rare)L.push({fn:()=>se('win')});
+  L.push({banner:e.banner||(e.rare?'超レアイベント':'EVENT'),...(e.pn?{pn:e.pn}:{}),...(e.f?{f:e.f()}:{})});if(e.rare)L.push({fn:()=>se('win')});
   {const LL=e.lines?e.lines():[['nar','',typeof e.text==='function'?e.text():e.text]],f=LL.find(x=>x&&!Array.isArray(x)&&!x.fn);
    if(!(f&&f.bg))L.push({fn:()=>{if(!TK)return;const b=EV_BG[e.id];if(b){TK.bg=b;TK.wear=null}else if(ACT_PLACE.has(TK.bg)){TK.bg=homeBg();TK.wear=null}}});   /* 場所を持たない出来事は、過ごし方の場所（神社・ジムなど）から家に移す（第6回21） */
    L.push(...LL)}
@@ -8692,14 +8692,14 @@ function lifeDeaths(ages){
   const L=[],D=s.deathAt||{};
   const at=x=>x!=null&&ages.includes(x);
   let nD=(at(D.dad)&&!s.flags.dadGone?1:0)+(at(D.mom)&&!s.flags.momGone?1:0)+(s.partner&&s.partner.st===2&&at(s.partner.deathAt)?1:0);   /* 家族の訃報の数（これは送らない） */
-  if(at(D.dad)&&!s.flags.dadGone){const mp=omoPast('dad');s.flags.dadGone=1;omoAbsSet('dad');L.push({banner:'訃報'},{bg:'funeral'},['nar','','父さんが、病院で静かに息を引き取った。'],...(mp?[mp]:[]),['me','sad',kinBye('父さん')],...(!s.flags.momGone?[['mom','sad',s.bond>=50?'お父さんね、最後まであなたのことを自慢してたのよ':'お父さん、最後は穏やかな顔だったわ']]:[]),{fn:()=>{cur().h-=3;yaruki(-1);hl('父を見送った')}})}   /* 悔いを言わせない。ふたりの思い出があれば、その出来事を一行（2026-12-22） */
+  if(at(D.dad)&&!s.flags.dadGone){const mp=omoPast('dad');s.flags.dadGone=1;omoAbsSet('dad');L.push({banner:'訃報',f:'dad'},{bg:'funeral'},['nar','','父さんが、病院で静かに息を引き取った。'],...(mp?[mp]:[]),['me','sad',kinBye('父さん')],...(!s.flags.momGone?[['mom','sad',s.bond>=50?'お父さんね、最後まであなたのことを自慢してたのよ':'お父さん、最後は穏やかな顔だったわ']]:[]),{fn:()=>{cur().h-=3;yaruki(-1);hl('父を見送った')}})}   /* 悔いを言わせない。ふたりの思い出があれば、その出来事を一行（2026-12-22） */
   if(at(D.mom)&&!s.flags.momGone){L.push(...eventLines(EVENTS.find(e=>e.id==='inherit')));s.flags.momGone=1}   /* 同じターンのあとの案内（買い物など）が、母さんが生きている前提にならないように（2026-12-20） */
   for(const id of NAKAMA){const c0=s.cs[id];if(!c0||c0.dead||!c0.met||!at(D[id])||(s.partner&&s.partner.id===id))continue;
     if(nD>=2){D[id]=Math.max(...ages)+1;continue}nD++;   /* 1つのターンの訃報は2つまで。残りは翌年に送る */
     c0.dead=true;c0.gone=true;if(s.grief&&s.grief.fr)s.grief.lt=c0.ev<30&&s.grief.lt!==0?1:0;
-    L.push({banner:'訃報'},{bg:'funeral'},['nar','',`${PEOPLE[id].name}が亡くなったと、知らせが届いた。`],['me','sad',c0.ev<30?'……そう、か':evPick('fuhoS',['……そんな','……うそだろ','（……また、ひとり）','……そう、か'])],(id==='hinata'&&omoPast('hinata'))||['nar','',memOf(id)||'たくさんの思い出がよみがえった。'],...(id==='hinata'?[{fn:()=>omoAbsSet('hinata')}]:[]),{fn:()=>{cur().h-=c0.ev>=60?3:1.5;hl(`${PEOPLE[id].name}とお別れした`)}})}
+    L.push({banner:'訃報',f:id},{bg:'funeral'},['nar','',`${PEOPLE[id].name}が亡くなったと、知らせが届いた。`],['me','sad',c0.ev<30?'……そう、か':evPick('fuhoS',['……そんな','……うそだろ','（……また、ひとり）','……そう、か'])],(id==='hinata'&&omoPast('hinata'))||['nar','',memOf(id)||'たくさんの思い出がよみがえった。'],...(id==='hinata'?[{fn:()=>omoAbsSet('hinata')}]:[]),{fn:()=>{cur().h-=c0.ev>=60?3:1.5;hl(`${PEOPLE[id].name}とお別れした`)}})}
   if(s.partner&&s.partner.st===2&&at(s.partner.deathAt)){const P=s.partner,sm=spPast();   /* ふたりの思い出があれば、その出来事を一行。言葉は、父・母と同じ絆の区切り（60・30）で変える（第2波） */
-    L.push({banner:'訃報'},{bg:'hospital_room'},...(P.id&&s.bond>=30?[['nar','',s.bond>=60?`${P.name}が、小さな声で言った。「……ねえ、{n}。一緒にいられて、しあわせだったよ」`:`${P.name}が、小さな声で言った。「……{n}。来てくれたんだね」`]]:[]),['nar','',`${s.age-(P.marriedAt??-99)>=20?'長年連れ添った':''}${P.name}が、静かに旅立った。`],...(sm?[sm]:[]),['me','sad',s.bond>=60?'……ありがとう。本当に、ありがとう':kinBye(P.name)],{fn:()=>omoAbsSet('sp')},
+    L.push({banner:'訃報',f:P.id},{bg:'hospital_room'},...(P.id&&s.bond>=30?[['nar','',s.bond>=60?`${P.name}が、小さな声で言った。「……ねえ、{n}。一緒にいられて、しあわせだったよ」`:`${P.name}が、小さな声で言った。「……{n}。来てくれたんだね」`]]:[]),['nar','',`${s.age-(P.marriedAt??-99)>=20?'長年連れ添った':''}${P.name}が、静かに旅立った。`],...(sm?[sm]:[]),['me','sad',s.bond>=60?'……ありがとう。本当に、ありがとう':kinBye(P.name)],{fn:()=>omoAbsSet('sp')},
       {fn:()=>{const c=cur();if(P.id&&s.cs[P.id])s.cs[P.id].dead=s.cs[P.id].gone=true;s.flags.lateSp={name:P.name,id:P.id||null,at:s.age,mAt:P.marriedAt??null};s.partner=null;s.flags.widowed=1;c.h-=8;yaruki(-2);s.yaruki=Math.min(s.yaruki,-1);hl(`${P.name}を見送った`)}})}   /* 配偶者を見送った直後は、やる気は「不調」以下（第8回2：直後のホームで「絶好調」のままだった） */
   return L;
 }
@@ -9830,7 +9830,7 @@ function judgeBreak(J){const raw=TK.jraw,nm=J.st&&STAT[J.st]?STAT[J.st]:'能力'
 function judgeAb(J){const raw=J.st&&s.stats[J.st]!=null?Math.floor(s.stats[J.st]):null,ex=raw==null?0:TK.jval-raw;
   return raw!=null&&ex?`${STAT[J.st]}${raw}・${J.bl||'補正'}${ex>0?'+':''}${ex}`:`${J.st&&STAT[J.st]?STAT[J.st]:'能力'}${TK.jval}`}
 function talk(o,done){coachYield();
-  preloadVariant(variantOf('me'),'n');if(o.right)preloadVariant(variantOf(o.right),'n');{const seen=new Set();for(const L of o.lines){if(Array.isArray(L)&&PEOPLE[L[0]]&&!seen.has(L[0])){seen.add(L[0]);preloadVariant(variantOf(L[0]),L[1]||'n')}}}TK={bg:o.bg||homeBg(),wear:o.wear||null,wear0:o.wear||null,right:o.right||null,lines:o.lines.slice(),i:0,done,sp:null,meEx:'n',rEx:'n',banner:null,bwho:null,mode:'line',line:null};UI.mode='talk';nextLine()}
+  preloadVariant(variantOf('me'),'n');if(o.right)preloadVariant(variantOf(o.right),'n');{const seen=new Set();for(const L of o.lines){if(Array.isArray(L)&&PEOPLE[L[0]]&&!seen.has(L[0])){seen.add(L[0]);preloadVariant(variantOf(L[0]),L[1]||'n')}const f=twOn()&&L&&(Array.isArray(L)?L[0]==='nar'&&(L[3]||newsWho(fill(String(L[2]||'')))):L.banner&&L.f);if(f&&PEOPLE[f]&&!seen.has('f'+f)){seen.add('f'+f);preloadVariant(variantOf(f),'n')}}}TK={bg:o.bg||homeBg(),wear:o.wear||null,wear0:o.wear||null,right:o.right||null,lines:o.lines.slice(),i:0,done,sp:null,meEx:'n',rEx:'n',banner:null,bwho:null,mode:'line',line:null};UI.mode='talk';nextLine()}
 /* 上の帯に出す年齢。生まれた日の話のあいだは0歳で、「そして、6年の月日が流れた。」から6歳になる */
 const hudAge=a=>UI.mode==='talk'&&TK&&s&&s.age===6&&TK.lines.slice(TK.i).some(l=>Array.isArray(l)&&/^そして、6年の月日が流れた/.test(l[2]))?0:a??s.age;
 /* 会話ログ：話した順にためる。年齢が変わったところに見出しを入れる */
@@ -9853,12 +9853,12 @@ function nextLine(){
   let L=TK.lines[TK.i++];
   if(L.doll){if(dollStep(L))return;return nextLine()}
   if(L.town){if(twPlay(L))return;return nextLine()}
-  if(Array.isArray(L)){if(typeof L[2]==='string'&&L[2].includes('‖')){const[a,...r]=L[2].split('‖');TK.lines.splice(TK.i,0,...r.map(t=>[L[0],L[1],t]));L=[L[0],L[1],a]}L={w:L[0],e:L[1],t:L[2]}}   /* ‖＝長い説明を、意味の切れ目で次の台詞に分ける印 */
+  if(Array.isArray(L)){if(typeof L[2]==='string'&&L[2].includes('‖')){const[a,...r]=L[2].split('‖');TK.lines.splice(TK.i,0,...r.map(t=>[L[0],L[1],t,L[3]]));L=[L[0],L[1],a,L[3]]}L={w:L[0],e:L[1],t:L[2],f:L[3]}}   /* ‖＝長い説明を、意味の切れ目で次の台詞に分ける印 */
   if(L.fn){L.fn();return nextLine()}
   if(L.bg){TK.sg=TK.i;TK.bg=L.bg;TK.pl=L.pl||null;TK.sn=L.sn??null;if(TW)TW.seg=1;TK.wear=TK.wear0;return nextLine()}   /* pl＝街での場所、sn＝季節（書いた場面だけ） */
   if(L.wear!==undefined){TK.wear=L.wear;return nextLine()}
-  if(L.clear){TK.pl=TK.sn=null;TK.right=null;TK.banner=null;TK.bwho=null;TK.hold=0;return nextLine()}   /* 場面の切りかえ：右の人物と見出し（訃報など）を消す */
-  if(L.banner){TK.sg=TK.i;if(TW)TW.seg=1;TK.pl=TK.sn=null;TK.banner=L.banner;TK.pn=L.pn||'';TK.bwho=L.who||null;TK.hold=L.banner==='訃報'?1:0;   /* 見送りの場面は、早送り中でも自動では進めない（2026-12-22） */if(L.banner==='訃報'){TK.right=null;TK.meEx='sad'}   /* 見送りの場面は、最初の行から悲しい表情で。故人の立ち絵は出さない（第9回2） */
+  if(L.clear){TK.pl=TK.sn=null;TK.right=null;TK.banner=null;TK.bwho=null;TK.bf=null;TK.hold=0;return nextLine()}   /* 場面の切りかえ：右の人物と見出し（訃報など）を消す */
+  if(L.banner){TK.sg=TK.i;if(TW)TW.seg=1;TK.pl=TK.sn=null;TK.banner=L.banner;TK.pn=L.pn||'';TK.bwho=L.who||null;TK.bf=L.f||null;TK.hold=L.banner==='訃報'?1:0;   /* 見送りの場面は、早送り中でも自動では進めない（2026-12-22） */if(L.banner==='訃報'){TK.right=null;TK.meEx='sad'}   /* 見送りの場面は、最初の行から悲しい表情で。故人の立ち絵は出さない（第9回2） */
     else if(PEOPLE[L.who]){TK.right=L.who;TK.rEx='n'}else TK.right=null;if(L.banner!=='EVENT'&&L.banner!=='NEWS')se('event');if(L.banner==='訃報'||(!twOn()&&/イベント$/.test(L.banner)))cutin(L.banner,'',L.banner==='訃報'?'sad':'evt');return nextLine()}
   if(L.fx){spawnFx(L.fx);return nextLine()}
   if(L.flush){const c=cur(),nl=c.logs.slice(c._fl||0);c._fl=c.logs.length;const ins=nl.map(t=>['sys','',t]);if(c.afterLines){ins.push(...c.afterLines);c.afterLines=null}TK.lines.splice(TK.i,0,...ins);return nextLine()}
@@ -9878,6 +9878,11 @@ function nextLine(){
   typeText(fill(L.t),TK.sp);
 }
 /* セリフ中の {e:表情} で、その位置から表情を切り替える */
+/* 知らせの顔（2026-12-27 作者）：訃報・入院・結婚・便りなど、名前のある人のことを伝える地の文には、その人の顔を出す。
+   本人が話しているように見えないよう、名前の札は出さない。見出しに f（だれのことか）があれば、その場面の地の文すべて。なければ、文の中の名前で決める */
+const NEWS_RE=/^(?:亡くなった|(?:が|は|も|から|に|と)[^。]*?(?:亡くな|息を引き取|旅立った|倒れた|入院|休職している|手術|結婚することに|結婚した(?!日)|再婚した|離婚した|招待状|手紙が|便りが|はがきが|年賀状が|電話が|電話の|連絡が|連絡をくれ|知らせ|退職した|転勤|引っ越すことに|子どもが生まれ|が届いた)|の結婚式に招)/;
+function newsWho(t){let b=null,at=99;for(const k in PEOPLE){const n=PEOPLE[k].name,i=n&&k!=='me'?t.indexOf(n):-1;if(i<0||i>24||i>at||(i===at&&b&&PEOPLE[b].name.length>=n.length))continue;if(NEWS_RE.test(t.slice(i+n.length))){b=k;at=i}}return b}
+function lineFace(L){return L&&L.w==='nar'&&!L.sum?(L.f||(TK&&TK.bf)||newsWho(fill(String(L.t||'')))):null}
 function setSpeakerExpr(who,e){if(!s||!TK||!who)return;if(who==='me')TK.meEx=e;else TK.rEx=e;renderScene()}
 function typeText(raw,who){
   const el=$('dtext');if(!el)return;
@@ -11539,7 +11544,7 @@ function twLsFit(){const g=$('game'),p=$('panel'),on=twOn()&&UI.mode==='train';g
 /* 名前札（2026-12-26 確定：B 吊る案）：ウィンドウの上辺から内側に吊る。名前が長いときだけ、字間を詰め、少しずつ小さくする。地の文では札を出さない */
 function twDsk(){const d=$('dlg');if(!d)return;d.querySelectorAll('.dsh').forEach(e=>e.remove());const n=d.querySelector('.dname');if(n){n.classList.remove('nl');n.style.fontSize=''}if(!d.closest('.twbov'))return;const e=document.createElement('i');e.className='dsh';e.setAttribute('aria-hidden','true');e.innerHTML='<b></b>';d.prepend(e);if(!n)return;
   const f=()=>{n.classList.remove('nl');n.style.fontSize='';const ov=()=>n.offsetLeft+n.offsetWidth>d.clientWidth;if(ov())n.classList.add('nl');for(let z=19;z>=13&&ov();z--)n.style.fontSize=z+'px'};f();if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(()=>{if(d.isConnected)f()})}
-function twTkSet(){const T=TW,g=$('game');if(!T||!g)return;const ln=UI.mode==='talk'&&TK&&TK.mode==='line'&&TK.line,ov=!!(ln&&!TK.line.sum);g.classList.toggle('twbtk',!!ln);g.classList.toggle('twbov',ov);T.oh=ov?TWTO:0;twTlk(ov);T.tg=ov&&!/^(nar|sys)$/.test(TK.line.w)?46:0}   /* tg＝顔と名前の札が、欄の上にはみ出す高さ（ふきだしをよける） */
+function twTkSet(){const T=TW,g=$('game');if(!T||!g)return;const ln=UI.mode==='talk'&&TK&&TK.mode==='line'&&TK.line,ov=!!(ln&&!TK.line.sum);g.classList.toggle('twbtk',!!ln);g.classList.toggle('twbov',ov);T.oh=ov?TWTO:0;twTlk(ov);T.tg=ov&&(!/^(nar|sys)$/.test(TK.line.w)||lineFace(TK.line))?46:0}   /* tg＝顔と名前の札が、欄の上にはみ出す高さ（ふきだしをよける） */
 /* 3行に入りきらない文だけ、欄の中で送って読む形にする */
 const twOvf=d=>{if(d.closest('.twbov')&&!d.classList.contains('ovf')&&d.offsetHeight>TWTH+6)d.classList.add('ovf');return d.classList.contains('ovf')},twEnd=d=>d.scrollTop+d.clientHeight>=d.scrollHeight-6;
 /* 送り印は、文の終わりのすぐあとに置く。欄の中にまだ続きがあるあいだは、右下にも出す（まとめは、長いときだけ右下のまま） */
@@ -14089,10 +14094,10 @@ function renderPanel0(){
     }
     const w=L.w,P=PEOPLE[w],cls=(w==='nar'?'nar':w==='sys'?'sys':'')+(L.sum?' sum':'');
     const name=w==='me'?s.name:P?(s.partner&&s.partner.id===w?P.name:P.name):'';
-    const col=w==='me'?'var(--sky2)':P?P.col:'';
-    p.innerHTML=`<div class="dlg ${cls}" id="dlg" role="button" tabindex="0" aria-label="次へ">${name?`<span class="dname" style="background:${col}">${esc(name)}${w==='past'&&PAST_CUR?`<small class="dpast">✦ 前の人生</small>`:''}</span>`:''}${name&&(twOn()||dollBg())?`<span class="dfc" id="dfc"></span>`:''}<p class="dtext" id="dtext"></p><span class="nextmk" id="nextmk" hidden></span></div>
+    const col=w==='me'?'var(--sky2)':P?P.col:'',nf=twOn()?lineFace(L):null;
+    p.innerHTML=`<div class="dlg ${cls}" id="dlg" role="button" tabindex="0" aria-label="次へ">${name?`<span class="dname" style="background:${col}">${esc(name)}${w==='past'&&PAST_CUR?`<small class="dpast">✦ 前の人生</small>`:''}</span>`:''}${(name&&(twOn()||dollBg()))||nf?`<span class="dfc${nf?' nws':''}" id="dfc"></span>`:''}<p class="dtext" id="dtext"></p><span class="nextmk" id="nextmk" hidden></span></div>
       <div class="sbar"><button class="sbtn ${UI.fast?'on':''}" id="ffbtn"${UI.lastScene?' style="display:none"':''}>▶▶ 早送り ${UI.fast?'ON':'OFF'}</button><button class="sbtn" id="skipbtn"${UI.lastScene?' style="display:none"':''}>会話をスキップ</button><button class="sbtn" id="tlogbtn">ログ</button></div>`;
-    if($('dfc'))faceSet($('dfc'),w,L.e||'n');
+    if($('dfc'))faceSet($('dfc'),nf||w,L.e||'n');
     $('dlg').onclick=e=>{if(e.target.closest&&e.target.closest('.syd'))return;advance()};
     p.querySelector('.sbar').onpointerdown=()=>{if(!UI.fast)return;clearTimeout(tw.auto);tw.auto=setTimeout(()=>{if(UI.fast&&TK&&TK.mode==='line'&&tw.done)finishType()},900)};   /* 早送り中に押しているあいだに、次の行でボタンが作り直されないように */
     $('ffbtn').onclick=e=>{e.stopPropagation();UI.fast=!UI.fast;try{localStorage.setItem('jq-fast',UI.fast?'1':'0')}catch(_){};const fb=$('fastbtn');if(fb)fb.classList.toggle('on',UI.fast);$('ffbtn').classList.toggle('on',UI.fast);$('ffbtn').textContent=`▶▶ 早送り ${UI.fast?'ON':'OFF'}`;if(UI.fast&&tw.done)finishType()};
