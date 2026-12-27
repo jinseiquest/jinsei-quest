@@ -2923,7 +2923,7 @@ const oyaOn=()=>!!(s&&s.oya&&s.oya.way&&!oyGone()&&!s.bedridden),oyFar=()=>!oyTg
 const oyDays=()=>oyaOn()?OYW[s.oya.way].d+(s.oya.way==='go'&&oyFar()?6:0):0,oyCost=()=>oyaOn()&&!kaiOn()?OYW[s.oya.way].y+(s.oya.way==='go'?oyTg()?-12:oyFar()?18:0:0):0;
 function oyaInit(){if(s.oya||s.dead||s.age<40||s.flags.careSelf!=null||s.flags.ev_care)return;setDeathAges();const D=s.deathAt,C=['mom','dad'].filter(k=>!s.flags[k+'Gone']&&D[k]!=null&&D[k]-s.age>=6);if(!C.length)return;const k=pick(C);s.oya={k,t0:Math.max(s.age+1,D[k]-ri(10,13)),st:0}}
 function oyaEv(){if(!s)return null;oyaInit();const O=s.oya;if(!O||s.dead||s.bedridden||griefFresh()||kaiOn()||O.st>=5)return null;const A=s.age,D=oyD();
-  if(oyGone())return O.way&&A>D?OYA_EV.ato:null;
+  if(oyGone()){if(O.way&&A>D+8){O.st=5;if(s.now&&s.now.k==='oy'){s.now=O.pk?{k:O.pk,a:A,f:1}:null;s.nwOff=null}return null}return O.way&&A>D?OYA_EV.ato:null}   /* 8年より遅れたら、もう出さない（かばんは片づける） */
   if(A<O.t0||O.a===A||A>=D)return null;const L=D-A;
   if(O.st===0)return L>=5?OYA_EV.tel:(O.st=5,null);
   if(O.st===1)return L>=4?A-O.a<4&&L>=8?null:OYA_EV.hosp:OYA_EV.way;   /* 時間があるうちは、あいだを1ターン空ける（親のことだけの40〜50代にしない） */
@@ -6284,6 +6284,7 @@ function rollEvent(sec){
   /* 退職・年金の始まりの取り崩しの相談は、ほかの出来事より先に（第7回8：65歳で年金が始まったのに、ほかの出来事に押されて七瀬の話が70歳になっていた） */
   if(s.retired){const na=nnAdvEv();if(na&&(na===NNA_EV.wdRet||na===NNA_EV.wd65))return na}
   {const K=s.kg,ku=K&&(K.leftQ||K.passQ||s.flags.dadGone)&&kgForcedEv();if(ku)return ku}   /* 家業を離れた・父を見送った・誰に渡すか、の場面は、ほかの出来事に押されて何年も遅れないよう先に（2026-12-27） */
+  if(s.oya&&(s.oya.way&&oyGone()||s.oya.st===2&&!oyGone()&&oyD()-s.age<=5)){const oy=oyaEv();if(oy)return oy}   /* 見送ったあとの、あいた時間：ほかの出来事に押されて何年も遅れないよう、先に。支え方を決めないまま別れになるのも防ぐ */
   if(nafDue()&&!(s.oya&&s.oya.st<3&&oyD()-s.age<=4))return NAF_EV;   /* 同窓会に来なかった1人：約束の年が来たら、先に（親の一続きが迫っているときだけ、あとにする） */
   {const jk=jkEv();if(jk)return jk}   /* 両親を見送ったあとの実家：時期が来たら必ず */
   {const oy=oyaEv();if(oy)return oy}   /* 親の小さな変化（数年の一続き）：時期が来たら必ず */
@@ -9984,7 +9985,7 @@ function kokushiLines(){const M=s.med,p=kokuP(),ok=rnd()<p,first=!M.tries;M.trie
   const L=[{clear:1},{bg:'exam'},['nar','',`${first?'2月。':''}医師国家試験の日。3日間、ひたすら問題を解き続けた。`],['sys','',`直前の模試：${kokuSign(p)}`],['nar','','3月。合格発表の日——']];
   if(ok){L.push({fn:()=>{licAdd('doctor','医師免許 取得');hl('医師国家試験に合格');fork('kokushi',first?'医師国家試験に合格し、医師への一歩を踏み出した':'医師国家試験に再挑戦して、合格をつかんだ',first?'同じ年に落ちた同級生は、次の年に合格して、いまは同じ病院で働いているらしい':'一緒に浪人した仲間は、別の道を選んで、いまは製薬会社で働いているらしい');cutin('医師国家試験 合格！','医師免許を取得','')}},
     ['me','excited','番号が……ある！ 受かった……！'],['sys','',`医師国家試験に合格！ 医師免許を取得した（履歴書に記録）。${why.length?`効いたのは、${why.join('と')}。`:''}`],{fn:()=>{kenshuStart()}},
-    ['sys','',`4月から、${M.hospN||'病院'}で2年間の初期臨床研修。身分は「研修医」（年収は300万円台・忙しくストレスも多い）`],...(M.kind==='chiiki'?[['sys','',`地域枠の約束で、医師としての勤務は地方都市で（${M.oblig}歳まで）`]]:[]));
+    ['sys','',`4月から、${M.hospN||'病院'}で2年間の初期臨床研修。身分は「研修医」（年収は300万円台・忙しくストレスも多い）`],...(M.kind==='chiiki'?[['sys','',`地域枠の約束で、医師としての勤務は地方都市で（${s.age+MED_OBLIG}歳まで）`]]:[]));   /* 約束の年齢は、このあとの kenshuStart で決まる */
     return L}
   L.push({fn:()=>{hl('医師国家試験に不合格');fork('kokushi','医師国家試験に届かず、もう一度挑むことになった','同じ年に合格した同級生は、いまは研修病院で当直に追われているらしい');M.st='ronin';M.next=s.age+1;if(s.job&&s.job.id==='resident'){s.job=null}}},
     ['me','s','……番号が、ない'],['sys','',`不合格だった。${p>=.88?'模試ではいけそうだったのに、本番で崩れた。':'仕上がりが、あと少し足りなかった。'}次の国家試験は1年後。受け直すほど合格しやすくなる（回数の制限はない）`],
@@ -14396,7 +14397,7 @@ const YI=/^(g_hac|j_pt|j_fn|j_bg|j_lw|j_bol|j_mp)$/,ST=(k,e)=>{const X=TWHX[k===
  G={n:[],f:[],b:[]};for(let i=0;i<=20;i++)for(let j=0;j<=20;j++){const x=.06+i*.2,y=.06+j*.2;G.n.push([x,y]);G.f.push([x,y]);G.b.push([x,y])}
  const sc=(x,y,c)=>-Math.abs(x-c[0])*1.1-Math.abs(y-c[1]);G.n.sort((a,b)=>sc(...b,[3.9,3.9])-sc(...a,[3.9,3.9]));G.f.sort((a,b)=>sc(...b,[.2,3.6])-sc(...a,[.2,3.6]));G.b.sort((a,b)=>sc(...b,[1.2,4.6])-sc(...a,[1.2,4.6]));
 /* 部屋ごとの、手前の建物や気配に隠れない所（vis.js で測った） */
-const NC={apt:[2.9,3],gesh:[2.9,3],mnr:[3.9,2.4],towr:[2.9,3]},GN=k=>{const c=NC[k];return c?G.n.slice().sort((a,b)=>sc(...b,c)-sc(...a,c)):G.n};
+const NC={newl:[2.9,3.2],apt:[2.9,3],gesh:[2.9,3],mnr:[3.9,2.4],towr:[2.9,3]},GN=k=>{const c=NC[k];return c?G.n.slice().sort((a,b)=>sc(...b,c)-sc(...a,c)):G.n};
 const fit=(I,C,w,d,S,sf)=>C.find(([x,y])=>{const r=[x,y,x+w,y+d];return r[2]<=4.96&&r[3]<=4.96&&!hit(r,[2.15,4.3,3.1,5])&&!S.some(q=>q[0]>r[0]-sf&&q[0]<r[2]+sf&&q[1]>r[1]-sf&&q[1]<r[3]+sf)&&!I.some(o=>!TWKU.has(o[0])&&hit(r,sz(o)))});
 function put(I,k,ks,cl){const S=ST(k),HV=[['drm',TWHV.drm],['rob',TWHV.rob]];let O=I;const g=(n,C,w,d)=>{let c=fit(O,C,w,d,S,.16),Y=O;if(!c||C!==G.f&&C!==G.b){const Z=O.filter(o=>!YI.test(o[0])),c2=fit(Z,C,w,d,S,.16);if(c2&&(!c||C.indexOf(c2)<C.indexOf(c))){c=c2;Y=O.filter(o=>!YI.test(o[0])||!hit([c[0],c[1],c[0]+w,c[1]+d],sz(o)))}}if(!c){c=fit(O.filter(o=>!YI.test(o[0])),C,w,d,S,.02);if(c)Y=O.filter(o=>!YI.test(o[0])||!hit([c[0],c[1],c[0]+w,c[1]+d],sz(o)))}if(c)O=[...Y,[n,c[0],c[1],cl]]};
   if(ks.n)g('n_'+ks.n,GN(k),.96,.92);{const c=O[O.length-1];if(ks.n&&c[0]==='n_'+ks.n)O=O.filter(o=>!YI.test(o[0])||!(Math.abs(o[1]-o[2]-c[1]+c[2])<1.35&&o[1]+o[2]>c[1]+c[2]-.3&&o[1]+o[2]<c[1]+c[2]+2.6))}   /* 手前に重なる鉢は、かたづける */if(ks.f&&TWI['f_'+ks.f])g('f_'+ks.f,G.f,.72,.56);if(ks.b){const v=cl,W=O.filter(o=>/^[nf]_/.test(o[0])||o[0]==='j_bbk').map(o=>[o[1]-o[2],o[1]+o[2]]),C=G.b.filter(([x,y])=>!W.some(a=>Math.abs(x-y-a[0])<1.15&&Math.abs(x+y-a[1])<2.4));cl=ks.b;g('n_bd',C,.6,.34);cl=v}return O}
