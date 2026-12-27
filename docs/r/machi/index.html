@@ -4165,9 +4165,8 @@ const EVENTS=[
    {label:'始めてみる',sub:'商才しだい・元気が減る',run(c){s.genki=Math.max(0,s.genki-15);if(T('biz')>=2&&rnd()<.25+T('biz')*.1){const v=ri(3,12)*10;s.sideInc=(s.sideInc||0)+v;s.sideJob=v;hl('副業が軌道に乗った');return[['sys','',`副業が軌道に乗った！ これから毎年 約${fmtMoney(v)}の事業収入が入る（そのぶん自由時間は減る）`]]}return[['sys','','副業はうまくいかず、時間だけが過ぎた']]}},
    {label:'本業に集中する',run(c){s.cprog+=.5;return[]}}]},
  {id:'rouo2000',once:1,w:1,cond:()=>s.age>=50&&s.age<=60,lines:()=>[['nar','','ニュース「老後には年金以外に2000万円が必要との試算が……」'],['me',assets()>=2000?'relieved':'worried',assets()>=2000?'うちは、なんとかなりそうだ':'……うちの貯え、全然足りないぞ']].concat(nanaseOK()?[['nanase','determined','今からでも遅くないわ。生活費を見直して、コツコツ運用を続けましょう']]:[]),run(c){if(assets()<2000)yaruki(-1)}},
- {id:'downsize',once:1,w:.8,cond:()=>s.age>=60&&s.flags.momGone&&s.flags.dadGone,   /* 父さんが存命のうちに「空き家」と出ていた（2026-12-27） */text:'空き家になった実家を、どうするか決めなければならない。',choices:[
-   {label:'売却する',sub:'+300万・少しさびしい',run(c){s.money+=300;c.h-=1;return[['nar','','思い出の詰まった家に、最後のお別れをした。']]}},
-   {label:'そのまま残す',sub:'維持費 -50万',run(c){s.money-=50;c.h+=.5;return[['me','relieved','もう少しだけ、このままにしておこう']]}}]},
+ /* 両親を見送ったあとの実家（2026-12-27 作者決定）：時期が来たら必ず一度（jkEv）。中身は jkLines・jkChoices */
+ {id:'downsize',once:1,w:0,cond:()=>false,banner:'実家',lines:()=>jkLines(),choices:()=>jkChoices()},
  /* 住んでいる地域ならではの小さな出来事（罰ではなく、どう付き合うかを選ぶ）。マイホームの地域ごとに用意し、都会にも同じくらいある */
  {id:'hm_hosp',once:1,w:.6,cond:()=>s.flags.house&&s.homeType==='rural'&&s.age>=30,text:'町にひとつだけの病院が、来年で閉院するらしい。',choices:[
    {label:'隣町の病院に通う',sub:'通うのに時間はかかるが、設備は整っている',run(c){stress(3);c.h+=.2;return[['me','thinking','車で40分か……。でも、大きな病院なら安心だ']]}},
@@ -6166,6 +6165,7 @@ function rollEvent(){
   /* 退職・年金の始まりの取り崩しの相談は、ほかの出来事より先に（第7回8：65歳で年金が始まったのに、ほかの出来事に押されて七瀬の話が70歳になっていた） */
   if(s.retired){const na=nnAdvEv();if(na&&(na===NNA_EV.wdRet||na===NNA_EV.wd65))return na}
   {const K=s.kg,ku=K&&(K.leftQ||K.passQ||s.flags.dadGone)&&kgForcedEv();if(ku)return ku}   /* 家業を離れた・父を見送った・誰に渡すか、の場面は、ほかの出来事に押されて何年も遅れないよう先に（2026-12-27） */
+  {const jk=jkEv();if(jk)return jk}   /* 両親を見送ったあとの実家：時期が来たら必ず */
   {const mf=midFollowEv();if(mf)return mf}
   {const pb=paintBridgeEv();if(pb)return pb}
   {const ef=elderFollowEv();if(ef)return ef}
@@ -7217,6 +7217,7 @@ function economy(c){
   const iJob=inc;let iBiz=s.sideInc||0;
   inc+=spInc();
   for(const pr of(s.props||[])){if(rnd()<.1)c.logs.push(`${pr.name}に空室が出て、今年は家賃が入らなかった`);else{iBiz+=pr.value*pr.yld;c.tRent=(c.tRent||0)+pr.value*pr.yld}}
+  if(jkRent()){iBiz+=jkRent();c.tRent=(c.tRent||0)+jkRent()}   /* 貸している実家の家賃（空室の年もならした手取り） */
   inc+=iBiz;c.tJob=(c.tJob||0)+iJob;c.tBiz=(c.tBiz||0)+iBiz;c.tSp=(c.tSp||0)+spInc();
   let cost=baseCost();c.cost=Math.round(cost);
   let lp=0;for(const l of(s.loans||[])){const it=l.bal*l.rate;if(s.age>=l.start){const pay=Math.min(l.bal+it,l.pay);l.bal=l.bal+it-pay;lp+=pay}else l.bal+=it}
@@ -7657,7 +7658,7 @@ function jobBigTick(c,jid){const jy=s.jobAt&&s.jobAt.id===jid?s.age-s.jobAt.a:0;
 function yearlyTick(c){
     knYear();if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets());   /* 18歳時点の資産（結果画面の「資産の歩み」用） */
     if(s.juku&&s.age<12){stress(s.ped==='strict'?6:3)}
-    marTick(c);spTick(c);friendTick(c);midTick();kgTick(c);kaiTick(c);
+    marTick(c);spTick(c);friendTick(c);midTick();kgTick(c);jkTick(c);kaiTick(c);
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
     const m=marketYear(c);if(m){c.tGain=(c.tGain||0)+m.gain;if(!c.mk||m.regime==='crash'||m.special)c.mk=m;if(m.regime==='crash')s.flags.lastCrash=s.age}coverCash(c);
     if(s.age>=18&&working()){try{const fp=fireProj().pct;if(fp>(s.flags.fireMax||0))s.flags.fireMax=fp}catch(e){}}
@@ -8026,7 +8027,7 @@ function pieSVG(o,SP=PIE,ctr){const PIE=SP;const T0=PIE.reduce((a,x)=>a+Math.max
   return`<svg class="pie" viewBox="0 0 100 100" role="img" aria-label="資産配分"><circle cx="50" cy="50" r="${R0}" fill="none" stroke="#EFE4CF" stroke-width="18"/>${PIE.map(x=>{const f=Math.max(0,o[x.k])/T0;if(f<=0)return'';const seg=`<circle cx="50" cy="50" r="${R0}" fill="none" stroke="${x.c}" stroke-width="18" stroke-dasharray="${(f*C).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off*C).toFixed(2)}" transform="rotate(-90 50 50)"/>`;off+=f;return seg}).join('')}<text x="50" y="47" text-anchor="middle" font-size="10.5" fill="#7A6A5C">${ctr?ctr[0]:'運用'}</text><text x="50" y="60" text-anchor="middle" font-size="${ctr?10:12}" font-weight="700" fill="#2B2320">${ctr?ctr[1]:Math.round((T0-Math.max(0,o.cash))/T0*100)+'%'}</text></svg>`}
 const INC_PIE=[{k:'job',n:'本業',c:'#4F8FD9',g:'y'},{k:'sp',get n(){return spLabel()},c:'#FF8FB0',g:'y'},{k:'side',n:'副業',c:'#5FB3D9',g:'y'},{k:'div',n:'配当金（高配当株）',c:'#F2A541',g:'a'},{k:'rent',n:'家賃収入（不動産）',c:'#9C7BD0',g:'a'},{k:'himo',n:'貢いでもらう',c:'#E85F8C',g:'o'},{k:'wd',n:'取り崩し（投資信託）',c:'#8FBF3F',g:'w'},{k:'inv',n:'投資（運用益）',c:'#3FB58A',g:'x'}];
 const INC_G={y:['年収','本業・配偶者・副業（引退後は年金）'],a:['資産収入','配当金・家賃収入'],o:['その他',''],w:['取り崩しで補填した分','投資信託を売って現金にした分。収入ではないので合計に含めない'],x:['収入の合計に含まないもの','']};
-const rentNow=()=>s&&s.props?s.props.reduce((a,p)=>a+p.value*p.yld,0):0;
+const rentNow=()=>s?(s.props||[]).reduce((a,p)=>a+p.value*p.yld,0)+jkRent():0;
 function incomeNow(){
   const sp=spInc(),rent=rentNow(),side=s.sideInc||0,biz=rent+side;
   return{himo:s.himo?(s.flags.himoLast||0):0,job:Math.max(0,estIncome()-sp-biz),biz,rent,side,inv:s.inv?s.inv.stock*.07+s.inv.fund*.05+s.inv.bond*.015+(s.inv.hdiv||0)*.02:0,sp,div:divNow(),wd:s.inv?Math.round(wdAmt(s.wd,s.inv.fund)*10)/10:0};
@@ -8184,13 +8185,50 @@ const rentYear=t=>t?AREAS[areaOf()].rent[t-1]*12:0;
 /* 住まいの広さを家族の人数に合わせる。結婚・出産のその場でも呼ぶ（年の初めだけだと、結婚の翌年の出産と同じターンに「2人暮らしの賃貸」と並んでいた） */
 function rentSync(c){if(kaiFam())return;const rt=rentTier();if(rt>=3&&s.flags.rentTier&&rt>s.flags.rentTier&&(s.kids||[]).length)s.flags.bsCramp=s.age;   /* 子どもが増えて広い部屋へ：家の提案のきっかけ */
   if(rt&&s.flags.rentTier&&rt!==s.flags.rentTier&&c)c.logs.push(`${rt>s.flags.rentTier?'家族が増えて':'暮らしが変わって'}引っ越した：${RENT[rt].n}（家賃 月${AREAS[areaOf()].rent[rt-1]}万円）`);if(rt)s.flags.rentTier=rt}
-function rentTier(){if(s.age<18||s.edu==='univ_in'||s.edu==='ronin'||s.flags.house||s.flags.tower)return 0;
+function rentTier(){if(s.age<18||s.edu==='univ_in'||s.edu==='ronin'||s.flags.house||s.flags.tower||jkLive())return 0;
   const n=1+(s.partner&&s.partner.st===2?1:0)+(s.flags.custodyLost?0:(s.kids||[]).filter(b=>s.age-b<22).length);return Math.min(4,n)}
 /* ===== 暮らし方を変える（2026-12-20 第1弾A4）：借りる以外の、お金が足りないときの道。いつでも選べるふつうの選択肢として、仕事メニューと「お金の注意」に出す =====
    s.live={home:{a,area}, cheap:{a,t}, dbl:{a,end}}。実家と安い部屋はどちらか一方 */
 const LIVE_HOME_PAY=36,LIVE_DBL_INC=60,LIVE_DBL_FREE=40,LIVE_CHEAP=.7;
+/* ===== 両親を見送ったあとの実家（2026-12-27 作者決定）=====
+   s.jk={k:'sold'|'rent'|'keep'|'live'|'kg', a:選んだ年齢, ar:実家のある地域}。kg＝家業ごと次の人へ渡っている。
+   お金（万円・手取り）は、築40〜60年の木造戸建ての実勢の目安。ほぼ土地の値段。場面・家計・ガイドは、必ずこの表から引く。
+   どれを選んでも能力・気分の増減はつけない（損得で選ばせない）。返ってくるのは、暮らしと場面 */
+const JKM={suburb:{sell:1500,init:120,rent:72,fix:100,keep:35,live:40},local:{sell:900,init:100,rent:55,fix:80,keep:28,live:35},rural:{sell:150,init:50,rent:24,fix:40,keep:18,live:25}};
+const jkM=()=>JKM[(s.jk&&s.jk.ar)||homeArea()]||JKM.local,jkIs=k=>!!(s&&s.jk&&s.jk.k===k);
+const jkLive=()=>jkIs('live')&&!s.flags.house&&!s.flags.tower&&areaOf()===s.jk.ar;
+const jkRent=()=>jkIs('rent')?jkM().rent:0;
+const jkWait=()=>!!(s&&!s.jk&&!s.flags.ev_downsize&&s.flags.momGone&&s.flags.dadGone);   /* 見送ったあと、まだ決めていない */
+const jkGiven=()=>{const K=s.kg;return!!(K&&(K.end==='kid'||K.t!=='farm'&&['staff','third','banto'].includes(K.end)))};
+function jkTick(c){const F=s.flags;if(s.dead)return;
+  if(jkWait()){if(jkGiven()){s.jk={k:'kg',a:s.age,ar:homeArea()};return}if(F.jkAt==null)F.jkAt=s.age+ri(0,1)}
+  if(jkIs('live')&&!jkLive()){s.jk.k='keep';s.jk.a=s.age;F.jkRe=1;c.logs.push(`実家は、空き家になった（管理費 年${fmtMoney(jkM().keep)}）`)}}
+function jkEv(){if(!s||s.dead||s.bedridden||griefFresh()||kaiOn()||kgOn())return null;
+  if(jkIs('keep')&&s.flags.jkRe||jkWait()&&!jkGiven()&&s.flags.jkAt!=null&&s.age>=s.flags.jkAt)return EVENTS.find(e=>e.id==='downsize');return null}
+/* 押し入れの奥から出てくる物：子どものころに選んだことから */
+function jkMemo(){const f=s.flags;return f.ym_gakugei==='lead'?['学芸会の台本','（セリフのところに、赤い線が引いてある）']:f.ym_gakugei==='back'?['学芸会の木の下絵','（……葉っぱ、多いな）']:f.ym_omiya==='mamori'?['修学旅行のお守りの、小さな紙袋','（ずっと、とってあったのか）']:f.ym_jiyu==='study'?['自由研究のノート','（字が、大きい）']:f.ym_jiyu==='art'?['夏休みの工作の、屋根のところだけ','（下は、どこへ行ったんだろう）']:['通知表の束','（ぜんぶ、とってあったのか）']}
+function jkLines(){const f=s.flags;if(f.jkRe)return[{bg:'jikka'},['nar','','久しぶりに、実家の窓をあけた。住む人のいなくなった家は、床が冷たかった。'],['me','thinking','（……この家を、どうしようか）']];
+  return[{bg:'jikka'},['nar','',liveHome()?'両親の物を片づける手を止めて、家の中を見まわした。':'片づけのために、実家へ帰った。玄関をあけると、まだ、いつものにおいがした。'],['nar','','台所の時計だけが、動いている。'],['me','thinking','（……この家を、どうしようか）']]}
+/* 手放す日：荷物を運び出した家の中を、順に歩く（街の画面のとき） */
+const jkEmp={fn:()=>{s.jk.e=1;if(twOn()&&TW&&TW.ready)twBuild()}},jkGo=k=>({fn:()=>{if(twOn()&&TW&&TW.ready&&TW.P.me)twGo('me',k,3)}});
+function jkSet(k){if(s.live)delete s.live.home;const was=s.jk&&s.jk.k;s.jk={k,a:s.age,ar:homeArea(),n:((s.jk&&s.jk.n)||0)+1};delete s.flags.jkRe;s.flags.ev_downsize=1;return was}
+const jkOut=was=>was==='rent'?[['nar','','借りていた家族が、春に引っ越していった。「お世話になりました」と、鍵が返ってきた。']]:[];
+function jkChoices(re){const M=jkM(),own=s.flags.house||s.flags.tower,cur=s.jk&&!s.flags.jkRe?s.jk.k:null,A=AREAS[homeArea()],mv=homeArea()!==areaOf(),jOK=!working()||jobOK(s.job,homeArea()),P=married()&&s.partner,O=[],m=v=>fmtMoney(v),mvo=!own&&(cur==='live'||liveHome())?'・別に部屋を借りて移る':'';
+  if(!own&&cur!=='live'&&!kaiOn())O.push({label:liveHome()?'実家に住みつづける':'実家に住む',sub:mv&&!jOK?`${A.n}へ引っ越す。いまの仕事は続けられないので、選べない`:`家賃はかからない・維持費 年${m(M.live)}${mv?`・${A.n}へ引っ越す`:''}`,disabled:mv&&!jOK,run(c){const st=liveHome();
+    if(mv){noteArea(homeArea());s.area=homeArea()}const w=jkSet('live');if(s.live)delete s.live.cheap;hl(st?'両親のいなくなった実家で、暮らしつづけると決めた':'実家に戻って、暮らしはじめた');fork('jikka',`${s.age}歳で、育った家に住むと決めた`,'別の街で暮らしていたら、あの家の窓には、ちがう灯りがついていたかもしれない');
+    return[{bg:'jikka'},...jkOut(w),['nar','',st?'自分の荷物を、子どものころの部屋から、日当たりのいい部屋へ移した。':P?'ふたりで、荷物をほどいた。子どものころの部屋は、本棚を置く部屋にした。':'荷物をほどいた。子どものころの部屋ではなく、日当たりのいい部屋を選んだ。'],['nar','','夜、台所の灯りをつけると、窓に自分が映った。母さんと、同じ立ち方をしていた。'],['me','h',st?'（……今日から、自分の家か）':'……ただいま'],['sys','',`実家で暮らす（家賃なし・維持費 年${m(M.live)}）`]]}});
+  if(cur!=='sold')O.push({label:'売却する',sub:`手取り +${m(M.sell)}・ほぼ土地の値段・戻せない${mvo}`,run(c){const w=jkSet('sold'),X=jkMemo();s.money+=M.sell;rentSync(c);hl('育った家を、手放した');fork('jikka',`${s.age}歳で、育った家を手放した`,'残していたら、お盆にはいまも、あの廊下を歩いていたかもしれない');
+    return[{bg:'jikka'},...jkOut(w),['nar','','見に来た人は、庭の広さと、前の道の幅を測っていった。家のことは、あまり聞かれなかった。'],...(homeArea()==='rural'?[['nar','','買い手が見つかるまでに、季節がいくつか過ぎた。']]:[]),jkEmp,['nar','','最後の日。荷物のなくなった家は、思っていたより広かった。'],jkGo('jk1'),['nar','','台所。流しの前の床だけ、少しへこんでいる。母さんが、いつも立っていたところだ。'],jkGo('jk2'),['nar','','居間。父さんの席だったところだけ、床の色がちがう。'],jkGo('jk3'),['nar','',`子ども部屋。押し入れのいちばん奥から、${X[0]}が出てきた。`],['me','n',X[1]],jkGo('jk4'),['nar','','柱には、背くらべの線が残っている。いちばん上の線に、もう一度、背中をつけてみた。'],['me','h','（……もう、伸びてないか）'],...(P?[['nar','',`${s.partner.name}が、窓をひとつずつ閉めてくれた。`]]:[['nar','','窓を、ひとつずつ閉めた。']]),jkGo('jk5'),['nar','','灯りを消して、玄関に立つ。'],['me','n','……いってきます'],['nar','','鍵を渡した手のひらが、少し軽かった。'],['sys','',`実家を売った（手取り +${m(M.sell)}）`]]}});
+  if(cur!=='rent')O.push(needMoney({label:'人に貸す',sub:`手入れ -${m(M.init)}・家賃の手取り 年+${m(M.rent)}${mvo}`,run(c){const w=jkSet('rent');s.money-=M.init;rentSync(c);hl('実家を、人に貸すことにした');fork('jikka',`${s.age}歳で、育った家を人に貸した`,'だれにも貸さずにいたら、あの柱の線は、自分のところで止まっていたかもしれない');
+    return[{bg:'jikka'},['nar','','畳を替えて、古い台所に手を入れた。'],['nar','','借りることになったのは、小さな子のいる家族だった。'],['nar','','「この柱の線、消さないでおいてもいいですか」'],['me','h','はい。……つづきを、どうぞ'],['sys','',`実家を貸した（手入れ -${m(M.init)}・家賃の手取り 年+${m(M.rent)}）`]]}},M.init,'はじめの手入れ '));
+  if(cur!=='keep')O.push({label:'空き家のまま残す',sub:`税金や手入れ 年-${m(M.keep)}・いつでも帰れる${mvo}`,run(c){const w=jkSet('keep');rentSync(c);hl('実家を、そのまま残すことにした');fork('jikka',`${s.age}歳で、育った家をそのまま残した`,'手放していたら、あの庭には、もう知らない花が咲いていたかもしれない');
+    return[{bg:'jikka'},...jkOut(w),['nar','','水道も電気も、いちばん小さな契約にして残した。'],['nar','','窓をあけて、風を通す。帰りぎわに、仏壇の花を替えた。'],['me','h','……また来るよ'],['sys','',`実家を残した（税金や手入れ 年-${m(M.keep)}）`]]}});
+  if(re||s.flags.jkRe)O.push({label:'いまのままにする',sub:cur==='rent'?`家賃の手取り 年+${m(M.rent)}`:cur==='live'?`維持費 年${m(M.live)}`:`税金や手入れ 年-${m(M.keep)}`,run(){delete s.flags.jkRe;return[]}});
+  return O}
+/* あとから選び直す（売ったあとは戻せない） */
+const jkMenu=()=>s&&s.jk&&['rent','keep','live'].includes(s.jk.k)&&!s.bedridden&&!kaiOn()?[{label:'実家のことを考える',sub:({rent:'いまは、人に貸している',keep:'いまは、空き家のまま残している',live:'いまは、実家で暮らしている'})[s.jk.k],run(){return[['me','thinking','（実家を、これからどうしようか……）'],{choice:jkChoices(1)}]}}]:[];
 const parentsHere=()=>!(s.flags.momGone&&s.flags.dadGone);
-const liveHome=()=>!!(s&&s.live&&s.live.home&&rentTier()===1&&parentsHere()&&areaOf()===s.live.home.area&&!kaiFam());
+const liveHome=()=>!!(s&&s.live&&s.live.home&&rentTier()===1&&(parentsHere()||jkWait())&&areaOf()===s.live.home.area&&!kaiFam());
 const liveCheap=()=>!!(s&&s.live&&s.live.cheap&&rentTier()===s.live.cheap.t);
 const liveDbl=()=>!!(s&&s.live&&s.live.dbl&&s.age<s.live.dbl.end&&!s.bedridden);
 const kakeInc=()=>liveDbl()?LIVE_DBL_INC:0;
@@ -8209,21 +8247,22 @@ function liveOpts(){const O=[],L=s.live||{},rt=rentTier(),A=AREAS[homeArea()]||A
     s.live=s.live||{};s.live.dbl={a:s.age,end:s.age+3};hl('仕事を掛け持ちしはじめた');return[['nar','',pick(['週に三日、夜の倉庫の仕分けを入れた。','土日に、近所の店の手伝いを入れた。','早朝の配送のアルバイトを、もうひとつ入れた。'])],['me','determined','（……しばらくは、これでいこう）'],['sys','',`収入が年${fmtMoney(LIVE_DBL_INC)}増える（3年間）。自由時間は年${LIVE_DBL_FREE}日減る`]]}});
   return O}
 function liveEnds(){const O=[],L=s.live||{};
-  if(liveHome())O.push({label:'実家を出て、ひとりで暮らす',sub:'家賃がかかる',run(c){delete s.live.home;rentSync(c);c.logs.push('実家を出て、ひとりで暮らしはじめた');return[s.flags.momGone?['dad','h','……いつでも帰ってこい']:['mom','h','……いつでも帰っておいで'],['me','h','（ありがとう）']]}});
+  if(liveHome())O.push({label:'実家を出て、ひとりで暮らす',sub:'家賃がかかる',run(c){delete s.live.home;rentSync(c);c.logs.push('実家を出て、ひとりで暮らしはじめた');return parentsHere()?[s.flags.momGone?['dad','h','……いつでも帰ってこい']:['mom','h','……いつでも帰っておいで'],['me','h','（ありがとう）']]:[['nar','','玄関の鍵をかけて、もう一度、ふり返った。']]}});
   if(liveDbl())O.push({label:'掛け持ちをやめる',sub:`収入 年${fmtMoney(LIVE_DBL_INC)}がなくなり、自由時間が戻る`,run(c){delete s.live.dbl;stress(-5);c.logs.push('掛け持ちの仕事をやめた');return[['me','relieved','（……ふう。少し、ゆっくりしよう）']]}});
   return O}
-function liveChoice(){if(!s||s.age<18||isStudent())return[];const O=liveOpts(),E=liveEnds();if(!O.length&&!E.length)return[];
-  return[{label:'暮らし方を変える',sub:'実家に戻る・家賃の安い部屋・掛け持ちなど',run(){return[['me','thinking','（暮らし方を、少し変えてみようか……）'],{choice:[...O,...E,{label:'やっぱりこのまま',run(){return[]}}]}]}}]}
+function liveChoice(){if(!s||s.age<18||isStudent())return[];const O=liveOpts(),E=liveEnds();if(!O.length&&!E.length)return jkMenu();
+  return[...jkMenu(),{label:'暮らし方を変える',sub:parentsHere()?'実家に戻る・家賃の安い部屋・掛け持ちなど':'家賃の安い部屋・掛け持ちなど',run(){return[['me','thinking','（暮らし方を、少し変えてみようか……）'],{choice:[...O,...E,{label:'やっぱりこのまま',run(){return[]}}]}]}}]}
 function costRows(){
   if(s.age<18)return[];const P=[];
   P.push(['生活費（食費・光熱費など）',s.edu==='univ_in'?100:s.edu==='ronin'?0:130]);
-  const rt=rentTier();if(rt){if(liveHome())P.push(['実家に入れるお金',LIVE_HOME_PAY,1]);else if(liveCheap())P.push([`家賃（家賃の安い部屋・月${Math.round(AREAS[areaOf()].rent[rt-1]*LIVE_CHEAP*10)/10}万円）`,Math.round(rentYear(rt)*LIVE_CHEAP),1]);else P.push([`家賃（${RENT[rt].n}・月${AREAS[areaOf()].rent[rt-1]}万円）`,rentYear(rt),1])}
+  const rt=rentTier();if(rt){if(liveHome())P.push(parentsHere()?['実家に入れるお金',LIVE_HOME_PAY,1]:['実家の維持費',jkM().live,1]);else if(liveCheap())P.push([`家賃（家賃の安い部屋・月${Math.round(AREAS[areaOf()].rent[rt-1]*LIVE_CHEAP*10)/10}万円）`,Math.round(rentYear(rt)*LIVE_CHEAP),1]);else P.push([`家賃（${RENT[rt].n}・月${AREAS[areaOf()].rent[rt-1]}万円）`,rentYear(rt),1])}
   if(s.partner&&s.partner.st===2){const sm=s.flags.stuMar&&isStudent(),v=spT()==='saver'?50:spT()==='spender'?120:70;P.push([`配偶者の分${spT()==='saver'?'（やりくり上手）':spT()==='spender'?'（お金を使うほう）':''}${sm?'（学生の二人暮らし）':''}`,sm?Math.round(v*.6):v])}
   if(kidsCost())P.push(['子育て',kidsCost()]);
   if(s.chronic)P.push(['持病の通院・薬代',15,1]);if(s.bedridden)P.push(['療養・介護の費用',40,1]);
   if((s.lovers||[]).length)P.push(['浮気相手との交際費',(s.lovers||[]).length*60]);
   if(regionOf().car&&s.edu!=='univ_in'&&!s.flags.car&&!s.flags.luxcar&&!s.flags.keiOff)P.push(['車の維持費（田舎は車が必須）',regionOf().car,1]);
   let up=0;if(s.flags.house)up+=({city:90,sub:45,local:35,rural:25})[s.homeType]||40;if(s.flags.car)up+=25;if(s.flags.luxcar)up+=80;if(s.flags.villa)up+=200;if(s.flags.tower)up+=300;
+  if(jkLive())P.push(['実家の維持費',jkM().live,1]);else if(jkIs('keep')||jkIs('live'))P.push(['空き家の実家（税金や手入れ）',jkM().keep,1]);
   if(up)P.push(['家・車の維持費',up]);
   if(subsCost())P.push(['サブスク',subsCost()]);
   if(autoCost())P.push(['毎年購入',autoCost()]);
@@ -8298,7 +8337,7 @@ function estIncome(){
   if(s.edu==='univ_in')v=stuInc();else if(s.edu==='ronin')v=0;else if(s.retired)v=s.fire&&s.age<65?0:s.pension;
   else if(s.job){const j=s.job;v=jobBase(j);if(j.dream){v*=dreamNorm(dreamP(j))}v*=j.id==='freeter'?areaInc(j):incMul()}
   v+=spInc()+kakeInc();
-  v+=(s.props||[]).reduce((a,p)=>a+p.value*p.yld,0)+(s.sideInc||0);
+  v+=rentNow()+(s.sideInc||0);
   return Math.round(v);
 }
 const estCost=()=>Math.round(baseCost()+loanPays());
@@ -9465,7 +9504,7 @@ async function shareRecord(r){const url=await recLink(r),text=`じんせいク�
   if(navigator.share){try{await navigator.share({title:'じんせいクエスト',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+'\n'+url);spawnFx({t:'リンクをコピーしました'});se('ok')}catch(e){prompt('このリンクを友だちに送ってください',url)}}
 /* FIREの目安：（年間の支出 − 配偶者の収入（支出の半分まで） − 家賃収入 − 配当金）×25年分 */
-function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=Math.min(spInc(),spend*.5),rent=propTotal()*.05,dv=divNow();return{spend:Math.round(spend),sp:Math.round(sp),spAll:Math.round(spInc()),rent:Math.round(rent),div:Math.round(dv),own:Math.round(Math.max(150,spend-sp-rent-dv))}}
+function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=Math.min(spInc(),spend*.5),rent=propTotal()*.05+jkRent(),dv=divNow();return{spend:Math.round(spend),sp:Math.round(sp),spAll:Math.round(spInc()),rent:Math.round(rent),div:Math.round(dv),own:Math.round(Math.max(150,spend-sp-rent-dv))}}
 /* FIRE には配偶者の同意が必要。家庭を顧みずに働いてきたなら、そう簡単には認めてもらえない */
 function fireGate(c,doFire){const P=s.partner;if(!P||P.st!==2)return doFire(c);
   const sp=(e,x)=>P.id?[P.id,e,x]:['nar','',`${P.name}「${x}」`],b=s.bond;
@@ -10246,7 +10285,7 @@ const kuraS=()=>s.kura=s.kura||{n:s.age,v:{},vAt:-9,rec:[]};
 /* いまの暮らし。人（people）は、いま同じ家にいる人だけ。離れて暮らす親は far に入れる */
 function kurashi(){const F=s.flags||{},A=s.age,st=stage(),mar=married(),P=s.partner;
   const solo=(kaiOn()&&s.kai.ch==='solo')||!!(s.tk&&!s.tk.done&&s.tk.ch==='solo'),abroad=kaiOn(),grown=st==='adult'||st==='elder',young=!grown&&st!=='univ',
-    jikka=grown&&!abroad&&!solo&&!s.bedridden&&!F.tower&&liveHome(),oya=young||jikka;   /* oya：親と同じ家にいる */
+    jikka=grown&&!abroad&&!solo&&!s.bedridden&&!F.tower&&(liveHome()||jkLive()),oya=young||jikka;   /* oya：親と同じ家にいる */
   const kidsAt=F.custodyLost?[]:(s.kids||[]).map(b=>A-b).filter(a=>a>=0&&a<22);
   const people=[];
   if(grown&&!solo&&!s.bedridden){
@@ -10933,7 +10972,9 @@ function twHome(){const c=document.createElement('canvas');c.width=240;c.height=
   [[p.R,a,b+.25,b+.95,21,32],[p.L,b,a+6.3,a+6.85,22,32],[p.R,a,b+5.25,b+5.8,21,32],[p.L,b,a+4.2,a+4.75,25.5,35]].slice(0,Math.min(4,twN.draw)).forEach((q,i)=>twPic(...q,i));
   return c}
 /* いまの季節の街の、動かない物ぜんぶ */
-function twStatic(T){const M=[...(T.xt||[]),...TWPK,...(twN.piano?TW_MAP.map(q=>q[0]==='lplant'?['upi',7,12]:q):TW_MAP),...TWPO.flat().map(q=>['pole',q[0]-.5,q[1]-.5]),...TWX[twS],...(twN.play&&twS===3?[['man',20,21]]:[]),...((twN.play||twN.toy)&&twYa()<12?[['toys',13,11]]:[]),...(s&&s.flags&&s.flags.pet?[['ldog',8.86,11.04]]:[]),...(twN.card?[['bike',6,10.9,Math.min(3,twN.card)]]:[]),...(twN.draw?[['board',14,18]]:[]),...(twS===0&&twN.read?[['wagon',18,15]]:[])];
+/* 荷物を運び出した実家（手放したあと）：つくりつけの流しと押し入れだけが残る */
+const twEmp=M=>jkIs('sold')&&s.jk.e?M.filter(q=>q[1]<7||q[1]>=14||q[2]<7||q[2]>=13||/^(lsink|cclo)$/.test(q[0])):M;
+function twStatic(T){const M=twEmp([...(T.xt||[]),...TWPK,...(twN.piano?TW_MAP.map(q=>q[0]==='lplant'?['upi',7,12]:q):TW_MAP),...TWPO.flat().map(q=>['pole',q[0]-.5,q[1]-.5]),...TWX[twS],...(twN.play&&twS===3?[['man',20,21]]:[]),...((twN.play||twN.toy)&&twYa()<12?[['toys',13,11]]:[]),...(s&&s.flags&&s.flags.pet?[['ldog',8.86,11.04]]:[]),...(twN.card?[['bike',6,10.9,Math.min(3,twN.card)]]:[]),...(twN.draw?[['board',14,18]]:[]),...(twS===0&&twN.read?[['wagon',18,15]]:[])]);
   const cz=T.hm?q=>!twCz(q[1],q[2]):()=>true;if(T.hm){const C=twCpI(T),d=!twKd(T)&&C.length&&TWCP[T.hm.ar][3];M.push([T.hm.k,T.hm.x,T.hm.y,T.hm.key],...twCit(T.hm.ar,twKd(T)).filter(q=>!(q[0]==='carY'&&q[1]===TWHC.m2[1]&&twKd(T)==='m'&&/\.c2/.test(T.hm.key))).filter(q=>!d||!d.test(q[0]==='hx'?`hx${q[1]-17},${q[2]-57}`:q[0])),...C)}else M.push(...twCpI(T));M.push(...twMdI())   /* 中盤の気配（y.js） */
   const X=new Set(TWX[twS].map(q=>q[1]+','+q[2])),h=twHome(),L=[...M,...twDress().filter(q=>!X.has(q[1]+','+q[2])&&cz(q)),...twOuts().filter(cz)].flatMap(q=>q[0]==='hx'||q[0]==='hy'?Array.from({length:q[3]},(_,i)=>q[0]==='hx'?['hx',q[1]+i,q[2]]:['hy',q[1],q[2]+i]):[q]).filter(q=>!twMdX(q)).map(q=>{const i=twItem(q);if(/^g_m(kj|ps|na|ha|he|nu)$/.test(q[0])){i.st=q[3];i.k=q[4]}return i});
   TWNW=1;const hn=twHome();TWNW=0;L.push({n:'home',home:1,c:h,cn:hn,x:7,y:7,w:7,d:6,X:TWHO[0],Y:TWHO[1],k:20.5});return[M,twSort(L)]}
@@ -11332,7 +11373,7 @@ function twAlive(g,W,H,cx,cy){if(nhCalm())return;const T=TW,t=T.t,dot=(x,y,w,h,c
 function twFog(g,W,H,cx,cy,z){const R=TWR[twLv()];if(R[1]>=TWNX&&R[2]>=TWNY||z>.9)return;g.save();g.beginPath();g.rect(0,0,W,H);[[-TWM,-TWM],[R[1],-TWM],[R[1],R[2]],[-TWM,R[2]]].forEach((q,i)=>{const p=twAt(...q);g[i?'lineTo':'moveTo'](p[0]-cx,p[1]-cy)});g.closePath();g.fillStyle=`rgba(240,236,222,${Math.min(.66,(.9-z)*2)})`;g.fill('evenodd');g.restore()}
 
 /* ---- 立ち位置：[x, y, 向き, しぐさ, 高さ]。向き px＝右下 py＝左下 nx＝左上 ny＝右上 ---- */
-const TWS={cook:[8,8,'ny','cook'],fridge:[9,8,'ny','stand'],table:[10,10,'nx','wipe'],sofa:[7.25,10.95,'px','read',3],rest:[7.25,10.05,'px','sit',3],toy:[12,9,'px','floor'],rug:[10,11,'py','floor'],desk:[10.87,7.56,'ny','swrite',3],greet:[12,11,'py','stand'],mgreet:[11,12,'px','stand'],door:[12,12,'py','stand'],
+const TWS={jk1:[8,8,'ny','stand'],jk2:[8,11,'nx','stand'],jk3:[11,8,'ny','stand'],jk4:[10,9,'ny','stand'],jk5:[12,11,'py','stand'],cook:[8,8,'ny','cook'],fridge:[9,8,'ny','stand'],table:[10,10,'nx','wipe'],sofa:[7.25,10.95,'px','read',3],rest:[7.25,10.05,'px','sit',3],toy:[12,9,'px','floor'],rug:[10,11,'py','floor'],desk:[10.87,7.56,'ny','swrite',3],greet:[12,11,'py','stand'],mgreet:[11,12,'px','stand'],door:[12,12,'py','stand'],
   see:[18,19,'px','stand'],meet:[18,20,'px','stand'],bar:[20.05,18.02,'py','hang',8],hsw:[18,22,'px','stand'],hsl:[21,21,'px','stand'],hbe:[22,18,'px','book'],hsa:[21,22,'py','floor'],side:[19,19,'py','stand'],bye:[19,19,'py','wave'],pm:[19,21,'px','stand'],ph:[20,20,'py','stand'],
   draw:[11,8,'ny','draw'],sk1:[18,20,'py','sketch'],sk2:[22,18,'px','sketch'],kot:[10,11,'py','fsketch'],shop:[19,16,'ny','stand'],bk1:[19,19,'py','fbook'],bk2:[7.25,10.05,'px','sbook',3],bk3:[10,11,'py','fbook'],
   hc:[9,8,'ny','cook'],hw:[18,14,'ny','water'],hs:[13,14,'px','sweep'],hd:[14,12,'py','sweep'],hm:[12,12,'py','stand'],w1:[14,3,'py','stand'],w2:[14,13,'py','stand'],w3:[2,14,'px','stand'],w4:[16,30,'ny','stand'],w5:[16,23,'ny','stand'],w6:[30,16,'nx','stand'],a1:[26,14,'py','stand'],a2:[16,9,'ny','stand'],a3:[32,12,'py','stand'],b1:[14,24,'nx','stand'],b2:[14,20,'nx','stand'],b3:[14,31,'py','stand'],c1:[16,47,'px','stand'],c2:[24,51,'ny','stand'],c3:[32,45,'nx','stand'],d1:[16,36,'px','stand'],d2:[34,30,'px','stand'],d3:[24,32,'ny','stand'],
@@ -11415,7 +11456,7 @@ function twWater(g,W,H,cx,cy){if(nhCalm())return;const L=TWLC;for(let i=0;i<90;i
 /* 街の地図：街ぜんたいを1枚に。まだ行けないところは、うすく見える。名前を押すと、その場所を見に行く */
 /* 地図で場所を押したときの、ひとこと。移動はしない。いまの暮らしと関係があれば、そのことを言う */
 function twPlS(n){const a=s.age,L=id=>(s.lessons||[]).includes(id),ps=(x,y)=>a<x?0:a<y?1:2,met=w=>s.cs&&s.cs[w]&&s.cs[w].met,K=s.kg;if(K&&K.k===n)return K.st==='closed'&&K.end!=='banto'||K.end==='close'?`${K.n}があったところ。`:/^(closed|passed)$/.test(K.st)?`${K.n}。いまは、次の人が続けている。`:`うちの店、${K.n}。`;const D={
-  実家:()=>s.flags.momGone&&s.flags.dadGone?'子どものころを過ごした家。':'「おかえり」と言ってくれる家。',わが家:()=>s.genki<30?'今日は、早く帰って休みたい。':'「ただいま」と言う家。',公園:()=>met('hinata')?'ひなたと、よく会う場所。':'大きな木と、ブランコがある。',パン屋:()=>'朝、焼きたてのにおいが、通学路まで届く。',
+  実家:()=>s.flags.momGone&&s.flags.dadGone?({sold:'子どものころを過ごした家。いまは、ほかの人の家。',rent:'いまは、人に貸している家。',keep:'ときどき、風を通しに帰る家。',live:'育った家。いまも、わが家。'})[(s.jk||{}).k]||'子どものころを過ごした家。':'「おかえり」と言ってくれる家。',わが家:()=>s.genki<30?'今日は、早く帰って休みたい。':'「ただいま」と言う家。',公園:()=>met('hinata')?'ひなたと、よく会う場所。':'大きな木と、ブランコがある。',パン屋:()=>'朝、焼きたてのにおいが、通学路まで届く。',
   小学校:()=>a<12?'いま通っている学校。':'6年間、通った学校。',八百屋:()=>'おじさんの声が、遠くからでも聞こえる。',花屋:()=>'季節がかわると、店先の色がかわる。',銭湯:()=>'高い煙突が目印。夕方に、のれんが出る。',
   図書館:()=>a<18&&(L('juku')||s.juku)?'静かで、宿題がよくすすむ。':'静かな部屋に、本がずらりと並ぶ。',絵の教室:()=>L('paint')?'いま習っている教室。':'窓ぎわに、絵がかざってある。',音楽教室:()=>L('piano')?'いま、ピアノを習っている教室。':'前を通ると、ピアノの音がする。',プール:()=>L('swim')?'いま、スイミングで通っているところ。':'水の音と、笛の音がする。',
   川の土手:()=>'空が広い。夕方がきれい。',駅:()=>'電車に乗れば、となりの町へ。',本屋:()=>'新しい本が、平積みになっている。',喫茶店:()=>'コーヒーのにおいがする。',病院:()=>s.ill?'いま、かかっている病院。':'具合が悪いときに、みてもらうところ。',
@@ -11499,7 +11540,7 @@ function twDown(){const T=TW;if(!T)return;TW=null;T.run++;cancelAnimationFrame(T
   const v=$('scene');v.onpointerdown=v.onpointermove=v.onpointerup=v.onpointercancel=null;v.innerHTML='';v.dataset.mode='';v.dataset.bg='';{const h=$('sheet');h.classList.remove('twwin','in');h.style.maxHeight=h.style.minHeight='';$('game').classList.remove('win')}for(const[k,c]of[['game','tw'],['hud','twh'],['scene','twv'],['panel','twp']])$(k).classList.remove(c);$('game').classList.remove('twbtk','twbov')}   /* 街の会話欄の設定も外す（大人の画面に残り、早送りのボタンが名前に重なっていた） */
 /* いま街にいる人：家族は、本編で同じ家にいる人だけ。ひなたは、出会ったあとは公園にいる */
 const TWHN=['bar','hsw','hsl','hbe','hsa'];   /* ひなたが公園でしていること。年と季節で変わる（いつも鉄棒にいない） */
-function twCast(all,kp){const T=TW,P=T.P,K0=kurashi(),L=T.hm?[K0.far.mom&&'mom',K0.far.dad&&'dad']:K0.people.map(p=>p.r),met=s.cs&&s.cs.hinata&&!s.cs.hinata.dead&&(s.cs.hinata.met||(s.met||[]).includes&&(s.met||[]).includes('hinata')||s.cs.hinata.b>0),W={me:twA()?'desk':'rug',...(L.includes('mom')?{mom:'cook'}:{}),...(L.includes('dad')?{dad:'sofa'}:{}),...(met?{hinata:twA()?['side','ph','meet'][(s.age+twS)%3]:TWHN[(s.age*3+twS)%TWHN.length]}:{}),...(T.hm?twAcast():{})};
+function twCast(all,kp){const T=TW,P=T.P,K0=kurashi(),L=T.hm?[K0.far.mom&&'mom',K0.far.dad&&'dad']:K0.people.map(p=>p.r),met=s.cs&&s.cs.hinata&&!s.cs.hinata.dead&&(s.cs.hinata.met||(s.met||[]).includes&&(s.met||[]).includes('hinata')||s.cs.hinata.b>0),W={me:twA()?'desk':'rug',...(L.includes('mom')?{mom:'cook'}:{}),...(L.includes('dad')?{dad:'sofa'}:{}),...(met?{hinata:twA()?['side','ph','meet'][(s.age+twS)%3]:TWHN[(s.age*3+twS)%TWHN.length]}:{}),...(T.hm?twAcast():twJkc(K0))};
   for(const w in P)if(w[0]!=='n'||PEOPLE[w])if(!W[w]&&!(kp&&P[w].away))delete P[w];for(const w in W){const a=P[w];if(all||!a||!kp&&!a.sp&&!a.path.length||!kp&&a.away){const b=twPut(w,W[w]);b.away=b.hold=b.key=0;b.ex=null}}
   if(!P.n1){twPut('n1','w3');twPut('n2','w5');twPut('n3','a2');twPut('n4','b2');twPut('n5','c2');twPut('n6','d3');for(let i=7;i<15;i++){const w='n'+i;twPut(w,TWL[w][0]).wt=i%4}}}
 const twPutAt=(w,q)=>{const a=TW.P[w]=Object.assign(TW.P[w]||{w},{air:null,x:q[0],y:q[1],sp:null,path:[],pose:q[3]||'stand',lift:q[4]||0,hop:0,emoT:0,hold:1,key:1,away:1});twFace(a,q[2]);return a};
@@ -13421,7 +13462,9 @@ const twSpw=p=>p&&p.id&&TWW[p.id]?p.id:'mob2';
 const twKn=(p,W)=>{let j=(s.kids||[]).indexOf(s.age-p.age);const n=['kid','kid2','kid3'];j=Math.max(0,Math.min(2,j));while(W&&j<2&&W(n[j]))j++;return n[j]};
 function twAcast(){const T=TW,K=kurashi(),W={},o={};for(const p of K.people){if(p.r==='sp')o[twSpw(p)]='sp';else if(p.r==='kid'){const n=p.age<3?'baby':twKn(p,w=>o[w]);o[n]=n}}if(T.hm.k==='byo'&&married()&&(s.age+twS)%2===0)o[twSpw(s.partner)]='sp';T.hw=o;   /* 療養の部屋には、連れあいが見舞いに来る */W.me=T.hm.L.me[(s.age+twS)%T.hm.L.me.length];for(const w in o){const l=T.hm.L[o[w]];if(w==='baby')W[w]='Ab';else if(l)W[w]=l[0]}
   if(o.baby)TWS.Ab=[T.hm.x+4.2-.5,T.hm.y+3.85-.5,'py','sit',9,1];return W}
-const twLL=w=>{const T=TW,k=w==='me'?'me':T.hm&&T.hw&&T.hw[w];return T.hm&&k?T.hm.L[k]||null:TWL[w]};
+const twLL=w=>{const T=TW,k=w==='me'?'me':T.hm&&T.hw&&T.hw[w];return T.hm&&k?T.hm.L[k]||null:T.jw&&T.jw[w]||TWL[w]};
+/* 両親を見送ったあと、実家で暮らす：つれあいと子どもの居場所 */
+function twJkc(K){const T=TW,W={},J=T.jw={};let n=0;for(const p of K.people){if(p.r==='sp'){const w=twSpw(p);J[w]=['cook','fridge','table','rest'];W[w]='cook'}else if(p.r==='kid'&&p.age>=3&&n<2){const w=twKn(p,x=>W[x]);J[w]=[['toy','rug'],['sofa','rug']][n];W[w]=J[w][0];n++}}return W}
 const twPin=a=>(a.away||a.hm)&&twKin(a.x,a.y);
 /* 部屋の中を、家具をよけて歩く（4分の1マスずつ） */
 function twHway(a,q){const h=TW.hm;if(!h)return[[q[0],q[1]]];if(q[5]===2||!a.hm){const D=[h.x+2.6,h.y+4.4],o=q[5]===2;return o?[...twHgr([a.x,a.y],D),[D[0],q[1]],[q[0],q[1]]]:[[D[0],a.y],D,...twHgr(D,q)]}return twHgr([a.x,a.y],q)}
