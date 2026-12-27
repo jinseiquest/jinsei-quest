@@ -2904,14 +2904,14 @@ function nwRec(k,v){if(!k)return;const R=s.nwR=s.nwR||{},Y=s.nwY=s.nwY||{};R[k]=
 function nwMig(){s.nwR={};s.nwY={};const D=s.lastDo||{};for(const id in D){const k=nwOf({id});if(k&&s.age-D[id]<=12){s.nwR[k]=(s.nwR[k]||0)+2;s.nwY[k]=(s.nwY[k]||0)+2}}}
 function nwTurn(o){try{if(s.quest||PROTO||s.age<22)return;if(!s.nwR)nwMig();const sp=span(),R=s.nwR;for(const k in R)R[k]*=Math.pow(.88,sp);
   const k=nwOf(o);if(k)nwRec(k,sp);if(working()&&k!=='w')nwRec('w',sp*.25);if((s.kids||[]).some(b=>s.age-b<13)&&!s.flags.custodyLost&&k!=='f')nwRec('f',sp*.25);
-  if(k&&s.nwOff&&s.nwOff.k===k&&s.now&&s.now.k!==k){s.nwOff=null;rspAdd('back')}   /* しまってあった物を、また使った：もう、ケースから出ている */
+  if(k&&s.nwOff&&s.nwOff.k===k&&s.now&&s.now.k!==k){s.nwOff=null;rspAdd('use')}   /* しまってあった物を、また使った：もう、ケースから出ている */
   nwAuto()}catch(e){console.error(e)}}
 const nwTop=()=>Object.entries(s.nwR||{}).filter(([k,v])=>v>=1&&NW[k]&&NW[k].l).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
 /* 自動で決まるあいだ：いちばん時間を使っていること（少しの差では入れかえない）。答えで決めたあとは、8年たって、時間の使い方がはっきり変わったときだけ */
 function nwAuto(){if(!s||s.dead||s.age<30||oyaOn())return;const T=nwTop(),R=s.nwR||{};if(!T.length)return;const n=s.now;if(!n){s.now={k:T[0],a:s.age};return}if(T[0]===n.k)return;const a=R[T[0]],b=R[n.k]||0;if(n.f?s.age-n.a>=8&&a>b*3&&a>=4:a>b*1.4+.5){s.nwOff=NW[n.k].l?{k:n.k,a:s.age}:null;s.now={k:T[0],a:s.age}}}
 /* 選んだ物を出す（それまで出ていた物は、しまう） */
 function nwSet(k,by){const o=s.now&&s.now.k;if(o&&o!==k)s.nwOff={k:o,a:s.age,by};if(s.nwOff&&s.nwOff.k===k)s.nwOff=null;s.now={k,a:s.age,f:1}}
-const rspAdd=v=>{(s.rsp=s.rsp||[]).push([s.age,v])};   /* keep 続けた／turn 舵を切った／came 来たことが、つづいた／back しまった物に戻った */
+const rspAdd=v=>{(s.rsp=s.rsp||[]).push([s.age,v])};   /* keep 続けた／turn 舵を切った／came 来たことが、つづいた／back しまった物に、自分で戻った／use 使ううちに、また出ていた（かたちには数えない） */
 /* 大事にしていることに合う出来事が、少し出やすくなる（出来事の中身・損得は同じ） */
 const NW_EV={w:/^(subordinate|junior|headhunt|perf_review|busy_night|reskill|yamaba)$/,f:/^(kidsedu|pta|kidsevent|couple_trip|grand_visit|homevisit)$/,p:/^(circle|old_friend|yano_nomi|tajima_bbq|matsuri_iin|friendwed|chonaikai)$/,art:/^(contest)$/,mus:/^(contest|circle)$/,spo:/^(marathon|circle)$/,bk:/^(book|reskill)$/,n:/^(solotrip|train_trip|rentacar|car_outdoor|couple_trip)$/,d:/^(reminisce|good|pet)$/,na:/^(homevisit|relatives|dad_talk)$/};
 const nwW=id=>s.now&&NW_EV[s.now.k]&&NW_EV[s.now.k].test(id)?1.8:1;
@@ -2919,7 +2919,7 @@ const nwW=id=>s.now&&NW_EV[s.now.k]&&NW_EV[s.now.k].test(id)?1.8:1;
    「最近、何してるの？」に、実際に時間を使ってきたことから2〜3個。話したことの物が、家のよく見える所に出る */
 function reuCand(){const T=nwTop(),n=s.now&&NW[s.now.k].l?s.now.k:null,L=[...new Set([...(n?[n]:[]),...T])].slice(0,3);for(const k of[working()?'w':'d','d','n'])if(L.length<2&&!L.includes(k))L.push(k);return L}
 const nwDs=k=>{const y=Math.round((s.nwY||{})[k]||0),P=s.partner,K=(s.kids||[]).filter(b=>s.age-b<22);return k==='w'?working()?`${s.job.name}の仕事のこと`:'前にしていた仕事のこと':k==='f'?K.length&&!s.flags.custodyLost?`${s.age-Math.max(...K)}歳になる子と、休みの日のこと`:married()?`${P.name}と、休みの日のこと`:'帰ったときの、家のこと':y>=2?`合わせて${y}年くらい、つづいていること`:'このごろ、はじめたこと'};
-function reuTalk(){const n=s.now&&s.now.k;return{choice:reuCand().map(k=>({label:NW[k].l,ds:nwDs(k),pic:k,sub:n===k?`${nwT(k)}は、家の見える所に出したまま`:n==='oy'?`${nwT(k)}は、いまはしまってあるまま`:n?`家では、${nwT(k)}を出しておく（${nwT(n)}はしまう）`:`家では、${nwT(k)}を出しておく`,run(c){c.h+=1.5;stress(-4);const f=[...new Set(reuCand().map(x=>NW_KT[x]))];if(f.length>1)ktAdd(f,NW_KT[k],2);rspAdd(!n||n===k?'keep':'turn');if(n==='oy'){s.oya.pk=k;s.nwOff={k,a:s.age,by:'oya'}}else nwSet(k,'reu');s.now.nw=1;hl(`42歳の同窓会で、${NW[k].l.replace(/をする$/,'をした')}`);
+function reuTalk(){const n=s.now&&s.now.k;return{choice:reuCand().map(k=>({label:NW[k].l,ds:nwDs(k),pic:k,sub:n===k?`${nwT(k)}は、家に出したまま`:n==='oy'?`${nwT(k)}は、いまはしまってあるまま`:n?`家に、${nwT(k)}を出す（${nwT(n)}はしまう）`:`家に、${nwT(k)}を出す`,run(c){c.h+=1.5;stress(-4);const f=[...new Set(reuCand().map(x=>NW_KT[x]))];if(f.length>1)ktAdd(f,NW_KT[k],2);rspAdd(!n||n===k?'keep':'turn');if(n==='oy'){s.oya.pk=k;s.nwOff={k,a:s.age,by:'oya'}}else nwSet(k,'reu');s.now.nw=1;hl(`42歳の同窓会で、${NW[k].l.replace(/をする$/,'をした')}`);
   return[['nar','',NW[k].r],...reuTag()]}}))}}
 /* 来なかった1人の名札：ここでは決着しない。s.naf＝{v 1あずかった 2返した, a, r 会う歳, st} */
 function reuTag(){if(s.bedridden)return[];return[['nar','','お開きになって、受付の机に、名札がひとつ残っていた。窓ぎわの席だった子の名前だ。'],['nar','','「返事、来てたんだけどな」。幹事が、名札を裏返して、また表に戻した。'],
@@ -2939,14 +2939,14 @@ const OYW={go:{d:14,y:12},help:{d:3,y:36},near:{d:8,y:12,i:60},share:{d:6,y:15}}
 const oyD=()=>s.oya&&s.deathAt?s.deathAt[s.oya.k]:null,oyGone=()=>!!(s.oya&&(s.oya.k==='mom'?s.flags.momGone:s.flags.dadGone)),oyN=()=>s.oya.k==='mom'?'母さん':'父さん',oyTg=()=>liveHome()||kgOn(),oyOt=()=>!s.flags[s.oya.k==='mom'?'dadGone':'momGone'],oyNear=()=>!!(s.oya&&s.oya.way==='near'&&(!s.flags.momGone||!s.flags.dadGone));
 const oyaOn=()=>!!(s&&s.oya&&s.oya.way&&!oyGone()&&!s.bedridden),oyFar=()=>!oyTg()&&areaOf()!==homeArea();
 const oyDays=()=>oyaOn()?OYW[s.oya.way].d+(s.oya.way==='go'&&oyFar()?6:0):0,oyCost=()=>oyaOn()&&!kaiOn()?OYW[s.oya.way].y+(s.oya.way==='go'?oyTg()?-12:oyFar()?18:0:0):0;
-function oyaInit(){if(s.oya||s.dead||s.age<40||s.flags.careSelf!=null||s.flags.ev_care)return;setDeathAges();const D=s.deathAt,C=['mom','dad'].filter(k=>!s.flags[k+'Gone']&&D[k]!=null&&D[k]-s.age>=6);if(!C.length)return;const k=pick(C);s.oya={k,t0:Math.max(s.age+1,D[k]-ri(8,10)),st:0}}
+function oyaInit(){if(s.oya||s.dead||s.age<40||s.flags.careSelf!=null||s.flags.ev_care)return;setDeathAges();const D=s.deathAt,C=['mom','dad'].filter(k=>!s.flags[k+'Gone']&&D[k]!=null&&D[k]-s.age>=6);if(!C.length)return;const k=pick(C);s.oya={k,t0:Math.max(s.age+1,D[k]-ri(10,13)),st:0}}
 function oyaEv(){if(!s)return null;oyaInit();const O=s.oya;if(!O||s.dead||s.bedridden||griefFresh()||kaiOn()||O.st>=5)return null;const A=s.age,D=oyD();
   if(oyGone())return O.way&&A>D?OYA_EV.ato:null;
   if(A<O.t0||O.a===A||A>=D)return null;const L=D-A;
   if(O.st===0)return L>=5?OYA_EV.tel:(O.st=5,null);
-  if(O.st===1)return L>=4?OYA_EV.hosp:OYA_EV.way;
-  if(O.st===2)return evRest('care')&&L>4?null:OYA_EV.way;
-  if(O.st===3)return A-O.a>=2&&L>=1?OYA_EV.mid:null;return null}
+  if(O.st===1)return L>=4?A-O.a<4&&L>=8?null:OYA_EV.hosp:OYA_EV.way;   /* 時間があるうちは、あいだを1ターン空ける（親のことだけの40〜50代にしない） */
+  if(O.st===2)return(evRest('care')||A-O.a<4)&&L>=6?null:OYA_EV.way;
+  if(O.st===3)return A-O.a>=(L>=3?4:2)&&L>=1?OYA_EV.mid:null;return null}
 const oyLn=(m,d,f='n')=>[s.oya.k,f,s.oya.k==='mom'?m:d];
 const oyCf=()=>NW[s.now?s.now.k:'d'].c;
 /* 数年の支え方。re＝まんなかの場面で選び直すとき */
@@ -2961,7 +2961,7 @@ function oyaWays(re){const O=s.oya,tg=oyTg(),far=oyFar(),m=fmtMoney,N=oyN(),n=s.
   if(re)out.unshift({label:'いまのやり方を、つづける',ds:({go:`${N}のところへ通う`,help:'ヘルパーさんに来てもらう',near:'近くで暮らす',share:'当番表のとおりに'})[cur],sub:sb(cur),run:()=>{rspAdd('keep');return[['nar','',({go:'帰りの道の、信号の順番まで覚えてしまった。',help:'ヘルパーさんの自転車が、今日も門のわきに停まっている。',near:'夕方の散歩は、いつのまにか、決まった道になっていた。',share:'来月の当番表を、また壁に貼った。'})[cur]]]}});
   return out}
 const OYA_EV={
- tel:{id:'oya_tel',nodex:1,banner:'実家からの電話',f:()=>s.oya.k,w:0,cond:()=>false,lines:()=>[{bg:homeBg()},['nar','',`夜。${NW[s.now?s.now.k:'d'].o}`],...(oyTg()?[['nar','',`となりの部屋から、${oyN()}の声がした。今月、三度目だ。`]]:[['nar','','電話が鳴った。実家からだ。今月、三度目だった。']]),oyLn('ごめんね、遅くに。テレビのリモコンが、どこにもなくて','おう。……リモコンが、ないんだ。朝から探しとるんだが','n')],
+ tel:{id:'oya_tel',nodex:1,get banner(){return oyTg()?'となりの部屋':'実家からの電話'},f:()=>s.oya.k,w:0,cond:()=>false,lines:()=>[{bg:homeBg()},['nar','',`夜。${NW[s.now?s.now.k:'d'].o}`],...(oyTg()?[['nar','',`となりの部屋から、${oyN()}の声がした。今月、三度目だ。`]]:[['nar','','電話が鳴った。実家からだ。今月、三度目だった。']]),oyLn('ごめんね、遅くに。テレビのリモコンが、どこにもなくて','おう。……リモコンが、ないんだ。朝から探しとるんだが','n')],
   choices:()=>[{label:oyTg()?'いっしょに、探す':'電話のまま、いっしょに探す',ds:`${nwT(s.now?s.now.k:'d')}は、今夜はそのまま`,run(){const O=s.oya;O.st=1;O.a=s.age;O.ph=1;return[['nar','','座ぶとんの下、新聞の下、仏壇のうしろ。ひとつずつ、見てもらった。'],['nar','','四十分たって、台所のほうで声がした。'],oyLn('あった。……野菜室に、入ってた','あった。……冷えとる。野菜室だ','h'),['nar','','リモコンの話は、それでおしまい。そのあと、天気の話を、少しした。']]}},
    {label:oyTg()?'明日の朝、明るいところで探す':'次の休みに、見に行く',ds:`${oyCf()}を、ひとつずらす`,run(){const O=s.oya;O.st=1;O.a=s.age;O.ph=2;return[{bg:'jikka',pl:'home'},['nar','','次の休み。リモコンは、冷蔵庫の野菜室から出てきた。大根のとなりで、よく冷えていた。'],oyLn('あらやだ。……だれが入れたのかしらねえ','……大根と、まちがえたかな','h'),['nar','','カレンダーには、同じ日に、同じ字で、病院の時間が二回書いてあった。']]}}]},
  hosp:{id:'oya_hosp',nodex:1,banner:'病院の予約',f:()=>s.oya.k,w:0,cond:()=>false,lines:()=>[{bg:'hospital'},['nar','',`${oyN()}の、検査の日が決まった。その日は、${oyCf()}と重なっている。`],oyLn('いいのよ、ひとりで行けるから。……バスは、何番だったかしら','ひとりで行ける。……バスは、どっち回りだったかな','n')],
@@ -6302,6 +6302,7 @@ function rollEvent(sec){
   /* 退職・年金の始まりの取り崩しの相談は、ほかの出来事より先に（第7回8：65歳で年金が始まったのに、ほかの出来事に押されて七瀬の話が70歳になっていた） */
   if(s.retired){const na=nnAdvEv();if(na&&(na===NNA_EV.wdRet||na===NNA_EV.wd65))return na}
   {const K=s.kg,ku=K&&(K.leftQ||K.passQ||s.flags.dadGone)&&kgForcedEv();if(ku)return ku}   /* 家業を離れた・父を見送った・誰に渡すか、の場面は、ほかの出来事に押されて何年も遅れないよう先に（2026-12-27） */
+  if(nafDue()&&!(s.oya&&s.oya.st<3&&oyD()-s.age<=4))return NAF_EV;   /* 同窓会に来なかった1人：約束の年が来たら、先に（親の一続きが迫っているときだけ、あとにする） */
   {const jk=jkEv();if(jk)return jk}   /* 両親を見送ったあとの実家：時期が来たら必ず */
   {const oy=oyaEv();if(oy)return oy}   /* 親の小さな変化（数年の一続き）：時期が来たら必ず */
   if(nafDue())return NAF_EV;   /* 同窓会に来なかった1人 */
@@ -14239,7 +14240,7 @@ mv('g_mnu',(p,t,i,st)=>{const f=(t*.25)%1,h=f<.6?Math.round(Math.sin(f/.6*3.14)*
 /* 部屋：窓に人影。腕がゆれて、音符が流れる */
 LVMV.g_mhe=(p,t,T,n,i)=>{tw1(p,t,T,n,i);const st=i.st||0;if(st===1){const x=i.x+1.07+Math.sin(t*.9)*.1,h=Math.sin(t*3)>0?2:0;p.L(i.y+.885,x-.06,x+.06,11,17,L.D1);p.L(i.y+.885,x-.03,x+.04,17,19.5,L.D2);p.L(i.y+.885,x+.06,x+.1,13+h,16+h,L.D1)}if(st<2)return;for(let k=0;k<3;k++){const f=(t*.22+k/3)%1,b=P(p,i.x+1.2+k*.12,i.y+.9,22+f*26),x=Math.round(Math.sin(f*7+k)*4);if(f>.9)continue;b(x,0,3,2,L.K0);b(x+2,-5,1,6,L.K0);b(x+2,-5,3,1,L.K0)}}}
 /* 置き場所：家の手前の左・手前の中ほど・奥の右（どの地域でも、ホームの画面に入るところ）。実家で暮らしているあいだは、生け垣の前 */
-const TWMDN={gakugei:'g_mkj',omiya:'g_mps',shinro:'g_mna',jiyu:'g_mha',gassho:'g_mhe',bunka:'g_mnu'},twMdP=i=>(TW&&TW.hm?[[21.9,68.05],twKd(TW)==='m'?[24.7,68.05]:twKd(TW)==='d'?[27.7,68.05]:[26.4,68.1],[21.4,59.6]]:[[11.2,14.05],[12.9,14.05],[14.45,14.05]])[i%3];
+const TWMDN={gakugei:'g_mkj',omiya:'g_mps',shinro:'g_mna',jiyu:'g_mha',gassho:'g_mhe',bunka:'g_mnu'},twMdP=i=>(TW&&TW.hm?[[21.9,68.05],twKd(TW)==='m'?[24.7,68.05]:twKd(TW)==='d'?[27.7,68.05]:[27.6,68.05],[21.4,59.6]]:[[11.2,14.05],[12.9,14.05],[14.45,14.05]])[i%3];
 const twMdL=()=>twA()&&s.kehai&&s.kehai.q?s.kehai.q.filter(x=>x.st&&!x.off):[],twMdK=()=>twMdL().map(x=>x.id+x.st).join(),
  twMdI=()=>twMdL().map(x=>{const[X,Y]=twMdP(x.i);return[TWMDN[x.id],X,Y,x.st,x.v==='art'||x.v==='band'?1:0]});
 /* 気配のある場所の、飾り（自転車・植木・ごみ箱など）は、そのあいだだけどける */
@@ -14412,9 +14413,11 @@ const YI=/^(g_hac|j_pt|j_fn|j_bg|j_lw|j_bol|j_mp)$/,ST=(k,e)=>{const X=TWHX[k===
  sz=o=>{const f=TWKF[o[0]]||(TWI[o[0]]||[1,1]);return[o[1],o[2],o[1]+f[0],o[2]+f[1]]},hit=(a,b,m=.03)=>a[0]<b[2]-m&&a[2]>b[0]+m&&a[1]<b[3]-m&&a[3]>b[1]+m,
  G={n:[],f:[],b:[]};for(let i=0;i<=20;i++)for(let j=0;j<=20;j++){const x=.06+i*.2,y=.06+j*.2;G.n.push([x,y]);G.f.push([x,y]);G.b.push([x,y])}
  const sc=(x,y,c)=>-Math.abs(x-c[0])*1.1-Math.abs(y-c[1]);G.n.sort((a,b)=>sc(...b,[3.9,3.9])-sc(...a,[3.9,3.9]));G.f.sort((a,b)=>sc(...b,[.2,3.6])-sc(...a,[.2,3.6]));G.b.sort((a,b)=>sc(...b,[1.2,4.6])-sc(...a,[1.2,4.6]));
+/* 部屋ごとの、手前の建物や気配に隠れない所（vis.js で測った） */
+const NC={apt:[2.9,3],gesh:[2.9,3],mnr:[3.9,2.4],towr:[2.9,3]},GN=k=>{const c=NC[k];return c?G.n.slice().sort((a,b)=>sc(...b,c)-sc(...a,c)):G.n};
 const fit=(I,C,w,d,S,sf)=>C.find(([x,y])=>{const r=[x,y,x+w,y+d];return r[2]<=4.96&&r[3]<=4.96&&!hit(r,[2.15,4.3,3.1,5])&&!S.some(q=>q[0]>r[0]-sf&&q[0]<r[2]+sf&&q[1]>r[1]-sf&&q[1]<r[3]+sf)&&!I.some(o=>!TWKU.has(o[0])&&hit(r,sz(o)))});
-function put(I,k,ks,cl){const S=ST(k),HV=[['drm',TWHV.drm],['rob',TWHV.rob]];let O=I;const g=(n,C,w,d)=>{let c=fit(O,C,w,d,S,.16),Y=O;if(!c||C===G.n){const Z=O.filter(o=>!YI.test(o[0])),c2=fit(Z,C,w,d,S,.16);if(c2&&(!c||C.indexOf(c2)<C.indexOf(c))){c=c2;Y=O.filter(o=>!YI.test(o[0])||!hit([c[0],c[1],c[0]+w,c[1]+d],sz(o)))}}if(!c){c=fit(O.filter(o=>!YI.test(o[0])),C,w,d,S,.02);if(c)Y=O.filter(o=>!YI.test(o[0])||!hit([c[0],c[1],c[0]+w,c[1]+d],sz(o)))}if(c)O=[...Y,[n,c[0],c[1],cl]]};
-  if(ks.n)g('n_'+ks.n,G.n,.96,.92);if(ks.f&&TWI['f_'+ks.f])g('f_'+ks.f,G.f,.72,.56);if(ks.b){const v=cl,W=O.filter(o=>/^[nf]_/.test(o[0])||o[0]==='j_bbk').map(o=>[o[1]-o[2],o[1]+o[2]]),C=G.b.filter(([x,y])=>!W.some(a=>Math.abs(x-y-a[0])<1.15&&Math.abs(x+y-a[1])<2.4));cl=ks.b;g('n_bd',C,.6,.34);cl=v}return O}
+function put(I,k,ks,cl){const S=ST(k),HV=[['drm',TWHV.drm],['rob',TWHV.rob]];let O=I;const g=(n,C,w,d)=>{let c=fit(O,C,w,d,S,.16),Y=O;if(!c||C!==G.f&&C!==G.b){const Z=O.filter(o=>!YI.test(o[0])),c2=fit(Z,C,w,d,S,.16);if(c2&&(!c||C.indexOf(c2)<C.indexOf(c))){c=c2;Y=O.filter(o=>!YI.test(o[0])||!hit([c[0],c[1],c[0]+w,c[1]+d],sz(o)))}}if(!c){c=fit(O.filter(o=>!YI.test(o[0])),C,w,d,S,.02);if(c)Y=O.filter(o=>!YI.test(o[0])||!hit([c[0],c[1],c[0]+w,c[1]+d],sz(o)))}if(c)O=[...Y,[n,c[0],c[1],cl]]};
+  if(ks.n)g('n_'+ks.n,GN(k),.96,.92);{const c=O[O.length-1];if(ks.n&&c[0]==='n_'+ks.n)O=O.filter(o=>!YI.test(o[0])||!(Math.abs(o[1]-o[2]-c[1]+c[2])<1.35&&o[1]+o[2]>c[1]+c[2]-.3&&o[1]+o[2]<c[1]+c[2]+2.6))}   /* 手前に重なる鉢は、かたづける */if(ks.f&&TWI['f_'+ks.f])g('f_'+ks.f,G.f,.72,.56);if(ks.b){const v=cl,W=O.filter(o=>/^[nf]_/.test(o[0])||o[0]==='j_bbk').map(o=>[o[1]-o[2],o[1]+o[2]]),C=G.b.filter(([x,y])=>!W.some(a=>Math.abs(x-y-a[0])<1.15&&Math.abs(x+y-a[1])<2.4));cl=ks.b;g('n_bd',C,.6,.34);cl=v}return O}
 const ky=e=>{const o={};for(const t of String(e.a&&e.a[0]||'').split('.')){const m=/^(nw|nf|nb)(\w+)$/.exec(t);if(m)o[m[1]==='nw'?'n':m[1][1]]=m[2]}return o};
 const DUP={mus:/^j_gt$/,spo:/^j_bol$/,bk:/^j_lw$/};
 for(const k of['own','newl','apt','gesh','towr','mnr']){const q=TWKB[k],on=q.on;if(!on)continue;q.on=e=>{const K=ky(e);let I=on({...e,a:[String(e.a&&e.a[0]||'').replace(/\.n[wfb]\w+/g,'')]});if(!K.n&&!K.f&&!K.b)return I;for(const v of[K.n,K.f])if(DUP[v])I=I.filter(o=>!DUP[v].test(o[0]));return put(I,k,K)}}
@@ -14426,7 +14429,7 @@ function twHkN(){if(!s||!twA())return'';const n=s.now,f=s.nwOff,O=s.oya,on=oyaOn
 /* 選択肢にそえる絵 */
 /* 実家のまわり：ヘルパーさんの自転車、玄関の手すり。実家で暮らしているあいだは、出してある物も実家に */
 function twNwI(){if(!s||!twA())return[];const O=s.oya,on=oyaOn(),I=[];if(on&&O.way==='help')I.push(['g_hbk',...TWNWP.bk]);if(on&&!oyNear())I.push(['j_tes2',...TWNWP.te]);if(TW&&!TW.hm){const K=twNwJ();if(K.n)I.push(['n_'+K.n,...TWNWP.n]);if(K.f&&TWI['f_'+K.f])I.push(['f_'+K.f,...TWNWP.f]);if(K.b)I.push(['n_bd',...TWNWP.b,K.b])}return I}
-const TWNWP={bk:[8.2,14.3],te:[12.6,13.6],n:[12.2,8],f:[9.2,12.6],b:[12.7,10.6]};
+const TWNWP={bk:[8.2,14.3],te:[12.6,13.6],n:[12.75,10.35],f:[9.2,12.6],b:[13,12.25]};
 /* 数年の支え方で、実家（と、わが家）にいる人が変わる */
 function twOyCast(nr){const W={},T=TW,O=s.oya;if(!O)return W;
   if(nr){const X=TWHX[T.hm.k]||TWHX.own,used=Object.keys(T.hw||{}).concat('me').flatMap(w=>(twLL(w)||[]).map(k=>TWS[k])).filter(Boolean),C=[X.y2,X.y,X.m,...X.A].map(v=>[T.hm.x+v[0]-.5,T.hm.y+v[1]-.5,v[2],/sit|floor/.test(v[3]||'')?v[3]:'stand',/sit|floor/.test(v[3]||'')?v[4]||0:0]);
