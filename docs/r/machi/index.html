@@ -2853,6 +2853,8 @@ const WED_R={ren:'……ったく、泣かせるなよ。……ありがとな�
 function fWedLines(id){const f=s.cs[id];if(!f||!f.met||f.dead||(s.exPartners||[]).includes(id)||(s.partner&&s.partner.id===id))return null;const nm=PEOPLE[id].name;
   const L=[{banner:'結婚式'},{bg:'wedding'},['nar','',`${nm}の結婚式に招かれた。`],...(WED_L[id]||[[id,'happy','来てくれて、ありがとう']])];
   if(f.declined!=null)L.push(['nar','','あのとき、気持ちに応えることはできなかった。それでも、こうして笑って祝える。']);
+  const wn=s.flags.fwN=(s.flags.fwN||0)+1;
+  if(wn>1&&id!=='yano'){L.push({fn:()=>{const c=cur();c.h+=1.5;hl(`${nm}の結婚式に出た`)}},{w:'nar',e:'',t:['集合写真の端に、いつもの顔ぶれが並んだ。','帰り道、引き出物の紙袋が、思ったより重かった。','余興の歌を、全員が最後まで覚えていた。','二次会の店を出ると、もう始発の時間だった。','テーブルの名札の名字が、いくつか前と変わっていた。'][(wn-2)%5]},{flush:1});return L}
   L.push({choice:[{label:'友人代表のスピーチをする',sub:''+gL('c',10)+'',run(c){s.pts.c+=10;c.h+=2;hl(`${nm}の結婚式でスピーチをした`);return[[id,'happy',(WED_R[id]||WED_R.dflt)]]}},
     {label:'客席から心をこめて祝う',sub:'スピーチはせず、客席から見守る',run(c){choFb(c,`${nm}の門出を見守った`,{ev:[id,3]});c.h+=1.5;return[['nar','','ふたりの笑顔を、少し離れた席から見守った。']]}}]},{flush:1});return L}
 /* 友人の見舞い */
@@ -4951,7 +4953,7 @@ function noticeSeen(onlyD,n0){if(!s)return;const n=n0||homeNotice();if(!n||(only
 /* 定型報告のまとめ：毎年の決まった報告は1行ずつ送らず、ターンの最後に「このターンのまとめ」として1枚で見せる。危険は別の行で */
 const SUM_DANGER=/借|債務|足りな|滞|病|倒れ|悪化|入院|ケガ|事故|解雇|リストラ|倒産|詐欺|失っ|損/;
 /* まとめは、1項目＝1行の箇条書き。①やったこと（物語）と出来事 ②能力の変化 ③お金 ④毎年の購入・サブスク（見出し行＋品目の行）の順に並べる（2026-12-21：文章は変えず、並べ方と改行だけ） */
-const SUM_BYE=/(を見送った|とお別れした)$/,SUM_GROW=/^伸びた：|^下がった：|：(体力|知力|感性|社交|健康)[−+-]\d|\d+に届いた/,SUM_MONEY=/\d円|^相続：|お小遣い|家賃|仕事の収入|自動投資|ローン|運用|人事評価|役職/,SUM_SHOP=/^【毎年の購入・サブスク/;
+const SUM_BYE=/(を見送った|とお別れした)$/,SUM_GROW=/^ストレス [+-]|^伸びた：|^下がった：|：(体力|知力|感性|社交|健康)[−+-]\d|\d+に届いた/,SUM_MONEY=/\d円|^相続：|お小遣い|家賃|仕事の収入|自動投資|ローン|運用|人事評価|役職/,SUM_SHOP=/^【毎年の購入・サブスク/;
 const sumMoneyHL=x=>esc(x).replace(/[+−-]?\d[\d,.]*(?:億\d[\d,]*)?(?:万[\d,]*)?円/g,m=>`<b class="smy">${m}</b>`);
 /* 複数年のターンで同じ種類の報告が並ばないよう、1つにまとめる（2026-12-21：夢の仕事の年ごとの結果・伸びの理由） */
 function sumMerge(A){const J=[],out=[];
@@ -5575,7 +5577,7 @@ function seedSheetHTML(){const x=(s.seeds||[]).find(y=>y.id===UI.seedSel);if(!x)
   const cd=seedCands().find(y=>y.id===x.id);if(!cd||cd.src==='soon')return`<div class="sec"><h4>🌱 ${esc(x.t)}</h4><p class="note" style="margin:0">${x.src==='soon'?'そのときが来たら、出来事として届きます。':'いまの暮らしには、これを叶える方法がありません。'}</p></div>`;
   const O=seedOpts(x.id),B=seedShop(x.id),w=seedWho(x.id);
   return`<div class="sec"><h4>🌱 ${esc(x.t)}</h4>${x.w?`<p class="note" style="margin:-2px 0 8px">きっかけ：${esc(x.w)}</p>`:''}${seedSoon(x)?'<p class="note" style="margin:-2px 0 8px;color:#c4431a">⏳ もうすぐ、時期が終わる</p>':''}
-   ${O.length?`<p class="note" style="margin:0 0 6px">過ごし方を選ぶと、${span()>1?`この${span()}年のあいだに`:'その年に'}、この希望の場面が来ます（決定はいつもどおり自分で押します）。</p>${O.map(([o,i])=>`<button class="mini seedgo" data-so="${i}">過ごし方：${esc(cfName(o))}${w?`で、${esc(pplName(w))}に会う`:''}</button>`).join('')}`:''}
+   ${O.length?`<p class="note" style="margin:0 0 6px">過ごし方を選ぶと、${span()>1?`この${span()}年のあいだに`:'その年に'}、この希望の場面が来ます。</p>${O.map(([o,i])=>`<button class="mini seedgo" data-so="${i}">過ごし方：${esc(cfName(o))}${w?`で、${esc(pplName(w))}に会う`:''}</button>`).join('')}`:''}
    ${B.length?`<p class="note" style="margin:8px 0 6px">買い物でも叶えられます（買い物の画面が開きます）。</p>${B.map(it=>`<button class="mini seedgo" data-sshop="${it.id}">買い物：${esc(it.name)}　${fmtMoney(priceOf(it))}${bigFreeNG(it.id)?'（働いている年は行けない）':''}</button>`).join('')}`:''}
    ${!O.length&&!B.length?'<p class="note" style="margin:0">いまの過ごし方や買い物には、これを叶える方法がありません。暮らしが変わると、道が開けることもあります。</p>':''}</div>`}
 function seedSheetBind(sh){sh.querySelectorAll('[data-so]').forEach(b=>b.onclick=()=>{const i=+b.dataset.so,id=UI.seedSel,w=seedWho(id);UI.sheet=null;renderSheet();UI.seedAim=id;openCf([i]);if(UI.cf&&w)UI.cf.who=w;renderAll()});
@@ -6166,7 +6168,21 @@ const LTREST_EV={id:'ltrest',nodex:1,banner:'長期療養',
 /* 特定の年に意味がある周年の出来事（金婚式・銀婚式・孫の成人式・家業の創業記念）。抽選を待たず、条件を満たしたらすぐ出す */
 const ANNIV_EV=new Set(['golden','silver','grand_adult','kgs_anniv','treasure_dig']);   /* 宝物の約束も、条件を満たしたターンに必ず */
 function annivEv(){const an=EVENTS.find(e=>ANNIV_EV.has(e.id)&&!(e.once&&s.flags['ev_'+e.id])&&(()=>{try{return e.cond()}catch(x){return false}})());if(an&&an.once)s.flags['ev_'+an.id]=1;return an||null}
-function rollEvent(){
+/* 抽選の制御（2026-12-27 中盤のダレ対策 第1段）
+   ・同じ出来事は1周に1回まで。EV_AGAIN は、相手や状況が変わって「続き」になるもの・暮らしの状態から起きるものだけ
+   ・似た種類（EV_K）は3ターン空ける。重い出来事（EV_HARD）は、次まで2ターン空ける
+   ・その人生に合うもの（子ども・親・仕事・仲間・過去の選択）を先に、だれにでも起きるもの（EV_GEN）は後回し。候補がなければ、何も起きない年にする */
+const EV_AGAIN=new Set('meet omiai proposal baby divorce shuraba sick layoff appliance tempt sp_spend sp_cheat second_love yano_nomi tajima_bbq old_friend matsuri_iin black blank_next loss hospitalize reminisce laugh_after hobby_shift acq_walker acq_cafe acq_circle acq_young grand_visit grand_teen hi_mago_visit kid_care'.split(' '));
+const EV_GEN=new Set('book good cold cold2 disaster circle contest lottery marathon lonely solotrip lend pet kamo romance chonaikai mikoukai wedding honeytrap burglary accident_car appliance newsystem smartpay train_trip checkup birthday phone_scam'.split(' '));
+const EV_HARD=new Set('sick layoff disaster care divorce burglary accident_car backpain loss hospitalize dementia kgf_typhoon omen lonely'.split(' '));
+const EV_K=(()=>{const m={};for(const[k,v]of Object.entries({kid:'kidsedu pta kidsevent kid_rebel kid_exam kids_loan tajima_pta tajima_bbq tajima_teen tajima_nest car_famdrive kg_kid nephew',par:'care homevisit dad_talk car_kisei relatives ask_mom ask_trip',
+  work:'subordinate junior headhunt shiraishi_offer shiraishi_kid yano_nomi yano_ahead yano_behind yano_rescue perf_review busy_night speed_pivot fin_quota mfg_quality ind_indep tenkin site_rumor black kyujitsu newsystem yamaba reskill sidejob',
+  body:'backpain checkup aging aga menopause cold2 marathon',trap:'kamo romance honeytrap mikoukai lend phone_scam smartpay relatives',trip:'solotrip train_trip rentacar car_outdoor car_famdrive car_kisei couple_trip',date:'meet omiai friendwed wedding'}))for(const i of v.split(' '))(m[i]=m[i]||[]).push(k);return m})();
+function evNote(e){if(!s||!e||!e.id)return;const H=s.evH=s.evH||[];H.push([s.age,e.id]);if(H.length>12)H.shift()}
+function evRest(id){const H=s.evH||[],sp=span(),K=EV_K[id];
+  if(EV_HARD.has(id)&&H.some(([a,i])=>EV_HARD.has(i)&&s.age-a<=2*sp))return true;
+  return!!K&&H.some(([a,i])=>i!==id&&s.age-a<=3*sp&&(EV_K[i]||[]).some(k=>K.includes(k)))}
+function rollEvent(sec){
   {const an=annivEv();if(an)return an}   /* 周年の出来事は、ほかの出来事より先に（条件を満たしたターンに必ず） */
   {const tr=stressTrap();if(tr)return tr}
   if(s.flags.ltPend)return LTREST_EV;
@@ -6191,9 +6207,9 @@ function rollEvent(){
   {const na=nnAdvEv();if(na)return na}   /* 七瀬のアドバイス（不動産・高配当株・取り崩し） */
   {const me=midEv();if(me)return me}   /* 中盤の空白：ひと段落・頼まれごと・活動・やってみたいこと（1ターンに1件まで） */
   if(rnd()>(s.age>=65?.72:s.age>=40?.58:.45))return null;
-  const pool=EVENTS.filter(e=>!(e.once&&s.flags['ev_'+e.id])&&!(griefNow()&&GRIEF_SKIP.includes(e.id))&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
+  const pool=EVENTS.filter(e=>!((e.once||!EV_AGAIN.has(e.id))&&s.flags['ev_'+e.id])&&!(sec&&EV_GEN.has(e.id))&&!evRest(e.id)&&!(griefNow()&&GRIEF_SKIP.includes(e.id))&&e.cond()).map(e=>({e,w:(typeof e.w==='function'?e.w():(e.w??1))*(EV_GEN.has(e.id)?.4:e.rare?1:1.6)*(e.rare&&s.birth==='star'?2.5:1)*(e.rare&&has('lucky')?1.3:1)}));
   if(!pool.length)return null;
-  const e=wpick(pool).e;if(e.once)s.flags['ev_'+e.id]=1;return e;
+  const e=wpick(pool).e;s.flags['ev_'+e.id]=1;return e;
 }
 const TRAPS=[
  {id:'trap_affair',cond:()=>s.partner&&(s.lovers||[]).length<4&&s.age>=20&&s.age<=65&&tmpOK(),lines:()=>{tmpMark();const m=pickMob();s.flags.trapMob=m;return[{bg:'city_night'},['nar','','心も体もすり減っていたある夜。行きつけの店で、ひとりの女性がじっと話を聞いてくれた。'],[m,'worried','……がんばりすぎですよ。今夜くらい、誰かに甘えてもいいんじゃないですか？'],['me','exhausted','（だめだ、と頭ではわかっているのに……）'],['nar','','気づいたときには、もう引き返せない関係になっていた。'],['sys','','【ストレスの罠】心が弱っていて、誘いを断れなかった……']]},
@@ -6921,7 +6937,7 @@ function kidQuiet(L){if(!s||s.dead||s.age>=18||!L.choice)return false;if(L.small
 /* 過ごし方に結びついた場所。場所の決まっていない出来事は、ここでは起こさない */
 const ACT_PLACE=new Set(['shrine','gym','studio','stage','lecture','konkatsu','pool','soroban','field','election','hospital','schoolyard']);
 const EV_BG={phone_scam:'home',mikoukai:'home',relatives:'home',romance:'home',burglary:'home',honeytrap:'city_night'};
-function eventLines(e){
+function eventLines(e){evNote(e);
   const end={flush:1},L=[];
   if(EV_LIVE.has(e.id)&&e.cond)L.push({fn:()=>{let ok=true;try{ok=!!e.cond()}catch(x){ok=false}if(!ok&&TK){const j=TK.lines.indexOf(end,TK.i);if(j>=0)TK.lines.splice(TK.i,j-TK.i+1)}}});
   L.push({banner:e.banner||(e.rare?'超レアイベント':'EVENT'),...(e.pn?{pn:e.pn}:{}),...(e.f?{f:e.f()}:{})});if(e.rare)L.push({fn:()=>se('win')});
@@ -7472,7 +7488,7 @@ function spanNoteLines(){const sp=s.flags.spanNote;if(!sp)return null;s.flags.sp
   return[['nar','',fl],['sys','',`時間の流れが変わった。これからは1ターンで${sp}年ずつ進む`]]}
 function act(o){
   if(UI.mode==='talk'||!o||!s||s.dead)return;cutOff();UI.planOpen=null;UI.atHome=0;CUR_O=o;
-  ktTurn(o);
+  ktTurn(o);(s.cfSeen=s.cfSeen||{})[o.id||o.name]=1;
   if(!o.rest&&!o.clinic){s.lastAct=o.id||o.name;s.lastActN=o.name;s.lastActT=o.tag;if(o.id)(s.lastDo=s.lastDo||{})[o.id]=s.age+span()-1}noticeSeen(1);if(o.clinic)s.flags.clinicAt=s.age;
   ctx={h:carry.h,logs:[...carry.logs],act:o.name,actO:{id:o.id,n:o.name,work:!!o.work,rest:!!(o.rest||o.clinic||o.play),g:o.g||{}},_fl:carry.logs.length,hl0:s.highlights.length,pts0:{...s.pts},st0:{...s.stats},hp0:s.health,bd0:s.partner&&s.partner.st===2?s.bond:null};carry={h:0,logs:[],_fl:0};if(TOWN.on)s.gy0={a:s.age,n:o.name,st:{...s.stats},s0:s.stress||0,dw:{},sw:{}};   /* 街の「この1年の伸び」：年のはじめの能力 */
   s.yrTags=s.yrTags||{};if(o.id!=='paint'&&o.id!=='music')s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;if(o.id==='family'||(o.play&&o.pmode==='fam')){s.flags.famAt=s.age+span()-1;ctx.famTurn=1}   /* yrTags は年の途中（agingStats）で消えるので、ターンの印は ctx に持つ */   /* 家族と過ごした最後の年（絆の減り方・すれ違いの出来事に効かせる。第7回11） */   /* 絵を描くは「文化系の趣味」と別に数える */
@@ -7530,7 +7546,7 @@ function act(o){
     if(paintAct(o)){const pl=paintAfter(o,chId,griefNow());if(pl.length){L.push(...pl);c.doT=narOf(pl);pfx=1}}   /* 段階2：絵のルート（描いた事実を出来事で返す） */
     if(!pfx&&!griefNow()){const t=dayLine(o);if(t){L.push(['nar','',t]);c.day=t}}   /* 段階2：日常の一場面（特別な出来事のない年は、これが年表に残る） */
     if(o.skT)L.push(...skTimeLines());
-    if(Math.round(sv))L.push(['sys','',`ストレス ${sv>0?'+':''}${Math.round(sv)}（1年続けた${o.work?'仕事':o.tag==='study'?'勉強':o.tag==='club'?'活動':o.tag==='lesson'?'練習':'過ごし方'}の${sv>0?'疲れ':'息抜き'}）`]);   /* 能力の伸びは、ターンの終わりにまとめて見せる（2026-12-21 第1部） */
+    if(Math.round(sv)){const st=`ストレス ${sv>0?'+':''}${Math.round(sv)}（1年続けた${o.work?'仕事':o.tag==='study'?'勉強':o.tag==='club'?'活動':o.tag==='lesson'?'練習':'過ごし方'}の${sv>0?'疲れ':'息抜き'}）`;if(s.age>=18&&s.flags.stTold)c.stL=st;else{if(s.age>=18)s.flags.stTold=1;L.push(['sys','',st])}}   /* 能力の伸びは、ターンの終わりにまとめて見せる（2026-12-21 第1部） */
   }
   if((o.rest||o.play)&&!griefNow()){const t=dayLine(o);if(t){L.push(['nar','',t]);c.day=t;if(o.play&&o.pmode==='fam'&&married())spOmoDay(t)}}
   {const t=c.day||c.doT;if(t&&!o.clinic&&!griefNow())c.doLine=`${o.name}：${t.replace(/。$/,'')}`;kuraS().day=t&&!o.clinic?fill(t):null;if(!c.doLine&&s.age<18)c.doLine=`${o.name}：${o.rest?`ゆっくり休んで、元気が${c.rsG}回復した`:o.clinic?'病院で診てもらった':res==='ng'?'思うように進まない年だった':o.skT?'ひとつのことを身につけるのに使った年だった':'この1年、時間を使って取り組んだ'}`}   /* 18歳までは、一場面の文を使い切った年も、その年のまとめを必ず残す（休む年のまとめが抜けていた） */   /* ターンのまとめの先頭に、その年をどう過ごしたかを1行（数値の変化だけにしない。2026-12-20） */
@@ -7553,7 +7569,7 @@ function act(o){
   if(sg){L.push(...eventLines(sg));const an=annivEv();if(an)L.push(...eventLines(an));const k2=kaiForcedEv();if(k2)L.push(...eventLines(k2))}
   const rg=sg?null:regretLines();if(sg){}else if(rg){L.push(...rg);const an=annivEv();if(an)L.push(...eventLines(an))}   /* 打ち明け話の年も、周年の出来事は出す */
   else{const e=rollEvent();if(e)L.push(...eventLines(e));
-  if(span()>1&&rnd()<.5&&!(e&&e.id==='sick')&&!midDue()){const e2=rollEvent();if(e2&&e2!==e&&e2.id!=='aga')L.push(...eventLines(e2))}   /* 病気が見つかったターンには、ほかの出来事を重ねない。薄毛の二択は2件目には出さない */
+  if(span()>1&&rnd()<.5&&!(e&&e.id==='sick')&&!midDue()){const e2=rollEvent(1);if(e2&&e2!==e&&e2.id!=='aga')L.push(...eventLines(e2))}   /* 病気が見つかったターンには、ほかの出来事を重ねない。薄毛の二択は2件目には出さない */
   {const k2=kaiForcedEv();if(k2)L.push(...eventLines(k2))}}
   L.push(...midReply());   /* 中盤の「返事」：時期が来た年に必ず（そのぶん、2件目の出来事は出さない） */
   /* 修学旅行は、小6の年に必ず1回（ほかの出来事で抽選が飛んだ年は、その年の終わりに足す） */
@@ -7575,7 +7591,7 @@ function act(o){
 const SSN_P=.35;
 const SSN_NAME={gw:'ゴールデンウィーク',obon:'お盆',hw:'ハロウィン',xmas:'クリスマス',ny:'年末年始',bday:'誕生日'};
 function ssnLines(o,c){if(!s||s.dead||s.age<18||griefFresh()||(griefNow()&&!((s.omoA||{}).sp===1&&!s.partner))||s.bedridden||o.clinic||o.pmode)return null;   /* 配偶者を見送った次のターンは、最初のお盆か年末年始（静かな場面）だけ出す（第2波） */if(o.id==='family')return null;   /* デート・家族と過ごすを選んだターンは、それで十分 */
-  const F=s.flags.ssn=s.flags.ssn||{n:{}};if(F.at===s.age)return null;const abW=omoAbsWait();if(!abW&&rnd()>=SSN_P)return null;   /* 不在の一行が待っているときは、次の機会に必ず季節の場面を出す */
+  const F=s.flags.ssn=s.flags.ssn||{n:{}};if(F.at===s.age)return null;const abW=omoAbsWait();if(!abW){const sk=sakuraL();if(sk){F.at=s.age;return sk}}if(!abW&&rnd()>=SSN_P)return null;   /* 不在の一行が待っているときは、次の機会に必ず季節の場面を出す */
   const P=s.partner,mar=!!(P&&P.st===2),dat=!!(P&&P.st===1),K=(s.kids||[]).map(b=>({b,a:s.age-b})).filter(k=>k.a>=1&&k.a<=17),kid=K.length>0,fam=mar||kid;
   const lsp=!P&&!fam&&s.flags.lateSp||null,wn=lsp&&lsp.name,wk=!!lsp&&(s.kids||[]).length>0&&!s.flags.custodyLost;   /* 配偶者を見送ったあと（第2波）。wk：独立した子どもがいる */
   const oy=oyaHome(),par=!(s.flags.momGone&&s.flags.dadGone)&&!oy&&!(fam&&kgOn());   /* 家業で毎日いっしょに働く親のところへ、交通費をかけて帰省はしない（2026-12-27） */   /* par：離れて暮らす親がいる。oy：親と同じ家にいる（帰省や「帰ってこないの？」は出さない 2026-12-26） */
@@ -7685,7 +7701,26 @@ function ssnLines(o,c){if(!s||s.dead||s.age<18||griefFresh()||(griefNow()&&!((s.
       :[C('前から気にしていた物を贈る','-3万円',`${pn}の誕生日に、贈り物をした`,{m:3,f:mar?5:7,st:-2},[sp('excited','え、覚えててくれたの！？')]),
         C('ちょっといいお店を予約する','-2万円',`${pn}の誕生日に、お店でお祝いした`,{m:2,f:5,st:-3},[sp('happy','ありがとう。いい一年になりそう')]),
         C('手料理と、手紙でお祝いする','-0.5万円',`${pn}の誕生日を、手料理でお祝いした`,{m:.5,f:5,st:-2},[sp('embarrassed','……こういうのが、いちばんうれしい')])]}
+  /* 選ぶのは、その暮らしでの最初の1回だけ。2回目からは同じ構図の短い絵にして、変わったものだけを見せる（選択肢なし・数秒で流れる） */
+  const vr=key+(fam?(kid?'k':'f'):dat?'d':oy?'o':par?'p':'n'),SV=s.flags.ssnV=s.flags.ssnV||{},seen=SV[vr];SV[vr]=(seen||0)+1;
+  if(seen&&!abW&&!lsp){const t=ssnAgain(key,K,P);if(!t)return null;return[{banner:SSN_NAME[key]},{bg:key==='ny'?homeBg():bg,...(key==='xmas'||key==='ny'?{sn:3}:{})},{fn:()=>{const c=cur(),b1=s.bond;stress(-3);c.h+=1;if(fam){if(mar){s.bond=clamp(s.bond+3,0,100);c.bdFam=(c.bdFam||0)+(s.bond-b1)}c.famTurn=1;s.flags.famAt=s.age+span()-1;(s.yrTags=s.yrTags||{}).family=1}}},['nar','',t,'au'],{bg:homeBg()}]}
+  ssnMark(K);
   return[{banner:SSN_NAME[key]},{bg},...L,{choice:ch},{bg:homeBg()}]}
+/* 同じ構図の絵で、前に見たときから変わったこと（席が空く・椅子が増える・背が伸びる）を1つ。なければ、その年の小さなちがい */
+/* 桜の道：およそ8年ごとに、同じ道・同じ構図で、となりを歩く人だけが変わる（選択肢なし・数秒） */
+function sakuraL(){if(s.age<24||s.age-(s.flags.sakAt??18)<8||rnd()>=.5)return null;const P=s.partner,mar=P&&P.st===2,U=s.flags.sakU=s.flags.sakU||{},K=(s.kids||[]).map(b=>s.age-b).filter(a=>a>=0&&a<22),y=K.length?Math.min(...K):-1,out=(s.kids||[]).length>0&&!K.length;
+  const L=s.flags.custodyLost?[]:y>=0&&y<=2?[]:y>=3&&y<=6?[['b','桜の道を、手をつないで歩いた。小さな手が、花びらを追いかける。']]:y>=7&&y<=12?[['c','桜の道の少し先で、子どもが手をふっている。']]:y>=13?[['d','桜の道。子どもは、少し離れて歩いている。']]:[];
+  if(!L.length&&mar&&P.name)L.push(out?['e',`桜の道を、${P.name}とふたりで歩いた。前より、少しゆっくりと。`]:['f',`桜の道を、${P.name}と並んで歩いた。`]);
+  L.push(...(s.age<45?[['g','桜の道を、ひとりで歩いた。風が吹くまで、立ち止まっていた。']]:s.age<65?[['h','同じ道に、今年も桜が咲いた。木は、前より太くなっていた。']]:[['i','桜の道のベンチに、花びらが積もっていた。払って、腰をおろした。'],['j','桜の道を歩いた。すれちがった子どもが、花びらを追いかけていった。']]));
+  const x=L.find(x=>!U[x[0]]);if(!x)return null;U[x[0]]=1;s.flags.sakAt=s.age;return[{banner:'桜の道'},{bg:'sakura',pl:'hana',sn:0},{fn:()=>{stress(-3);cur().h+=1}},['nar','',x[1],'au'],{bg:homeBg()}]}
+function ssnMark(K){s.flags.ssnM={n:(s.kids||[]).length,out:(s.kids||[]).filter(b=>s.age-b>=22).length,d:!!s.flags.dadGone,m:!!s.flags.momGone,h:K.length?Math.max(...K.map(k=>k.a)):0}}
+function ssnAgain(key,K,P){const M=s.flags.ssnM||{},U=s.flags.ssnU=s.flags.ssnU||{},kid=K.length>0,out=(s.kids||[]).filter(b=>s.age-b>=22).length,h=kid?Math.max(...K.map(k=>k.a)):0;let t=null;
+  if(key==='ny'||key==='obon'){if((s.flags.momGone&&M.m===false)||(s.flags.dadGone&&M.d===false))t=key==='ny'?'いつもの食卓に、座る人のいない席がひとつある。':'いつもの縁側に、湯のみがひとつ少ない。';
+    else if((s.kids||[]).length>(M.n??99))t=key==='ny'?'いつもの食卓に、小さな椅子がひとつ増えた。':'いつもの縁側に、小さなサンダルがひとつ増えた。';
+    else if(out>(M.out??99))t=key==='ny'?'箸を並べてから、一膳多いことに気づいた。':'スイカを切ってから、ひと切れ多いことに気づいた。'}
+  if(!t&&kid&&h>=5&&h-(M.h||0)>=3&&!U['h'+key+h]){U['h'+key+h]=1;const w=kidWho(K.reduce((a,b)=>b.a>a.a?b:a).b);t={ny:`鴨居の下で、${w}が少しだけ頭を下げた。`,obon:`去年は届かなかった風鈴に、${w}の手が届いた。`,xmas:`ツリーのいちばん上の星を、${w}が背伸びせずにつけた。`,gw:`坂道で、${w}のほうが先に着いて待っていた。`,hw:`前の年の衣装は、${w}の腕には短くなっていた。`,bday:`ケーキのろうそくを、${w}が自分で並べた。`}[key]}
+  if(!t){const L={ny:['窓の外が、少しずつ白くなっていく。','年賀状の束が、前より少し薄くなった。','除夜の鐘を、数えそこねた。'],obon:['夕方、蝉の声が変わった。','花火の音だけが、遠くから届いた。','盆提灯の明かりが、畳に丸く落ちている。'],xmas:['商店街の飾りが、少しだけ新しくなっていた。','帰り道の窓に、小さな明かりが並んでいる。','雪にはならない雨が、夜まで降った。'],gw:['風が、もう夏のにおいをしている。','こいのぼりが、川の上でいっせいに向きを変えた。','つつじが、去年より早く咲いた。'],hw:['魔女の帽子が、向かいの塀の上に忘れられている。','近所の子の列が、角を曲がっていった。'],bday:['いつもの皿に、いつものケーキ。ろうそくだけが増えていく。','今年も、同じ店の箱を開けた。']}[key]||[],i=L.findIndex((_,i)=>!U[key+i]);if(i>=0){U[key+i]=1;t=L[i]}}
+  if(t)ssnMark(K);return t}
 /* 才能の手ざわり（2026-12-20 第3弾C）：才能の分野の過ごし方を通算2年続けたころから、4年に1度（分野をまたいでも2年に1度まで）、その分野の才能に合ったひとこと。
    ★や「向いていない」という評価の言葉は使わず、上達の速さと、続けている気持ちを書く */
 const TAL_DO={art:'描いている',music:'音を出している',sports:'体を動かしている',study:'机に向かっている',people:'人と話している',biz:'商売のことを考えている'};
@@ -7850,7 +7885,7 @@ function endTurn(){
     const tot=`${g>=0?'+':''}${fmtMoney(Math.round(g))}`;s.mkLast={a:s.age,y:M.length,tot,parts};   /* まとめには合計だけ。年ごと・資産ごとの内訳は、資産運用の画面に出す（2026-12-21） */
     c.logs.push(`運用成績${M.length>1?`（${M.length}年間の合計）`:''} ${tot}`)}
   if(c.autoInv)c.logs.push(`自動投資：${fmtMoney(Math.round(c.autoInv))}を運用へ`);
-  const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0)];yearMsgs.dl=c.doLine;s.autoRepLast=c.autoRep||null;joyTick();
+  const yearMsgs=[...(c.doLine?[c.doLine]:[]),...c.logs.slice(c._fl||0),...(c.stL?[c.stL]:[])];yearMsgs.dl=c.doLine;s.autoRepLast=c.autoRep||null;joyTick();
   UI.sfx0=c.st0?{st0:c.st0,hp0:c.hp0}:null;ctx=null;
   if(s.age>=6&&deathCheck())return endGame();
   s.half=0;s.age++;
@@ -8750,6 +8785,9 @@ function evalLines(SUM){
   const L=[{banner:EV},{bg:'office'},['nar','',`${span()>=3?'定期の':'2年に一度の'}${EV}。仕事で使う${STAT[ms]}は${v-cb}${cb?`。${s.course.n}で学んだことも見てもらえて、合わせて${v}（+${cb}）`:''}（役職Lv${s.career}に求められる水準は${need}）`]];
   const kr=active('kiryu');
   if(d>=-15&&d<0);else s.flags.evC=0;
+  const eg=d>=15?'S':d>=0?'B':d>=-15?'C':'D',same=SUM&&s.flags.evalTip&&s.flags.evL===eg;s.flags.evL=eg;
+  if(same&&eg==='S'){const bo=Math.round(inc*.12);SUM.push(`${EV}：続けて評価S（${BO} ${fmtMoney(bo)}）`);return[{fn:()=>{const c=cur();s.money+=bo;s.cprog+=1;c.h+=1.5;yaruki(1)}}]}
+  if(same&&eg==='C'){const cut=Math.round(inc*.05);s.flags.evC=(s.flags.evC||0)+1;SUM.push(`${EV}：続けて評価C（${pb?'勤勉手当':'ボーナス'} -${fmtMoney(cut)}）。${STAT[ms]}があと${need-v}で評価B`);return[{fn:()=>{const c=cur();s.money-=cut;c.h-=.8;yaruki(-1)}}]}
   if(d>=15){const bo=Math.round(inc*.12),gr=griefNow();L.push({fn:()=>{if(!gr)cutin('評価S！',BO,'');const c=cur();s.money+=bo;s.cprog+=1;c.h+=1.5;yaruki(1)}},['sys','',`評価S${gr?'。':'！'} ${BO} ${fmtMoney(bo)}。`+evPick('evS',['昇進にも近づいた','上の役職への道が、少し近づいた','次の昇進の候補に、名前があがった','この2年の仕事ぶりが、はっきり数字に出た'])],...(gr?[]:[['me','excited',evPick('evSm',['やった！ がんばりが認められた！','……よし。ちゃんと見てくれてたんだ','この2年、踏んばってよかった','（帰りに、ちょっといいものでも買って帰ろう）','（次も、この調子でいこう）'])]]));if(kr)L.push(kiryuS())}
   else if(d>=0){const t=pick(['評価B。可もなく不可もなく、期待どおりの働きだった','評価B。求められた仕事は、きちんとこなせていた','評価B。目立った失敗もなく、手堅い2年だった']);
     if(SUM&&s.flags.evalTip){SUM.push(`${EV}：${t}`);return[{fn:()=>{cur().h+=.3}}]}   /* 評価Bは定型の報告として、ターンのまとめへ */
@@ -9965,7 +10003,7 @@ function nextLine(){
   if(L.doll){if(dollStep(L))return;return nextLine()}
   if(L.town){if(twPlay(L))return;return nextLine()}
   if(L.thn){if(twThen(L.thn))return;return nextLine()}   /* 当時の絵（1秒あまり） */
-  if(Array.isArray(L)){if(typeof L[2]==='string'&&L[2].includes('‖')){const[a,...r]=L[2].split('‖');TK.lines.splice(TK.i,0,...r.map(t=>[L[0],L[1],t,L[3]]));L=[L[0],L[1],a,L[3]]}L={w:L[0],e:L[1],t:L[2],f:L[3]}}   /* ‖＝長い説明を、意味の切れ目で次の台詞に分ける印 */
+  if(Array.isArray(L)){if(typeof L[2]==='string'&&L[2].includes('‖')){const[a,...r]=L[2].split('‖');TK.lines.splice(TK.i,0,...r.map(t=>[L[0],L[1],t,L[3]]));L=[L[0],L[1],a,L[3]]}L={w:L[0],e:L[1],t:L[2],f:L[3]&&L[3]!=='au'?L[3]:undefined,au:L[3]==='au'?1:0}}   /* ‖＝長い説明を、意味の切れ目で次の台詞に分ける印 */
   if(L.fn){L.fn();return nextLine()}
   if(L.bg){TK.sg=TK.i;TK.bg=L.bg;TK.pl=L.pl||null;TK.sn=L.sn??null;if(TW)TW.seg=1;TK.wear=TK.wear0;return nextLine()}   /* pl＝街での場所、sn＝季節（書いた場面だけ） */
   if(L.wear!==undefined){TK.wear=L.wear;return nextLine()}
@@ -10005,7 +10043,7 @@ function typeText(raw,who){
   if(UI.fast||reduced){el.textContent=text;if(marks.length)setSpeakerExpr(who,marks[marks.length-1].e);finishType();return}
   let i=0,mi=0,ma=Math.round(maMs(TK&&TK.line)/26);tw.timer=setInterval(()=>{if(ma>0){ma--;return}if(tw.hold)return;i+=1;if(i%3===0)se('blip');while(mi<marks.length&&marks[mi].at<=i){setSpeakerExpr(who,marks[mi].e);mi++}el.textContent=text.slice(0,i);if(TW)twFol(el);if(i>=text.length){clearInterval(tw.timer);finishType()}},26);
 }
-function finishType(){tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if(TW)twMk();if(UI.fast&&!UI.sheet&&!UI.lastScene&&!(TK&&TK.hold)){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;const q=tw.seq;tw.auto=setTimeout(()=>{if(q!==tw.seq||!TK||TK.mode!=='line')return;tpReady(()=>{if(q===tw.seq&&TK&&TK.mode==='line'&&UI.fast)advance()},2000)},dl)}}
+function finishType(){tw.done=true;if(TK&&TK.line&&TK.line.au&&!UI.fast&&!UI.sheet){clearTimeout(tw.auto);const q=tw.seq;tw.auto=setTimeout(()=>{if(q===tw.seq&&TK&&TK.mode==='line'&&!UI.sheet)advance()},2600)}const mk=$('nextmk');if(mk)mk.hidden=false;if(TW)twMk();if(UI.fast&&!UI.sheet&&!UI.lastScene&&!(TK&&TK.hold)){clearTimeout(tw.auto);const dl=TK&&TK.line&&TK.line.w!=='sys'?Math.min(1500,420+((TK.line.t||'').length*18)):420;const q=tw.seq;tw.auto=setTimeout(()=>{if(q!==tw.seq||!TK||TK.mode!=='line')return;tpReady(()=>{if(q===tw.seq&&TK&&TK.mode==='line'&&UI.fast)advance()},2000)},dl)}}
 function advance(){
   if(dollBeat())return dollTap();
   if(!TK||TK.mode!=='line')return;
@@ -10866,7 +10904,7 @@ const TWPO=[[[16.6,1],[16.6,6.5],[16.6,24.6],[16.6,35.6]],[[1,16.6],[8,16.6],[24
 const TWZ=[[17,17,23,23,'p'],[18,18,21,20,'s'],[23,8,31,12,'y'],[24,7,30,7,'g'],[36,7,48,12,'y'],[26,22,31,24,'P'],[43,27,46,31,'c'],[42,24,47,27,'c'],[35,21,40,31,'y'],[41,21,45,22,'y'],[17,47,31,50,'z'],[9,44,10,50,'P'],[35,48,48,50,'z'],[0,49,8,50,'z'],[51,19,57,24,'p'],[53,20,55,23,'s'],[11,20,13,22,'w'],[11,26,13,28,'w']];
 function twTy(x,y){const rx=x===15||x===33,wx=x===14||x===16||x===32||x===34;if(y>=36&&y<=39)return rx?'r':wx?'w':'v';if(y===42||y===43)return'R';if(rx||y===15||y===33||y===52)return'r';if(wx||[14,16,32,34,51,53].includes(y))return'w';if(y===35||y===40)return'k';for(let i=TWZ.length;i--;){const[a,b,A,B,t]=TWZ[i];if(x>=a&&x<=A&&y>=b&&y<=B)return t}return'g'}
 /* 空き地の草木・花だん・小物を、決まった散らばり方で置く。大きな建物の手前には背の高い木を置かない */
-const TWPK=[['g_kb',18,17.02],['g_ck',22,17],['g_mz',17,19],['g_pd',17,20]];   /* 公園に足した物。TW_MAP に混ぜると、花びらや落ち葉の散り方が街じゅうで変わる */
+const TWPK=[['g_kb',18,17.02],['g_ck',22,17],['g_mz',17,19],['g_pd',17,20],['tree',22.6,33.5,'#5fb548','#ffc2d6'],['tree',25,33.5,'#5fb548','#ffc2d6'],['tree',27.4,33.5,'#5fb548','#ffc2d6'],['tree',29.8,33.5,'#5fb548','#ffc2d6']];   /* 川ぞいの桜の並木 */   /* 公園に足した物。TW_MAP に混ぜると、花びらや落ち葉の散り方が街じゅうで変わる */
 let TWD=null;
 function twDress(){if(TWD)return TWD;const O=new Set(),F=new Set(),k=(x,y)=>x+','+y;for(const m of[...TW_MAP,...TWX.flat()]){const[n,x,y,e]=m,w=n==='hx'?e:TWI[n][0],d=n==='hy'?e:TWI[n][1];for(let j=Math.floor(y);j<y+d;j++)for(let i=Math.floor(x);i<x+w;i++)O.add(k(i,j));if(w*d>8)for(let i=0;i<w+3;i++)for(let j=0;j<d+3;j++)if(i>=w||j>=d)F.add(k(x+i,y+j))}
   for(const L of TWPO)for(const[x,y]of L)O.add(k(Math.floor(x+.5),Math.floor(y+.5)));const D=[];
@@ -11498,7 +11536,7 @@ const twMarks=()=>{const D=(s&&s.doll)||{};return{play:D.out||0,draw:D.pic||0,re
 /* 場所：m 主人公の立ち位置（[x, y, 向き]）、lv 街がどこまで広がると行けるか */
 const TWB={home:{m:[11,11,'px'],lv:0},park:{m:[19,21,'px'],lv:0},park2:{m:[20,23,'px'],lv:0},shops:{m:[14,19,'px'],lv:0},way:{m:[34,23.4,'px'],lv:0},koya:{m:[51.4,21.2,'px'],lv:0},ptree:{m:[23.05,19,'nx','sit',25],lv:0},bridge:{m:[32,36,'px'],lv:2},elem:{m:[26,10,'px'],lv:0},gate:{m:[26,14,'px'],lv:0},
   exh:{m:[19.5,10.6,'px'],lv:0},lib:{m:[32,19,'px'],lv:1},art:{m:[18,13,'px'],lv:0},piano:{m:[22,32,'px'],lv:1},kom:{m:[19,2,'px'],lv:0},swim:{m:[29,32,'px'],lv:1},
-  hill:{m:[54,22,'px'],lv:0},jdoor:{m:[41,8,'px'],lv:3},hdoor:{m:[36,22,'px'],lv:3},river:{m:[27,35,'px'],lv:2},sta:{m:[22,48,'px'],lv:2},conv:{m:[29,47,'px'],lv:2},cafe:{m:[14,55,'px'],lv:2},hosp:{m:[5,49,'px'],lv:2},apt:{m:[22,48,'px'],lv:2},
+  hill:{m:[54,22,'px'],lv:0},jdoor:{m:[41,8,'px'],lv:3},hdoor:{m:[36,22,'px'],lv:3},river:{m:[27,35,'px'],lv:2},hana:{m:[25.6,34.9,'px'],lv:2},sta:{m:[22,48,'px'],lv:2},conv:{m:[29,47,'px'],lv:2},cafe:{m:[14,55,'px'],lv:2},hosp:{m:[5,49,'px'],lv:2},apt:{m:[22,48,'px'],lv:2},
   jhs:{m:[40,10,'px'],lv:3},hs:{m:[36,26,'px'],lv:3},gym:{m:[44,9,'px'],lv:3},shrine:{m:[44,31,'px'],lv:3},juku:{m:[46,51,'px'],lv:3},office:{m:[27,55,'px'],lv:2},hall:{m:[36,49,'px'],lv:3}};
 /* 相手は、主人公の右どなりに。ふたりとも少し内がわを向き、顔が見える */
 for(const k in TWB){const m=TWB[k].m;TWB[k].y=[m[0]+.7,m[1]-.7,'py']}
@@ -11591,7 +11629,7 @@ function twScn(){const T=TW;if(T&&T.gy&&(UI.mode==='talk'?!(TK&&TK.mode==='line'
   if(!T.scn&&T.pv&&performance.now()-T.pv[1]<150&&T.pv[0].split('|')[0]===pl){T.scn=T.pv[0];if(!ed&&!T.so.h)twPutAt('me',B.m)}T.pv=null;
   const pk=pl+'|'+(T.so.x?1:0)+(ed||'')+GS.join(),sm=T.scn&&T.scn!=='x|'&&T.pk===pk&&!T.so.h&&!ed,nx=w||(T.scn!==k||T.sd!==T.sid)&&!ed&&twNx(pl0,ln||sk||T.ov)||null;
   if(sm){if(T.sd!==T.sid){T.sd=T.sid;for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);if(pl0==='ah'&&T.hm)twClear(B);for(const x in P)if(P[x].away&&x!=='me'&&x!==nx&&!twRes(x)&&!GS.includes(x)&&PEOPLE[x]){if(/^(mom|dad|hinata)$/.test(x))P[x].sp=null;else delete P[x]}twCast(0,1)}T.scn=k;if(nx)twStd(nx,B)}
-  else if(T.scn!==k){const o=T.scn;T.scn=k;T.pk=pk;T.sd=T.sid;for(const x in P)if(P[x].away&&x!=='me'&&x!==nx){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);twPutAt('me',T.so.h||ed==='b'?[400,0,'px']:ed&&pl0==='ah'&&T.hm?TWS[T.hm.r]:B.m);if(ed)T.cut=1;if(nx)twPutAt(nx,B.y);twWith(T.rm,nx);if(pl0==='mid')twMdMen(nx);if(T.rm==='x_reu')twReuMen(nx);if(GS.length)twGstPut(GS,nx);if(pl0==='ah'&&T.hm&&!ed)twClear(B);if(T.rm&&(/^(x_sou|x_vil|x_haka)$/.test(T.rm)||T.rm===T.drv&&T.pid&&T.pid[0]==='drive'&&!nx&&carWho()!=='solo'))twFmPut(T.rm,nx);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&twTrv(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):pl0==='ah'?twHc():[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else if(/ (卒業|入学)$/.test(TK.banner||'')){T.gl=null;T.cut=1;T.now=1}else twMove()}}   /* 卒業式・入学は、移動を見せずに、すぐその場所 */
+  else if(T.scn!==k){const o=T.scn;T.scn=k;T.pk=pk;T.sd=T.sid;for(const x in P)if(P[x].away&&x!=='me'&&x!==nx){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);twPutAt('me',T.so.h||ed==='b'?[400,0,'px']:ed&&pl0==='ah'&&T.hm?TWS[T.hm.r]:B.m);if(ed)T.cut=1;if(nx)twPutAt(nx,B.y);twWith(T.rm,nx);if((TK&&TK.banner)==='桜の道')twSakMen();if(pl0==='mid')twMdMen(nx);if(T.rm==='x_reu')twReuMen(nx);if(GS.length)twGstPut(GS,nx);if(pl0==='ah'&&T.hm&&!ed)twClear(B);if(T.rm&&(/^(x_sou|x_vil|x_haka)$/.test(T.rm)||T.rm===T.drv&&T.pid&&T.pid[0]==='drive'&&!nx&&carWho()!=='solo'))twFmPut(T.rm,nx);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&twTrv(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):pl0==='ah'?twHc():[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else if(/ (卒業|入学)$/.test(TK.banner||'')){T.gl=null;T.cut=1;T.now=1}else twMove()}}   /* 卒業式・入学は、移動を見せずに、すぐその場所 */
   if(T.so.f)P.me.pose='floor';
   const f=(x,e)=>{const a=P[x];if(!a)return;a.ex=twEx(e);if(TK.sp===x&&T.spk!==TK.i+x){T.spk=TK.i+x;a.hop=.36}};f('me',TK.meEx);if(w)f(w,TK.rEx);
   const c=$('dfc'),sp=TK.sp;if(c&&sp)faceSet(c,sp,sp==='me'?TK.meEx:TK.rEx)
@@ -14033,6 +14071,8 @@ const twMdX=q=>/^(hx|hy|g_mon|bike|rock|post|trash|plant2|tree|cedar|bush|fl|tuf
 function twMdAt(id){const x=(s.kehai&&s.kehai.q||[]).find(q=>q.id===id);if(!x)return;const[X,Y]=twMdP(x.i);const h=TW&&TW.hm,j=h?x.i%3:1;TWB.mid=!h?{m:[X+(x.i%3?1.05:1.75),Y+1.05,'ny','stand',0],y:[X+(x.i%3?2:2.7),Y+1.1,'nx','stand',0],y2:[X+(x.i%3?.2:.95),Y+1.15,'ny','stand',0],lv:0}:{m:j===0?[X+.35,Y+.95,'ny','stand',0]:j===2?[X+1.6,Y-.6,'nx','stand',0]:[X+1.55,Y+.15,'nx','stand',0],y:[X-1.1,Y+(j===2?-.2:.25),'px','stand',0],y2:j===0?[X-.75,Y+.9,'ny','stand',0]:j===2?[X+.2,Y-1.35,'py','stand',0]:[X+.3,Y+.95,'ny','stand',0],lv:0};TW&&(TW.mdv=x)}
 /* 返事の場面にいる人（名前のない、近所の人） */
 const TWMDW={jiyu:[['g4',0,'floor']],gakugei:[['g1',0,'stand'],['g2',1,'stand']],omiya:[],shinro:[],gassho:[['r5',0,'wave'],['r3',1,'stand']],bunka:[['r8',0,'wave'],['g6',1,'stand']]};
+/* 桜の道：川の土手を、いま同じ家にいる人と歩く。子どもは年齢で、となり・ずっと先・少し離れて */
+function twSakMen(){const T=TW,B=TWB.hana,W=T.hw||{},K=kurashi().people;let j=0;for(const w in W){if(w==='baby')continue;const r=W[w],k=r==='sp'?null:K.find(p=>p.r==='kid'&&twKn(p,()=>0)===w)||K.filter(p=>p.r==='kid')[0],g=k?k.age:0,d=k?(g>=13?-2.2:g>=7?2.4:.8):-.8;if(k&&j++>1)continue;twPutAt(w,[B.m[0]+(k?d+(j-1)*.8:-.85),B.m[1]+(k?.1:.15),k&&g>=7&&g<13?'nx':'px',k&&g>=7&&g<13?'wave':'stand'])}}
 function twMdMen(nx){const T=TW,x=T.mdv,B=TWB.mid;if(!x||!B)return;for(const[w,k,p]of TWMDW[x.id]||[]){if(nx&&!k)continue;const q=k?B.y2:B.y;twPutAt(w,[q[0],q[1],q[2],p,0])}if(s.bedridden)twPutAt('me',[400,0,'px'])}
 /* ---- 当時の絵：選んだその場面を、1枚の写真にして1秒あまり見せる ---- */
 {const k=()=>twG()[0]==='es'?['g1','g2','g6','g4']:twG()[0]==='jhs'?['u1','u2','u3','u4']:['v1','v2','v3','v4'],B=(g,it,men)=>({m:[0,3,'px'],y:[1,3,'nx'],g,it,men:()=>men(k())}),gr=(u,v)=>u+v<-4?'w':'g',wd=()=>'d',tr=[['tree',-4.8,-4.8,'#74bf4c'],['tree',4.8,-5,'#74bf4c'],['bush',5,1.4],['bush',-5.2,2]];
@@ -14459,7 +14499,7 @@ function renderPanel0(){
     const G=sugoGroups(),yrs=span();
     p.innerHTML=`<div class="thead"><span>${yrs>1?`この${yrs}年は`:'今年は'}、どう過ごす？</span>${yrs>1?`<small>1ターン${yrs}年</small>`:''}</div>${riskNote()}
      ${G.map(g=>`<div class="tgh">${g.n}</div><div class="tgrid">${g.L.map(tileHTML).join('')}</div>`).join('')}
-     <p class="tnote">選ぶと内容を確認できます（「決定」で${yrs}年すすむ）。顔マークの行動は、その仲間と一緒に過ごせて、能力もよく伸びる。${s.retired&&s.job?(s.age<=REHIRE_MAX&&!s.bedridden?'再就職や引っ越しは、ホームの「進路」から。':''):working()||seeking()?'就職・転職・退職は、ホームの「進路」から。':''}</p>
+     <p class="tnote">はじめての過ごし方は、内容を確認してから決められます。前にもした過ごし方は、選ぶとそのまま${yrs}年すすむ。顔マークの行動は、その仲間と一緒に過ごせて、能力もよく伸びる。${s.retired&&s.job?(s.age<=REHIRE_MAX&&!s.bedridden?'再就職や引っ越しは、ホームの「進路」から。':''):working()||seeking()?'就職・転職・退職は、ホームの「進路」から。':''}</p>
      <div class="pfoot"><button class="fbtn back2" id="tback">${BACKI}戻る</button></div>`;
     p.querySelectorAll('.tile').forEach(b=>b.onclick=()=>openCf([+b.dataset.i],0));
     $('tback').onclick=()=>{UI.mode='home';renderAll()};if($('rrest'))$('rrest').onclick=()=>openCf([s.offer.findIndex(o=>o.rest)],0);
@@ -14603,7 +14643,9 @@ function cfPop(){let w=$('cfpop');if(!UI.cf||!UI.cf.pop||UI.mode!=='train'){if(w
   if(!w){w=document.createElement('div');w.id='cfpop';w.className='cfpop';w.innerHTML='<div class="cfbox" role="dialog" aria-modal="true"></div>';$('game').appendChild(w);
     w.onclick=e=>{if(e.target===w)cfBack()}}
   if(!cfFill(w.firstChild)){UI.cf=null;w.remove()}else if(twOn())twSkin(w)}
-function openCf(list,sel){if(!UI.seedAim&&twOn()&&list.length===1&&s.offer[list[0]]){const x=twAim(s.offer[list[0]]);if(x)UI.seedAim=x.id}document.querySelectorAll('.whytip').forEach(e=>e.remove());const pop=UI.mode==='train';UI.cf={list:list.filter(i=>i>=0),sel:sel||0,back:pop?'train':'home',pop};if(pop)return cfPop();UI.mode='confirm';renderAll()}
+/* 確認を出すのは、はじめての過ごし方・選ぶことが残っている（だれと会う・どう休む）・ケガや体調不良のおそれ・治療中のときだけ（2026-12-27 中盤のダレ対策 第1段） */
+function cfQuick(o){return!!o&&s.age>=18&&!!(s.cfSeen||{})[o.id||o.name]&&!s.ill&&!o.clinic&&!o.secret&&!o.mitsugu&&!o.konkatsu&&!(o.id==='social'&&socialWho(o).length)&&(o.rest||o.play||riskAll(o)<20)}
+function openCf(list,sel){if(!UI.seedAim&&twOn()&&list.length===1&&s.offer[list[0]]){const x=twAim(s.offer[list[0]]);if(x)UI.seedAim=x.id}document.querySelectorAll('.whytip').forEach(e=>e.remove());const pop=UI.mode==='train';UI.cf={list:list.filter(i=>i>=0),sel:sel||0,back:pop?'train':'home',pop};if(UI.cf.list.length===1&&cfQuick(s.offer[UI.cf.list[0]]))return cfGo();if(pop)return cfPop();UI.mode='confirm';renderAll()}
 function cfBack(){const C=UI.cf;UI.cf=null;UI.seedAim=null;if(C&&C.pop){cfPop();return}UI.mode=C&&C.back==='train'?'train':'home';renderAll()}
 function cfGo(){const C=UI.cf;if(!C)return;const o=s.offer[C.list[C.sel]];UI.cf=null;const aim=UI.seedAim;UI.seedAim=null;
   if(o&&aim&&(s.seeds||[]).some(y=>y.id===aim)){s.flags.seedGo=aim;UI.aimNow=1;UI.aimCd=seedCands().find(y=>y.id===aim)||null;const w=seedWho(aim);if(w&&o.ch&&o.ch!==w&&o.id==='social')o.ch=null}   /* 会いに行く相手を選んだ年は、その人との場面を（ほかの仲間は同行しない） */   /* 希望を叶えに行く年：その場面を、この年に */
@@ -14746,7 +14788,7 @@ function drawCoach(){
 window.addEventListener('resize',()=>{if(UI.coach!=null)drawCoach()});
 const TUT=[
  ['このゲームについて','生まれてから人生を終えるまで、1年ずつ歩んでいくゲームです。決まったゴールはありません。歩みたい人生を、あなたのペースで歩いてください。<br>いま大切にしたいこと（家族・仕事など）があれば、ステータス画面の<b>「いまの気持ち」</b>で、いつでも表明できます。表明しなくても大丈夫です。<br>このゲームは、人生に点数をつけません。お金は、生きたい人生のための道具です。いつ人生が終わるかはわかりません。'],
- ['1ターンの流れ','下の大きなボタンのうち、上の段がその年の過ごし方です。<br><b>休む</b>：元気が回復（病気のときは<b>通院</b>に変わり、「家で休む／通院する」を選べる）<br><b>過ごし方</b>：勉強・仕事・趣味・遊び・友達・家族など、その年の時間の使い方を1つ選ぶ<br><b>身についたこと</b>：いまの能力と、これまでに身についたことを見る（年は進まない）<br>休む・過ごし方は、まず内容と効果が出て、<b>「決定」</b>を押すと年が進みます。<br>下の段の<b>買い物・資産運用・進路</b>は、年が進まない手続きです。<b>進路</b>では、就職・転職・退職と、いまの仕事の確認ができます。<br>元気が少ないとケガをしやすいので、こまめに休もう。'],
+ ['1ターンの流れ','下の大きなボタンのうち、上の段がその年の過ごし方です。<br><b>休む</b>：元気が回復（病気のときは<b>通院</b>に変わり、「家で休む／通院する」を選べる）<br><b>過ごし方</b>：勉強・仕事・趣味・遊び・友達・家族など、その年の時間の使い方を1つ選ぶ<br><b>身についたこと</b>：いまの能力と、これまでに身についたことを見る（年は進まない）<br>休む・過ごし方は、まず内容と効果が出て、<b>「決定」</b>を押すと年が進みます。18歳からは、前にもした過ごし方は、選ぶとそのまま年が進みます。<br>下の段の<b>買い物・資産運用・進路</b>は、年が進まない手続きです。<b>進路</b>では、就職・転職・退職と、いまの仕事の確認ができます。<br>元気が少ないとケガをしやすいので、こまめに休もう。'],
  ['ストレスに注意','勉強・仕事・失敗・つらい出来事で<b>ストレス</b>がたまります。<br>60を超えると心や体をこわしやすくなり、能力や健康が下がります。<br>65を超えると判断力が鈍り、浮気の誘いや怪しい儲け話・詐欺に<b>選ぶ間もなくハマってしまう</b>ことも。限界まで続けると、持病・寝たきり・過労死など取り返しのつかないことも。<br><b>休む</b>や、過ごし方の<b>遊び・趣味・家族</b>で発散しよう。<br>社会人は「進路」ボタンから転職や<b>FIRE（早期リタイア）</b>もできます。'],
  ['自由時間と家族','<b>自由時間</b>は、学校や仕事がない日のうち、自分で使い方を決められる日数です（休養や、なんとなく過ぎていく時間は含みません。だから子どものころは、休みの日が多くても自由時間は少なめです）。<br>旅行や習い事には、お金だけでなく自由時間が必要です。仕事が忙しいほど自由時間は少なくなります。<br>家族と過ごす時間が少ないと<b>家族の絆</b>が下がり、離婚につながることも。'],
  ['能力の上げかた','「過ごし方」で勉強・練習・仕事などを選ぶと、その分野の能力が<b>直接伸びる</b>（ターンの終わりに、伸びたぶんが光る）。<br>最初はぐんぐん伸び、能力が高くなるほど伸びはゆっくりになる。同じ過ごし方を何年も続けると、伸びが少し大きくなる。入学・就職・転職のときに選ぶ<b>「とくに力を入れたいこと」</b>も、その時期の伸びを少し後押しする。<br>節目には、その時期に<b>身についたこと</b>をひとつ選ぶ。<br>能力は受験・仕事の評価・恋愛・いろいろな出来事の結果を左右します。使わない能力は年とともに衰えるので、鍛え続けよう。'],
