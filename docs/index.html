@@ -1626,7 +1626,7 @@ function freePerYear(){
   f-=kidFreeCut();if(sideJob())f-=12;f-=(s.lovers||[]).length*6;
   f-=(s.props||[]).length*2;   /* 不動産：修理や入居者とのやりとりの手間（1件につき2日） */
   if(shortOn())f+=25;if(s.flags.reskill!=null&&s.age-s.flags.reskill<2)f-=10;if(s.flags.kaden)f+=6;f+=drumFree();if(s.subs&&s.subs.kaji)f+=15;   /* 段階2：お金で時間を買う（時短家電・家事代行） */
-  if(s.manabi&&!s.manabi.done)f-=20;if(s.course&&!s.course.done&&!s.course.quit)f-=s.course.free||15;if(liveDbl())f-=LIVE_DBL_FREE;if(liveCheap())f-=4;if(s.wcoach&&!s.wcoach.done)f-=8;if(s.help&&s.age<s.help.end)f-=10;f-=oyDays();if(s.ill&&s.ill.mental)f-=20;   /* 学び直し・週末コーチ・心の不調（治れば戻る） */
+  if(s.manabi&&!s.manabi.done)f-=20;if(s.course&&!s.course.done&&!s.course.quit)f-=s.course.free||15;if(liveDbl())f-=LIVE_DBL_FREE;if(liveCheap())f-=4;if(s.wcoach&&!s.wcoach.done)f-=8;if(s.help&&s.age<s.help.end)f-=10;f-=oyDays()+nxDays();if(s.ill&&s.ill.mental)f-=20;   /* 学び直し・週末コーチ・心の不調（治れば戻る） */
   return Math.round(Math.max(5,f));
 }
 /* 60日以上かかる「1回だけ」の大きな予定（世界一周・MBAなど）。働いている年は、1年あたりの自由時間を超えるものは行けない
@@ -2981,6 +2981,46 @@ const OYA_EV={
    out.push(cm?{label:'教わった鍋を、うちでも作る',ds:'実家の鍋を、もらってくる',pic:'na',run(){dn('came','na');hl('実家の鍋を、もらってきた');return[['nar','','火を止めてから、味噌を入れる。一回目は、少し薄かった。'],['nar','',s.partner&&married()?`${s.partner.name}が、「もう一杯」と言った。`:'二回目は、となりの人に、おすそわけした。']]}}:{label:W==='help'?'ヘルパーさんたちの集まりに、顔を出す':'親戚の集まりを、つづける',ds:W==='help'?'月に一度、お茶を飲みに行く':'当番の代わりに、鍋をかこむ日を決める',pic:'p',run(){dn('came','p');hl(W==='help'?'ヘルパーさんたちの集まりに、通いはじめた':'親戚と、月に一度の鍋の日をつくった');return[['nar','',W==='help'?'同じように、家族を見送った人が、何人もいた。話は、たいてい、おかしかったことから始まった。':'当番表のうらに、鍋の日を書いて貼った。こんどは、あみだくじは要らなかった。']]}});
    if(n1!=='d'&&bk!=='d')out.push({label:'しばらく、なにも入れない',ds:'あいた日は、あいたままにしておく',pic:'d',run(){dn('turn','d');return[['nar','','いすを出して、窓をあけた。遠くで、だれかが布団をたたいていた。']]}});
    return out}}};
+/* ===== 次の世代の進路（2026-12-27 中盤対策 第2段のつづき。試作）=====
+   昔、自分が書いた「進路希望」の紙を、こんどは次の世代の誰かが持ってくる。子どもがいればその子、いなければ姪・となりの子・後輩。
+   s.nx＝{who kid子 mei姪 kin となりの子 ko後輩, b 子の生まれた年（自分の歳で）, t0 始まる歳, st 0まだ 1紙を持ってきた 2行き先が決まった 3便りが届いた 9もう出さない, a 直前の場面の歳, w a見て回る b場所を空ける c任せる, g 行き先, gv 見送り方（it 物 mo お金 wk 駅まで）, it 渡した物}
+   どの応え方も、結末の温かさに差はつけない。行き先は本人が決める（こちらの答えでは変わらない） */
+const NXG={book:{t:'海の生きものを調べる学校。電車で、五時間かかる。',tn:'海の町',k:'bk'},wood:{t:'木の家具をつくる学校。山のふもとの町にある。',tn:'山の町',k:'d'},cook:{t:'小さな食堂に、住みこみで働く。港の町にある。',tn:'港の町',k:'p'}},NXD={a:4,b:6,c:0};
+const NXO={w:'書類かばん',f:'ボードゲーム',p:'大きな鍋',art:'絵の具の箱',mus:'ギター',spo:'ボール',bk:'積んであった本',n:'旅行かばん',d:'たたんであったいす',te:'使っていた手帳'};
+const nxW=()=>({kid:'子ども',mei:'姪',kin:'となりの子',ko:'後輩'})[s.nx.who],nxKid=()=>!!(s.nx&&s.nx.who==='kid'),nxOut=b=>nxKid()&&s.nx.b===b&&s.nx.st>=2&&s.nx.st<9,nxDays=()=>s.nx&&s.nx.st===1&&!s.bedridden?NXD[s.nx.w]||0:0,nxN=()=>s.now?s.now.k:'d';
+function nxInit(){if(s.nx||s.dead||s.age<36||s.age>58)return;const K=s.flags.custodyLost?[]:s.kids||[],C=K.filter(b=>s.age-b<=15);
+  if(C.length){const b=C.length>1&&C.includes(K[1])?K[1]:C[0];if(s.age-b>=12)s.nx={who:'kid',b,t0:b+14,st:0};return}   /* 小さい子がいるあいだは、その子を待つ */
+  if(s.age<43)return;s.nx={who:pick(['mei','kin',...(coWork()?['ko']:[])]),t0:s.age+ri(0,4),st:0}}
+function nxEv(){if(!s)return null;nxInit();const X=s.nx;if(!X||X.st>=3||s.dead||s.bedridden||griefFresh()||kaiOn()||s.age<X.t0||X.a===s.age)return null;const A=s.age,c=X.who==='kid'?A-X.b:0;
+  if(X.who==='kid'&&s.flags.custodyLost){X.st=9;return null}
+  if(X.st===0){if(X.who==='kid'?c>17:A>62){X.st=9;return null}if(X.who==='ko'&&!coWork())X.who='kin';return NX_EV.ask}
+  if(X.st===1)return(X.who==='kid'?c+span()>18:A-X.a>=2)?NX_EV.go:null;
+  return A-X.a>=5?NX_EV.back:null}
+const nxLn=(t,f='n')=>nxKid()?[kidSp(s.nx.b),f,t]:['nar','',`「${t}」`];
+const NX_EV={
+ ask:{id:'nx_ask',nodex:1,banner:'まっ白な紙',w:0,cond:()=>false,lines:()=>{const w=s.nx.who,v=ym('shinro');return[{bg:homeBg()},['nar','',`夜。${NW[nxN()].o}`],
+   ...(w==='kid'?[['nar','','食卓のすみに、「進路希望」の紙があった。名前のところだけ、書いてある。'],nxLn('……これさ。どうやって決めたの？')]:
+    w==='mei'?[['nar','','姪が、ひとりで電車に乗って来た。かばんから出てきたのは、名前だけ書いた「進路希望」の紙だった。'],nxLn('お母さんには、まだ見せてない。……どうやって決めたの？')]:
+    w==='kin'?[['nar','','となりの家の子が、回覧板といっしょに、紙を一枚持ってきた。「進路希望」。名前のところだけ、書いてある。'],nxLn('大人って、どうやって決めたの？')]:
+    [['nar','','会社の後輩が、缶コーヒーを二本持って、たずねてきた。開いた手帳の、来年のページは、まっ白だった。'],nxLn('ここに残るか、べつのことをするか。……どうやって決めたんですか')]),
+   ...(v?[{thn:{id:'shinro',v,a:17,i:0}},['me','n',v==='honne'?'（……「本当は、こういうことがやりたいんです」。進路指導室で、そう言ったんだった）':'（……「まだ、よくわからないです」。進路指導室で、そう答えたんだった）']]:[])]},
+  choices:()=>{const n=nxN(),kid=nxKid(),W=nxW(),set=(w,h,L)=>{const X=s.nx;X.st=1;X.a=s.age;X.w=w;X.nw=1;X.g=pick(Object.keys(NXG));if(h)hl(h);ktAdd([...new Set([kid?'f':'p',NW_KT[n]])],w==='c'?NW_KT[n]:kid?'f':'p',1);return L};
+   return[{label:'気になる所へ、いっしょに行ってみる',ds:`${NW[n].c}を、いくつかずらす`,sub:`-2万円・自由な日 年-${NXD.a}日`,run(){s.money-=2;return set('a',`進路を考えている${W}と、いろいろな場所を見て回った`,[['nar','','学校と、工房と、小さな食堂。三つの町を回った。'],['nar','','帰りの電車で、もらった紙の束を、ひざの上で何度も並べかえていた。']])}},
+    {label:'うちに、場所をひとつ空ける',ds:`${nwT(n)}の近くに、小さな机を置く`,sub:`-1万円・自由な日 年-${NXD.b}日`,run(){s.money-=1;return set('b',`進路を考えている${W}のために、うちに小さな机を置いた`,[['nar','',kid?'部屋のすみに、小さな机を置いた。':s.nx.who==='ko'?'小さな机を置いた。休みの日の午前中だけ、寄るようになった。':'小さな机を置いた。週に二日、学校の帰りに寄るようになった。'],['nar','','えんぴつの音がする。消しゴムの音のほうが、長い日もあった。']])}},
+    {label:'本人に、まかせておく',ds:`${nwT(n)}は、いつもどおり`,run(){return set('c','',[['nar','',kid?'「そっか」と言って、紙を、部屋のすみの板に貼った。':'「ここに、貼っておいていい？」。紙は、うちの板に貼っておくことになった。'],['nar','','白いところは、毎朝、目に入った。']])}}]}},
+ go:{id:'nx_go',nodex:1,banner:'うまった紙',w:0,cond:()=>false,lines:()=>{const X=s.nx,ko=X.who==='ko';return[{bg:homeBg()},['nar','',({a:'紙の、白いところがうまっていた。見て回った中の、いちばん行くつもりのなかった所だった。',b:'小さな机の上に、字でうまった紙が、開いて置いてあった。',c:'板に貼った紙の、白いところが、ある朝、うまっていた。'})[X.w]],['nar','',NXG[X.g].t],nxLn(ko?'自分で決めました。春になったら、出発します':'自分で決めた。春になったら、出発する','h')]},
+  choices:()=>{const X=s.nx,n=nxN(),kid=nxKid(),W=nxW(),off=s.nwOff&&NXO[s.nwOff.k]?s.nwOff.k:null,it=off||'te',T=NXG[X.g].tn,mo=kid?30:10,set=(v,L)=>{X.st=2;X.a=s.age;X.gv=v;X.nw=X.w==='b'?1:0;hl(`${W}が、自分で決めて、${T}へ出発した`);return[...L,...(X.w==='b'?[{bg:homeBg()},['nar','','小さな机は、そのまま置いてある。']]:[])]};
+   return[{label:`${NXO[it]}を、渡す`,ds:off?'しまってあった物。うちからは、なくなる':'書きこみが、半分残っている',run(){X.it=it;if(off)s.nwOff=null;return set('it',[['nar','',`${NXO[it]}を受けとって、しばらく、ながめていた。`],{bg:'station'},['nar','','改札を通るとき、両手でかかえ直すのが見えた。']])}},
+    needMoney({label:'部屋を借りるお金を、出す',ds:'返すのは、いつでもいい',sub:`-${mo}万円`,run(){s.money-=mo;X.mo=mo;return set('mo',[['nar','','封筒を渡すと、中を見ないで、胸のポケットに入れた。'],nxLn(X.who==='ko'?'電車で、数えます':'電車で、数える','h')])}},mo,''),
+    {label:'駅まで、いっしょに歩く',ds:`${NW[n].c}を、ひとつずらす`,run(){return set('wk',[{bg:'station'},['nar','','駅までの道を、いつもの半分の速さで歩いた。話したのは、昨日の夕飯のことだけだった。'],['nar','','改札の向こうで、大きく手をふった。']])}}]}},
+ back:{id:'nx_back',nodex:1,banner:'あれから',w:0,cond:()=>false,lines:()=>{const X=s.nx,T=NXG[X.g].tn,y=s.age-X.a,who=X.who==='kid'?`${T}へ行った、${kidWho(X.b)}`:X.who==='kin'?`${T}へ行った、あのとなりの子`:`${T}へ行った、あの${nxW()}`;return[{bg:homeBg()},['nar','',`荷物が届いた。差出人は、${who}だった。`],
+   ...({book:[['nar','','海の生きものの図鑑だった。五十二ページの写真の下に、小さく、名前がのっていた。']],wood:[['nar','','自分で作ったという、ゆりいすだった。座ると、すこしだけ、右にかたむく。']],cook:[['nar','',`大きな鍋だった。「店のが新しくなったので、古いほうを送ります」。底に、${y}年分の、こげの跡があった。`]]})[X.g],
+   ...(X.gv==='it'?[['nar','',X.it==='te'?'写真が一枚、入っていた。渡した手帳の、残り半分が、びっしりうまっていた。':`写真が一枚、入っていた。渡した${NXO[X.it]}が、向こうの部屋の、日の当たる所にあった。`]]:X.gv==='mo'?[['nar','',`写真と、封筒が一枚。出したのと同じ、${X.mo}万円が入っていた。「電車で数えました。足りました」`],{fn(){if(!X.pd){X.pd=1;s.money+=X.mo}}}]:[['nar','','写真のうらに、一行だけ書いてあった。「駅まで歩いた日の夕飯、カレーでした。まだ覚えてます」']])]},
+  choices:()=>{const X=s.nx,n=nxN(),k=NXG[X.g].k,T=NXG[X.g].tn,O=[],end=(v,kk)=>{X.st=3;X.d=s.age;X.nw=1;rspAdd(v);if(kk){if(n==='oy'&&s.oya){s.oya.pk=kk;s.nwOff={k:kk,a:s.age,by:'oya'}}else{nwSet(kk,'nx');s.now.nw=1}}ktAdd([...new Set([nxKid()?'f':'p',NW_KT[n],NW_KT[k]])],NW_KT[kk||n],1)},nm={bk:'図鑑',d:'ゆりいす',p:'鍋'}[k];
+   if(n!==k)O.push({label:`届いた${nm}を、家の見える所に置く`,ds:n==='oy'?`${nwT(n)}があくまでは、そばに置いておく`:`${nwT(n)}は、しまう`,pic:k,run(){end('nxc',k);hl(`${T}から届いた${nm}を、家に置いた`);return[['nar','',({bk:'夜に、一ページずつ読むことにした。知らない生きものが、まだ半分以上ある。',d:'右にかたむくほうに、ちょうど窓があった。',p:'こげの跡の上から、今日の分を煮た。'})[k]]]}});
+   O.push({label:n===k?`届いた${nm}も、いっしょに使う`:`${nwT(n)}は、そのままにしておく`,ds:`写真は、部屋のすみに飾る`,pic:n,run(){end('nxk');hl(`${T}から、荷物と写真が届いた`);return[['nar','','写真は、額に入れて、部屋のすみに立てた。']]}});
+   if(n!=='n'&&n!=='oy')O.push({label:'会いに行く日を、決める',ds:`${nwT(n)}はしまって、旅行かばんを出す`,pic:'n',run(){end('nxv','n');hl(`${T}へ、会いに行くことにした`);return[['nar','','地図を広げて、その町に、しるしをつけた。'],['nar','','「来るなら、金曜がいいです」。返事は、その日のうちに来た。']]}});
+   return O}}};
 /* 見送りの場面にそえる一行（支え方で変わる。温かさに差はつけない） */
 const oyBye=k=>{const O=s.oya;if(!O||O.k!==k||!O.way)return[];return[['nar','',({go:'玄関には、通ったときにはいていたスリッパが、そろえて置いてあった。',help:'ヘルパーさんが、少しはなれたところで、長いこと頭を下げていた。',near:'越してきたときの箱が、四つとも、たたんで押し入れにしまってあった。',share:'当番表の仲間が、そろって来ていた。だれが何曜日だったか、みんな覚えていた。'})[O.way]]]};
 /* 同窓会が開ける顔ぶれか（予告「そろそろあるらしい」と、実際の場面で同じ判定を使う。前は予告だけ条件がゆるく、来ないことがあった 2026-12-24） */
@@ -4149,7 +4189,7 @@ const EVENTS=[
  {id:'lend',once:1,w:.5,cond:()=>s.age>=25&&s.money>=100,text:'古い友人から「50万円貸してくれないか」と頼まれた。',choices:[
    {label:'貸す',sub:'-50万。返ってくるかは……',run(c){s.money-=50;if(rnd()<.5){s.money+=50;c.h+=1;return[['nar','','半年後、友人はきっちり返しに来た。「本当に助かった」']]}c.h-=1;return[['nar','','それきり、友人とは連絡が取れなくなった。']]}},
    {label:'断る',sub:'50万円は手元に残る',run(c){choFb(c,'友人の頼みを断った。50万円は手元に残った');c.h-=.5;return[['me','s','……ごめん、今は無理なんだ']]}}]},
- {id:'kidsedu',once:1,w:2,cond:()=>s.kids.length&&!s.flags.custodyLost&&s.age-s.kids[0]>=15&&s.age-s.kids[0]<=18,lines:()=>[['nar','','子どもの進路を決める時期がきた。'],['me','n','（私立に行かせてやりたいけど、お金が……）']],choices:[
+ {id:'kidsedu',once:1,w:2,cond:()=>s.kids.length&&!(nxKid()&&s.nx.b===s.kids[0]&&s.nx.st<9)&&!s.flags.custodyLost&&s.age-s.kids[0]>=15&&s.age-s.kids[0]<=18,lines:()=>[['nar','','子どもの進路を決める時期がきた。'],['me','n','（私立に行かせてやりたいけど、お金が……）']],choices:[
    {label:'私立に行かせる',sub:'-300万',run(c){s.money-=300;c.h+=2;return[['kid','excited','ほんとに！？ ありがとう！ 絶対がんばる！']]}},
    {label:'公立でがんばってもらう',sub:'-50万',run(c){s.money-=50;return[['kid','happy','大丈夫。どこでもがんばるよ']]}}]},
  {id:'checkup',w:.7,cond:()=>s.age>=35&&s.age<=75,text:()=>s.health<50?'健康診断で「要再検査」の文字が並んでいた……':'健康診断の結果はおおむね良好だった。',run(c){if(s.health<50){c.h-=.5;yaruki(-1)}else c.h+=.3},re:()=>s.health<50?['worried','……そろそろ本気で体を気にしないと']:['relieved','よかった、まだまだいける']},
@@ -4223,7 +4263,7 @@ const EVENTS=[
    {label:'じっくり話を聞く',sub:'社交が高いほどうまくいく',run(c){if(s.stats.social>=45){c.h+=2;s.bond=clamp(s.bond+(5),0,100);return[['nar','','少しずつ、子どもが本音を話してくれるようになった。'],['kid','sad','……ほんとはさ、学校でいろいろあって']]}c.h-=1;return[['nar','','話がかみ合わず、かえってこじれてしまった……']]}},
    {label:'厳しく叱る',sub:'ぶつかるかもしれない',run(c){choFb(c,'子どもを叱った。しばらく口をきいてもらえなかった',{bd:-3});c.h-=1.5;return[['kid','angry','もういい！'],['nar','','部屋のドアが、バタンと閉まった。']]}},
    {label:'そっと見守る',sub:'口は出さずに、見守る',run(c){choFb(c,'口は出さずに、子どもを見守った',{bd:2});c.h+=.3;return[['me','thinking','自分もこんな時期があったな']]}}]},
- {id:'kid_exam',once:1,w:2,cond:()=>s.kids.length&&!s.flags.custodyLost&&s.age-s.kids[0]>=18&&s.age-s.kids[0]<=20,lines:()=>[['nar','','子どもの大学受験の日がやってきた。'],['kid','normal','行ってきます。……絶対、受かってくるから']],run(c){if(rnd()<.5+s.stats.mind/300){c.h+=3;hl('子どもが大学に合格');c.logs.push('子どもが第一志望に合格した！')}else{c.h-=1;c.logs.push('子どもは第一志望に届かなかった。でも、本人は前を向いている')}},re:()=>['excited','よくがんばったな！']},
+ {id:'kid_exam',once:1,w:2,cond:()=>s.kids.length&&!nxOut(s.kids[0])&&!s.flags.custodyLost&&s.age-s.kids[0]>=18&&s.age-s.kids[0]<=20,lines:()=>[['nar','','子どもの大学受験の日がやってきた。'],['kid','normal','行ってきます。……絶対、受かってくるから']],run(c){if(rnd()<.5+s.stats.mind/300){c.h+=3;hl('子どもが大学に合格');c.logs.push('子どもが第一志望に合格した！')}else{c.h-=1;c.logs.push('子どもは第一志望に届かなかった。でも、本人は前を向いている')}},re:()=>['excited','よくがんばったな！']},
  {id:'kid_wed',once:1,w:2,cond:()=>s.kids.length&&s.age-s.kids[0]>=26&&s.age-s.kids[0]<=34,lines:()=>[['nar','','子どもが結婚相手を連れてきた。'],['kid','embarrassed','えっと……紹介したい人がいて。改まって言うの、なんか照れるな'],['kid','happy','この人と、結婚したいんだ']],choices:[
    {label:'結婚式の費用を援助する',sub:'-200万',run(c){s.money-=200;c.h+=4;hl('子どもが結婚した');return[['nar','','晴れやかな結婚式だった。思わず涙がこぼれた。'],['kid','excited','ここまで育ててくれて、本当にありがとう！']]}},
    {label:'気持ちだけ贈る',sub:'お金は出さず、言葉と気持ちを贈る',run(c){choFb(c,'子どもの結婚式に出た',{bd:3});c.h+=2.5;hl('子どもが結婚した');return[['nar','','ささやかだけど、温かい式だった。']]}}]},
@@ -6293,6 +6333,7 @@ function evRest(id){const H=s.evH||[],sp=span(),K=EV_K[id];
   if(EV_HARD.has(id)&&H.some(([a,i])=>EV_HARD.has(i)&&s.age-a<=2*sp))return true;
   return!!K&&H.some(([a,i])=>i!==id&&s.age-a<=3*sp&&(EV_K[i]||[]).some(k=>K.includes(k)))}
 function rollEvent(sec){
+  nxInit();   /* 次の世代の誰か（相手と時期）は、ほかの出来事がある年でも決めておく */
   {const an=annivEv();if(an)return an}   /* 周年の出来事は、ほかの出来事より先に（条件を満たしたターンに必ず） */
   {const tr=stressTrap();if(tr)return tr}
   if(s.flags.ltPend)return LTREST_EV;
@@ -6303,10 +6344,12 @@ function rollEvent(sec){
   if(s.retired){const na=nnAdvEv();if(na&&(na===NNA_EV.wdRet||na===NNA_EV.wd65))return na}
   {const K=s.kg,ku=K&&(K.leftQ||K.passQ||s.flags.dadGone)&&kgForcedEv();if(ku)return ku}   /* 家業を離れた・父を見送った・誰に渡すか、の場面は、ほかの出来事に押されて何年も遅れないよう先に（2026-12-27） */
   if(s.oya&&(s.oya.way&&oyGone()||s.oya.st===2&&!oyGone()&&oyD()-s.age<=5)){const oy=oyaEv();if(oy)return oy}   /* 見送ったあとの、あいた時間：ほかの出来事に押されて何年も遅れないよう、先に。支え方を決めないまま別れになるのも防ぐ */
+  if(s.nx&&(s.nx.st>0||nxKid()&&s.age-s.nx.b>=15)){const nx=nxEv();if(nx)return nx}   /* 進路の紙を受けとったあとの続きは、ほかの出来事に押されて何年も遅れないよう先に */
   if(nafDue()&&!(s.oya&&s.oya.st<3&&oyD()-s.age<=4))return NAF_EV;   /* 同窓会に来なかった1人：約束の年が来たら、先に（親の一続きが迫っているときだけ、あとにする） */
   {const jk=jkEv();if(jk)return jk}   /* 両親を見送ったあとの実家：時期が来たら必ず */
   {const oy=oyaEv();if(oy)return oy}   /* 親の小さな変化（数年の一続き）：時期が来たら必ず */
   if(nafDue())return NAF_EV;   /* 同窓会に来なかった1人 */
+  {const nx=nxEv();if(nx)return nx}   /* 次の世代の進路（数年の一続き） */
   {const mf=midFollowEv();if(mf)return mf}
   {const pb=paintBridgeEv();if(pb)return pb}
   {const ef=elderFollowEv();if(ef)return ef}
@@ -8111,8 +8154,9 @@ function transitions(pending,mk,pa){
   else if(s.partner&&s.partner.st===2&&a>=24&&a<=44&&s.kids.length<3&&a-(s.partner.marriedAt??a-2)>=1&&a-(s.flags.babyAsk??-9)>=3){s.flags.babyAsk=a;L.push(...eventLines(EVENTS.find(e=>e.id==='baby')))}
   else if(!s.bedridden&&(spBizOK()||(spEv1OK()||spEv2OK())&&rnd()<.45)){const sl=spBizOK()?spBizLines():spEv1OK()?spEv1Lines():spEv2Lines();L.push({banner:'家族のこと'},...sl,{flush:1})}
   if(!s.flags.custodyLost)for(const b0 of(s.kids||[]))for(const ax of ages){const k=ax-b0,st=kidStage(k),who=kidWho(b0),one=(s.kids||[]).length>1?'この子の':'';
+    if(nxOut(b0)&&s.nx.g==='cook'&&k>=18){if(k===18)L.push(['sys','',`${who}が、${NXG.cook.tn}で働きはじめた。${one}子育て費用がなくなる`],{fn:()=>{s.flags.kidIndep=1}});continue}
     if(k===22)L.push(['sys','',`${who}が22歳になり、独立した！ ${one}子育て費用がなくなる`],{fn:()=>{if(!s.flags.kidIndep){s.flags.kidIndep=1;hl('子どもが独立した')}}});
-    else if(st&&st[0]===k&&k>0){const pv=kidCost(k-1);L.push(['sys','',`${who}が${st[1]}になった。${one}子育て費用が年${st[2]}万円に${st[2]>pv?(k>=12?'増えた……':'増えた'):st[2]<pv?'減った':'なった'}`],...(k===12?[['me','surprised','中学生って、こんなにお金がかかるのか……']]:k===18?[['me','worried','大学の学費……覚悟はしていたけど、重いな']]:[]))}}
+    else if(st&&st[0]===k&&k>0){const pv=kidCost(k-1);L.push(['sys','',`${nxOut(b0)&&k===18?`${who}が、${NXG[s.nx.g].tn}の学校に入った`:`${who}が${st[1]}になった`}。${one}子育て費用が年${st[2]}万円に${st[2]>pv?(k>=12?'増えた……':'増えた'):st[2]<pv?'減った':'なった'}`],...(k===12?[['me','surprised','中学生って、こんなにお金がかかるのか……']]:k===18?[['me','worried','大学の学費……覚悟はしていたけど、重いな']]:[]))}}
   if(s.job&&!s.job.dream&&!s.job.fixed&&s.job.id!=='politician'&&!isFreeter()&&!s.retired&&s.edu!=='univ_in'&&hit(x=>x>=24&&x<=64&&x%2===1))L.push(...evalLines(SUM));
   {const D0=s.deathAt||{},at=x=>x!=null&&ages.includes(x),kin=[];   /* 家族との死別は、ターンのまとめにも必ず残す（第8回2：配偶者の死がまとめに書かれていなかった） */
    if(s.partner&&s.partner.st===2&&at(s.partner.deathAt))kin.push(`${s.partner.name}を見送った`);if(at(D0.dad)&&!s.flags.dadGone)kin.push('父さんを見送った');if(at(D0.mom)&&!s.flags.momGone){kin.push('母さんを見送った');if(s.fam.inherit)SUM.push(`相続：母さんの遺産${fmtMoney(s.fam.inherit)}を受け取った`)}
@@ -8429,7 +8473,7 @@ function kidSp(b0){const K=[...(s.kids||[])].sort((x,y)=>x-y);return K.length>1&
 /* 子どもが複数いるときの呼び方（生まれた順）：上の子・下の子／上の子・真ん中の子・末っ子 */
 function kidWho(b0){const K=[...(s.kids||[])].sort((x,y)=>x-y),n=K.length,i=K.indexOf(b0);if(n<2||i<0)return'子ども';if(i===0)return'上の子';if(i===n-1)return n===2?'下の子':'末っ子';return n===3?'真ん中の子':`${i+1}番目の子`}
 const kidCost=k=>{const st=kidStage(k);return st?st[2]:0};
-function kidsCost(){if(!s||!s.kids)return 0;if(s.flags.custodyLost)return s.kids.filter(b=>s.age-b<22).length*60;return s.kids.reduce((a,b)=>a+kidCost(s.age-b),0)}
+function kidsCost(){if(!s||!s.kids)return 0;if(s.flags.custodyLost)return s.kids.filter(b=>s.age-b<22).length*60;return s.kids.reduce((a,b)=>a+(nxOut(b)&&s.nx.g==='cook'?0:kidCost(s.age-b)),0)}
 const SHIOKURI={poor:0,normal:60,rich:150,elite:300};
 /* 学生の収入：親の仕送り（社会人から医学部に入り直した人はなし）＋地域枠の修学資金 */
 const stuInc=()=>(s.med&&s.med.adult&&s.med.st==='school'?0:SHIOKURI[s.fam.id])+(s.med&&s.med.kind==='chiiki'&&s.med.st==='school'?MED_STIP:0);   // 大学生への仕送り（年）
@@ -11400,6 +11444,7 @@ Object.assign(TWW,{ren:{h:'me',k:1,H:'#34407c',t:'#4fae5a',p:'#3a4158',b:'#3b7fd
   gentleman:{h:'dad',H:'#e4e0e4',t:'#7a5a42',p:'#5e4634',b:'#3a2c26',m:'#c9a24a',co:'#fffaf0',ti:'#a83e50',bd:'#e4e0e4'},gen:{h:'dad',H:'#e4e0e4',t:'#3c4a78',p:'#3c4a78',b:'#8a6a4a',m:'#f4f1ea',n:'#fffaf0'},master:{h:'bun',H:'#a8a4b0',t:'#3c4a78',p:'#34406a',b:'#8a6a4a',m:'#f4f1ea'},kamo:{h:'dad',H:'#2b2632',t:'#b8333a',p:'#2f2b3a',b:'#2b2034',m:'#ffd23e',sg:1},
   aoi:{h:'long',H:'#7a62b8',t:'#4a5a9a',p:'#4a4658',b:'#3a2c30',m:'#ffd23e'},mob1:{h:'long',H:'#8a5a3b',t:'#f2b8c6',p:'#e58fa8',b:'#6b4a30',m:'#fff',sk:1},mob2:{h:'long',lh:1,H:'#c89a5a',t:'#8fc3e8',p:'#3e5a8a',b:'#5a3a2a',m:'#fff',sk:1},mob3:{h:'hinata',H:'#2a2230',t:'#f5d76e',p:'#6b8e5a',b:'#3a2a2a',m:'#fff',sk:1},mob4:{h:'long',lh:1,H:'#b5653a',t:'#c9b4e8',p:'#5a4a8c',b:'#4a3a5a',m:'#fff',sk:1},
   any:{h:'dad',H:'#5a4a52',t:'#7a8a9a',p:'#4a5266',b:'#2b2034',m:'#c9a24a',n:'#fffaf0'}});
+Object.assign(TWW,{nx_mei:{h:'long',lh:1,k:2,H:'#4e302b',t:'#fffaef',p:'#365fa4',b:'#474350',m:'#fccb55',sk:1,sl:'#365fa4',rb:'#e8483b'},nx_kin:{h:'me',k:2,H:'#2b2440',t:'#474350',p:'#474350',b:'#2b2440',m:'#80ae5e',bt:'#fccb55',su:'#fffaef'},nx_ko:{h:'dad',H:'#4e302b',t:'#93c2da',p:'#474350',b:'#2b2440',m:'#fccb55',n:'#fffaef'}});
 /* 中学・高校のころ：学生服。体も少し大きくなる（k＝2） */
 const TWT={me:{k:2,t:'#343a56',p:'#2e334c',b:'#2b2034',bt:'#ffd23e',su:'#ffffff'},ren:{k:2,t:'#343a56',p:'#2e334c',b:'#2b2034',bt:'#ffd23e',su:'#ffffff'},hinata:{k:2,t:'#fffdf7',p:'#3a4676',b:'#5a3a30',sk:1,sl:'#3a4676',rb:'#e8483b'},chihiro:{k:2,t:'#fffdf7',p:'#3a4676',b:'#5a3a30',sk:1,sl:'#3a4676',rb:'#ff7f9f'}};
 let twTeen=0;const twLook=w=>{const b=TWW[w]||TWW.any;{const q=twAL(w);if(q)return{...b,...q}}return twTeen&&TWT[w]?{...b,...TWT[w]}:b},twKid=w=>twLook(w).k;
@@ -11578,7 +11623,7 @@ function twFall(a,dt){if(TW.skip||nhCalm())return twLand(a);if(a.air==='land'){i
 function twLand(a){a.air=null;a.lift=0;twGo(a.w,a.nx,4);if(a.path.length)twArrive(a)}
 const twEmo=(w,e,t=1.4)=>{const a=TW.P[w];if(a){a.emo=e;a.emoT=t}};
 /* ふだんの動き。母も父も、料理をしたり、ソファで休んだりする。近所の人は歩道を歩く */
-function twLife(dt){if(nhCalm())return;const T=TW;for(const w in T.P){const a=T.P[w],TL=twLL(w);if(!TL||/^Anw/.test(a.sp||'')||a.path.length||a.hold||w[0]!=='n'&&T.scn&&T.busy&&UI.mode==='talk'&&TK&&TK.mode!=='town')continue;/* 会話のあいだは、家族もその場にいる（街を行く人だけが歩く） */if((a.wt=(a.wt==null?2+Math.random()*4:a.wt)-dt)>0)continue;a.wt=w[0]==='n'?1.5+Math.random()*4:5+Math.random()*6;a.li=((a.li||0)+1)%TL.length;const to=TL[a.li];if(Object.values(T.P).some(o=>o!==a&&(o.sp===to||o.to===to&&o.path.length)))continue;twGo(w,to);if(Math.random()<.3)twEmo(w,a.w==='me'?'note':'dots')}}
+function twLife(dt){if(nhCalm())return;const T=TW;for(const w in T.P){const a=T.P[w],TL=twLL(w);if(!TL||/^An[wx]/.test(a.sp||'')||a.path.length||a.hold||w[0]!=='n'&&T.scn&&T.busy&&UI.mode==='talk'&&TK&&TK.mode!=='town')continue;/* 会話のあいだは、家族もその場にいる（街を行く人だけが歩く） */if((a.wt=(a.wt==null?2+Math.random()*4:a.wt)-dt)>0)continue;a.wt=w[0]==='n'?1.5+Math.random()*4:5+Math.random()*6;a.li=((a.li||0)+1)%TL.length;const to=TL[a.li];if(Object.values(T.P).some(o=>o!==a&&(o.sp===to||o.to===to&&o.path.length)))continue;twGo(w,to);if(Math.random()<.3)twEmo(w,a.w==='me'?'note':'dots')}}
 /* ---- 描く ---- */
 function twTick(now){const T=TW;if(!T)return;if(!T.ready){T.last=now;T.raf=requestAnimationFrame(twTick);return}const el=(now-T.last)/1000,dt=Math.min(.1,el);T.sl=el>.2?(T.sl||0)+1:0;const rd=T.sl>1?Math.min(3,el):dt;/* コマ数の少ない環境では、場面の移動と溶け合わせだけ実際の時間で進める（前の場所が何秒も残らないように） */T.last=now;T.t+=dt;twLife(dt);twThink(dt);twRide(dt);for(let i=0;i<4;i++)if(!twGD[i]){twRun(i,T.busy?3:6);break}
   for(const k in T.P){const a=T.P[k];if(a.path.length){if((T.skip||T.fast)&&a.key||nhCalm())twArrive(a);else twWalk(a,dt)}if(a.air)twFall(a,dt);if(a.hop>0)a.hop=Math.max(0,a.hop-dt);if(a.emoT>0)a.emoT-=dt}
@@ -11764,7 +11809,7 @@ function twXt(k){const T=TW;k=k||null;if(T.xk===k)return;T.xk=k;T.xt=k==='fest'|
 function twWith(rm,w){const T=TW,q=rm&&TWKR[rm],m=q&&twKM(rm),X=T.xk==='bunka'?T.so.x?TWXT.bunka.m:[]:T.so.x&&m?T.so.x.map(([n,x,y,...a])=>[n,m[1]+x-.5,m[2]+y-.5,...a]):T.xk==='fest'?[['g2',25.2,34.6,'nx','stand'],['r2',28.1,34.5,'nx','stand'],['g6',30.2,34.7,'nx','stand'],['r8',24.4,32.2,'py','stand'],['r9',27,32.2,'py','wave'],['r3',29.6,32.2,'py','stand']]:[];for(const[n,...a]of X)if(n!==w&&(n!=='dad'||T.P.dad))twPutAt(n,a)}
 function twScn(){const T=TW;if(T&&T.gy&&(UI.mode==='talk'?!(TK&&TK.mode==='line'&&TK.line&&TK.line.sum):T.gys===s.age)){T.gy.remove();T.gy=null}   /* まとめの次の行へ進んだら、その場でカードを消す（次のコマの描画を待たない） */
   if(!T||!T.ready||T.play)return;const tb=$('tban');
-  if(UI.mode!=='talk'||!TK){if(tb)tb.innerHTML='';T.nt=0;T.so={};T.stk=0;if(T.cer){T.cer=0;twBuild()}twXt(null);const yr=T.seen!==s.age;T.rm=null;if(T.scn||yr){T.pv=T.scn&&T.scn!=='x|'&&!yr?[T.scn,performance.now()]:null;T.yr=0;T.scn=null;twClr();T.busy=false;T.fast=0;T.skip=false;T.look=null;if(!yr)twGlide();twSpring(yr)}else if(T.busy){T.busy=false;T.look=null}else if(T.hq!=null&&(h=>twAhSet()&&T.hq!==h)(T.hq)){twBuild();twCast(1);twGlide()}else twCast();twHead();twGot();return}   /* 買い物などで住まいや持ち物が替わったら、ホームへ戻ったときに、すぐ作り直す（2026-12-27） */
+  if(UI.mode!=='talk'||!TK){if(tb)tb.innerHTML='';T.nt=0;T.so={};T.stk=0;if(T.cer){T.cer=0;twBuild()}twXt(null);const yr=T.seen!==s.age;T.rm=null;if(T.scn||yr){T.pv=T.scn&&T.scn!=='x|'&&!yr?[T.scn,performance.now()]:null;T.yr=0;T.scn=null;for(const x in T.P)if(/^nx_/.test(x))delete T.P[x];twClr();T.busy=false;T.fast=0;T.skip=false;T.look=null;if(!yr)twGlide();twSpring(yr)}else if(T.busy){T.busy=false;T.look=null}else if(T.hq!=null&&(h=>twAhSet()&&T.hq!==h)(T.hq)){twBuild();twCast(1);twGlide()}else twCast();twHead();twGot();return}   /* 買い物などで住まいや持ち物が替わったら、ホームへ戻ったときに、すぐ作り直す（2026-12-27） */
   if(TK.mode==='town')return twHead();
   {const b=$('tws').querySelector('b');if(b)b.remove()}   /* 会話の場面に、季節の札を残さない */
   /* 卒業式の次の場面・入学の一文から、新しい学年。学年が変わったら、街（札・家の中の物）を作り直す */
@@ -11773,15 +11818,15 @@ function twScn(){const T=TW;if(T&&T.gy&&(UI.mode==='talk'?!(TK&&TK.mode==='line'
   {const c=/^(小学校|中学校|高校) 卒業$/.test(TK.banner||'')?1:0;if(!!T.cer!==!!c){T.cer=c;twBuild()}}   /* 卒業の日は、体育館と教室が、式の飾りになる */
   if(!T.scn){T.run++;T.turn=null;T.star=null;$('tws').textContent='';twClr()}
   T.age=Math.max(6,s.age);   /* 年が明けたあとの場面は、新しい年齢で（季節の場面を省く早送り・動きを減らす設定でも） */
-  T.busy=true;T.pan=[0,0];if(T.tk0!==TK||T.bn0!==TK.banner)T.sid=(T.sid||0)+1;if(T.bg0!==TK.bg||T.seg||T.tk0!==TK||T.bn0!==TK.banner){T.tk0=TK;T.bn0=TK.banner;T.exo=T.stk=0;T.so={};T.ov=twOv();T.tx=twTx();T.txn=twTx(1)}const nr=narRun(),w=!nr&&PEOPLE[TK.right]&&!(T.cer&&TWTR[TK.right])?TK.right:TK.banner==='青春'&&/^(matsuri|city_night)$/.test(TK.bg)&&frOK(s.flags.yf)?s.flags.yf:null,ln=(twSpot(),twLn()),sk=T.stk||'',ed=twEd(),pl0=ed==='b'?T.hm?'ah':'home':ln||(sk[0]==='@'?sk.slice(1):T.ov||twPlace(TK.bg));T.rm=ed==='b'||ln||sk[0]==='@'?null:sk||twRmOf(TK.bg||'',pl0,T.tx);twXt(T.so.t||(T.exo&&/^[jh]door$/.test(pl0)?'b'+pl0[0]:null));twTn();   /* 制服は、話の中の学年で（卒業式までは前の学校の服） */const GS=twGst(pl0,ed);T.tint1=ed==='b'?.42:0;T.nk=/小屋はもうなかった/.test(T.tx||'');const pl=T.rm?'#'+T.rm:pl0,k=pl+'|'+(w||'')+'|'+(T.so.x?1:0)+(ed||'')+GS.join(),B=T.rm?TWB['#'+T.rm]:TWB[pl],P=T.P;T.fw=/matsuri|city_night/.test(TK.bg||'')&&TK.lines.slice(0,TK.i+1).some(l=>Array.isArray(l)&&/花火/.test(l[2]))&&!/夏期講習/.test((UI.tlog||[]).slice(-3).map(q=>q.t).join(''))?1:0;T.nt=/city_night|matsuri|xmas/.test(TK.bg||'')||/花火|夜の/.test(TK.banner||'')||T.so.n?1:0;
+  T.busy=true;T.pan=[0,0];if(T.tk0!==TK||T.bn0!==TK.banner)T.sid=(T.sid||0)+1;if(T.bg0!==TK.bg||T.seg||T.tk0!==TK||T.bn0!==TK.banner){T.tk0=TK;T.bn0=TK.banner;T.exo=T.stk=0;T.so={};T.ov=twOv();T.tx=twTx();T.txn=twTx(1)}const nr=narRun(),w=!nr&&PEOPLE[TK.right]&&!(T.cer&&TWTR[TK.right])?TK.right:TK.banner==='青春'&&/^(matsuri|city_night)$/.test(TK.bg)&&frOK(s.flags.yf)?s.flags.yf:null,ln=(twSpot(),twLn()),sk=T.stk||'',ed=twEd(),pl0=ed==='b'?T.hm?'ah':'home':ln||(sk[0]==='@'?sk.slice(1):T.ov||twPlace(TK.bg));T.rm=ed==='b'||ln||sk[0]==='@'?null:sk||twRmOf(TK.bg||'',pl0,T.tx);twXt(T.so.t||(T.exo&&/^[jh]door$/.test(pl0)?'b'+pl0[0]:null));twTn();   /* 制服は、話の中の学年で（卒業式までは前の学校の服） */const GS=twGst(pl0,ed);T.tint1=ed==='b'?.42:0;T.nk=/小屋はもうなかった/.test(T.tx||'');const pl=T.rm?'#'+T.rm:pl0,k=pl+'|'+(w||'')+'|'+(T.so.x?1:0)+(ed||'')+GS.join(),B=T.rm?TWB['#'+T.rm]:TWB[pl],P=T.P;T.fw=/matsuri|city_night/.test(TK.bg||'')&&TK.lines.slice(0,TK.i+1).some(l=>Array.isArray(l)&&/花火/.test(l[2]))&&!/夏期講習/.test((UI.tlog||[]).slice(-3).map(q=>q.t).join(''))?1:0;T.nt=/city_night|matsuri|xmas/.test(TK.bg||'')||/花火|夜の/.test(TK.banner||'')||T.so.n||TK.banner==='まっ白な紙'&&s.nx&&!s.nx.st?1:0;
   if(T.bg0!==TK.bg){T.bg0=TK.bg;T.seg=1}   /* 見出しのない場面（受験など）も、場所が変わったら季節を見直す */
   if(T.seg||twSeaD()){T.seg=0;const q=twSeaF();if(q!==twS){twS=q;twBuild();T.cut=1}}
   /* 会話が終わってすぐ、同じ場所で次の会話が始まるとき（まとめ→出来事など）は、場面の続きとして、人を置き直さない */
   if(!T.scn&&T.pv&&performance.now()-T.pv[1]<150&&T.pv[0].split('|')[0]===pl){T.scn=T.pv[0];if(!ed&&!T.so.h)twPutAt('me',B.m)}T.pv=null;
-  const pk=pl+'|'+(T.so.x?1:0)+(ed||'')+GS.join(),sm=T.scn&&T.scn!=='x|'&&T.pk===pk&&!T.so.h&&!ed,nx=w||(T.scn!==k||T.sd!==T.sid)&&!ed&&twNx(pl0,ln||sk||T.ov)||null;
-  if(sm){if(T.sd!==T.sid){T.sd=T.sid;for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);if(pl0==='ah'&&T.hm)twClear(B);for(const x in P)if(P[x].away&&x!=='me'&&x!==nx&&!twRes(x)&&!GS.includes(x)&&PEOPLE[x]){if(/^(mom|dad|hinata)$/.test(x))P[x].sp=null;else delete P[x]}twCast(0,1)}T.scn=k;if(nx)twStd(nx,B)}
-  else if(T.scn!==k){const o=T.scn;T.scn=k;T.pk=pk;T.sd=T.sid;for(const x in P)if(P[x].away&&x!=='me'&&x!==nx){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);twPutAt('me',T.so.h||ed==='b'?[400,0,'px']:ed&&pl0==='ah'&&T.hm?TWS[T.hm.r]:B.m);if(ed)T.cut=1;if(nx)twPutAt(nx,B.y);twWith(T.rm,nx);if((TK&&TK.banner)==='桜の道')twSakMen();if(pl0==='mid')twMdMen(nx);if(T.rm==='x_reu')twReuMen(nx);if(GS.length)twGstPut(GS,nx);if(pl0==='ah'&&T.hm&&!ed)twClear(B);if(T.rm&&(/^(x_sou|x_vil|x_haka)$/.test(T.rm)||T.rm===T.drv&&T.pid&&T.pid[0]==='drive'&&!nx&&carWho()!=='solo'))twFmPut(T.rm,nx);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&twTrv(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):pl0==='ah'?twHc():[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else if(/ (卒業|入学)$/.test(TK.banner||'')){T.gl=null;T.cut=1;T.now=1}else twMove()}}   /* 卒業式・入学は、移動を見せずに、すぐその場所 */
-  if(T.so.f)P.me.pose='floor';
+  const pk=pl+'|'+(T.so.x?1:0)+(ed||'')+GS.join(),sm=T.scn&&T.scn!=='x|'&&T.pk===pk&&!T.so.h&&!ed,np=twNxP(),nx=w||np||(T.scn!==k||T.sd!==T.sid)&&!ed&&twNx(pl0,ln||sk||T.ov)||null;
+  if(sm){if(T.sd!==T.sid){T.sd=T.sid;for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);if(pl0==='ah'&&T.hm)twClear(B);for(const x in P)if(P[x].away&&x!=='me'&&x!==nx&&!twRes(x)&&!GS.includes(x)&&PEOPLE[x]){if(/^(mom|dad|hinata)$/.test(x))P[x].sp=null;else delete P[x]}twCast(0,1)}T.scn=k;if(np&&pl0==='ah'&&T.hm&&!P[np])twNxPut(np);else if(nx&&!np)twStd(nx,B)}
+  else if(T.scn!==k){const o=T.scn;T.scn=k;T.pk=pk;T.sd=T.sid;for(const x in P)if(P[x].away&&x!=='me'&&x!==nx){if(['mom','dad','hinata'].includes(x))P[x].sp=null;else delete P[x]}twCast();for(const x in P)if(x[0]!=='n'&&P[x].path.length)twArrive(P[x]);twPutAt('me',T.so.h||ed==='b'?[400,0,'px']:ed&&pl0==='ah'&&T.hm?TWS[T.hm.r]:B.m);if(ed)T.cut=1;if(nx)twPutAt(nx,B.y);twWith(T.rm,nx);if((TK&&TK.banner)==='桜の道')twSakMen();if(pl0==='mid')twMdMen(nx);if(T.rm==='x_reu')twReuMen(nx);if(GS.length)twGstPut(GS,nx);if(pl0==='ah'&&T.hm&&!ed){twClear(B);if(np)twNxPut(np);else if(twNxB())twNxMe(1)}if(T.rm&&(/^(x_sou|x_vil|x_haka)$/.test(T.rm)||T.rm===T.drv&&T.pid&&T.pid[0]==='drive'&&!nx&&carWho()!=='solo'))twFmPut(T.rm,nx);const p0=(o||'').split('|')[0],ph=twXk(T.rm);if(ph&&!twXk(p0.slice(1))&&!nhQuick()&&twTrv(T.rm))T.tr={x:14.5,v:0,h:.8};T.look=ph?[22.5,43.4]:twKOn(T.rm)?twKLook(T.rm):pl0==='ah'?twHc():[(B.m[0]+B.y[0])/2+.4,(B.m[1]+B.y[1])/2+.4];if(p0!==pl){if(p0==='x'||nhQuick())T.cut=1;else if(/ (卒業|入学)$/.test(TK.banner||'')){T.gl=null;T.cut=1;T.now=1}else twMove()}}   /* 卒業式・入学は、移動を見せずに、すぐその場所 */
+  twNxMe();if(T.so.f)P.me.pose='floor';
   const f=(x,e)=>{const a=P[x];if(!a)return;a.ex=twEx(e);if(TK.sp===x&&T.spk!==TK.i+x){T.spk=TK.i+x;a.hop=.36}};f('me',TK.meEx);if(w)f(w,TK.rEx);
   const c=$('dfc'),sp=TK.sp;if(c&&sp)faceSet(c,sp,sp==='me'?TK.meEx:TK.rEx)
   const bn=T.so.b||TK.pn||TK.banner,h=bn&&bn!=='訃報'?`<div class="twbn" data-fr="#ffcf5a,n">${esc(bn==='EVENT'?'出来事':bn==='NEWS'?'ニュース':bn)}</div>`:'';if(tb&&tb.dataset.b!==h){tb.dataset.b=h;tb.innerHTML=h;twDeco(tb)}else if(tb&&h&&!tb.firstChild){tb.innerHTML=h;twDeco(tb)}twHead();if(T.now){T.now=0;twDraw(0)}}
@@ -12320,7 +12365,7 @@ const twKJ=(R,x,y,sit)=>{if(sit){for(let j=R.I.length;j--;){const q=R.I[j];if(TW
 /* 床と壁 → 置く物と人を、奥から順に。fr＝コマ（決めたときは、その姿で止める）、P＝場面の人 */
 function twKDraw(g,R,cx,cy,fr,P=[]){const n=R.I.length,J=Array.from({length:n+1},()=>[]);g.drawImage(R.c,R.X-cx,R.Y-cy);const mv=P.length&&!nhCalm();if(mv&&R.mv){const o=twAt(R.x,R.y);R.mv(twPen(g,o[0]-cx,o[1]-cy),TW.t,TW,TW.ni||0)}const nx=(x,y)=>P.some(a=>Math.abs(a.x+.5-x)+Math.abs(a.y+.5-y)<.55);
   for(const[w,x,y,f,o,lf]of R.M){const X=R.x+x,Y=R.y+y;if(P.some(a=>a.w===w)||nx(X,Y))continue;const st=TWKT.test(o),a={w,x:X-.5,y:Y-.5,pose:o,path:[],hop:0,emoT:0,lift:lf??(st?3:0),ex:'normal',in:R.out?0:1,fr};twFace(a,f);J[twKJ(R,X,Y,st)].push(a)}
-  const us=P.some(a=>a.w==='me'&&a.sp==='Anw'&&!a.path.length);for(const a of P)J[us&&a.w==='me'&&twNuJ(R)||twKJ(R,a.x+.5,a.y+.5,TWKT.test(a.pose))].push(a);if(us){const m=twNuM(R);if(m)J[twKJ(R,m.x+.5,m.y+.5,false)].push(m)}
+  const us=P.some(a=>a.w==='me'&&a.sp==='Anw'&&!a.path.length);for(const a of P)J[us&&a.w==='me'&&twNuJ(R)||twKJ(R,a.x+.5,a.y+.5,TWKT.test(a.pose))].push(a);{const m=R.I.some(i=>i.n==='x_b')&&twNxM();if(m)J[twKJ(R,m.x+.5,m.y+.5,false)].push(m)}if(us){const m=twNuM(R);if(m)J[twKJ(R,m.x+.5,m.y+.5,false)].push(m)}
   for(let j=0;j<=n;j++){J[j].sort((a,b)=>a.x+a.y-b.x-b.y);for(const a of J[j])twMan(g,a,cx,cy);const q=R.I[j];if(q){const z=q.q&&q.q[0]==='u'&&!us?twNuF(q):q;g.drawImage(z.c,z.X-cx,z.Y-cy);if(mv&&SCMV[q.n]){const o=twAt(q.x,q.y);SCMV[q.n](twPen(g,o[0]-cx,o[1]-cy-(R.out?0:TWKZ)),TW.t,TW,TW.ni||0,q)}}}}
 function twKPic(R,f){let c=R.f[f];if(c)return c;if(!R.M.length&&f)return twKPic(R,0);c=R.f[f]=document.createElement('canvas');c.width=R.c.width;c.height=R.c.height;twKDraw(c.getContext('2d'),R,R.X,R.Y,f);return c}
 /* 街に並べる形（c は、いつもの1コマ目。地図や札の絵も、これをそのまま使う） */
@@ -13671,13 +13716,14 @@ const TWHX={
  newl:{A:[[3.08,1.74,'px','sit',3],[1.65,.78,'ny','cook'],[.72,2.1,'px','sit',3],[2.2,3.5,'px','floor'],[2.95,4.45,'py','wave'],[3.95,.95,'ny','stand'],[2.35,2.6,'px','stand'],[3.3,3.55,'nx','floor'],[1.5,4.2,'px','floor'],[4.55,2.3,'nx','stand']],g:4,d:0,r:2,s:0,m:[2.1,1.35,'px'],y:[2.75,1.15,'py'],y2:[4.55,2.4,'nx'],L:{me:[2,0,3,5],sp:[1,6,9],kid:[7,3],kid2:[8],kid3:[9]}}};
 function twAhSet(){const T=TW,q=twAh(),h=q?q.k+'|'+q.ar+'|'+twHky(q.K):twA()?'j'+(hasCar()?twHkM():'')+twHkN():'';if(T.hq===h)return false;T.hq=h;if(!q){T.hm=null;twNuSet();return true}
   const X=TWHX[q.k],x=TWAX,y=TWAY,at=(v,...a)=>[x+v[0]-.5,y+v[1]-.5,v[2],v[3]||'stand',v[4]||0,...a];X.A.forEach((v,i)=>TWS['A'+i]=at(v,1));TWS.AO=[x+2.6,y+6.2,'py','stand',0,2];
-  const z=X.Lz&&s.age>=65;T.hm={k:q.k,ar:q.ar,x,y,key:twHky(q.K),g:'A'+X.g,d:'A'+X.d,r:'A'+(z?X.Lz:X.r),s:'A'+X.s,L:Object.fromEntries(Object.entries(X.L).map(([w,l])=>[w,(z&&w==='me'?[X.Lz,...l]:l).map(i=>'A'+i)]))};TWB.ah={m:at(X.m),y:at(X.y),y2:at(X.y2),lv:0};twNuSet();if(T.nu){for(const w in T.hm.L)if(w!=='me'){const l=T.hm.L[w].filter(k=>twNuG(k)>1);T.hm.L[w]=l.length?l:[T.hm.L[w].slice().sort((a,b)=>twNuG(b)-twNuG(a))[0]]}}return true}
+  const z=X.Lz&&s.age>=65;T.hm={k:q.k,ar:q.ar,x,y,key:twHky(q.K),g:'A'+X.g,d:'A'+X.d,r:'A'+(z?X.Lz:X.r),s:'A'+X.s,L:Object.fromEntries(Object.entries(X.L).map(([w,l])=>[w,(z&&w==='me'?[X.Lz,...l]:l).map(i=>'A'+i)]))};TWB.ah={m:at(X.m),y:at(X.y),y2:at(X.y2),lv:0};twNuSet();T.nxq=twNxQ();if(T.nxq)TWS.Anx=T.nxq;if(T.nu){for(const w in T.hm.L)if(w!=='me'){const l=T.hm.L[w].filter(k=>twNuG(k)>1);T.hm.L[w]=l.length?l:[T.hm.L[w].slice().sort((a,b)=>twNuG(b)-twNuG(a))[0]]}}return true}
 /* いっしょに暮らす人。相手は本編の人物（だれか分からないときは、近い姿） */
 const twSpw=p=>p&&p.id&&TWW[p.id]?p.id:'mob2';
 /* 子どもの姿は、生まれた順で決まる（上の子が家を出ても、下の子の姿は変わらない） */
 const twKn=(p,W)=>{let j=(s.kids||[]).indexOf(s.age-p.age);const n=['kid','kid2','kid3'];j=Math.max(0,Math.min(2,j));while(W&&j<2&&W(n[j]))j++;return n[j]};
-function twAcast(){const T=TW,K=kurashi(),W={},o={};for(const p of K.people){if(p.r==='sp')o[twSpw(p)]='sp';else if(p.r==='kid'){const n=p.age<3?'baby':twKn(p,w=>o[w]);o[n]=n}}if(T.hm.k==='byo'&&married()&&(s.age+twS)%2===0)o[twSpw(s.partner)]='sp';T.hw=o;   /* 療養の部屋には、連れあいが見舞いに来る */W.me=T.hm.L.me[(s.age+twS)%T.hm.L.me.length];for(const w in o){const l=T.hm.L[o[w]];if(w==='baby')W[w]='Ab';else if(l)W[w]=l[0]}
+function twAcast(){const T=TW,K=kurashi(),W={},o={};for(const p of K.people){if(p.r==='kid'&&nxOut(s.age-p.age))continue;if(p.r==='sp')o[twSpw(p)]='sp';else if(p.r==='kid'){const n=p.age<3?'baby':twKn(p,w=>o[w]);o[n]=n}}if(T.hm.k==='byo'&&married()&&(s.age+twS)%2===0)o[twSpw(s.partner)]='sp';T.hw=o;   /* 療養の部屋には、連れあいが見舞いに来る */W.me=T.hm.L.me[(s.age+twS)%T.hm.L.me.length];for(const w in o){const l=T.hm.L[o[w]];if(w==='baby')W[w]='Ab';else if(l)W[w]=l[0]}
   if(T.nu){W.me='Anw';if(T.nu.k==='f'&&T.nu.c){const w=['kid','kid2','kid3'].find(w=>o[w])||Object.keys(o).find(w=>o[w]==='sp');if(w)W[w]='Anw2'}}
+  if(T.nxq&&nxKid()){const w=twKn({age:s.age-s.nx.b});if(o[w]&&W[w]!=='Anw2')W[w]='Anx'}
   if(o.baby)TWS.Ab=[T.hm.x+4.2-.5,T.hm.y+3.85-.5,'py','sit',9,1];return W}
 const twLL=w=>{const T=TW,k=w==='me'?'me':T.hm&&T.hw&&T.hw[w];return T.hm&&k?T.hm.L[k]||null:T.jw&&T.jw[w]||TWL[w]};
 /* 両親を見送ったあと、実家で暮らす：つれあいと子どもの居場所 */
@@ -14388,7 +14434,7 @@ Object.assign(TWI,{
  n_mus:[1,1,44,(p,u)=>{const m=P(p,.72,.2);m(-1,-1,1,1,L.K1);m(-5,-2,11,2,L.K1);m(0,-20,1,18,L.K1);m(-8,-31,17,12,L.K0);m(-7,-32,7,11,L.W0);m(1,-32,7,11,L.W0);for(const y of[-30,-27,-24]){m(-6,y,5,1,L.W4);m(2,y,5,1,L.W4)}m(-4,-29,2,1,L.K0);m(4,-26,2,1,L.K0);if(u){bx(p,.18,.46,.54,.8,5,8,WD);for(const[x,y]of[[.2,.72],[.45,.72],[.45,.48]])p.box(x,y,x+.07,y+.07,0,5,L.D1,L.D1,L.D3);return}p.ln(.16,.5,0,.28,.6,9,L.K1);p.ln(.56,.5,0,.42,.6,9,L.K1);const q=P(p,.35,.62,2);q(-7,-9,15,9,L.Y3);q(-6,-10,13,11,L.Y3);q(-5,-16,11,7,L.Y3);q(-4,-17,9,2,L.Y3);q(-6,-9,11,8,L.Y2);q(-5,-15,8,6,L.Y2);q(-5,-9,3,5,L.Y1);q(-2,-11,5,4,L.D3);q(-3,-4,7,1,L.D2);q(0,-32,2,21,L.D2);q(0,-32,1,28,L.W2);q(-1,-37,4,6,L.D3);for(const y of[-36,-33]){q(-2,y,1,1,L.W1);q(3,y,1,1,L.W1)}}],
  f_mus:[1,1,40,p=>{const q=P(p,.3,.24);q(-6,-12,13,13,L.K1);q(-7,-10,15,9,L.K1);q(-5,-19,11,8,L.K1);q(-3,-35,7,17,L.K1);q(-2,-36,5,2,L.K1);q(-6,-10,3,8,L.W5);q(-4,-18,2,6,L.W5);q(-2,-34,1,16,L.W5);q(-7,-6,2,2,L.Y1);q(-5,-15,2,2,L.Y1);q(6,-9,2,5,L.D3);q(-6,1,13,1,L.K0)}],
  /* ボールと運動靴：低い台の靴、ボール、かけたタオル */
- n_spo:[1,1,34,(p,u)=>{const h=P(p,.24,.2);h(-7,-28,2,29,L.D1);h(8,-28,2,29,L.D2);h(-8,-29,19,2,L.D0);h(-5,-27,12,17,L.B2);h(-5,-27,4,17,L.B1);h(-8,-27,3,6,L.B2);h(7,-27,3,6,L.B3);h(-1,-24,5,7,L.W0);h(1,-23,1,5,L.B4);h(-1,-27,4,1,L.W0);if(u)return;const q=P(p,.76,.42);q(-6,-11,12,12,L.Y2);q(-7,-9,14,8,L.Y2);q(-5,-10,6,5,L.Y1);q(-7,-5,14,1,L.D3);q(0,-11,1,12,L.D3);q(-4,-11,1,3,L.D3);q(4,-3,1,3,L.D3);for(const[x,y]of[[.2,.7],[.42,.84]]){const c=P(p,x,y);c(-5,-4,6,4,L.R1);c(0,-3,5,3,L.R1);c(-5,-5,4,2,L.R0);c(-5,0,10,1,L.W0);c(0,-4,2,1,L.W0)}}],
+ n_spo:[1,1,46,(p,u)=>{const h=P(p,.3,.2);h(-1,-30,3,31,L.D3);h(-6,-1,13,2,L.K1);h(-12,-44,25,17,L.D3);h(-11,-43,23,15,L.W0);h(-11,-43,23,1,L.W2);h(-5,-39,11,8,L.R1);h(-4,-38,9,6,L.W0);h(-6,-29,14,2,L.R1);h(-7,-28,2,2,L.R2);h(7,-28,2,2,L.R2);for(let i=0;i<7;i++){h(-5+i*2,-26,1,3,L.W0);h(-4+(i%6)*2,-23,1,3,L.W2)}h(-4,-20,10,1,L.W0);if(u)return;const q=P(p,.76,.42);q(-6,-11,12,12,L.Y2);q(-7,-9,14,8,L.Y2);q(-5,-10,6,5,L.Y1);q(-7,-5,14,1,L.D3);q(0,-11,1,12,L.D3);q(-4,-11,1,3,L.D3);q(4,-3,1,3,L.D3);for(const[x,y]of[[.2,.7],[.42,.84]]){const c=P(p,x,y);c(-5,-4,6,4,L.R1);c(0,-3,5,3,L.R1);c(-5,-5,4,2,L.R0);c(-5,0,10,1,L.W0);c(0,-4,2,1,L.W0)}}],
  f_spo:[1,1,14,p=>{const q=P(p,.38,.3);q(-11,-8,23,9,L.B3);q(-11,-8,22,3,L.B2);q(-12,-6,2,6,L.B4);q(11,-6,2,6,L.B4);q(-10,-9,20,1,L.B1);q(-4,-13,1,5,L.K1);q(4,-13,1,5,L.K1);q(-4,-14,9,1,L.K1);q(-2,-5,5,3,L.W0)}],
  /* 読みかけの本：積んだ本、開いた一冊、読書の灯り */
  n_bk:[1,1,42,(p,u)=>{const l=P(p,.2,.2);l(-4,-1,9,2,L.D3);l(0,-34,1,33,L.D3);l(-5,-41,12,8,L.Y1);l(-4,-42,9,1,L.Y0);l(-5,-41,3,8,L.Y0);l(-6,-34,14,1,L.Y2);bx(p,.36,.16,.9,.5,0,3,[L.R1,L.W0,L.W2,L.R0,L.R3]);bx(p,.4,.18,.88,.5,3,6,[L.B2,L.W0,L.W2,L.B1,L.B4]);bx(p,.38,.16,.84,.46,6,9,[L.G2,L.W0,L.W2,L.G1,L.G4]);bx(p,.42,.18,.86,.48,9,12,[L.Y2,L.W0,L.W2,L.Y1,L.Y3]);if(u)return;const q=P(p,.42,.76);q(-11,-5,11,5,L.W0);q(0,-5,11,5,L.W1);q(-11,0,22,1,L.R2);q(0,-5,1,5,L.W3);for(const y of[-4,-2]){q(-9,y,7,1,L.W3);q(2,y,7,1,L.W3)}q(5,-6,2,8,L.R1)}],
@@ -14400,7 +14446,7 @@ Object.assign(TWI,{
  n_d:[1,1,34,p=>{const q=P(p,.42,.5);q(-11,0,22,1,L.D3);q(-13,-1,3,1,L.D3);q(10,-1,4,1,L.D3);q(-8,-8,2,8,L.D1);q(7,-8,2,8,L.D2);q(-9,-11,19,3,L.D0);q(-9,-29,2,19,L.D1);q(-9,-30,14,2,L.D0);q(3,-29,2,18,L.D2);for(const x of[-6,-3,0])q(x,-28,1,17,L.D1);q(-7,-14,16,4,L.R1);q(-7,-14,16,1,L.R0);q(-7,-24,9,10,L.R1);q(-6,-23,7,3,L.R0);q(-6,-18,8,2,L.C0);q(9,-16,3,1,L.D0);q(5,-17,7,1,L.D0);bx(p,.72,.02,.98,.28,0,9,WD);const c=P(p,.85,.15,9);c(-3,-4,5,4,L.W0);c(-3,-2,5,1,L.G2);c(-1,-8,1,3,L.W0)}],
  f_d:[1,1,28,p=>{const q=P(p,.3,.22);q(-5,-26,2,27,L.D1);q(4,-25,2,27,L.D2);q(-5,-26,11,2,L.D0);q(-5,-5,11,2,L.D1);q(-3,-24,7,18,L.R2);q(-3,-24,3,18,L.R1);q(-6,-12,1,12,L.D3);q(6,-11,1,12,L.D3)}],
  /* 実家へ持っていくかばん：大きな手さげ、入れ物の包み、かけた上着と靴 */
- n_oy:[1,1,40,(p,u)=>{const h=P(p,.2,.2);h(-5,-1,11,2,L.D3);h(0,-37,2,36,L.D1);h(-6,-35,14,2,L.D1);h(-7,-33,6,16,L.B3);h(-7,-33,2,16,L.B2);h(3,-34,6,14,L.C2);h(3,-34,2,14,L.C1);if(u)return;const f=P(p,.86,.74);f(-7,-7,13,8,L.P2);f(-7,-7,5,8,L.P1);f(-2,-11,4,4,L.P2);f(-5,-10,3,2,L.P1);f(2,-10,3,2,L.P1);const b=P(p,.5,.52);b(-10,-13,21,14,L.G2);b(-10,-13,8,14,L.G1);b(6,-13,5,14,L.G3);b(-5,-20,2,8,L.D1);b(5,-20,2,8,L.D1);b(-5,-21,12,2,L.D1);b(-7,-17,5,4,L.W0);b(-2,-18,3,5,L.G0);b(2,-17,5,4,L.R1);b(-4,-8,8,5,L.C0);b(-1,-7,3,3,L.R1);const c=P(p,.2,.84);c(-6,-3,5,3,L.D2);c(-6,0,6,1,L.K0);c(1,-2,5,3,L.D2);c(1,1,6,1,L.K0)}],
+ n_oy:[1,1,40,(p,u)=>{bx(p,0,.02,.62,.44,0,12,WD);const h=P(p,.32,.22,12);h(-12,-22,25,22,L.D1);h(-11,-21,23,20,L.F1);h(-10,-20,21,18,L.B0);h(-10,-6,21,4,L.G1);for(const[x,c,e]of[[-8,L.C1,L.B3],[2,L.R1,L.P2]]){h(x,-8,8,6,c);h(x+1,-15,6,7,L.F0);h(x,-17,8,3,L.W4);h(x,-15,1,4,L.W4);h(x+7,-15,1,4,L.W4);h(x+2,-12,1,2,L.D3);h(x+5,-12,1,2,L.D3)}if(u)return;const f=P(p,.86,.74);f(-7,-7,13,8,L.P2);f(-7,-7,5,8,L.P1);f(-2,-11,4,4,L.P2);f(-5,-10,3,2,L.P1);f(2,-10,3,2,L.P1);const b=P(p,.5,.52);b(-10,-13,21,14,L.G2);b(-10,-13,8,14,L.G1);b(6,-13,5,14,L.G3);b(-5,-20,2,8,L.D1);b(5,-20,2,8,L.D1);b(-5,-21,12,2,L.D1);b(-7,-17,5,4,L.W0);b(-2,-18,3,5,L.G0);b(2,-17,5,4,L.R1);b(-4,-8,8,5,L.C0);b(-1,-7,3,3,L.R1);const c=P(p,.2,.84);c(-6,-3,5,3,L.D2);c(-6,0,6,1,L.K0);c(1,-2,5,3,L.D2);c(1,1,6,1,L.K0)}],
  /* 実家の鍋：使いこんだ両手鍋、味噌のつぼ、紙の書きつけ */
  n_na:[1,1,30,p=>{bx(p,0,.08,.95,.8,0,6,[L.W0,L.W2,L.W3,L.W0,L.W4]);p.L(.81,.12,.8,1,4,L.K1);p.L(.82,.16,.28,2,4,L.R1);p.L(.82,.62,.74,2,4,L.W3);const q=P(p,.4,.42,6);p.oval(.4,.42,6,0,0,9,3,L.K1);for(const x of[-6,-2,2,6])q(x,-2,2,3,L.B1);q(-9,-12,19,10,L.Y2);q(-9,-12,6,10,L.Y1);q(6,-12,4,10,L.Y3);q(-12,-10,3,2,L.Y3);q(10,-10,3,2,L.Y3);p.oval(.4,.42,6,0,-12,9,3,L.Y3);p.oval(.4,.42,6,0,-12,8,2,L.D2);q(-5,-13,3,2,L.R2);q(0,-13,3,1,L.Y0);q(3,-12,3,1,L.G1);q(-3,-20,1,4,L.W0);q(-2,-23,1,3,L.W0);q(4,-19,1,3,L.W0);q(5,-22,1,3,L.W0)}],
  /* 掲示板：留めてある紙で、いま動いていることが分かる */
@@ -14411,9 +14457,14 @@ Object.assign(TWI,{
   if(/m/.test(k)){const x=w?2:-4;q(x,-15,w?7:10,7,L.W0);q(x+1,-13,2,1,L.W4);q(x+1,-11,3,1,L.W4);q(x+(w?5:7),-14,2,2,L.R1);q(x+3,-17,2,2,L.Y1)}}],
  /* ヘルパーさんの自転車（前かごに、連絡ノート）、手すり */
  g_hbk:[2,1,24,p=>{const q=P(p,.8,.4);for(const x of[-11,8]){for(let a=0;a<20;a++){const t=a/20*6.283;q(x+Math.round(Math.cos(t)*6),-6+Math.round(Math.sin(t)*6),1,1,L.K1)}q(x,-6,1,1,L.W3)}q(-10,-13,2,7,L.T1);q(-9,-12,13,2,L.T1);q(3,-13,2,8,L.T1);q(-4,-11,2,6,L.T1);q(-3,-6,10,1,L.T1);q(-6,-16,6,2,L.K0);q(2,-19,2,7,L.T1);q(0,-20,6,1,L.K1);q(4,-18,9,7,L.F0);q(4,-18,9,1,L.C1);q(5,-15,7,1,L.D1);q(5,-22,5,4,L.W0);q(6,-21,3,1,L.B2)}],
+ /* 次の世代の誰かの場所：a もらった紙の束　b 小さな机（だれもいないときも、灯りがつく）　c 板に貼った紙　e 出発したあとの机　p 届いた写真 */
+ x_a:[1,1,20,p=>{bx(p,.02,.06,.68,.52,0,8,WD);const q=P(p,.35,.3,8),C=[L.B1,L.W0,L.Y1,L.G1,L.W0,L.R1];C.forEach((c,i)=>{q(-7+(i%2),-2-i*2,13,2,c);q(-7+(i%2),-1-i*2,13,1,L.W3)});q(-6,-13,12,1,L.W0);q(-4,-13,5,1,L.B2)}],
+ x_b:[1,1,32,(p,o)=>{o=o===1;bx(p,0,.04,.7,.54,10,12,WD);for(const[x,y]of[[.02,.44],[.6,.44],[.6,.06]])p.box(x,y,x+.08,y+.08,0,10,L.D1,L.D1,L.D3);const q=P(p,.56,.16,12);q(-1,-10,2,10,L.G4);q(-6,-13,8,4,L.G2);q(-6,-10,8,1,o?L.W3:L.Y0);q(-2,-1,5,1,L.G4);if(o){const c=P(p,.24,.3,12);c(-2,-5,5,5,L.B1);c(-1,-9,1,4,L.Y1);c(1,-8,1,3,L.R1)}else{p.top(.08,.16,.4,.44,12.2,L.W0);p.ln(.13,.24,12.4,.33,.24,12.4,L.B2);p.ln(.13,.32,12.4,.28,.32,12.4,L.W4);const c=P(p,.5,.4,12);c(-3,-3,5,3,L.R1);c(-3,-3,5,1,L.W0)}}],
+ x_c:[1,1,34,p=>{const q=P(p,.36,.34);q(-7,-3,2,4,L.D3);q(6,-3,2,4,L.D3);q(-9,-27,19,24,L.D1);q(-8,-26,17,22,L.F1);q(-5,-24,11,17,L.W0);q(-5,-8,11,1,L.W3);q(0,-25,2,2,L.R1);q(-3,-21,5,1,L.B2);q(-3,-17,7,1,L.W3);q(-3,-14,7,1,L.W3);q(-3,-11,7,1,L.W3)}],
+ x_p:[1,1,30,(p,g)=>{bx(p,.04,.08,.66,.5,0,9,WD);const q=P(p,.35,.3,9);q(-9,-15,18,15,L.D1);q(-8,-14,16,13,L.W0);q(-7,-13,14,6,g==='wood'?L.G1:L.B0);q(-7,-7,14,5,g==='book'?L.B2:g==='wood'?L.G2:L.F1);q(-2,-10,5,3,L.D3);q(-2,-8,5,2,L.F0);q(-3,-6,7,4,g==='book'?L.Y1:g==='wood'?L.R1:L.W0);q(4,-9,2,3,L.F0)}],
  j_tes2:[1,1,18,p=>{for(const x of[.04,.86])p.box(x,.1,x+.07,.17,0,14,L.F0,L.D0,L.D1);p.box(.02,.08,.95,.19,14,16,L.C1,L.F0,L.D0)}]
 });
-const KN=['w','f','p','art','mus','spo','bk','n','d','oy','na'];for(const k of KN){TWKF['n_'+k]=[.96,.92];if(TWI['f_'+k])TWKF['f_'+k]=[.72,.56]}TWKF.n_bd=[.6,.34];TWKF.j_tes2=[.95,.2];
+const KN=['w','f','p','art','mus','spo','bk','n','d','oy','na'];for(const k of KN){TWKF['n_'+k]=[.96,.92];if(TWI['f_'+k])TWKF['f_'+k]=[.72,.56]}TWKF.n_bd=[.6,.34];for(const k of'abcp')TWKF['x_'+k]=[.72,.6];TWKF.j_tes2=[.95,.2];
 /* 部屋の中の置き場所：前のほうの見える所から順に、人の立ち位置・ほかの家具・玄関をよけて決める。飾りの鉢などは場所をゆずる */
 const YI=/^(g_hac|j_pt|j_fn|j_bg|j_lw|j_bol|j_mp)$/,ST=(k,e)=>{const X=TWHX[k==='mnr'?'own':k]||TWHX.own;return[...X.A,X.m,X.y,X.y2].map(v=>[v[0],v[1]])},
  sz=o=>{const f=TWKF[o[0]]||(TWI[o[0]]||[1,1]);return[o[1],o[2],o[1]+f[0],o[2]+f[1]]},hit=(a,b,m=.03)=>a[0]<b[2]-m&&a[2]>b[0]+m&&a[1]<b[3]-m&&a[3]>b[1]+m,
@@ -14426,19 +14477,36 @@ function put(I,k,ks,cl){const S=ST(k),HV=[['drm',TWHV.drm],['rob',TWHV.rob]];let
   /* 物と、使う人（と相手）を、ひと組で置く。入らなければ、相手なし → 物だけ、の順にゆずる */
   let nu=0;if(ks.n&&NU[ks.n]){const q=NU[ks.n],R=(m,x,y)=>[Math.min(m[0],x-.3),Math.min(m[1],y-.3),Math.max(m[2],x+.3),Math.max(m[3],y+.3)],b=R([0,0,.96,.92],q[0],q[1]),X=TWHX[k==='mnr'?'own':k]||TWHX.own,V=[X.m,X.y],c0=k==='own'&&q[5]?[4.4,3.5]:(NC[k]||[3.9,3.9]).map(v=>v-(NC[k]&&q[5]?.5:0)),CC=NUD.map(D=>G.n.slice().sort((a,b)=>sc(...b,c0)-sc(...a,c0)).filter(c=>sc(...c,c0)>-D));
     for(const[u,cp,C]of[...(q[8]?[[R(b,q[6],q[7]),'c',CC[0]],[R([0,0,.96,.92],q[6],q[7]).map((v,i)=>i===1?-.4:v),'c',CC[0]]]:[]),[b,'',CC[0]],[b,'',CC[1]]]){let c=null,Y=O;for(const sf of[.1,.02]){c=fit(O,C,0,0,V,sf,u);if(c)break;const Z=O.filter(o=>!YI.test(o[0]));c=fit(Z,C,0,0,V,sf,u);if(c){Y=O.filter(o=>!YI.test(o[0])||!hit([c[0]+u[0],c[1]+u[1],c[0]+u[2],c[1]+u[3]],sz(o)));break}}if(c){O=[...Y,['n_'+ks.n,c[0],c[1],'u',cp]];nu=1;break}}}
-  if(ks.n&&!nu)g('n_'+ks.n,GN(k),.96,.92);{const c=O[O.length-1];if(ks.n&&c[0]==='n_'+ks.n)O=O.filter(o=>!YI.test(o[0])||!(Math.abs(o[1]-o[2]-c[1]+c[2])<1.35&&o[1]+o[2]>c[1]+c[2]-.3&&o[1]+o[2]<c[1]+c[2]+2.6))}   /* 手前に重なる鉢は、かたづける */if(ks.f&&TWI['f_'+ks.f])g('f_'+ks.f,G.f,.72,.56);if(ks.b){const v=cl,W=O.filter(o=>/^[nf]_/.test(o[0])||o[0]==='j_bbk').map(o=>[o[1]-o[2],o[1]+o[2]]),C=G.b.filter(([x,y])=>!W.some(a=>Math.abs(x-y-a[0])<1.15&&Math.abs(x+y-a[1])<2.4));cl=ks.b;g('n_bd',C,.6,.34);cl=v}return O}
-const ky=e=>{const o={};for(const t of String(e.a&&e.a[0]||'').split('.')){const m=/^(nw|nf|nb)(\w+)$/.exec(t);if(m)o[m[1]==='nw'?'n':m[1][1]]=m[2]}return o};
+  /* 次の世代の誰かの場所。b は、座る人とひと組で（u）。入らなければ、机だけ */
+  const px=x=>{const e=x==='be',m=x[0],nm='x_'+m,C=G.f.slice().sort((a,b)=>sc(...b,[1.3,3.4])-sc(...a,[1.3,3.4]));let c=null;const on=(u,S1)=>{for(const I0 of[O,O.filter(o=>!YI.test(o[0]))]){c=fit(I0,C,.72,.6,S1,.1,u);if(c){O=[...I0,[nm,c[0],c[1],...(m==='p'?[x.slice(1)]:e?[1]:[]),...(u?['x']:[])]];return 1}}return 0};
+    if(m==='b'&&!e&&on([0,-.5,.72,.6],S))return;if(on(0,S))return;const X=TWHX[k==='mnr'?'own':k]||TWHX.own;on(0,[X.m,X.y])};
+  if(ks.n&&!nu)g('n_'+ks.n,GN(k),.96,.92);{const c=O[O.length-1];if(ks.n&&c[0]==='n_'+ks.n)O=O.filter(o=>!YI.test(o[0])||!(Math.abs(o[1]-o[2]-c[1]+c[2])<1.35&&o[1]+o[2]>c[1]+c[2]-.3&&o[1]+o[2]<c[1]+c[2]+2.6))}   /* 手前に重なる鉢は、かたづける */if(ks.f&&TWI['f_'+ks.f])g('f_'+ks.f,G.f,.72,.56);if(ks.x)px(ks.x);if(ks.b){const v=cl,W=O.filter(o=>/^[nf]_/.test(o[0])||o[0]==='j_bbk').map(o=>[o[1]-o[2],o[1]+o[2]]),C=G.b.filter(([x,y])=>!W.some(a=>Math.abs(x-y-a[0])<1.15&&Math.abs(x+y-a[1])<2.4));cl=ks.b;g('n_bd',C,.6,.34);cl=v}return O}
+const ky=e=>{const o={};for(const t of String(e.a&&e.a[0]||'').split('.')){const m=/^(nw|nf|nb|nx)(\w+)$/.exec(t);if(m)o[m[1]==='nw'?'n':m[1][1]]=m[2]}return o};
 const DUP={mus:/^j_gt$/,spo:/^j_bol$/,bk:/^j_lw$/};
-for(const k of['own','newl','apt','gesh','towr','mnr']){const q=TWKB[k],on=q.on;if(!on)continue;q.on=e=>{const K=ky(e);let I=on({...e,a:[String(e.a&&e.a[0]||'').replace(/\.n[wfb]\w+/g,'')]});if(!K.n&&!K.f&&!K.b)return I;for(const v of[K.n,K.f])if(DUP[v])I=I.filter(o=>!DUP[v].test(o[0]));return put(I,k,K)}}
+for(const k of['own','newl','apt','gesh','towr','mnr']){const q=TWKB[k],on=q.on;if(!on)continue;q.on=e=>{const K=ky(e);let I=on({...e,a:[String(e.a&&e.a[0]||'').replace(/\.n[wfbx]\w+/g,'')]});if(!K.n&&!K.f&&!K.b&&!K.x)return I;for(const v of[K.n,K.f])if(DUP[v])I=I.filter(o=>!DUP[v].test(o[0]));return put(I,k,K)}}
 /* 実家で暮らしているあいだは、実家の庭先に */
-twNwJ=()=>{const o={};for(const t of twHkN().split('.')){const m=/^(nw|nf|nb)(\w+)$/.exec(t);if(m)o[m[1]==='nw'?'n':m[1][1]]=m[2]}return o}}
+twNwJ=()=>{const o={};for(const t of twHkN().split('.')){const m=/^(nw|nf|nb|nx)(\w+)$/.exec(t);if(m)o[m[1]==='nw'?'n':m[1][1]]=m[2]}return o}}
 var twNwJ;
 /* 部屋の鍵：いま出ている物・しまってある物・掲示板の紙 */
-function twHkN(){if(!s||!twA())return'';const n=s.now,f=s.nwOff,O=s.oya,on=oyaOn(),b=(on&&O.way!=='near'?O.way==='help'?'h':'c':'')+(s.naf&&!s.naf.st?s.naf.v===1?'t':'m':'');return(n&&NW[n.k]?'.nw'+n.k:'')+(f&&NW[f.k]&&NW[f.k].l?'.nf'+f.k:'')+(b?'.nb'+b:'')+(on?'.ky'+O.way:oyNear()?'.kynear':'')}
+function twHkN(){if(!s||!twA())return'';const n=s.now,f=s.nwOff,O=s.oya,on=oyaOn(),b=(on&&O.way!=='near'?O.way==='help'?'h':'c':'')+(s.naf&&!s.naf.st?s.naf.v===1?'t':'m':'');return(n&&NW[n.k]?'.nw'+n.k:'')+(f&&NW[f.k]&&NW[f.k].l?'.nf'+f.k:'')+(b?'.nb'+b:'')+nxKy()+(on?'.ky'+O.way:oyNear()?'.kynear':'')}
+const nxKy=()=>{const X=s.nx;return!X||!X.w?'':X.st===1?'.nx'+X.w:X.st===2?X.w==='b'?'.nxbe':'':X.st===3?'.nxp'+X.g:''};
+/* 小さな机に、その子が座っている（わが家の子なら、その子が。ほかの子は、寄っているあいだだけ） */
+const TWNXW={mei:'nx_mei',kin:'nx_kin',ko:'nx_ko'};
+function twNxQ(){const T=TW,X=s&&s.nx;if(!T||!T.hm||!X||X.st!==1||X.w!=='b')return null;const i=(twKRoom(T.hm.k,T.hm.x,T.hm.y,[T.hm.key],0).I||[]).find(i=>i.n==='x_b'&&i.q&&i.q[0]==='x');return i?[i.x+.36-.5,i.y-.16-.5,'px','nwork',2,1]:null}
+function twNxM(){const T=TW,X=s&&s.nx;if(!X||X.who==='kid'||T.busy&&!T.nxs)return null;const q=TWS.Anx&&T.nxq?TWS.Anx:null;if(!q)return null;const a={w:TWNXW[X.who],x:q[0],y:q[1],pose:'nwork',path:[],hop:0,emoT:0,lift:2,ex:'normal',in:1};twFace(a,'px');return a}
+/* 進路の場面：主人公は、いま大切にしている物を使っていて、その子が、物に隠れない所に立つ */
+const twNxP=()=>{const X=s&&s.nx;return X&&TK&&/^(まっ白な紙|うまった紙)$/.test(TK.banner||'')?X.who==='kid'?kidSp(X.b):TWNXW[X.who]:null};
+const twNxB=()=>TK&&TK.banner==='あれから'&&s.nx&&(s.nx.st===2||s.nx.d===s.age);
+/* 場面の途中で物が入れかわったら、主人公も、その物の所へ */
+function twNxMe(f){const T=TW,a=T.P.me,q=TWS.Anw;if(!T.hm||!a||!f&&!(a.away&&a.sp==='Anw'))return;if(T.nu&&q){if(f||a.pose!==q[3]||Math.hypot(a.x-q[0],a.y-q[1])>.01)Object.assign(twPutAt('me',q),{sp:'Anw'})}else if(!f)twPutAt('me',TWB.ah.m)}
+function twNxPut(w){const T=TW;if(!T.hm||!TWB.ah)return;twNxMe(1);const m=T.P.me,X=TWHX[T.hm.k]||TWHX.own,I=twKRoom(T.hm.k,T.hm.x,T.hm.y,[T.hm.key],0).I||[],
+  hid=v=>I.some(i=>{const W=TWI[i.n]||[1,1,20],x=i.x+W[0]/2-.5-v[0],y=i.y+W[1]/2-.5-v[1];return W[2]>8&&x+y>.2&&x+y<1.5+(W[0]+W[1])/2&&Math.abs(x-y)<.5+(W[0]+W[1])/2})?6:0,
+  C=[X.y,X.y2,X.m,...X.A].filter(v=>v&&!/sit/.test(v[3]||'')).map(v=>[T.hm.x+v[0]-.5,T.hm.y+v[1]-.5]).map(v=>[v,Math.hypot(v[0]-m.x,v[1]-m.y),Math.max(Math.abs(v[0]-v[1]-m.x+m.y)/1.05,Math.abs(v[0]+v[1]-m.x-m.y)/2.3)]).sort((a,b)=>(hid(a[0])+a[1]+(a[2]<1?6:0))-(hid(b[0])+b[1]+(b[2]<1?6:0))),v=C[0][0],dx=m.x-v[0],dy=m.y-v[1];
+  twPutAt(w,[v[0],v[1],Math.abs(dx)>Math.abs(dy)?dx>0?'px':'nx':dy>0?'py':'ny','stand',0])}
 /* 選択肢にそえる絵 */
 /* 実家のまわり：ヘルパーさんの自転車、玄関の手すり。実家で暮らしているあいだは、出してある物も実家に */
-function twNwI(){if(!s||!twA())return[];const O=s.oya,on=oyaOn(),I=[];if(on&&O.way==='help')I.push(['g_hbk',...TWNWP.bk]);if(on&&!oyNear())I.push(['j_tes2',...TWNWP.te]);if(TW&&!TW.hm){const K=twNwJ();if(K.n)I.push(['n_'+K.n,...TWNWP.n]);if(K.f&&TWI['f_'+K.f])I.push(['f_'+K.f,...TWNWP.f]);if(K.b)I.push(['n_bd',...TWNWP.b,K.b])}return I}
-const TWNWP={bk:[8.2,14.3],te:[12.6,13.6],n:[12.75,10.35],f:[9.2,12.6],b:[13,12.25]};
+function twNwI(){if(!s||!twA())return[];const O=s.oya,on=oyaOn(),I=[];if(on&&O.way==='help')I.push(['g_hbk',...TWNWP.bk]);if(on&&!oyNear())I.push(['j_tes2',...TWNWP.te]);if(TW&&!TW.hm){const K=twNwJ();if(K.n)I.push(['n_'+K.n,...TWNWP.n]);if(K.f&&TWI['f_'+K.f])I.push(['f_'+K.f,...TWNWP.f]);if(K.b)I.push(['n_bd',...TWNWP.b,K.b]);if(K.x)I.push(['x_'+K.x[0],...TWNWP.x,...(K.x[0]==='p'?[K.x.slice(1)]:K.x==='be'?[1]:[])])}return I}
+const TWNWP={bk:[8.2,14.3],te:[12.6,13.6],n:[12.75,10.35],f:[9.2,12.6],b:[13,12.25],x:[10.9,12.7]};
 /* 数年の支え方で、実家（と、わが家）にいる人が変わる */
 function twOyCast(nr){const W={},T=TW,O=s.oya;if(!O)return W;
   if(nr){const X=TWHX[T.hm.k]||TWHX.own,used=Object.keys(T.hw||{}).concat('me').flatMap(w=>(twLL(w)||[]).map(k=>TWS[k])).filter(Boolean),C=[X.y2,X.y,X.m,...X.A].map(v=>[T.hm.x+v[0]-.5,T.hm.y+v[1]-.5,v[2],/sit|floor/.test(v[3]||'')?v[3]:'stand',/sit|floor/.test(v[3]||'')?v[4]||0:0]);
@@ -14446,7 +14514,7 @@ function twOyCast(nr){const W={},T=TW,O=s.oya;if(!O)return W;
   if(!oyaOn())return W;if(O.way==='help')W.r1='fridge';if(O.way==='share'){W.r3='table';W.r5='rest'}return W}
 Object.assign(TWL,{r1:['fridge','table'],r3:['table'],r5:['rest']});
 /* 答えて変わった物は、ホームに戻ったときに一度だけ見せる */
-async function twNwNew(){const T=TW,n=s.now;if(!n||!n.nw)return;const nm='n_'+n.k,h=T.hm;let x,y;if(h){const i=(twKRoom(h.k,h.x,h.y,[h.key],0).I||[]).find(i=>i.n===nm);if(!i)return;x=i.x;y=i.y}else{[x,y]=TWNWP.n}
+async function twNwNew(){const T=TW,X=s.nx,n=s.now&&s.now.nw?s.now:X&&X.nw&&nxKy()?X:null;if(!n)return;const nm=n===X?'x_'+nxKy()[3]:'n_'+n.k,h=T.hm;let x,y;if(h){const i=(twKRoom(h.k,h.x,h.y,[h.key],0).I||[]).find(i=>i.n===nm);if(!i)return;x=i.x;y=i.y}else{[x,y]=n===X?TWNWP.x:TWNWP.n}
   const ok=()=>UI.mode==='home'&&!UI.sheet;await twUntil(()=>ok()&&!$('tws').querySelector('b'));const t0=T.t;T.star={t:2.4,L:[[x+.45,y+.45,16]]};se('ok');if(!nhCalm()){T.look=[x+.2,y];const t=T.t;await twUntil(()=>!ok()||T.skip||T.fast||T.t-t>=2.2);T.look=null}else await twWait(700);if(T.t-t0>.6)delete n.nw}
 const NWPC={};function nwPic(k){if(NWPC[k])return NWPC[k];try{const[w,d,h,f]=TWI['n_'+k],c=document.createElement('canvas');c.width=40;c.height=h+20;const p=twPen(c.getContext('2d'),17,h+2);p.snow=false;f(p);twEdge(c);const g=c.getContext('2d').getImageData(0,0,c.width,c.height),D=g.data;let x0=99,y0=99,x1=0,y1=0;for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(D[(y*c.width+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
   const o=document.createElement('canvas'),z=3,W=x1-x0+1,H=y1-y0+1,m=Math.max(W,H);o.width=o.height=m*z;const G=o.getContext('2d');G.imageSmoothingEnabled=false;G.drawImage(c,x0,y0,W,H,((m-W)>>1)*z,(m-H)*z,W*z,H*z);return NWPC[k]=o.toDataURL()}catch(e){return''}}
@@ -14468,9 +14536,9 @@ H('nball','stand',(r,{x,by,bw,f,k,SK,td})=>{const B=y=>{r(x,y,8,8,L.Y2);r(x-1,y+
 /* 麦わら帽子で、地図を広げる */
 H('nmap','stand',(r,{x,by,bw,f,SK})=>{r(x-4,by+1,16,8,L.W3);r(x-4,by,15,8,L.W0);r(x-4,by,5,8,L.C1);r(x+6,by,5,8,L.C1);r(x-3,by+1,4,3,L.G1);r(x+2,by+4,4,3,L.G0);r(x+7,by+1,3,3,L.B1);for(const[a,b]of[[-2,6],[0,5],[2,3],[4,2],[6,4],[8,5]])r(x+a,by+b,2,1,L.R1);r(x+9,by+4-f,2,2,L.R2);r(x-5,by+3,2,2,SK);r(x+11,by+3,2,2,SK)},(r,X,Y)=>{r(X-1,Y+3,15,2,L.Y1);r(X-1,Y+4,15,1,L.Y2);r(X+2,Y-1,9,4,L.Y0);r(X+2,Y+2,9,1,L.R1)});
 /* ゆりいすで、湯のみを両手に。ひざかけ */
-H('ntea','sit',(r,{x,by,bw,BD,f,k,SK,td})=>{r(x-4,by+3,2,2,L.D0);r(x-4,by+5,2,7,L.D2);r(x+bw+2,by+3,2,2,L.D0);r(x+bw+2,by+5,2,7,L.D2);r(x-6,by+12,bw+12,1,L.D3);r(x-7,by+11,2,1,L.D3);r(x+bw+5,by+11,2,1,L.D3);r(x-2,by+BD-2,bw+4,5,L.R1);r(x-2,by+BD-2,bw+4,1,L.R0);r(x-2,by+BD,bw+4,1,L.C0);r(x-1,by+1,1,3,td);r(x+bw,by+1,1,3,k.t);const y=by+1-f*3;r(x+1,y,6,4,L.W0);r(x+1,y+1,6,1,L.G2);r(x+1,y,6,1,L.G0);r(x,y+2,1,2,SK);r(x+7,y+2,1,2,SK);if(!f){r(x+bw+3,by-1,1,2,L.W0);r(x+bw+4,by-3,1,2,L.W0)}});TWP.ntea=[0,0,0,1];
+H('ntea','sit',(r,{x,by,bw,BD,f,k,SK,td})=>{r(x-4,by+3,2,2,L.D0);r(x-4,by+5,2,7,L.D2);r(x+bw+2,by+3,2,2,L.D0);r(x+bw+2,by+5,2,7,L.D2);r(x-6,by+12,bw+12,1,L.D3);r(x-7,by+11,2,1,L.D3);r(x+bw+5,by+11,2,1,L.D3);r(x-1,by+1,1,3,td);r(x+1,by+3,3,2,SK);const X=x+bw+2,y=by-3-f;r(x+bw,by+1,2,2,k.t);r(x+bw+1,by-f,2,2,SK);r(X,y,7,6,L.W0);r(X+7,y+1,2,3,L.W2);r(X,y,7,1,L.G2);r(X,y+3,7,1,L.B2);r(X+1,y+6,5,1,L.W3);for(const[a,b]of f?[[1,-4],[2,-7],[4,-5],[5,-9]]:[[2,-4],[1,-7],[5,-5],[4,-9]]){r(X+a,y+b,1,3,L.W0)}});TWP.ntea=[0,0,0,1];
 /* 実家へ持っていくかばんを、両手でさげる */
-H('nbag','stand',(r,{x,by,bw,f,k,SK,td})=>{r(x-3,by+1,3,2,td);r(x-4,by+2,2,2,SK);r(x-9,by-5,2,9,L.G1);r(x-10,by-7,2,4,L.G0);r(x-8,by-6,2,3,L.G0);r(x-9,by,2,4,L.W0);r(x-6,by+1,2,3,L.D1);r(x-10,by+4,9,7,L.C1);r(x-10,by+4,3,7,L.C0);r(x-10,by+4,9,1,L.C2);r(x-7,by+6,4,3,L.R1);const y=by-(f?3:1);r(x+bw,by,2,2,k.t);r(x+bw+1,y,2,2,k.t);r(x+bw+2,y-2,2,2,SK)});
+H('nbag','stand',(r,{x,by,bw,BD,f,k,SK,td})=>{r(x-3,by,3,9,L.B3);r(x-3,by,3,2,L.B1);r(x+1,by,1,5,L.B3);r(x+bw-2,by,1,5,L.B3);r(x-2,by+2,2,3,td);r(x-3,by+4,2,2,SK);r(x-9,by-5,2,9,L.G1);r(x-10,by-7,2,4,L.G0);r(x-8,by-6,2,3,L.G0);r(x-9,by,2,4,L.W0);r(x-10,by+5,9,7,L.C1);r(x-10,by+5,3,7,L.C0);r(x-10,by+5,9,1,L.C2);r(x-7,by+7,4,3,L.R1);r(x-6,by+3,2,2,L.D1);const y=by-(f?4:2);r(x+bw,by-1,2,3,k.t);r(x+bw+1,y,2,2,k.t);r(x+bw+2,y-3,2,3,SK)},(r,X,Y)=>{r(X+1,Y+2,11,3,L.B2);r(X+2,Y,9,3,L.B2);r(X+2,Y,5,1,L.B1);r(X+1,Y+5,12,1,L.B4)});TWP.nbag=[0,1,0,1];
 /* 前かけで、鍋をまぜる */
 H('nstir','stand',(r,{x,by,bw,f,k,SK,td})=>{r(x-1,by+1,1,4,td);const q=x+bw+1+f*3;r(x+bw,by-1,2,3,k.t);r(x+bw+1,by-3,2,2,k.t);r(q+1,by-6,2,3,SK);r(q+2,by-12,1,10,L.D1);r(q+1,by-13,3,2,L.D1)},null,L.W0);TWP.nstir=[0,1,0,1]}
 const NU={w:[.62,-.14,'px','nwork',3],f:[.42,-.2,'px','nplay',0,0,-.32,.5,'nplay'],p:[.5,-.22,'px','neat',0,0,-.32,.5,'neat'],art:[-.2,.82,'px','npaint',0,1],mus:[.36,.62,'px','ngtr',5,1],spo:[.62,.62,'px','nball',0,1],bk:[.42,.78,'px','fbook',0,1],n:[.3,.74,'px','nmap',0,1],d:[.42,.52,'px','ntea',6,1],oy:[.46,.64,'px','nbag',0,1],na:[-.16,.74,'px','nstir',0,1]};
@@ -15419,7 +15487,7 @@ function renderSheet0(){
     const hc=s.health>=80?'元気いっぱい':s.health>=60?'まずまず健康':s.health>=40?'少し不調。無理は禁物':s.health>=20?'かなり弱っている。休養と通院を':'危険な状態。すぐに休もう';
     const rel=[];for(const[i,l]of(s.lovers||[]).entries())rel.push(`<div class="rl aff"><span class="hd">${portrait(l.id,'embarrassed',1)}</span><b>${esc(l.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(l.id))}こっそり交際中（${s.age-l.since}年）<button class="mini sub" data-endaff="${i}">関係を終わらせる</button></small></div>`);
     if(s.partner)rel.push(`<div class="rl"><span class="hd">${s.partner.id?portrait(s.partner.id,'happy',1):'<i class="ph">♥</i>'}</span><b>${esc(s.partner.name)}</b><small>${(t=>t?t+'・':'')(relAgeTxt(s.partner.id))}${s.partner.st===2?'配偶者':'恋人'}${spT()?`（${SP_TRAITS[spT()].n}）`:''}${s.partner.st===2?`・家族の絆 ${Math.round(s.bond)}`:gfEv()?`・ふたりの仲：${LOVE_W[loveLv(gfEv())]}`:''}</small></div>`);
-    if(s.kids.length)rel.push(`<div class="rl"><span class="hd"><i class="ph">子</i></span><b>子ども ${s.kids.length}人</b><small>${s.kids.map(b=>{const k=s.age-b,st=kidStage(k);return`${k}歳${st?`（${st[1]}・年${st[2]}万）`:'（独立）'}`}).join('<br>')}</small></div>`);
+    if(s.kids.length)rel.push(`<div class="rl"><span class="hd"><i class="ph">子</i></span><b>子ども ${s.kids.length}人</b><small>${s.kids.map(b=>{const k=s.age-b,st=kidStage(k);return`${k}歳${nxOut(b)&&s.nx.g==='cook'?'（独立）':st?`（${nxOut(b)?NXG[s.nx.g].tn+'の学校':st[1]}・年${st[2]}万）`:'（独立）'}`}).join('<br>')}</small></div>`);
     if(!s.flags.momGone)rel.push(`<div class="rl"><span class="hd">${portrait('mom','happy',1)}</span><b>母さん</b><small>${relAgeTxt('mom')}・${s.warm.name}</small></div>`);
     if(!s.flags.dadGone)rel.push(`<div class="rl"><span class="hd">${portrait('dad','happy',1)}</span><b>父さん</b><small>${relAgeTxt('dad')}</small></div>`);
     for(const id of NAKAMA.filter(x=>s.cs[x].met&&!(s.partner&&s.partner.id===x))){const c=s.cs[id],h=Math.round(c.ev/20),nx=nextEvTxt(id);rel.push(`<div class="rl"><span class="hd">${portrait(id,'happy',1)}</span><b>${PEOPLE[id].name}${marTag(id)}</b><small>${(t=>t?t+'　':'')(relAgeTxt(id))}<span class="hearts">${'♥'.repeat(h)}<i>${'♡'.repeat(5-h)}</i></span> 評価 ${Math.round(c.ev)}${nx?`<br><span class="nxev">${nx}</span>`:''}</small></div>`)}
