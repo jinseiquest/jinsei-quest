@@ -6513,9 +6513,9 @@ const GIVE_IDS=['donate','don_young'];
 const giveTot=()=>s.flags.giveTot||0;
 const giveDid=()=>giveTot()>0||GIVE_IDS.some(id=>(s.lastBuy||{})[id]!=null);
 const LIVES=[
- ['fire','FIRE達成者','早期リタイア（FIRE）をして、借金をせずに暮らした人生',fireReal],
+ ['fire','FIRE達成者','早期リタイア（FIRE）をして、そのあと暮らしのお金を借りずに過ごした人生',fireReal],
  ['giver','分かち合って','寄付や奨学金で、自分のお金を人のために使った人生',giveDid],   /* 2026-12-21 第2部2：資産の額だけで決まるラベル（大富豪）をやめ、お金の使い道で決める */
- ['steady','堅実家','借金をせず、こつこつ3000万円以上を残した人生',()=>assets()>=3000&&assets()<30000&&loanTotal()<=0&&!s.flags.cardEver],
+ ['steady','堅実家','借金を残さず、こつこつ3000万円以上を残した人生',()=>assets()>=3000&&assets()<30000&&loanTotal()<=0&&!s.flags.cardEver],
  ['top','一流の頂へ','夢の仕事で、頂点まで上りつめた人生',()=>!!(s.job&&s.job.dream&&s.career>=3)],
  ['worker','仕事人','役職Lv4以上まで出世した人生',()=>s.career>=4||!!s.flags.maxCareer],
  ['craft','職人肌','仕事の特殊能力を身につけ、腕をみがき続けた人生',()=>(has('craft')||has('g_ace'))&&!!s.job],
@@ -6777,7 +6777,7 @@ const TITLES=[
  ['oku','億り人','純資産1億円以上で人生を終える',()=>assets()>=10000],
  ['okuri','恩送り','寄付や奨学金で、あわせて1000万円以上を人のために使う',()=>giveTot()>=1000],   /* 2026-12-21 第2部2：純資産10億の「大富豪」から置き換え */
  ['gyakuten','一発逆転','貧しい家に生まれ、純資産5000万円以上を築く',()=>s.fam.id==='poor'&&assets()>=5000],
- ['fire','FIRE達成','早期リタイアして、借金をせずに暮らす',fireReal],
+ ['fire','FIRE達成','早期リタイアして、そのあと暮らしのお金を借りずに過ごす',fireReal],
  ['shogai','生涯現役','75歳まで働き続ける',()=>!!s.flags.work75],
  ['shacho','トップに立つ','会社員として最高の役職までのぼる',()=>!!s.flags.maxCareer],
  ['yume','夢をつかんだ人','夢の職業で生きる',()=>!!(s.job&&s.job.dream)],
@@ -7290,7 +7290,7 @@ function spanNoteLines(){const sp=s.flags.spanNote;if(!sp)return null;s.flags.sp
   const fl=sp>=3?'気がつけば、一年があっという間に過ぎていく。':working()?'社会に出てから、月日が経つのが早い。':'大人になってから、月日が経つのが早い。';
   return[['nar','',fl],['sys','',`時間の流れが変わった。これからは1ターンで${sp}年ずつ進む`]]}
 function act(o){
-  if(UI.mode==='talk'||!o||!s||s.dead)return;UI.planOpen=null;UI.atHome=0;CUR_O=o;
+  if(UI.mode==='talk'||!o||!s||s.dead)return;cutOff();UI.planOpen=null;UI.atHome=0;CUR_O=o;
   if(!o.rest&&!o.clinic){s.lastAct=o.id||o.name;s.lastActN=o.name;s.lastActT=o.tag;if(o.id)(s.lastDo=s.lastDo||{})[o.id]=s.age+span()-1}noticeSeen(1);if(o.clinic)s.flags.clinicAt=s.age;
   ctx={h:carry.h,logs:[...carry.logs],act:o.name,actO:{id:o.id,n:o.name,work:!!o.work,rest:!!(o.rest||o.clinic||o.play),g:o.g||{}},_fl:carry.logs.length,hl0:s.highlights.length,pts0:{...s.pts},st0:{...s.stats},hp0:s.health,bd0:s.partner&&s.partner.st===2?s.bond:null};carry={h:0,logs:[],_fl:0};if(TOWN.on)s.gy0={a:s.age,n:o.name,st:{...s.stats}};   /* 街の「この1年の伸び」：年のはじめの能力 */
   s.yrTags=s.yrTags||{};if(o.id!=='paint'&&o.id!=='music')s.yrTags[o.tag]=1;if(o.id)s.yrTags[o.id]=1;if(o.id==='family'||(o.play&&o.pmode==='fam')){s.flags.famAt=s.age+span()-1;ctx.famTurn=1}   /* yrTags は年の途中（agingStats）で消えるので、ターンの印は ctx に持つ */   /* 家族と過ごした最後の年（絆の減り方・すれ違いの出来事に効かせる。第7回11） */   /* 絵を描くは「文化系の趣味」と別に数える */
@@ -8940,7 +8940,7 @@ function bigPrompt(){if(!s||s.dead||UI.coach!=null||s.age<18||griefFresh()||!bad
   (s.flags.bs=s.flags.bs||{})[P.k]=s.age;s.flags.bsAt=s.age;s.flags.bsN=(s.flags.bsN||0)+1;s.flags.badgeAt=s.age;UI.bigGo=null;
   const sub=`${P.it.name}（${fmtMoney(P.pr)}${P.how==='loan'?`・頭金${fmtMoney(P.down)}からローンで`:P.how==='sell'?'・現金で足りない分は、運用資産を売ってまかなえる':''}）`;
   talk({bg:homeBg(),lines:[...P.L,{choice:[{label:'買い物で見てみる',sub,run(){UI.bigGo=P.id;return[]}},{label:'いまはいい',run(){return[['me','h','（……また今度、考えよう）']]}}]}]},
-    ()=>{renderAll();if(UI.bigGo){const id=UI.bigGo;UI.bigGo=null;UI.shopFocus='it:'+id;openSheet('shop')}else coachCheck()});return true}
+    ()=>{renderAll();if(UI.bigGo){const id=UI.bigGo;UI.bigGo=null;UI.shopFocus='it:'+id;openSheet('shop');if(P.how!=='loan'&&P.how!=='sell'){UI.cart[id]=1;renderSheet()}/* 現金で足りる品は、選んだ状態で開く（あとは確定を押すだけ。2026-12-27） */}else coachCheck()});return true}
 /* 見直しメニューが開いた理由（planSig の変化から判別する。1行にまとめる） */
 /* 段階2：暮らしの節目（卒業・就職/転職・結婚・子の誕生/独立・退職/FIRE・進学）で開いたか。節目のときは、中立な「予定の確認」画面にする */
 function planMs(prev,sig){if(!prev)return false;const a=prev.split('|'),b=sig.split('|'),ch=i=>a[i]!==b[i]&&(i<14||a.length>14);return[0,3,4,5,7,11,12].some(ch)||(ch(14)&&+b[14]===1&&+(a[14]||0)===0)||(ch(8)&&b[8]!=='child')}   /* 子の独立は、はじめての1人だけ（2026-12-20） */
@@ -14097,7 +14097,7 @@ function renderPanel0(){
    <div class="sbar" style="--n:4"><button class="sbtn" id="s-log">記録</button><button class="sbtn" id="s-tlog">会話</button><button class="sbtn" id="s-tal">才能</button><button class="sbtn" id="b-nk">仲間</button></div>
    <div class="homefoot"><span class="asv">${s.quest?'人生クエストは保存されません':`<i></i>オートセーブ中（スロット${curSlot+1}）`}</span><button class="tbk" id="b-title">タイトルに戻る</button></div>`;
   $('b-rest').onclick=()=>{const L=[s.offer.indexOf(rest)];if(canClin)L.push(s.offer.indexOf(clin));openCf(L,ill&&canClin?1:0)};
-  $('b-train').onclick=()=>{UI.mode='train';renderAll()};
+  $('b-train').onclick=()=>{cutOff();UI.mode='train';renderAll()};
   if($('b-up'))$('b-up').onclick=()=>openSheet('up');$('b-nk').onclick=()=>openSheet('nk');
   if($('b-title'))$('b-title').onclick=()=>{UI.ttlC=1;openSheet('slots');setTimeout(()=>{const e=$('ttlbox');if(e)e.scrollIntoView({block:'center'})},30)};   /* 確認ダイアログ（セーブ・ロード画面の「タイトルに戻る」）を開いた状態で表示 */
   if($('s-log'))$('s-log').onclick=()=>openSheet('log');if($('s-tlog'))$('s-tlog').onclick=()=>openSheet('tlog');if($('s-tal'))$('s-tal').onclick=()=>openSheet('tal');
@@ -14400,7 +14400,9 @@ function propPlanText(){const B=UI.pBuy||{},S2=UI.pSell||{},r=[];
 function loanInfo(it){const pr=priceOf(it),L=LOANSPEC[it.loan],down=pr*L.down;return{pr,L,down,pay:annuity(pr-down,L.rate,L.years)}}
 /* ローン購入の実行（買い物画面の「購入する／確定」から呼ぶ） */
 function loanBuy(it){const{pr,L,down}=loanInfo(it);s.money-=down;const lid=addLoan(`${it.name}の${L.name}`,pr-down,L.rate,L.years);s.flags['own_'+it.id]=1;hl(`${it.name}をローンで購入`);it.use();if(CUT[it.id])buyCut(it.id,pr);addDurable(it,pr,lid);return it.joy?joy(it.id,it.joy):0}
-function openSheet(k){document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop'){UI.shopMsg=UI.shopInfo=UI.shopSel=null;UI.shopWy=0}if(k==='tut')UI.tutP=0;if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.wdAk=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money,q.swap)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=shopFreshNow();s.shopFresh=[];s.shopFreshAge={};UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
+/* 前の場面の札（訃報・評価など）は、次の操作をしたら片づける（窓や次の年に重ねない） */
+const cutOff=()=>document.querySelectorAll('.cutin').forEach(e=>e.remove());
+function openSheet(k){cutOff();document.querySelectorAll('.whytip').forEach(e=>e.remove());if(k==='shop'){UI.shopMsg=UI.shopInfo=UI.shopSel=null;UI.shopWy=0}if(k==='tut')UI.tutP=0;if(k==='inv'){UI.pBuy={};UI.pSell={};UI.invMsg=null;UI.wdAk=null;UI.idraft={stock:0,fund:0,bond:0,hdiv:0};UI.akDraft=null;UI.wdDraft=null;UI.iwarned=0;UI.nnMsg=null;UI.nnOpen=0;if(s){s.flags.invSeen=1;if(s.flags.nnPend){const q=s.flags.nnPend;nnApply(q.r,q.keep,s.money,q.swap)}UI.nnAdvMsg=null;if(s.flags.nnAdvPend){const q=s.flags.nnAdvPend;nnAdvApply(q)}}}if(k==='shop'&&s){s.flags.shopNew=0;UI.shopAnn=shopFreshNow();s.shopFresh=[];s.shopFreshAge={};UI.cart={};UI.csell={};UI.csAuto=1;UI.cwarned=0}UI.sheet=k;renderSheet();sheetHint(k)}
 function closeSheet(){const k=UI.sheet;if(k==='result'&&s&&s.dead)return;   /* 亡くなったあとは結果画面から通常プレイに戻さない（タイトルへ・次の人生へ からだけ進める） */
   UI.sheet=null;if(s&&s.dead&&UI.mode!=='title'){UI.sheet='result';renderSheet();renderAll();return}UI.shint=null;if(k==='shop')UI.shopAnn=null;if(s&&!s.dead&&NH.on&&UI.mode==='home'&&s.kura&&s.kura.seen){const K=kurashi();if(K.room)nhReact(K)}setTimeout(()=>nhArrive(true),0);renderSheet();if(s&&!s.dead&&UI.mode!=='talk')save();renderAll();if(UI.cardWatch&&s&&!s.dead&&UI.mode!=='talk'){UI.cardWatch=0;const d=deficitWarn();if(d&&d.lv===2)showTip('まだ足りない見込みです',d.t+'。資産運用の「取り崩し」や、さらに支出を減らすことも考えよう');else showTip('やり繰りできそうです','このままなら、年末にカードローンで借りずにすみそうです')}if(UI.planOpen&&s&&!s.dead&&UI.mode!=='talk'&&['shop','inv','les'].includes(k)){planMenu();return}if(s&&!s.dead&&UI.mode!=='talk'&&k!=='tut'){if(UI.homeNext){UI.homeNext=0;homeAsk()}else coachCheck()}
   if(UI.mode==='talk'&&TK&&TK.mode==='line'){clearInterval(tw.timer);const el=$('dtext');if(el)(tw.html?el.innerHTML=tw.html:el.textContent=tw.full);tw.done=true;const mk=$('nextmk');if(mk)mk.hidden=false;if(TW)twMk()}}
