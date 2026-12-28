@@ -14900,14 +14900,15 @@ function kbIdle(){if(!TW||TW.hm||!kbKid()||twA())return null;const K=kbL(),L=Obj
 /* ふだんの居場所は、これまでと同じ敷物の上。買った直後の一幕（Kc）だけ、置いた物のそばへ行く */
 TWS.Kb=[10,11,'py','floor'];TWS.Kc=[10,11,'py','floor'];
 function kbSet(id){const q=KBU[id];TW.kbp=id;TWS.Kb=[10,11,'py',q[3]==='wave'?'stand':q[3]==='swrite'?'fbook':q[3]];TWS.Kc=[...q.slice(0,4),id==='book'?3:0]}
+const KBLK=[11.4,9.6];
 const kbBub=(w,t,ms)=>{twBub(w,t,ms).catch(()=>{});const b=$('twb').lastElementChild;if(b)b.classList.add('kb')};
 /* 買った直後 */
-async function kbShow(ids,fb){const T=TW;if(!T||!T.ready||T.hm)return;ids=ids.filter(k=>KBU[k]);if(!ids.length)return;const tk=T.kbr=(T.kbr||0)+1,ok=()=>TW===T&&T.kbr===tk&&UI.mode==='home'&&!UI.sheet&&!T.play&&!T.map&&!T.kbSkip,W=ms=>{const t0=T.t;return new Promise(r=>{const f=()=>{if(!ok())return r(0);if(T.t-t0>=ms/1000)return r(1);requestAnimationFrame(f)};f()})},cm=nhCalm();
+async function kbShow(ids,fb){const T=TW;if(!T||!T.ready||T.hm)return;ids=ids.filter(k=>KBU[k]);if(!ids.length){if(T.look===KBLK)T.look=null;return}const tk=T.kbr=(T.kbr||0)+1,ok=()=>TW===T&&T.kbr===tk&&UI.mode==='home'&&!UI.sheet&&!T.play&&!T.map&&!T.kbSkip,W=ms=>{const t0=T.t;return new Promise(r=>{const f=()=>{if(!ok())return r(0);if(T.t-t0>=ms/1000)return r(1);requestAnimationFrame(f)};f()})},cm=nhCalm();
   const ok0=()=>TW===T&&UI.mode==='home'&&!UI.sheet,box=$('tws'),old=kbItems(),nw=new Set(ids);T.kbOn=1;T.kbSkip=0;T.el.classList.add('kbs');const fin=()=>{if(TW!==T||T.kbr!==tk)return;T.kbn=null;T.kbOn=T.kbSkip=0;T.star=null;T.el.classList.remove('kbs');T.look=null;if(!T.busy)T.kt=T.k0;const c=box&&box.querySelector('.kbc');if(c)c.remove();document.querySelectorAll('#twb .kb').forEach(e=>e.remove());const m=T.P.me;if(m){m.ex=null;m.hold=0;if(m.sp==='Kc'){m.pose='stand';if(kbIdle()&&UI.mode==='home'&&!cm)twGo('me','Kb');else twPut('me',kbIdle()||'rug')}}if(ok0())setTimeout(()=>{if(ok0()&&!T.kbOn){nhArrive(true);if(UI.coach==null)coachCheck()}},500)};
-  try{for(let i=0;i<400&&(T.look||T.turn);i++)if(!await W(20))break;if(!ok())return;   /* 年明けの「街が広がった」などが出ているあいだは、待つ */
+  try{for(let i=0;i<400&&(T.look&&T.look!==KBLK||T.turn);i++)if(!await W(20))break;if(!ok())return;   /* 年明けの「街が広がった」などが出ているあいだは、待つ */
     twGyX();T.pan=[0,0];T.fl=T.za=null;twBuild();const hide=T.items.filter(i=>/^kb_/.test(i.n)&&nw.has(i.n.slice(3)));for(const i of hide)i._Y=i.Y,i.Y=-9999;
     const V=ids.slice(-3);for(const i of hide)if(!V.includes(i.n.slice(3)))i.Y=i._Y;
-    if(!cm){T.look=[11.4,9.6];T.kt=Math.round(T.k0*1.3)}
+    if(!cm){T.look=KBLK;T.kt=Math.round(T.k0*1.3)}
     for(const id of V){const q=KBU[id],it=hide.find(i=>i.n==='kb_'+id),n=(kbL()[id]||{}).n||1;T.kbn=id;kbSet(id);T.kbp=null;const m=twPut('me','Kc');m.hold=1;m.key=m.away=0;m.pose='stand';m.ex='surprised';if(T.P.mom&&T.P.mom.sp==='greet')twPut('mom','cook');
       if(box){box.querySelectorAll('.tww').forEach(e=>e.remove());const d=document.createElement('span'),f=fb[id]||{};d.className='tww kbc';d.innerHTML=`${shopIc(ITEMS.find(i=>i.id===id)).replace(/alt="[^"]*"/,'alt=""').replace(/ onerror=.*$/,' onerror="this.remove()">')}<span><strong>${esc(f.n||'')}${f.x?`　<em>${esc(f.x)}</em>`:''}</strong>${f.t?`<small>${esc(f.t)}</small>`:''}</span>`;box.appendChild(d)}
       if(it){const t0=T.t;if(cm)it.Y=it._Y;else for(;;){const u=(T.t-t0)/.34;if(u>=1){it.Y=it._Y;break}it.Y=Math.round(it._Y-60*(1-u*u));if(!await W(1))break}it.Y=it._Y}
@@ -14921,7 +14922,7 @@ async function kbShow(ids,fb){const T=TW;if(!T||!T.ready||T.hm)return;ids=ids.fi
 const kbPip=(f,n)=>{const k=f>=.99?4:Math.max(1,Math.min(3,Math.round(f*4)));return`<span class="npip" role="img" aria-label="${n}は、4つのうち${k}つ。続けて買うと減り、間をあけると戻る"><b>${n}</b><i>${[0,1,2,3].map(i=>`<u${i<k?' class="on"':''}></u>`).join('')}</i></span>`};
 const kbPipL=it=>it.joy?'楽しさ':'伸び';
 /* 買い物の窓を閉じたときに、買った物を見せる */
-function kbRun(){const q=UI.kbQ;if(!q)return;UI.kbQ=null;if(TW&&twOn()&&!TW.hm&&kbKid()&&UI.mode==='home'&&!UI.sheet){TW.kbOn=1;setTimeout(()=>{if(TW)TW.kbOn=0;if(UI.mode==='home'&&!UI.sheet)kbShow(q.ids,q.fb)},60)}}
+function kbRun(){const q=UI.kbQ;if(!q)return;UI.kbQ=null;if(TW&&twOn()&&!TW.hm&&kbKid()&&UI.mode==='home'&&!UI.sheet){const T=TW;T.kbOn=1;if(!T.look&&!T.turn&&!nhCalm()){T.look=KBLK;T.cut=1}/* 店が閉じた瞬間から、家の中を映す */setTimeout(()=>{T.kbOn=0;if(TW===T&&UI.mode==='home'&&!UI.sheet)kbShow(q.ids,q.fb);else if(T.look===KBLK)T.look=null},60)}}
 /* ▲▲ 近所の街 ▲▲ */
 /* ▼▼ 見下ろしの家 ▼▼ */
 /* =================================================================
