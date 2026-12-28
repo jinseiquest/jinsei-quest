@@ -1158,6 +1158,8 @@ html.twf{--body:TwR,TwX,"Hiragino Maru Gothic ProN",sans-serif;--disp:TwR,TwX,"H
 .ch.chpin{width:100%;margin-top:8px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;flex-wrap:wrap}.ch.chpin small{flex-basis:100%;text-align:center}
 .jwhy{margin:0;font-size:19px;line-height:1.45;font-weight:700;color:#5b2a1c;animation:jshow .4s 1.2s both}.dlg .jwhy{color:#FFF8EA}.tw .dlg .judge .jwhy{color:#2b2034;animation:none}
 .cfbox{grid-template-columns:minmax(0,1fr)}.tw #cfpop .pfoot{container-type:inline-size;min-width:0}.tw #cfpop .pfoot .fbtn{min-width:0}.tw #cfpop .pfoot .fbtn.back2{flex:0 0 31%}.tw #cfpop #cfgo{flex:1 1 0;padding:0 2px 3px;font-size:clamp(14.5px,6.5cqw,18px);letter-spacing:-.3px}
+
+.twgy.lt .gyw>span:not(:last-child){display:none}
 /* ▲▲ 街CSS ▲▲ */
 @keyframes nodo{30%{transform:translateY(-3.5%) scaleY(1.020)}65%{transform:translateY(.5%) scaleY(.985)}}@keyframes nrak{to{transform:translateY(1.8%) scaleY(.985)}}
 .nomotion .scene *,.nomotion .hud *{animation:none!important;transition:none!important}
@@ -7957,7 +7959,7 @@ function stYrD(W=()=>{}){
 function stressY(c,v){const a=s.stress||0;stress(v);c.srY=(c.srY||0)+s.stress-a}
 /* ターンのまとめのストレス：決める前の見込みと同じ形（合計と、過ごし方・暮らしの内訳）で書き、見くらべられるようにする。見込みに入らない分（病気・別れなど）は「出来事」（2026-12-28） */
 function stSum(c){const R=Math.round,t=R(s.stress||0)-R(c.sr0),a=R(c.srA||0),x=(s.stress||0)-c.sr0-(c.srA||0)-(c.srY||0),e=Math.abs(x)>=1?R(x):0,y=t-a-e,g=v=>v>0?'+'+v:v<0?'−'+-v:'±0';
-  if(!t&&!a)return'';return`ストレス ${g(t)}${y||e?`（過ごし方 ${g(a)}${y?`・暮らし ${g(y)}`:''}${e?`・出来事 ${g(e)}`:''}）`:''}`}
+  if(!t&&!a)return'';return`ストレス ${g(t)}${y||e?`（過ごし方 ${g(a)}${y?`・年末に\u00a0暮らし\u00a0${g(y)}`:''}${e?`・出来事 ${g(e)}`:''}）`:''}`}
 function stressYear(c){
   if(s.age>=18&&areaOf()==='rural')s.health=Math.min(100,s.health+1);
   /* ペットとの暮らしは15年まで。子どものころのペットは、家を出たら実家に残る（2026-12-21 第5回：ペットがいないのにペットの一場面が出た） */
@@ -12095,12 +12097,20 @@ function twOffTell(){twKkTell();const L=(s.flags.offT||[]).filter(i=>!(s.autoBuy
   const g=s.gy0;if(!g||!g.st||s.age-g.a>3)return;const T=g.tl=g.tl||{};for(const k in STAT){const a=Math.floor(g.st[k]+1e-9),b=Math.floor(s.stats[k]+1e-9);if(a-b<4||T[k])continue;T[k]=1;const w=g.hw&&g.hw[k],q=(g.dw||{})[k]||[0,0];twTell(`📉 ${STAT[k]} ${a}→${b}：${w?`${w}の影響`:q[0]+q[1]<(a-b)/2?'出来事の影響':q[0]>=q[1]?'年齢による変化':TWUW[k]}`)}}
 function twGyH(D){   /* 棒の色は、上のステータスと同じく今のランクの色 */
   return`<b class="gyh">${D.y>1?`${D.a}〜${D.a+D.y-1}歳の${D.y}年`:`${D.a}歳の1年`}<small>${esc(D.n)}</small></b>${D.R.map(r=>{const d=r.v-r.v0;return`<span class="gyr${d>0?' up':d<0?' dn':''}" aria-label="${STAT[r.k]} ${r.v0}から${r.v}${d?`（${d>0?'+':''}${d}）`:'（変わらず）'}${r.l0!==r.l?`、${r.l0}から${r.l}に`:''}${r.n?`、${r.n}まであと${r.d}`:''}">${twCv(r.k)}<em>${STAT[r.k]}</em><span class="gyn">${d?`${r.v0}<i>→</i>`:''}<b>${r.v}</b></span><strong>${d>0?'+'+d:d<0?'−'+-d:''}</strong><u class="zn"><s class="r${r.l}" style="width:${Math.min(100,r.v0,r.v)}%;background:var(--ra)"></s><s class="ad" style="width:${Math.max(0,Math.min(100,r.v)-r.v0)}%"></s></u><small>${r.l0!==r.l&&d>0?`<mark>${r.l0}→${r.l}</mark>`:r.n?`${r.n}まで${r.d}`:'最高'}</small></span>`}).join('')}${twGyW(D)}`}
-function twGrew(){const T=TW;if(!T||!T.el||!s)return;let e=T.gy;const sm=UI.mode==='talk'&&TK&&TK.mode==='line'&&TK.line&&TK.line.sum,hm=UI.mode==='home'&&!UI.sheet&&!UI.cf&&!T.busy&&!T.map&&UI.coach==null&&s.flags.gyS!==s.age,D=(sm||hm)&&T.gyx!==s.age?twGyD():null;if(sm)T.kk0=twKSn();
+/* カードが会話の箱にかぶらないか。かぶるときは false（まとめのあいだは出さず、年が明けたホームで見せる。2026-12-28：小さい画面で、会話の「次へ」を覆っていた） */
+const twGyOver=e=>{const d=UI.mode==='talk'?document.querySelector('#panel .dlg')||document.querySelector('.dlg'):$('panel');return!!d&&e.getBoundingClientRect().bottom>d.getBoundingClientRect().top+1};
+function twGyFit(e){const n=performance.now();if(e._ok&&!twGyOver(e))return true;
+  if(!twGyOver(e)){e._t0=0;e._ok=1;e.style.visibility='';return true}
+  e._t0=e._t0||n;e.style.visibility='hidden';return n-e._t0<500}   /* 会話の箱は、出るときに動く。落ち着くまで待ってから決める */
+function twGrew(){const T=TW;if(!T||!T.el||!s)return;let e=T.gy;const sm=UI.mode==='talk'&&TK&&TK.mode==='line'&&TK.line&&TK.line.sum,hm=UI.mode==='home'&&!UI.sheet&&!UI.cf&&!T.busy&&!T.map&&UI.coach==null&&s.flags.gyS!==s.age,D=(sm||hm)&&T.gyx!==s.age&&!(sm&&T.gyd===s.age)?twGyD():null;if(sm)T.kk0=twKSn();
   if(!D){if(e){e.remove();T.gy=null;if(UI.mode!=='talk'&&s.flags.gyS!==s.age)s.flags.gyS=s.age}return}
   if(sm)T.gys=s.age;else if(T.gys===s.age&&!e){s.flags.gyS=s.age;return}   /* まとめと一緒に見たら、ホームでは出し直さない */
+  if(e&&e._a===s.age&&sm&&!twGyFit(e)){e.remove();T.gy=null;T.gyd=s.age;T.gys=null;return}   /* まとめの文を「くわしく」で開いて、かぶるようになったとき */
+  if(e&&e._a===s.age&&hm&&!e.classList.contains('lt')&&twGyOver(e))e.classList.add('lt');
   if(e&&e._a===s.age){if(hm&&T.gys===s.age){e.remove();T.gy=null;s.flags.gyS=s.age}return}
   if(hm&&$('twb').querySelector('.wy'))return;   /* 叶え方を読んでいるあいだは、カードを出さずに待つ */
-  if(e)e.remove();e=T.gy=document.createElement('button');e.type='button';e._a=s.age;e.className='twgy';e.dataset.fr='#fffaf0,p';e.innerHTML=twGyH(D);e.onclick=q=>{q.stopPropagation();se('click');twGyX();e.remove()};T.el.appendChild(e);const r=$('hud').getBoundingClientRect(),q=T.el.getBoundingClientRect();e.style.top=Math.max(10,Math.round((r.bottom-q.top)/(q.height/T.el.offsetHeight||1))+8)+'px';twDeco(e.parentNode)}   /* 上の帯（元気など）は隠さない */
+  if(e)e.remove();e=T.gy=document.createElement('button');e.type='button';e._a=s.age;e.className='twgy';e.dataset.fr='#fffaf0,p';e.innerHTML=twGyH(D);e.onclick=q=>{q.stopPropagation();se('click');twGyX();e.remove()};T.el.appendChild(e);const r=$('hud').getBoundingClientRect(),q=T.el.getBoundingClientRect();e.style.top=Math.max(10,Math.round((r.bottom-q.top)/(q.height/T.el.offsetHeight||1))+8)+'px';
+  if(sm)twGyFit(e);else if(twGyOver(e))e.classList.add('lt');twDeco(e.parentNode)}   /* 上の帯（元気など）は隠さない */
 function twThink(dt,now){twHudUp();twGrew();const T=TW,b=$('twb');if(!b||T&&T.gy)return;if(UI.mode!=='home'||T.sq&&T.sq[3]!==s.age)T.wq=T.sq=null;else if(T.wq&&!T.busy&&!T.turn&&T.P.me)return twWish(T.wq);else if(T.sq&&!twWy()&&!T.wq&&!T.busy&&!T.turn&&!UI.sheet){const q=T.sq;T.sq=null;return twSay(q[0],q[1],q[2])}
   const o=b.querySelector('.th'),k=kuraS(),L=seedShow().sort((a,b)=>(seedSoon(b)?1:0)-(seedSoon(a)?1:0)).slice(0,2);if(UI.mode!=='home'||UI.sheet||T.busy||T.turn||UI.cf){if(o)o.remove();T.tk=Math.max(T.tk||0,1.2);return}
   if(s.genki<10&&T.tkg!==s.age&&!b.childElementCount&&!T.star&&!T.look){T.tkg=s.age;hurtCut(s.genki<1?'元気が、もうない':'元気が、ほとんどない','このまま動くと、倒れることもある');T.P.me.ex=twEx('exhausted');twBub('me',s.genki<1?'もう、くたくた……':'……体が、重い',2600).catch(()=>{});return}   /* 元気がほとんどないとき：ホームに戻ったその場で、本人の様子で分かるように */
