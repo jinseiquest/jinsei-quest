@@ -7425,7 +7425,11 @@ function ktJudge(K){const Ps=(K||[]).filter(P=>P&&P.n>=KT_N);if(Ps.length<2)retu
   const C=[id,...(z?['a'+all[0],'b'+z,'a'+all[1]]:['a'+all[0],'a'+all[1]]),'x2','x1'],U=[...new Set(C)];return{id,alt:U.slice(1,3),q:Q}}
 /* 来たことへの応え方の型。重心がはっきりしない人生だけに使う */
 function rspKata(){const V=(s.rsp||[]).map(x=>x[1]),n=v=>V.filter(x=>x===v).length;if(V.length<2)return null;return n('came')?'rm':n('back')?'ri':n('keep')>=2&&n('keep')>n('turn')?'rk':null}
-function lifeKata(){if(!s)return null;if(s.kata===undefined){let J=null;try{J=ktJudge(s.kt)}catch(e){}s.kata=J?{id:J.id,l:[J.id,...J.alt]}:null}return s.kata}
+/* 「仕事」を中心と数えるのは、その時期の半分以上の年を働いていたときだけ（30〜54歳と55歳から。55歳からは65歳までの年で数える。2026-12-28 作者決定）。
+   割合は「選べたとき」だけで決まるので、早く引退した人生では、引退後の長い年月が数に入らず、仕事の人生と出ていた */
+function ktWork(K){const L=cvStints();if(!K||!L.length)return K;
+  return K.map((P,i)=>{if(!i||!P)return P;const a=i===1?30:55,b=Math.min(i===1?55:65,s.age);if(b<=a)return P;const y=L.reduce((n,x)=>n+Math.max(0,Math.min(b,x.b)-Math.max(a,x.a)),0);return y>=(b-a)/2?P:{...P,c:{...P.c,w:0},e:{...P.e,w:0}}})}
+function lifeKata(){if(!s)return null;if(s.kata===undefined){let J=null;try{J=ktJudge(ktWork(s.kt))}catch(e){}s.kata=J?{id:J.id,l:[J.id,...J.alt]}:null}return s.kata}
 const kataHTML=op=>{const K=lifeKata(),k=K&&KATA[K.id];if(!k)return'';return`<div class="kata"><small>この人生は、</small><b>${esc(k[0])}</b><span>${esc(k[1])}</span><button class="mini sub" id="katab" aria-expanded="${!!op}">${op?'このままにする':'しっくりこない'}</button>${op?`<div class="katl">${K.l.filter(i=>i!==K.id).map(i=>`<button class="memb" data-kata="${i}"><b>${esc(KATA[i][0])}</b><span>${esc(KATA[i][1])}</span></button>`).join('')}</div>`:''}</div>`};
 /* ===== 小さな問い：人生を閉じたあと、遊んだ本人へひとつだけ。事実1文＋物や場所の問い1文。答えは聞かない・残さない。画像にも入れない =====
    お金・健康・家族や結婚の現状は聞かない。早い別れ・つらい終わりの人生では問わず、手渡しの言葉だけにする */
@@ -8008,7 +8012,7 @@ function jobBigTick(c,jid){const jy=s.jobAt&&s.jobAt.id===jid?s.age-s.jobAt.a:0;
   if(jid==='researcher'&&s.stats.mind>=88&&!s.flags.nobel&&s.age>=40&&jy>=10&&rnd()<.03){s.flags.nobel=1;s.money+=10000;c.h+=20;yaruki(2);hl('ノーベル賞を受賞した！');c.logs.push('研究が世界に認められ、ノーベル賞を受賞した！ 賞金1億円と名誉を手にした（+1億円）')}
   if(jid==='astronaut'&&!s.flags.spaceflight&&jy>=4&&rnd()<.35){s.flags.spaceflight=1;c.h+=15;hl('宇宙飛行士として宇宙へ');c.logs.push('ついに宇宙へ飛び立った。窓の外には、青く光る地球が浮かんでいた')}}
 function yearlyTick(c){
-    knYear();if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets());   /* 18歳時点の資産（結果画面の「資産の歩み」用） */
+    knYear();if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets());   /* 18歳時点の資産（結果画面の「資産の歩み」用）。ふつうは、18歳になってすぐ、買い物の前に a18Set で記録ずみ */
     if(s.juku&&s.age<12){stress(s.ped==='strict'?6:3)}
     marTick(c);spTick(c);friendTick(c);midTick();kgTick(c);jkTick(c);kaiTick(c);
     economy(c);c.tInc=(c.tInc||0)+(c.inc||0);c.tCost=(c.tCost||0)+(c.cost||0);c.tBal=(c.tBal||0)+(c.bal||0);
@@ -8256,7 +8260,7 @@ function transitions(pending,mk,pa){
   if(first&&(a===18||(a===19&&s.edu==='ronin')))L.push(...pathLines());   /* 進路（高3の秋〜受験）を先に、卒業式はそのあと（選んだ道の場面は choose が直後に差し込むので、卒業式は進路が決まってから出る） */
   /* 高校3年の終わりの並び（2026-12-24）：進路（秋〜冬）→ 卒業式 → こどもNISA・貯金を受け取る → 新しい生活（住む場所・入社・入学）。
      就職や合格のあとの「新しい生活」の行は、gradAft() が gm の印の前へ回す */
-  if(kn18){L.push(...ybLines('hs'));if(s.kn&&!s.kn.done)L.push({fn:()=>{if(!s.kn.done)TK.lines.splice(TK.i,0,...knGetLines())}});L.push({gm:1,fn:()=>{}})}
+  if(kn18){L.push(...ybLines('hs'));if(s.kn&&!s.kn.done)L.push({fn:()=>{if(!s.kn.done)TK.lines.splice(TK.i,0,...knGetLines())}});L.push({fn:a18Set});L.push({gm:1,fn:()=>{}})}
   if(medStu()&&a!==s.flags.univEnd)L.push(...medSchoolLines(a));
   if(first&&s.edu==='univ_in'&&a===s.flags.univEnd&&(s.med?medStu():true))L.push(...ybLines('un'));   /* 大学の卒業（卒業アルバム） */
   if(first&&medStu()&&a===s.flags.univEnd){s.edu='univ';s.flags.medQuit=0;if(s.cv.m)s.cv.m.e=a;else if(s.cv.u)s.cv.u.e=a;L.push(['sys','','― 医学部 卒業 ―'],{fn:()=>hl(`${medUnivN()}医学部を卒業`)},['me','h','6年間、長かった……。でも、ここからが本番だ'],...(s.med.adult?[]:startGift('grad')),...kokushiLines())}
@@ -8770,8 +8774,10 @@ function knTellLines(){const K=s.kn,p=Math.round(K.p),v=Math.round(K.v),d=v-p;K.
 /* 親が積み立ててきたお金は、受け取るまで「資産」に入れていない。受け取る場面で、足し算が見えるようにする */
 const knAdd=v=>`これまでの「資産」には入っていなかったお金。いまの資産${fmtMoney(rmy(assets()))}に、この${fmtMoney(v)}が加わって、${fmtMoney(Math.round(assets())+v)}になる`,
  knWait=()=>!!(s&&s.kn&&s.kn.told&&!s.kn.done&&s.kn.k!=='none');
+/* 18歳で引き継いだ額は、受け取ったその場で記録する（年の終わりだと、18歳の買い物を引いた額になる。2026-12-28 作者決定） */
+const a18Set=()=>{if(s.age===18&&s.flags.a18==null)s.flags.a18=Math.round(assets())};
 function knGetLines(){const K=s.kn;if(K.k==='none'){K.done=1;return[]}
-  const v=Math.round(K.v),p=Math.round(K.p),g=v-p,save=K.k==='save',tax=g>0?Math.round(g*KN_TAX):0,fin=u=>{K.done=1;K.got=v;K.use=u};   /* 選んだときに確定（途中で閉じても、次に開いたときにもう一度出る） */
+  const v=Math.round(K.v),p=Math.round(K.p),g=v-p,save=K.k==='save',tax=g>0?Math.round(g*KN_TAX):0,fin=u=>{K.done=1;K.got=v;K.use=u;a18Set()};   /* 選んだときに確定（途中で閉じても、次に開いたときにもう一度出る） */
   const ch={choice:[
     {label:save?'このお金で運用を始める':'そのまま運用を続ける',sub:save?'投資信託にする（大人のNISAで、運用益は非課税）':'投資信託のまま、大人のNISAで運用を続ける',run(){if(save)invBuy('fund',v);else knMove(v,p);fin('keep');return[['me','determined',save?'せっかくだから、ここから育ててみるよ':'このまま、育ててみるよ'],['sys','',`${fmtMoney(v)}を投資信託で運用する（資産運用の画面で確認できる）`]]}},
     {label:s.edu==='univ_in'?'学費や自己投資に使う':'進学や自己投資に使う',sub:knLoan()?'現金で受け取る。学費にあてたぶん、借りる額が減る':s.edu==='ronin'?'現金で受け取る。大学に進むときは、学費にあてて借りる額を減らせる':'現金で受け取る',run(){s.money+=v;if(!save)knCash(v,p);fin('edu');const q=knEduPay(v);if(!q)s.flags.knEdu=v;return[['me','determined','勉強とか、自分を育てることに使いたい'],['sys','',`${fmtMoney(v)}を現金で受け取った。${q?`そのうち${fmtMoney(q.u)}を学費にあてて、${q.r?`借りる額は${fmtMoney(q.r)}に減った`:'お金は借りずにすんだ'}`:s.edu==='ronin'?'大学に進むときは、学費にあてて借りる額を減らせる':''}`]]}},
@@ -9783,7 +9789,7 @@ async function shareRecord(r){const url=await recLink(r),text=`じんせいク�
   if(navigator.share){try{await navigator.share({title:'じんせいクエスト',text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text+'\n'+url);spawnFx({t:'リンクをコピーしました'});se('ok')}catch(e){prompt('このリンクを友だちに送ってください',url)}}
 /* FIREの目安：（年間の支出 − 配偶者の収入（支出の半分まで） − 家賃収入 − 配当金）×25年分 */
-function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=Math.min(spInc(),spend*.5),rent=propTotal()*.05+jkRent(),dv=divNow();return{spend:Math.round(spend),sp:Math.round(sp),spAll:Math.round(spInc()),rent:Math.round(rent),div:Math.round(dv),raw:Math.round(spend-sp-rent-dv),own:Math.round(Math.max(FIRE_MIN,spend-sp-rent-dv))}}
+function fireParts(){const spend=estCost()+(s.subs?ITEMS.filter(it=>s.subs[it.id]).reduce((a,it)=>a+it.price,0):0),sp=Math.min(spInc(),spend*.5),rent=rentNow(),dv=divNow();return{spend:Math.round(spend),sp:Math.round(sp),spAll:Math.round(spInc()),rent:Math.round(rent),div:Math.round(dv),raw:Math.round(spend-sp-rent-dv),own:Math.round(Math.max(FIRE_MIN,spend-sp-rent-dv))}}
 /* 目安で見込む、自分の資産から出す額の下限（年・万円）。空室や病気、値上がりへの備え */
 const FIRE_MIN=150;
 /* FIRE には配偶者の同意が必要。家庭を顧みずに働いてきたなら、そう簡単には認めてもらえない */
