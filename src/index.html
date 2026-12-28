@@ -979,7 +979,6 @@ html.twf{--body:TwR,TwX,"Hiragino Maru Gothic ProN",sans-serif;--disp:TwR,TwX,"H
 @media (max-width:350px){.tw .twh button{padding:0 7px}.twh .mutebt svg{width:27px;height:20px}}
 .mutebt.tmute.twmu,.mutebt.tmute.twmu.muted{width:48px;height:48px;border-radius:12px;display:grid;place-content:center;justify-items:center;gap:3px;background:#fff6dc;border:2px solid #2b2034;color:#2b2034;font-family:var(--body);font-size:11px;font-weight:700;line-height:1;white-space:nowrap}.mutebt.tmute.twmu svg{width:28px;height:21px}.mutebt.tmute.twmu:focus-visible{outline:3px solid #ffd23e}
 .nhb .nhmu{position:relative;font-size:17px;padding:5px 7px}.nhb .nhmu::after{content:"";position:absolute;inset:-7px}
-.twdb{margin:0;padding:1px 8px;background:#1f2747;color:#ffc9b4;font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 上のステータス（2026-12-26 決定） */
 .qm{display:grid;grid-template-columns:14px repeat(4,minmax(0,1fr));gap:4px;color:#fff6dc;font-size:13px;line-height:18px}
@@ -1150,6 +1149,9 @@ html.twf{--body:TwR,TwX,"Hiragino Maru Gothic ProN",sans-serif;--disp:TwR,TwX,"H
 .ivpi{grid-template-columns:minmax(0,1fr)}.ivp .sec:not(.one) .plg{grid-template-columns:auto auto;gap:3px 6px;justify-content:start}.ivfi summary{letter-spacing:-.5px}
 @media (max-width:350px){.ivp .sec:not(.one) .plg{grid-template-columns:auto}}
 .ivp .sec:not(.one) .plg span{letter-spacing:-.6px}
+.twmy{display:grid;grid-template-columns:minmax(0,1fr);gap:inherit;min-width:0;overflow:hidden}.twm3.ln span{flex:none}.twm3 .lb,.twh .twm1 .lb b{color:#ffc9b4!important}.twm1.ln .lb{padding-left:6px}.twm1.ln .lb:before{display:none}.twm1.ln span{flex:1 1 auto}
+@media (max-width:374px){.twm1.ln span{padding-left:5px}.twm1.ln span:before{display:none}}
+.lnl{margin:4px 0 6px}.lnl small{margin-left:6px;font-size:12px}
 /* ▲▲ 街CSS ▲▲ */
 @keyframes nodo{30%{transform:translateY(-3.5%) scaleY(1.020)}65%{transform:translateY(.5%) scaleY(.985)}}@keyframes nrak{to{transform:translateY(1.8%) scaleY(.985)}}
 .nomotion .scene *,.nomotion .hud *{animation:none!important;transition:none!important}
@@ -8403,6 +8405,8 @@ const WD_M={none:'しない',fixed:'定額',rate:'定率',period:'期間指定'}
 function wdAmt(w,fund){w=w||{m:'none'};if(!fund||fund<=0)return 0;if(w.m==='fixed')return Math.min(fund,w.v||0);if(w.m==='rate')return fund*(w.v||0)/100;if(w.m==='period')return fund/Math.max(1,w.left??w.v??1);return 0}
 const wdTxt=w=>!w||w.m==='none'?'しない':w.m==='fixed'?`定額：毎年${fmtMoney(w.v)}`:w.m==='rate'?`定率：毎年 残高の${w.v}%`:`期間指定：${w.v}年で取り崩す${w.left!=null&&w.left!==w.v?`（あと${w.left}年）`:''}`;
 const propTotal=()=>s&&s.props?s.props.reduce((a,p)=>a+p.value,0):0;
+/* 家計に出す借入の内訳：名前・残り・年に返す額（2026-12-28） */
+const loanList=()=>{const L=((s&&s.loans)||[]).filter(l=>l.bal>.5).sort((a,b)=>b.bal-a.bal);if(s.age<18||!L.length)return'';return`<dl class="kv lnl"><dt>借入</dt><dd><b>${fmtMoney(Math.round(loanTotal()))}</b></dd>${L.map(l=>`<dt>・${esc(l.name)}</dt><dd>${fmtMoney(Math.round(l.bal))}<small>${l.start>s.age?`返済は${l.start}歳から`:`年${fmtMoney(l.pay)}返済`}</small></dd>`).join('')}</dl>`};
 const loanTotal=()=>s&&s.loans?s.loans.reduce((a,l)=>a+l.bal,0):0;
 const DEP={house_city:.01,house_sub:.012,house_local:.015,house_rural:.02,house:.015,tower:.015,villa:.02,car:.15,luxcar:.12};
 /* 持ち物の値動き：drift=毎年の平均的な変化、mk=景気への連動、vol=ぶれ、fee=売るときの手数料 */
@@ -10663,7 +10667,7 @@ function nhBind(){const te=$('b-te');if(te)te.onclick=()=>openSheet('techo');con
 function techoHTML(){const row=(k,t,d)=>`<button class="tcr" data-tc="${k}"><b>${t}</b><small>${d}</small></button>`,bar=(n,v)=>`<div class="tcg"><span>${n}</span><i><u style="width:${v}%;background:${gaugeCol(n==='ストレス'?100-v:v)}"></u></i><em>${Math.round(v)}</em></div>`;
   return`<div class="tcl">${row('tlog','会話ログ','これまでの会話と、年ごとのまとめ')}</div><div class="tcs"><h4>からだと気持ち</h4>${bar('元気',s.genki)}${bar('ストレス',s.stress||0)}<p class="note" style="margin:4px 0 0">やる気：${MOOD[s.yaruki+2].n}${s.ill?`　${esc(s.ill.name)}で治療中`:''}</p></div>${twOn()?twTecho():''}
    <div class="tcs"><h4>能力</h4>${Object.keys(STAT).map(k=>srBar(k,STAT[k],s.stats[k],rkNext(k))).join('')}${srBar('health','健康',s.health)}</div>
-   <div class="tcs"><h4>家計</h4><p class="note" style="margin:0">${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}${s.age<18&&Math.abs(assets()-s.money)<.005?'':`　純資産 ${fmtMoney(assets())}`}</p>${kakeiHTML()}</div>
+   <div class="tcs"><h4>家計</h4><p class="note" style="margin:0">${s.age<18?'お小遣い':'所持金'} ${fmtMoney(s.money)}${s.age<18&&Math.abs(assets()-s.money)<.005?'':`　純資産 ${fmtMoney(assets())}`}</p>${loanList()}${kakeiHTML()}</div>
    <div class="tcl">${row('me','くわしい自分のこと','能力・お金・履歴書')}${row('log','記録','これまでの年表')}${row('up','身についたこと','習慣やコツ')}${row('tal','才能','向いていること')}${row('goal','いま大切にしたいこと','いつでも変えられる')}${row('slots','セーブ・ロード','ターンごとに自動で保存')}${row('vol','音と動き','音量・画面の動き')}${row('tut','あそびかた','説明を読む')}${row('title','タイトルに戻る','この人生は保存される')}</div>`}
 const motHTML=()=>`<div class="sec volsec"><h4>画面の動き</h4><label class="nhtg"><input type="checkbox" id="motcb" ${NH.mot?'':'checked'}><span>動きを減らす<small>呼吸・人影・湯気・光の変化・会話の間を止めます</small></span></label><label class="nhtg"><input type="checkbox" id="nhcb" ${NH.on?'checked':''}><span>新しいホームを使う（試作）<small>外すと、これまでのホームに戻ります</small></span></label><label class="nhtg"><input type="checkbox" id="dlcb" ${DOLL.on?'checked':''}><span>見下ろしの家を使う（試作・子ども時代だけ）<small>外すと、部屋の絵のホームに戻ります</small></span></label><label class="nhtg"><input type="checkbox" id="twcb" ${TOWN.on?'checked':''}><span>街の画面で遊ぶ（試作・6〜18歳）<small>外すと、これまでの画面に戻ります</small></span></label></div>`;
 function bindMot(root){const m=root.querySelector('#motcb'),n=root.querySelector('#nhcb');if(m)m.onchange=()=>{nhSet('mot',!m.checked)};if(n)n.onchange=()=>{nhSet('on',n.checked)};const d=root.querySelector('#dlcb');if(d)d.onchange=()=>{DOLL.on=d.checked;try{localStorage.setItem('jq-doll',d.checked?'1':'0')}catch(e){}};const w=root.querySelector('#twcb');if(w)w.onchange=()=>townSet(w.checked)}
@@ -11537,7 +11541,7 @@ function twFr(c,t='b'){const id=c+t;if(TWFR[id])return TWFR[id];const N=24,o=doc
   return TWFR[id]=o.toDataURL()}
 /* 画面の1ドットの大きさ（街と同じ）を、枠と絵にも使う */
 function twDot(){const T=TW,v=T.el.children[1],r=window.devicePixelRatio||1,cw=v.clientWidth;T.k0=Math.max(1,Math.ceil(1.25*r),Math.floor(cw*r/236));const d=Math.min(1.6,T.k0/r),m=window.innerWidth<=350?1:0;T.el.style.setProperty('--d',d+'px');/* コマンドの絵の1ドット。画面の画素のちょうど整数倍にして、ドットの太さをそろえる。--ds は低い画面・窓の見出し用に1段小さく */const q=r<2?d*r:T.k0;T.el.style.setProperty('--di',q/r+'px');T.el.style.setProperty('--ds',Math.max(1,Math.round(q)-1)/r+'px')}
-function twDeco(R){const T=TW;if(!T)return;twDot();R=R||T.el;R.querySelectorAll('[data-fr]').forEach(e=>{const[c,t]=e.dataset.fr.split(',');e.style.borderImageSource=`url(${twFr(c,t)})`;e.style.setProperty('--c',c);e.style.setProperty('--c1',twSh(c,1.22));e.style.setProperty('--c2',twSh(c,.93))});
+function twDeco(R){const T=TW;if(!T)return;twDot();twLnF();R=R||T.el;R.querySelectorAll('[data-fr]').forEach(e=>{const[c,t]=e.dataset.fr.split(',');e.style.borderImageSource=`url(${twFr(c,t)})`;e.style.setProperty('--c',c);e.style.setProperty('--c1',twSh(c,1.22));e.style.setProperty('--c2',twSh(c,.93))});
   R.querySelectorAll('[data-ki]').forEach(e=>{const k=e.dataset.ki,c=e.dataset.vg?twVig(s.offer[k],...e.dataset.vg.split('x').map(Number)):twKi(k);e.width=c.width;e.height=c.height;e.getContext('2d').drawImage(c,0,0);const u=TWKI[k]&&!e.dataset.vg?'--di':'--d';e.style.width=`calc(var(${u})*${c.width})`;e.style.height=`calc(var(${u})*${c.height})`})}
 const twCv=(k,vg)=>`<canvas class="twki${vg?' vg':''}" data-ki="${k}"${vg?` data-vg="${vg===1?'46x36':vg}"`:''} aria-hidden="true"></canvas>`;
 /* ---- 指で見わたす：1本指でなぞる（はなすと流れて止まる）、2本指で拡大・縮小、2回たたくと大きく ---- */
@@ -11945,10 +11949,20 @@ function twHudN(){const D=TW&&TW.dl||{},v=twHvl();
 /* お金の段を押すと、手帳の「今年の家計」（年収・支出・収支）がすぐ開く（2026-12-27 作者要望） */
 function twKk(e){if(e)e.stopPropagation();if(!s||s.age<18||UI.mode!=='home'||TK||UI.sheet||$('coach'))return;se('click');openSheet('techo');const h=[...document.querySelectorAll('#sheet h4')].find(x=>x.textContent.replace(/\u2060/g,'')==='家計'),b=document.querySelector('#sheet .sbody');if(h&&b)b.scrollTop+=h.getBoundingClientRect().top-b.getBoundingClientRect().top-10}
 /* 年収と支出の細い1行（2026-12-27 作者決定 A案）。手帳の「今年の家計」と同じ見込みの額 */
-const twM3=()=>{const K=s.age>=18?kakeiData():null;if(!K)return'';const f=v=>fmtMoney(Math.round(Math.abs(v))),b=Math.round(K.bal);
-  return`<div class="twm3" role="button" aria-label="今年の家計を見る：年収 ${f(K.W+K.P+K.A)}、支出 ${f(K.C)}、差し引き ${b<0?'マイナス':'プラス'}${f(b)}" onclick="twKk(event)"><span>年収 ${f(K.W+K.P+K.A)}</span><span>− 支出 ${f(K.C)}</span><span>＝ 今年 <b class="${b<0?'mi':'pl'}">${b<0?'−':b>0?'+':'±'}${f(b)}</b></span></div>`};
-function twHudX(){
-  return`<div class="twm1${s.age>=18&&knWait()?' kn':''}"${s.age>=18?' role="button" aria-label="今年の家計を見る" onclick="twKk(event)"':''}><span>${s.age<18?'お小遣い':'所持金'}<b>${esc(fmtMoney(s.age<18?s.money:Math.round(s.money)))}</b></span>${s.age>=18?knWait()?`<span>${s.kn.k==='save'?'親の貯金':'こどもNISA'}<b>${esc(fmtMoney(Math.round(s.kn.k==='save'?s.kn.p:s.kn.v)))}</b></span>`:`<span>資産<b>${esc(fmtMoney(Math.round(assets())))}</b><i class="twmk" aria-hidden="true"></i></span>`:''}</div>${twM3()}${s.age>=18&&assets()<0&&loanTxt()?`<p class="twdb">借入：${esc(loanTxt())}</p>`:''}`+twHudN()}
+/* 借入は専用の行にせず、この行の右端に並べる（2026-12-28 作者決定）。入りきらないときは、文字を小さくせずに組み方を変える。
+   k＝0：この行に並べる　1：「円」を省いて並べる　2：資産の段に寄せる　3：資産の段で「円」を省く */
+const twLb=()=>s&&s.age>=18?Math.round(loanTotal()):0,
+ twM3=k=>{const K=s.age>=18?kakeiData():null;if(!K)return'';const L=twLb(),f0=v=>fmtMoney(Math.round(Math.abs(v))),f=k===1?v=>f0(v).replace(/(万|億)円$/,'$1'):f0,b=Math.round(K.bal),on=L&&k<2;
+  return`<div class="twm3${on?' ln':''}" role="button" aria-label="今年の家計を見る：年収 ${f0(K.W+K.P+K.A)}、支出 ${f0(K.C)}、差し引き ${b<0?'マイナス':'プラス'}${f0(b)}${L?`、借入 ${f0(L)}`:''}" onclick="twKk(event)"><span>年収 ${f(K.W+K.P+K.A)}</span><span>− 支出 ${f(K.C)}</span><span>＝ 今年 <b class="${b<0?'mi':'pl'}">${b<0?'−':b>0?'+':'±'}${f(b)}</b></span>${on?`<span class="lb">借入 ${f(L)}</span>`:''}</div>`},
+ twM1=k=>{const A=s.age>=18,kn=A&&knWait(),L=twLb(),on=L&&k>1,f=v=>esc(on&&k>2?fmtMoney(v).replace(/(万|億)円$/,'$1'):fmtMoney(v));
+  return`<div class="twm1${kn||on?' kn':''}${on?' ln':''}"${A?' role="button" aria-label="今年の家計を見る" onclick="twKk(event)"':''}><span>${A?'所持金':'お小遣い'}<b>${f(A?Math.round(s.money):s.money)}</b></span>${A?kn?`<span>${s.kn.k==='save'?'親の貯金':'こどもNISA'}<b>${f(Math.round(s.kn.k==='save'?s.kn.p:s.kn.v))}</b></span>`:`<span>資産<b>${f(Math.round(assets()))}</b>${on?'':'<i class="twmk" aria-hidden="true"></i>'}</span>`:''}${on?`<span class="lb">借入<b>${f(L)}</b><i class="twmk" aria-hidden="true"></i></span>`:''}</div>`},
+ twMn=k=>twM1(k)+twM3(k);
+/* 描いたあとに幅を測り、入りきる最初の組み方にする */
+function twLnF(){const e=$('twmy');if(!e||!s||!twLb())return;const h=$('twhx'),w=h?h.clientWidth:0;if(!w||e._w===w)return;e._w=w;
+  const ok=k=>{const q=e.querySelector(k<2?'.twm3':'.twm1');if(!q)return k>1;if(k>1)return[...q.children].every(x=>x.scrollWidth<=x.clientWidth)&&q.scrollWidth<=q.clientWidth;const c=getComputedStyle(q),n=q.children;return[...n].reduce((a,x)=>a+x.getBoundingClientRect().width,0)/(q.getBoundingClientRect().width/q.offsetWidth||1)+(n.length-1)*parseFloat(c.columnGap)+parseFloat(c.paddingLeft)*2<=q.clientWidth};
+  let k=0;for(;k<4;k++){if(k)e.innerHTML=twMn(k);if(ok(k))break}e.dataset.k=k;
+  const q=e.querySelector('.twm1');if(q.scrollWidth>q.clientWidth)q.classList.add('kn')}   /* 所持金と資産だけで、もう入りきらない幅のとき */
+function twHudX(){return`<div class="twmy" id="twmy">${twMn(0)}</div>`+twHudN()}
 /* 知らせの欄：病気などの大事な知らせと、返事を待っている声だけ。季節の一文は出さず、やってみたいことは吹き出し（twThink）と手帳に出す */
 /* 時期が過ぎた・叶ったの知らせは、その年のあいだホームに残す（絵や吹き出しの上には重ねない） */
 const twNote=hn=>{if(hn&&hn.k==='genki')hn={...hn,t:s.genki<10?`元気が、ほとんどない（${Math.round(s.genki)}）。休まないと、倒れることも`:`元気が少ない（${Math.round(s.genki)}）。このまま動くと、体調をくずすことも`};const h=nhNoteHTML(hn),q=s.flags.tnt,n=q&&q.a===s.age&&q.t.length&&!(q.sn&&UI.tnOn!==q.sn)?`<div class="ngo tn" role="status">${q.t.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:'';return(/class="ngo al"|class="nans"/.test(h)?h:'<div class="ngo" hidden></div>')+n};
