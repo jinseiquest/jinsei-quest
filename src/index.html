@@ -7295,13 +7295,13 @@ const memClose=m=>`いちばん心に残っているのは、${m.a}歳の「${me
 function closeLine(){if(s.memPick&&s.memPick.t)return memClose(s.memPick);return closeThreadLine()||closeFact()}
 /* 素質とのずれ（2026-12-20 第3弾C）：15年以上続けた活動の分野の生まれ持った素質が★2以下なら、そのことを事実として一文で書く（評価・★は出さない）。
    締めの1行目（cl）と同じ言い回しは重ねない */
-const GAP_TH={paint:['art','絵筆','描きつづけた'],music:['music','楽器','楽器を弾きつづけた'],sport:['sports','体を動かすこと','体を動かしつづけた'],read:['study','本','本を開きつづけた'],community:['people','地域の世話','地域の世話をつづけた']};
-const GAP_END={paint:'それでも、最後まで絵筆は手もとにあった。',music:'それでも、最後まで楽器は手もとにあった。',sport:'それでも、最後まで体を動かすことをやめなかった。',read:'それでも、最後まで本は手もとにあった。',community:'それでも、最後まで地域の人たちのそばにいた。'};
+/* 一文目で、何のことかを必ず名前で言う（「向いているとは言えない道を、27年歩いた」だけでは、仕事のことにも読めた。2026-12-28 テストプレイの指摘） */
+const GAP_TH={paint:['art','絵を描くこと','絵筆'],music:['music','楽器を弾くこと','楽器'],sport:['sports','体を動かすこと','体を動か'],read:['study','本を読むこと','本'],community:['people','地域の世話をすること','地域']};
+const GAP_END={paint:'最後まで、絵筆は手もとにあった。',music:'最後まで、楽器は手もとにあった。',sport:'最後の年まで、体を動かしていた。',read:'最後まで、本は手もとにあった。',community:'最後まで、地域の人たちのそばにいた。'};
 function talGapLine(cl){let TH=[];try{TH=lifeThreads()}catch(e){return null}
   const x=TH.filter(h=>GAP_TH[h.k]&&h.y>=15&&T(GAP_TH[h.k][0])<=2).sort((a,b)=>b.y-a.y)[0];if(!x)return null;const m=GAP_TH[x.k],A=s.age;
-  const u=(s.ura||{})[x.k],last=x.last??(u&&u.a1),end=x.end||(last!=null&&A-last<=3);
-  let e=end?GAP_END[x.k]:last!=null?`それでも、${last}歳まで${m[2]}。`:'それでも、やめなかった。';if(cl&&(cl.includes(m[1])||(last!=null&&cl.includes(`${last}歳`))))e='それでも、やめなかった。';
-  return`向いているとは言えない道を、${x.y}年歩いた。${e}`}
+  const u=(s.ura||{})[x.k],last=x.last??(u&&u.a1),end=x.end||(last!=null&&A-last<=3),dup=cl&&(cl.includes(m[2])||(last!=null&&cl.includes(`${last}歳`)));
+  return`${m[1]}は、向いているとは言えなかった。それでも、${!end&&last!=null&&!dup?`${last}歳まで`:''}${x.y}年つづけた。${end&&!dup?GAP_END[x.k]:''}`}
 /* 若くして終わった人生（2026-12-20 第3弾D）：ラベルではなく、締めに事実の一文。残ったもの（子ども・描いた絵・伴侶・仲間・仕事）から、締めの1行目と重ならないものを1つ */
 const SHORT_AGE=50;
 function shortLine(cl){const A=s.age;if(!s.dead||A>=SHORT_AGE)return null;const C=[],P=s.paint,kids=(s.kids||[]).length;cl=cl||'';
@@ -8275,7 +8275,7 @@ const nnPctTxt=r=>{const a=NN_PF[r].a;return['stock','fund','bond'].filter(k=>a[
 /* 下書き D を確定したあとの配分（個別株・投資信託・債券・高配当株の割合）。七瀬の案に「この内容だと配分はこうなる」を出すため（2026-12-22） */
 const NN_K3=['stock','fund','bond'],NN_K4=['stock','fund','bond','hdiv'];
 function nnResPct(D){const v={};let T=0;for(const k of NN_K4){v[k]=Math.max(0,(s.inv[k]||0)+((D&&D[k])||0));T+=v[k]}const o={};for(const k of NN_K4)o[k]=T?v[k]/T:0;return o}
-const nnResTxt=D=>{const p=nnResPct(D);return NN_K4.filter(k=>p[k]>=.005).map(k=>`${INV[k].name}${Math.round(p[k]*100)}%`).join('・')||'—'};
+const nnResTxt=D=>{const p={prop:0,cash:0,...nnResPct(D)};return NN_K4.filter(k=>pctOf(p,k)>=1).map(k=>`${INV[k].name}${pctOf(p,k)}%`).join('・')||'—'};   /* 端数は資産運用の画面と同じ pctOf でそろえる（足すと、いつも100%） */
 /* 目標配分との離れ（個別株・投資信託・債券のうちで見た割合の差のうち、いちばん大きいもの） */
 function nnGap(r,D){const a=NN_PF[r].a,v={};let T=0;for(const k of NN_K3){v[k]=Math.max(0,(s.inv[k]||0)+((D&&D[k])||0));T+=v[k]}return T?Math.max(...NN_K3.map(k=>Math.abs(v[k]/T-a[k]))):0}
 /* 入れ替え案：多すぎる資産を売り、足りない資産を買って、持ち分も含めて目標配分にそろえる（高配当株は動かさない）。
