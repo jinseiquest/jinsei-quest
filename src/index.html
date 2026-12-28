@@ -8904,6 +8904,12 @@ function coverCash(c){
   const F=sellFor(-s.money+.5),tx=F.tax;s.money+=F.got;   /* 端数で数千円だけ足りず、カードローンで1万円借りることがないよう、少しだけ多めに売る（第7回2） */
   const L=c.ivl=c.ivl||{};L.cv=(L.cv||0)+F.got;L.cvT=(L.cvT||0)+tx;L.cvN=(L.cvN||0)+1;
 }
+/* 出来事の支払いで現金が足りなくなったとき：ホームに戻る前に、足りない分だけ運用資産を売って補う（2026-12-28 作者決定）。
+   売る順・税金は年末の coverCash と同じ（sellFor）。年の途中（ctx があるあいだ）は、このあと収入が入るので年末の処理に任せる。運用資産がない人は、これまでどおり */
+const evShort=()=>!!s&&!s.dead&&!s.quest&&!ctx&&s.age>=18&&s.money<0&&invTotal()>=.01;
+function evSell(){const a=invTotal(),F=sellFor(-s.money+.5);s.money+=F.got;const v=a-invTotal(),m=x=>fmtMoney(x<1?x:Math.round(x)),left=s.money<0;
+  const t=`${left?'残っていた運用資産':'運用資産'}を${m(v)}売って補った${F.tax>=.5?`（税金 −${m(F.tax)}）`:''}${left?`。まだ${m(-s.money)}足りない`:''}`;
+  const G=s.log&&s.log[0];if(G&&Array.isArray(G.lines))G.lines.push(t);return['sys','',`現金が足りず、${t}`]}
 function marketLines(mk,SUM){
   if(!mk||mk.tot<=0)return[];
   /* 見送りがあったターンは、相場の場面・ニュース・台詞を出さず、起きた事実だけをまとめに1行（暴落は「持ち続けた」ものとして進む。第9回1） */
@@ -9274,6 +9280,7 @@ function toHome(){
   if(s&&!s.dead&&twOn())twOffTell();
   homeAsk0()}
 function homeAsk0(){
+  if(evShort())return talk({lines:[]},homeAsk0);   /* 前の版で、所持金がマイナスのまま保存された人生 */
   if(tutDue())return tutAsk(homeAsk);   /* はじめての人生では、最初のホームで、習い事の質問などより先に説明を出す */
   homeAsk()}
 function homeAsk(){
@@ -10243,6 +10250,7 @@ function tlTail(G,n){if(G.length<=n)return G;const k=G.length-n,R=G.slice(k);if(
 function nextLine(){
   if(!TK)return;
   clearTimeout(tw.auto);tw.seq=(tw.seq||0)+1;preloadAhead();
+  if(TK.i>=TK.lines.length&&evShort())TK.lines.push(evSell());
   if(TK.i>=TK.lines.length){const d=TK.done;TK=null;UI.mode='home';if(UI.atHome)save();if(d)d();else renderAll();return}   /* ホームでの問いかけ（節目・相談など）の答えは、その場で保存する。保存が年のはじめだけだと、読み直したときに答えが消えて、翌年もう一度きいていた（2026-12-27） */
   let L=TK.lines[TK.i++];
   if(L.doll){if(dollStep(L))return;return nextLine()}
