@@ -12020,7 +12020,7 @@ const TWG={play:()=>[[13.5,11.3,8],[22.8,23.3,12]],draw:n=>[[[7,7.6,26],[13.6,7,
 async function twSpring(yr){const T=TW,M=twMarks(),mk=Object.keys(M).find(k=>M[k]>twN[k]),lv=twLv(),w0=T.lv;T.run++;T.turn=null;T.seen=s.age;T.ent=0;T.lv=lv;
   try{const put=()=>{T.dy=T.ni=T.ev=0;/* 新しい年は、朝から（夜の場面のあとの春が、夜のまま始まっていた。2026-12-27 録画レビュー） */T.age=Math.max(6,s.age);twTn();T.gk=twG().join('')+(twA()?'a':'');twAhSet();twN=M;twCast(1);if(yr&&T.hm)twPut('me',T.nu?'Anw':T.hm.g);else if(yr){twPut('me',T.nu?'Anw':'greet');if(T.P.mom)twPut('mom','mgreet')}T.cut=1};
     if(yr||twS)await twTurn(0,put,yr?s.age+'歳の春':'',yr);else{put();if(mk)twBuild()}
-    if(!yr)return;const free=()=>twUntil(()=>!twWy()&&!T.wq);await free();if(koeRet()){await twWait(3200);T.look=null}if(mk&&TWG[mk]&&!T.hm){T.star={t:2.6,ar:1,L:TWG[mk](M[mk])};se('ok');twEmo('me','!');const r=TWRE[mk][M[mk]-1],vo=kuraS().vo;if(r&&T.P[r[0]]&&!(vo&&vo.a===s.age)){await twWait(500);twBub(r[0],r[1],2300).catch(()=>{})}await twWait(1500)}
+    if(!yr)return;const free=()=>twUntil(()=>!twWy()&&!T.wq);await free();koeRet();await twUntil(()=>!KO.h);if(mk&&TWG[mk]&&!T.hm){T.star={t:2.6,ar:1,L:TWG[mk](M[mk])};se('ok');twEmo('me','!');const r=TWRE[mk][M[mk]-1],vo=kuraS().vo;if(r&&T.P[r[0]]&&!(vo&&vo.a===s.age)){await twWait(500);twBub(r[0],r[1],2300).catch(()=>{})}await twWait(1500)}
     await free();await twMdNew();await twNwNew();twGot();let sh=lv<=w0;while(!sh){   /* 吹き出しが消えて、街だけが見えているときに見せる。途中でほかの窓を開いたら、いったんしまって、もどったときに見せる（2026-12-27 録画レビュー） */
       const ok=()=>UI.mode==='home'&&!UI.sheet&&!T.kbOn;T.lv=w0;await twUntil(()=>ok()&&![...$('twb').children].some(d=>!d.classList.contains('th')));T.look=[0,[23,27],[20,46],[41,13]][lv];$('tws').innerHTML=`<span class="tww">見える街が、広がった<br>${TWR[lv][3]}</span>`;const t=T.t;await twUntil(()=>!ok()||T.skip||T.fast||T.t-t>=2.3);sh=T.t-t>=1.2;if(sh)T.lv=lv;T.look=null;$('tws').textContent=''}
   }catch(e){if(!e||!e.tw)throw e;const o=document.querySelector('#tws .tww');if(o)o.remove();if(TW===T&&!T.scn&&!T.play)T.look=null}}
@@ -14961,7 +14961,7 @@ function koeTub(k,t,o){if(!koeCan(k)||!koeSay(t,o))return false;const K=koeS();K
 function koeGo(o){if(!koeAge())return;koeLearn('go');koeOff(1);const m=dollPlan(o).mark,K=koeS();KO.next=null;if(!K.fst&&KOE[m]&&s.age<8){K.fst={m,a:s.age};KO.next=m}}
 function koeBuy(id){if(!koeAge())return;koeLearn('buy')}
 const koeToy=id=>['gamesoft','art','instrument','sport','manga','book'].includes(id);
-function koeTick(dt){const T=TW;if(!T||!s)return;if(KO.el){KO.t-=dt;if(KO.t<=0||UI.sheet||UI.mode==='talk'&&!T.play||KO.pl!==!!T.play||UI.mode==='train'||UI.mode==='confirm')koeOff(KO.t>0)}
+function koeTick(dt){const T=TW;if(!T||!s)return;koeHold();if(KO.el){KO.t-=dt;if(KO.t<=0||UI.sheet||UI.mode==='talk'&&!T.play||KO.pl!==!!T.play||UI.mode==='train'||UI.mode==='confirm')koeOff(KO.t>0)}
  if(!koeAge())return;if(T.play){KO.wait=0;if(KO.next&&T.al&&T.al.length<2&&!T.turn&&(KO.pt=(KO.pt||0)+dt)>.35){const m=KO.next;KO.next=null;KO.pt=0;koeTub('g_'+m,KOE[m][0])}return}
  if(UI.mode!=='home'||UI.sheet||UI.coach!=null||T.look||T.turn||T.kbOn||T.star||T.map||$('tban').textContent||document.querySelector('.cutin')){KO.wait=0;KO.idle=0;return}
  if(!KO.hm&&(KO.hm=1))addEventListener('pointerdown',()=>{KO.idle=0},true);KO.pt=0;KO.next=null;KO.wait+=dt;KO.idle+=dt;if(KO.el||KO.wait<1.1||koeQuiet())return;const K=koeS();
@@ -14972,8 +14972,17 @@ function koeTick(dt){const T=TW;if(!T||!s)return;if(KO.el){KO.t-=dt;if(KO.t<=0||
  if(koeGuide('go')){const L=(s.offer||[]).map((o,i)=>[o,i]).filter(x=>!x[0].rest&&!x[0].clinic&&actGenki(x[0])<=s.genki),P=[];while(L.length&&P.length<2)P.push(L.splice(Math.floor(Math.random()*L.length),1)[0]);if(P.length){(K.gd=K.gd||{})[s.age]=1;koeSay(KOE.go,{gl:'#b-train',ms:9000,ch:P.map(([o,i])=>[o.name,()=>openCf([i],0)])})}return}
  if(koeGuide('buy')&&s.money>=.1&&document.querySelector('#b-shop')){(K.gd=K.gd||{})[s.age]=1;if(T.el.children[1].clientHeight<330)twGyX();koeSay(`ポケットに、${fmtMoney(s.money)}`,{gl:'#b-shop',ms:9000,ch:[['店をのぞく',()=>$('b-shop').click()]]})}}
 const koeTop=D=>{const r=D.R.filter(x=>x.v>x.v0).sort((a,b)=>(b.v-b.v0)-(a.v-a.v0))[0];return r?STAT[r.k]:null};
-/* 8歳の春：はじめに選んだことが残した物を、矢印とつぶやきで指さす（twSpring から） */
-function koeRet(){const T=TW;if(!T||!s||s.age!==8||UI.sheet||UI.mode!=='home'||T.hm)return false;const f=koeS().fst;if(!f)return false;const q=KOE[f.m],n=twN[q[2]];if(!(n>0)||!TWG[q[2]]||!koeCan('r_'+f.m))return false;if(T.el.children[1].clientHeight<330)twGyX();if(!koeTub('r_'+f.m,q[1]))return false;const p=/^(play|toy)$/.test(q[2])?[13.7,11.9,3]:TWG[q[2]](1)[0],h=(T.gy?1.7:.4)+p[2]/16;T.star={t:3.4,ar:1,L:[p]};T.look=[p[0]-h,p[1]-h];return true}
+/* 8歳の春：はじめに選んだことが残した物を、矢印とつぶやきで指さす（twSpring から）。
+   約3秒（KOH）は、押しても必ず見せる（2026-12-29 作者承認。「操作を止めない」の、ただ1つの例外）。そのあいだに押したボタンは、見せ終わってから働く。
+   始まる前（年の変わり目・吹き出しの途中）に押されたときは、そこで始める。会話から先に始まった年は、ホームへ戻ったときに見せる */
+const KOH=3000;
+const koeDue=()=>{const T=TW;if(!T||!T.ready||!s||s.age!==8||UI.sheet||UI.mode!=='home'||UI.coach!=null||T.hm||T.vb||T.seen!==8||T.map)return null;const f=koeS().fst;if(!f)return null;const q=KOE[f.m];return twN[q[2]]>0&&TWG[q[2]]&&koeCan('r_'+f.m)?f:null};
+function koeTap(e){if(!e.isTrusted&&KO.re)return;if(!KO.h&&!koeDue())return;const x=e.target.closest&&e.target.closest('button');if(x&&(x.classList.contains('mutebt')||x.id==='twxb')||!(x&&x.closest('.tw')||e.target.closest&&e.target.closest('#panel')))return;   /* 音とタイトルへ戻るは、いつでも働く */
+ e.stopPropagation();e.preventDefault();if(x&&x.closest('#panel'))KO.q=x;if(!KO.h)KO.go=1}
+document.addEventListener('click',koeTap,true);
+function koeHold(){const T=TW;if(KO.h){if(KO.h.s!==s||!T||UI.mode!=='home'||UI.sheet){KO.h=KO.q=null;KO.go=0;return}if(performance.now()-KO.h.t<KOH)return;KO.h=null;KO.go=0;T.look=null;const q=KO.q&&(KO.q.isConnected?KO.q:KO.q.id&&$(KO.q.id));KO.q=null;if(q){KO.re=1;try{q.click()}finally{KO.re=0}}return}
+ if(!koeDue()){KO.go=0;KO.w8=0;return}KO.w8=(KO.w8||0)+1;if(KO.go){if(T.turn){T.turn.p=9;return}twClr();T.wq=null}else if(KO.w8<20||T.turn||T.look||T.star||T.kbOn||twWy()||T.wq||$('tban').textContent||document.querySelector('.cutin,.recap'))return;koeRet()}
+function koeRet(){const T=TW,f=koeDue();if(!f)return false;const q=KOE[f.m];if(T.el.children[1].clientHeight<330)twGyX();if(!koeTub('r_'+f.m,q[1]))return false;const p=/^(play|toy)$/.test(q[2])?[13.7,11.9,3]:TWG[q[2]](1)[0],h=(T.gy?1.7:.4)+p[2]/16;T.star={t:3.4,ar:1,L:[p]};T.look=[p[0]-h,p[1]-h];KO.h={t:performance.now(),s};return true}
 /* ▼ 町のタイプ（骨組み＋データ） ▼
    骨組み（マス目・道の位置・歩く道・施設の位置とタップ範囲・部屋の中・人・画面）は、どの町も同じ。TW_MAP・twTy0・TWS をそのまま使う。
    町ごとに替えるのは TWTY の5つだけ：地面 ty ／ 建物の数と高さ map ／ 目印 mk（TWMK） ／ 遠くの景色 ds ／ 動くもの cr・tr・air
@@ -15110,7 +15119,7 @@ const tnSp=()=>twV.ty in TNSP?TNSP[twV.ty]:[],tnKid=()=>!!s&&s.age>=6&&s.age<18&
 /* 誘うのは、いつも1か所だけ：まだ出来事を見ていない、いちばん手前の遊び場 */
 const tnCall=()=>tnKid()&&s.age<=12&&UI.mode==='home'&&!UI.sheet?tnSp().find(q=>!s.flags['ev_'+q.ev]&&tnEvOk(q.ev)):null;
 const tnEvOk=id=>{const e=YOUTH.find(e=>e.id===id);return!!e&&s.age>=e.a[0]&&s.age<=e.a[1]};
-function tnHit(p){const T=TW;if(!T||UI.mode!=='home'||UI.sheet||T.k<T.k0*.3)return false;const u=T.off[2];for(const q of tnSp()){const a=twAt(q.x+.5,q.y+.5);if(Math.abs((a[0]-T.off[0])*u-p[0])<30&&Math.abs((a[1]-T.off[1]-6)*u-p[1])<30){tnCard(q);return true}}return false}
+function tnHit(p){const T=TW;if(KO.h||koeDue())return true;if(!T||UI.mode!=='home'||UI.sheet||T.k<T.k0*.3)return false;const u=T.off[2];for(const q of tnSp()){const a=twAt(q.x+.5,q.y+.5);if(Math.abs((a[0]-T.off[0])*u-p[0])<30&&Math.abs((a[1]-T.off[1]-6)*u-p[1])<30){tnCard(q);return true}}return false}
 function tnCard(q){const T=TW,o=document.getElementById('tncd');if(o)o.remove();if(T.map)$('twmx').click();const b=document.createElement('div'),pl=tnKid()&&(s.offer||[]).find(o=>o&&o.play&&!o.disabled);b.id='tncd';b.className='tncd';b.innerHTML=`<b>${q.n}</b><p>${esc(tnHome()?q.t:'子どものころ、よく来たところ。')}</p><div>${pl?'<button type="button" class="tngo">ここで遊ぶ</button>':''}<button type="button" class="tnx">とじる</button></div>`;
   $('scene').appendChild(b);se('click');b.querySelector('.tnx').onclick=e=>{e.stopPropagation();se('click');b.remove()};const g=b.querySelector('.tngo');if(g)g.onclick=e=>{e.stopPropagation();b.remove();T.sp=q;UI.tnD=q.d;if(!s.flags['ev_'+q.ev]&&tnEvOk(q.ev))s.flags.tnGo=q.ev;const i=s.offer.indexOf(pl);se('ok');UI.cf=null;act(s.offer[i])}}
 const tnCdX=()=>{const o=document.getElementById('tncd');if(o&&(UI.mode!=='home'||UI.sheet))o.remove()};
