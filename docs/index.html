@@ -9445,7 +9445,7 @@ function cardWarn(){
     ()=>{renderAll();if(UI.cardFix){UI.cardFix=0;UI.cardWatch=1;UI.homeNext=1;UI.shopFocus='sub';openSheet('shop')}else homeAsk()});   /* お金の注意のあとも、節目などの問いかけは同じ年のうちに出す（翌年へずれていた。2026-12-27） */
   return true}
 function tutDue(){let seen=false;try{seen=localStorage.getItem('jq-tut')}catch(e){}if(s&&s.tutFresh)seen=false;return!seen&&!tutOff()&&!!s&&!s.dead&&s.age<=7&&!UI.sheet&&UI.coach==null&&UI.mode!=='talk'}
-function coachCheck(){if(tutDue()){setTimeout(()=>tutAsk(),350);return}hintCheck()}
+function coachCheck(){if(twOn()&&(KO.h||koeDue())){KO.hc=1;return}   /* 8歳の「返ってくる」場面が先。説明は、見せ終わってから */if(tutDue()){setTimeout(()=>tutAsk(),350);return}hintCheck()}
 const planOn=()=>{try{return localStorage.getItem('jq-plan')!=='off'}catch(e){return true}};
 /* 今年の見直し：前年から状況が変わっていなければ確認を出さずに進める（見直しは下のメニューからいつでも開ける） */
 function planSig(){const dw=deficitWarn(),ad=s.age>=18;
@@ -14980,7 +14980,7 @@ const koeDue=()=>{const T=TW;if(!T||!T.ready||!s||s.age!==8||UI.sheet||UI.mode!=
 function koeTap(e){if(!e.isTrusted&&KO.re)return;if(!KO.h&&!koeDue())return;const x=e.target.closest&&e.target.closest('button');if(x&&(x.classList.contains('mutebt')||x.id==='twxb')||!(x&&x.closest('.tw')||e.target.closest&&e.target.closest('#panel')))return;   /* 音とタイトルへ戻るは、いつでも働く */
  e.stopPropagation();e.preventDefault();if(x&&x.closest('#panel'))KO.q=x;if(!KO.h)KO.go=1}
 document.addEventListener('click',koeTap,true);
-function koeHold(){const T=TW;if(KO.h){if(KO.h.s!==s||!T||UI.mode!=='home'||UI.sheet){KO.h=KO.q=null;KO.go=0;return}if(performance.now()-KO.h.t<KOH)return;KO.h=null;KO.go=0;T.look=null;const q=KO.q&&(KO.q.isConnected?KO.q:KO.q.id&&$(KO.q.id));KO.q=null;if(q){KO.re=1;try{q.click()}finally{KO.re=0}}return}
+function koeHold(){const T=TW;if(KO.h){if(KO.h.s!==s||!T||UI.mode!=='home'||UI.sheet){KO.h=KO.q=null;KO.go=KO.hc=0;return}if(performance.now()-KO.h.t<KOH)return;KO.h=null;KO.go=0;T.look=null;const q=KO.q&&(KO.q.isConnected?KO.q:KO.q.id&&$(KO.q.id));KO.q=null;const hc=KO.hc;KO.hc=0;if(q){KO.re=1;try{q.click()}finally{KO.re=0}}else if(hc)coachCheck();return}
  if(!koeDue()){KO.go=0;KO.w8=0;return}KO.w8=(KO.w8||0)+1;if(KO.go){if(T.turn){T.turn.p=9;return}twClr();T.wq=null}else if(KO.w8<20||T.turn||T.look||T.star||T.kbOn||twWy()||T.wq||$('tban').textContent||document.querySelector('.cutin,.recap'))return;koeRet()}
 function koeRet(){const T=TW,f=koeDue();if(!f)return false;const q=KOE[f.m];if(T.el.children[1].clientHeight<330)twGyX();if(!koeTub('r_'+f.m,q[1]))return false;const p=/^(play|toy)$/.test(q[2])?[13.7,11.9,3]:TWG[q[2]](1)[0],h=(T.gy?1.7:.4)+p[2]/16;T.star={t:3.4,ar:1,L:[p]};T.look=[p[0]-h,p[1]-h];KO.h={t:performance.now(),s};return true}
 /* ▼ 町のタイプ（骨組み＋データ） ▼
