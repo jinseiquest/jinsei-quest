@@ -30,7 +30,7 @@ const REPO = path.dirname(__dirname);
       inv: Object.values(INV).map(v => ({ name: v.name, risk: v.risk, desc: v.desc, exp: v.exp })),
       props: Object.values(PROPS).map(p => ({ name: p.name, price: p.price, yld: p.yld })),
       loans: Object.entries(LOANSPEC).map(([k, l]) => ({ key: k, name: l.name, down: l.down, years: l.years, rate: l.rate, for: k === 'prop' ? Object.values(PROPS).map(p => p.name) : ITEMS.filter(it => it.loan === k).map(it => it.name) })),
-      partners: PART.map(([id]) => ({ name: MOBS[id] ? MOBS[id].name : PEOPLE[id].name, mob: !!MOBS[id] })),
+      partners: PART.map(([id]) => ({ name: ptNm(id), mob: !!MOBS[id] })),
       people: [...NAKAMA, ...(typeof FRIENDS !== 'undefined' ? FRIENDS : [])].map(id => ({ name: PEOPLE[id].name, role: PEOPLE[id].role, ages: PEOPLE[id].ages, love: !!PEOPLE[id].love, rom: !!PEOPLE[id].rom, fr: !!PEOPLE[id].friend, mar: typeof MAR_IDS !== 'undefined' && MAR_IDS.includes(id) })),
       shapes: [['big','大きい'],['mid','中くらい'],['small','小さい']].map(([a,n])=>({name:n,c:TJCOL[a],pk:trajText({a,k:'peak',p:[41,46]}),pk2:trajText({a,k:'peak',p:[28,34]}),no:trajText({a,k:'flat'})})), tj: TJ, items: ITEMS.length,
     };

@@ -1383,7 +1383,7 @@ try{const nbObs=new MutationObserver(ms=>{const L=new Set();for(const m of ms){i
 const rnd=Math.random, ri=(a,b)=>a+Math.floor(rnd()*(b-a+1)), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), pick=a=>a[Math.floor(rnd()*a.length)];
 const wpick=arr=>{const t=arr.reduce((a,b)=>a+b.w,0);let r=rnd()*t;for(const x of arr){if((r-=x.w)<0)return x}return arr[0]};
 const $=id=>document.getElementById(id);
-const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=t=>FT(String(t)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function shade(hex,amt){const n=parseInt(hex.slice(1),16);const r=clamp((n>>16)+amt,0,255),g=clamp((n>>8&255)+amt,0,255),b=clamp((n&255)+amt,0,255);return'#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}
 
@@ -1770,7 +1770,7 @@ function learnGold(id,txt){if(s.skills[id])return[['nar','',txt]];skLearn(id,txt
 /* 恋人になった瞬間の特別演出：カットイン・効果音・やる気アップ・経験点 */
 function coupleLines(id){const nm=MOBS[id]?MOBS[id].name:PEOPLE[id].name;
   return[{fn:()=>{cutin('恋人ができた！',`${nm}と付き合うことになった`,'love');se('love');s.pts.c+=20;s.pts.s+=10;s.happy+=30}},{fx:{t:'♥ 恋人ができた！'}},['sys','',`${nm}が恋人になった！　やる気アップ・${gL('c',20)}・${gL('s',10)}`]]}
-function hinataLoveOK(){const c=s.cs.hinata;return!!(!isF()&&c&&c.met&&!c.gone&&!c.dead&&c.declined==null&&marOf('hinata').st!=='married'&&c.step>=3&&!(s.partner&&s.partner.id==='hinata')&&!(s.lovers||[]).some(l=>l.id==='hinata')&&s.age>=16&&s.age<=(s.partner&&s.partner.st===2?45:34)&&!(s.exPartners||[]).includes('hinata'))}
+function hinataLoveOK(){const c=s.cs.hinata;return!!(c&&c.met&&!c.gone&&!c.dead&&c.declined==null&&marOf('hinata').st!=='married'&&c.step>=3&&!(s.partner&&s.partner.id==='hinata')&&!(s.lovers||[]).some(l=>l.id==='hinata')&&s.age>=16&&s.age<=(s.partner&&s.partner.st===2?45:34)&&!(s.exPartners||[]).includes('hinata'))}
 const renLoveOK=()=>{const c=s.cs.ren;return!!(isF()&&c&&c.met&&!c.gone&&!c.dead&&c.declined==null&&c.wed==null&&c.step>=2&&c.ev>=60&&!s.partner&&s.age>=16&&s.age<=55&&!(s.exPartners||[]).includes('ren'))};
 /* 誘惑系の間隔：パートナーがいるときの「浮気の誘い」と、既婚時の仲間からの告白は、どれかが起きたら TMP_GAP 年は互いに起きない。
    独身時の告白や、進行中の恋愛の続きは対象外。断っても特別な報酬はつけない（浮気しないことを「正解」にしない） */
@@ -1788,7 +1788,8 @@ const declined=id=>!!(s&&s.cs&&s.cs[id]&&s.cs[id].declined!=null);
 /* 今の本命と別れる（結婚していれば離婚：財産の4割・親権を失い、絆は0） */
 /* 結婚相手になりうる仲間の「結婚の状況」。独身→結婚→離婚・死別→再婚…が、年を重ねるうちに少しずつ変わる */
 /* 図鑑の「結婚相手」（仲間から5人・婚活で出会う8人。女性の主人公は、蓮と mob5〜8）と、図鑑で使う絵 */
-const PART=[['hinata','hinata_adult'],['chihiro','chihiro_adult'],['aoi','aoi'],['nanase','nanase'],['mob1','mob1'],['mob2','mob2'],['mob3','mob3'],['mob4','mob4'],['ren','ren_adult'],['mob5','mob5'],['mob6','mob6'],['mob7','mob7'],['mob8','mob8']];
+const ptNm=id=>id==='haruki'?'はるき':id==='hinata'?'ひなた':MOBS[id]?MOBS[id].name:PEOPLE[id].name;   /* 人生アルバムの結婚相手。はるきは、ひなたと別の人として残る */
+const PART=[['hinata','hinata_adult'],['chihiro','chihiro_adult'],['aoi','aoi'],['nanase','nanase'],['mob1','mob1'],['mob2','mob2'],['mob3','mob3'],['mob4','mob4'],['ren','ren_adult'],['haruki','me_univ'],['mob5','mob5'],['mob6','mob6'],['mob7','mob7'],['mob8','mob8']];
 const MAR_IDS=['hinata','chihiro','aoi','nanase'],MAR_OFF={nanase:8};
 /* いま、ほかの人と結婚しているか。結婚式に出た相手と、そのまま付き合い始める食い違いを防ぐ（2026-12-28） */
 const marWed=id=>!!(MAR_IDS.includes(id)&&s.cs[id]&&s.cs[id].mar&&s.cs[id].mar.st==='married'&&!(s.partner&&s.partner.id===id));
@@ -2384,7 +2385,7 @@ const BAD={night:{name:'夜ふかし',desc:'休んだときの元気回復-10'},
 ================================================================= */
 const PEOPLE={
  mom:{name:'母さん',rom:0,col:'#E0904A'},
- hinata:{name:'ひなた',rom:1,role:'幼なじみ',col:'#F08A3C',ages:[6,99],tags:['people','sports','play','hobby']},
+ hinata:{get name(){return HN()},rom:1,role:'幼なじみ',col:'#F08A3C',ages:[6,99],tags:['people','sports','play','hobby']},
  oomori:{name:'大森先生',rom:0,role:'小学校の担任',col:'#4E9A5A',ages:[6,12],tags:['study']},   /* 大森先生は小学校の担任（6〜12歳）。習い事には出ない（各教室の先生 LES_T）。中学・高校・大学は SCH_T の先生。大人になってからの同窓会・母校のイベントには「小学校の恩師」として出る */
  ren:{name:'蓮',rom:0,role:'ライバル',col:'#2F6FD0',ages:[10,99],tags:['study','club','sports','gym']},
  chihiro:{name:'千尋',rom:1,role:'気になる人',col:'#E2577F',ages:[13,99],tags:['people','club','play','hobby'],love:1},
@@ -2897,7 +2898,7 @@ const babyAskOK=n=>!!(s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.
 /* 気が変わった人は、仲間の画面の相手のところから、自分で話せる（2026-12-29） */
 const babyTalkOK=()=>!!(s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4&&s.flags.babyNoAt!=null&&!babyAskOK(4)&&!s.bedridden&&UI.mode==='home');
 const babyBtn=()=>babyTalkOK()?'<button class="mini" data-babytalk="1" style="margin-top:6px">子どものことを、話してみる</button>':'';
-const romOK=id=>isF()?id==='ren'||!!(MOBS[id]&&MOBS[id].m):!!(MOBS[id]?!MOBS[id].m:PEOPLE[id]&&PEOPLE[id].rom);
+const romOK=id=>isF()?id==='ren'||id==='hinata'||!!(MOBS[id]&&MOBS[id].m):!!(MOBS[id]?!MOBS[id].m:PEOPLE[id]&&PEOPLE[id].rom);
 const YANO_RANK=['ヒラ','主任','係長','課長','部長','役員'];
 const fc=id=>s.cs[id]||(s.cs[id]={ev:0,step:0,gone:false,met:false});
 /* 会社勤め（同期・上司がいる働き方）。夢の仕事・フリーター・起業・政治家は対象外 */
@@ -3370,6 +3371,8 @@ function wearOf(){if(!s||!TK||UI.mode!=='talk')return null;if(TK.wear)return TK.
   const t=s.kg&&s.job&&s.job.route==='kg'&&!s.retired?s.kg.t:null;return t&&WEAR_BG[t].has(TK.bg)?t:null}
 function dadWear(){if(!s||!s.kg||!TK||UI.mode!=='talk'||!['home','off','co'].includes(s.kg.st))return null;return WEAR_BG[s.kg.t].has(TK.bg)?s.kg.t:null}
 function variantOf(id){const v0=variantOf0(id);if(id!=='me'&&id!=='dad')return v0;const w=id==='me'?wearOf():dadWear();return w&&CHARA_ASSETS[v0+'_'+w]?v0+'_'+w:v0}
+/* 女性の主人公の幼なじみ（はるき）の絵。専用の絵 hb_* があれば使い、なければ主人公（男の子）の絵。大人は私服、45歳からは店の前かけ */
+const hbV=g=>CHARA_ASSETS['hb'+g]?'hb'+g:{_child:'me_child',_teen:'me_teen',_adult:'me_univ',_middle:'me_middle_shop',_elder:'me_elder'}[g];
 function variantOf0(id){
   const a=s?s.age:6,st=s?stage():'child';
   if(id==='past')return(s&&s.pastV&&(CHARA_ASSETS[s.pastV]||sxV(s.pastV)))?s.pastV:'me_elder';
@@ -3378,6 +3381,7 @@ function variantOf0(id){
   if(id==='kid2'){const K=s&&s.kids?[...s.kids].sort((x,y)=>x-y):[],k=K.length>1?s.age-K[1]:8,g=k<13?'child':k<18?'teen':'adult';return CHARA_ASSETS['kid2_'+g]?'kid2_'+g:'kid_'+g}
   if(id==='me')return(isF()?'mf_':'me_')+({child:'child',teen:'teen',ronin:'teen',univ:'univ'}[st]||(a>=65?'elder':a>=45?'middle':'adult'));   /* 顔と髪は、年齢だけで決める（退職・FIREでは替えない。2026-12-27） */
   /* 蓮：主人公が大学在学中は ren_univ（画像がなければ ren_teen）、浪人中は ren_teen（仕事姿にならないように） */
+  if(id==='hinata'&&isF())return hbV(a<13?'_child':a<18?'_teen':a<45?'_adult':a<65?'_middle':'_elder');
   if(id==='ren'&&st==='univ')return CHARA_ASSETS.ren_univ?'ren_univ':'ren_teen';
   if(id==='ren'&&st==='ronin')return'ren_teen';
   if(/^mob[5-8]$/.test(id)&&!CHARA_ASSETS[id])return a>=65?id+'_elder':a>=45?id+'_middle':id;   /* 立ち絵が届くまでは、ドット絵で代用 */
@@ -3609,7 +3613,7 @@ const goldNeed=x=>{const S=SKILLS[x];return S&&S.gold&&!S.ev&&S.need?S.need:null
 const needVal=(st,D)=>Math.floor(s.stats[st])+(D&&D.st?D.st[st]||0:0);
 const needOK=(x,D)=>{const n=goldNeed(x);return!n||needVal(n[0],D)>=n[1]};
 const needTxt=(x,D)=>{const n=goldNeed(x);if(!n)return'';const v=needVal(n[0],D),ok=v>=n[1];return`${STAT[n[0]]}${letter(n[1])}以上${ok?'':'が必要'}（現在${letter(v)}${ok?'':`・あと${n[1]-v}`}）`};
-const hl=t=>{s.highlights.push({age:s.age,t});omoHL(t)};
+const hl=t=>{s.highlights.push({age:s.age,t:FT(t)});omoHL(t)};
 /* 2〜3年のターンの途中に来た記念の年（銀婚式など）は、その年の年齢で残す。年表の並びも年齢順のまま（27歳で結婚して、53歳で銀婚式になっていた。2026-12-29） */
 const hlAt=(t,a)=>{const A=s.age,H=s.highlights;if(a==null||a>=A){hl(t);return}s.age=a;try{omoHL(t)}finally{s.age=A}   /* 思い出の記録（「○歳のとき、銀婚式を迎えた」）も、同じ年齢に */
   let i=H.length;while(i>0&&H[i-1].age>a)i--;H.splice(i,0,{age:a,t,on:A})};
@@ -3862,16 +3866,33 @@ const span=()=>!s||s.age<23||isStudent()||medOn()?1:s.age<60?2:3;   /* 医学部
 const isF=()=>!!(s&&s.sex==='f');
 const sxPref=()=>{try{return TOWN.on&&localStorage.getItem('jq-sex')==='f'?'f':''}catch(e){return''}};
 const sxOb=()=>isF()?'OG':'OB';
-const SX_ME=[[/おれたち|俺たち|ぼくたち/g,'わたしたち'],[/おれ|俺|ぼく|僕/g,'わたし'],['なのかもな、','なのかもね、'],['まだ終わってないだろ','まだ終わってないでしょ'],['まだ諦めないぞ','まだ諦めない'],[/やってやる/g,'やってみせる'],['合格してやる','合格してみせる'],['作り直すぞ','作り直そう'],
+const SX_ME=[[/おれたち|俺たち|ぼくたち/g,'わたしたち'],[/おれ|俺|ぼく|僕/g,'わたし'],['なのかもな、','なのかもね、'],
+  /* 2026-12-29 作者の実機の指摘：男の子っぽい言い回しの残りを、通しで直す */
+  ['おまえなのか','あなたなの'],['なんだと！','なにそれ！'],['なんでだよ！','なんでよ！'],['な、なんだよ急に','な、なに、急に'],['なんだこれ','なにこれ'],['なんだ、この感覚','なに、この感覚'],[/^……なんだ。行ける/,'……なあんだ。行ける'],['望むところだ','望むところ'],['こっちのセリフだ','こっちのセリフ'],['現役だ！','現役！'],['悪い、助かる','ごめん、助かる'],[/ごめんな(?=[。！]|$)/g,'ごめんね'],['すまないな','ごめんね'],['謝るな。それでいい','謝らないで。それでいいの'],[/^任せた$/,'任せたよ'],
+  [/てくれ(?=[。！]|$)/g,'て'],[/てやりたい/g,'てあげたい'],['頼むよ','お願いね'],['持っていくかい','持っていく'],[/^……どれ、/,'……どれどれ、'],[/んだがなあ?/g,'んだけどね'],['まだ張り合う気か','まだ張り合う気なの'],['そっちは、元気にしてるか','そっちは、元気にしてる？'],['（ここが、城だ）','（ここが、お城）'],
+  [/(掘り|見)にいくか/g,'$1にいこうか'],[/てみるか(?=[。！]|$)/g,'てみようか'],['描いたやつだ','描いた絵だ'],['植えたやつだ','植えた花だ'],['年輪ってやつだ','年輪、ってことかな'],['安いもんだ','安いもの'],['お、俺が','わ、わたしが'],['でっかいこと','大きなこと'],[/^おう$/,'うん'],[/(てた|てある)な$/,'$1ね'],['さて、どうするか','さて、どうしようか'],['ってことか','ってことだね'],['届かなかったか','届かなかった'],[/(そんな|こんな)もんか/g,'$1ものかな'],['再試か','再試……'],['ひと肌脱ぐか','ひと肌脱ごうか'],[/^さて、片づけるか/,'さて、片づけようか'],['顔を出しておくか','顔を出しておこうか'],['仕事のうちか','仕事のうち、だよね'],['やっていけるのか','やっていけるのかな'],['海外の町で、一からやってみるか','海外の町で、一からやってみようか'],
+  [/(^|[（…。])ああ。/g,'$1うん。'],[/^ああ、(?=.*咲いた)/,'うん、'],[/(る|い|だ|た)さ(?=[。！]|$)/g,'$1よ'],[/(すごい|増えた|似合う)じゃないか/g,'$1じゃない'],['変えるんじゃないか！？','変えるんじゃない！？'],['あるんじゃないか…','あるんじゃないかな…'],
+  [/(^|[（…。 　])そうか(?=[。！…）、]|$)/g,'$1そっか'],[/そう、か$/,'そう……'],[/のか(?=[。！…）]|$)/g,'んだ'],[/([よう])な(?=[。！…）]|$)/g,(m,x,i,t)=>/(よ|よう|ろう)$/.test(t.slice(0,i+1))?x+'ね':m],[/(.)だな(?=[。！…）、]|$)/g,(m,x,i,t)=>t[0]==='（'&&!/[ん、らろ]/.test(x)?x:x+'だね'],[/([^か])ったな(?=[。！…）]|$)/g,'$1ったね'],[/([てで]る)な(?=[。！…）]|$)/g,'$1ね'],[/変わ(って|ら)ないな(?!あ)/g,'変わ$1ないね'],
+  [/(よろしく|約束|つい、|少しずつ|ちょっとだけ|気長に|がんばって|しないと|からあげ|からに|だから|なんて)な(?=[。！…）]|$)/g,'$1ね'],[/からなあ。/,'からねえ。'],['教室にな、','教室にね、'],['あのころはな、','あのころはね、'],['まだ終わってないだろ','まだ終わってないでしょ'],['まだ諦めないぞ','まだ諦めない'],[/やってやる/g,'やってみせる'],['合格してやる','合格してみせる'],['作り直すぞ','作り直そう'],
   ['足りないぞ','足りない'],['おお、なんでも聞くぞ','うん、なんでも聞くよ'],['おお、来たか。','あ、来たね。'],['とっておいたぞ','とっておいたよ'],['いいんだぞ','いいんだよ'],[/がんばるぞ/g,'がんばろう'],['目指すぞ','目指そう'],['うそだろ','うそでしょ'],['おまえなのか','あなたなの'],
   ['幸せになれよ','幸せになってね'],[/ありがとな(?=[。、！]|$)/g,'ありがとう'],[/^おう(?=[。！、])/,'うん'],['してないっての','してないってば'],[/だよな(?=[。…）]|$)/g,'だよね'],[/^……そうだな$/,'……そうだね'],[/くそ(?=[っ。！…])/g,'くっ'],['いつでも来い','いつでも来て'],[/ぞ(?=[！。…」）]|$)/g,'よ'],[/だろ(?=[？！…」）。]|$)/g,'でしょ'],[/ぜ(?=[！。]|$)/g,'よ']];
 /* w＝話している人（分かるとき）。{n}くん → 子どものころと千尋は「ちゃん」、ほかは「さん」 */
 /* 女性の主人公の相手（蓮・mob5〜8）の口調：夫婦の場面のせりふは共通なので、出すときに直す。強い男ことばにはしない */
 const HB_T=[[/^……(ふふ|えへへ)/,'……はは'],[/ふふ、/g,'はは、'],[/あなたのお財布/g,'財布'],[/あなたって/g,'{n}って'],[/あなた/g,'{n}'],[/(わたし|あたし)たち/g,'ふたり'],[/ごめんなさい/g,'ごめん'],[/ごめんね/g,'ごめん'],[/いやよ。/g,'いやだ。'],[/許さないから/g,'納得できない'],
   [/してあげる(?=[。！」]|$)/g,'するよ'],[/のよ(?=[。！…）」ね]|$)/g,'んだよ'],[/なの(?=[。！…、）」]|$)/g,'なんだ'],[/(う|る|た|い|く|ぶ|む|ぬ|つ|す)の(?=[。！）」]|$)/g,'$1んだ'],[/わよ(?=[。！ね]|$)/g,'よ'],[/わね(?=[。！]|$)/g,'ね'],[/(る|い|た)わ(?=[。！、]|$)/g,'$1よ'],[/かしら/g,'かな']];
-const hbW=w=>w==='ren'||!!(MOBS[w]&&MOBS[w].m);
-function hbT(t,w){for(const[a,b]of HB_T)t=t.replace(a,b);const m=w==='ren'?'俺':MOBS[w].me;return t.replace(/わたし|あたし/g,m)}
-function sxT(t,w){if(!t||!isF())return t;if(hbW(w))t=hbT(t,w);if(w==='saori')t=t.replace(/あの子/g,'あいつ');t=t.replace(/\{n\}くん/g,s.age<13||w==='chihiro'?'{n}ちゃん':'{n}さん');
+const hbW=w=>w==='ren'||w==='hinata'&&isF()||!!(MOBS[w]&&MOBS[w].m);
+function hbT(t,w){for(const[a,b]of HB_T)t=t.replace(a,b);const m=w==='ren'?'俺':w==='hinata'?'おれ':MOBS[w].me;return t.replace(/わたし|あたし/g,m)}
+/* 幼なじみ（2026-12-29 作者の意向）：女性の主人公のときは、男の子の「はるき」。中の名前（id・記録の文）は hinata・ひなた のままで、画面に出すときに替える。
+   絵は、主人公（男の子）の立ち絵を年代ごとに使う（hb_child〜hb_elder を CHARA_ASSETS に入れれば、そちらに替わる） */
+const HN=()=>s&&isF()?'はるき':'ひなた';
+function FT(t){try{if(typeof t!=='string'||!s||!isF())return t}catch(e){return t}return t.replace(/ひなた(?!青果)/g,'はるき').replace(/パン屋の大おかみ/g,'パン屋の大だんな')}
+/* 主人公のせりふと地の文：父さん・母さん → お父さん・お母さん */
+const FP=t=>t.replace(/(お|祖|義|叔|伯)?([父母])さん/g,(m,q,x)=>q?m:'お'+x+'さん');
+const HN_T=[['あたしたち','おれたち'],['ねえねえ！','なあなあ！'],[/ねえ(?=[、{ ])/g,'なあ'],['子分にしてあげる','子分にしてやる'],['教えてあげる！','教えてやるよ！'],['幸せにしてあげなよ','幸せになれよ'],['{n}ね！ よーし','{n}か！ よーし'],['もー！ そこは','おい！ そこは'],[/もー(?=[！、])/g,'あー'],['泣かせないでよ','泣かせるなよ'],
+  ['ついてきて！','ついてこいよ！'],['笑わないでよ','笑うなよ'],['帰ってきなよー','帰ってこいよー'],['食べに来てよね','食べに来いよ'],['作ってきてよね','作ってきてよ'],['休んでね','休めよ'],['空けとくね','空けとくよ'],['もらうね','もらうな'],[/^ね！ 来て/,'な！ 来て'],['でもね、','でもさ、'],['だろうね','だろうな'],['あたしね$','おれな'],[/えへへ/g,'へへ'],['ありがとね','ありがとな'],['応援してる！ 終わったら、ぱーっと遊ぼ！','応援してる！ 終わったら、ぱーっと遊ぼうぜ！'],
+  [/(競争|秘密基地|約束|継続|今度|そう|なきゃ|から|あたし)ね(?=[。！…]|$)/g,'$1な'],[/でしょ(?=[！。？」）…]|$)/g,'だろ'],[/よね(?=[。！？…」]|$)/g,'よな'],[/(だ|た)ね(?=[。！…」]|$)/g,'$1な'],[/([^い])いね(?=[。！…」]|$)/g,'$1いな']].map(([q,r])=>[typeof q==='string'&&q.endsWith('$')?new RegExp(q):q,r]);
+const hnT=t=>{for(const[q,r]of HN_T)t=t.replace(q,r);return t};
+function sxT(t,w){if(!t||!isF())return t;t=FT(t);if(w==='hinata')t=hnT(t);if(w==='me'||!PEOPLE[w])t=FP(t).replace('あいつと競い合った','蓮と競い合った');if(hbW(w))t=hbT(t,w);if(w==='saori')t=t.replace(/あの子/g,'あいつ');t=t.replace(/\{n\}くん/g,s.age<13||w==='chihiro'?'{n}ちゃん':'{n}さん');
   if(w==='me')for(const[a,b]of SX_ME)t=t.replace(a,b);return t}
 /* 立ち絵がまだない女性の主人公：街のドット絵を、必要な形に切り出す。k＝face（顔）／bust（上半身）／full（全身） */
 const sxPicC={};
@@ -4103,9 +4124,9 @@ const CEV={
    adult:{get lines(){return[['hinata','h','{n}、ひさしぶり！ ちょっと付き合ってよ'],['nar','','駅前のカフェで、ひなたは子どものころと同じ顔で笑った。'],omoTalk('hinata')||['hinata','excited','ねえ、{n}。こうやってゆっくり話すの、いつぶりだろうね']]},   /* 子どものころの秘密基地は、大人になってから会ったこの場面ではまだ起きていない（記録にある思い出だけを話す） */
      choice:[{label:'昔話で盛り上がる',run(c){yaruki(1);c.h+=1;return[['hinata','h','あはは！ {n}、ぜんぜん変わってないね']]}},{label:'今の悩みを話す',run(c){c.h+=1.5;stress(-6);return[['hinata','n','そっか……。うん、いつでも聞くからね']]}}]}},
   {lines:[['nar','','何をやってもうまくいかない日だった。'],['me','s','……'],['hinata','n','……となり、座っていい？'],['nar','','ひなたは何も聞かず、ただ隣で夕日を見ていた。'],['hinata','h','{n}はさ、笑ってる顔のほうがいいよ'],['me','h','……うん。ありがとな']],run(c){kotsu('mood',2);c.h+=1}},
-  {adult:{lines:[['hinata','sad',isF()?'ねえ{n}。おばあちゃんどうしになっても、こうやって会えるかな':'ねえ{n}。おばあちゃんとおじいちゃんになっても、こうやって会えるかな']],
+  {adult:{lines:[['hinata','sad','ねえ{n}。おばあちゃんとおじいちゃんになっても、こうやって会えるかな']],
      choice:[{label:'当たり前だろ',run(){return[['hinata','excited','……へへ。うん、知ってた！']]}},{label:'……どうだろうな',run(){return[['hinata','a','もー！ そこは「当たり前」でしょ！'],['me','h','ははっ、ごめんごめん']]}}],
-     after:[['hinata','excited','約束ね。あたしたち、一生の親友！']],run(c){kotsu('mood',1);c.h+=2;yaruki(1);omoAdd('hinata','promise','「おばあちゃん'+(isF()?'どうし':'とおじいちゃん')+'になっても、会えるかな」と話した');hl('ひなたと一生の親友に')}},
+     after:[['hinata','excited','約束ね。あたしたち、一生の親友！']],run(c){kotsu('mood',1);c.h+=2;yaruki(1);omoAdd('hinata','promise','「おばあちゃんとおじいちゃんになっても、会えるかな」と話した');hl('ひなたと一生の親友に')}},
    lines:[['hinata','sad','ねえ{n}。大人になっても、こうやって会えるかな']],
    choice:[{label:'当たり前だろ',run(){return[['hinata','excited','……へへ。うん、知ってた！']]}},{label:'……どうだろうな',run(){return[['hinata','a','もー！ そこは「当たり前」でしょ！'],['me','h','ははっ、ごめんごめん']]}}],
    after:[['hinata','excited','約束ね。あたしたち、一生の親友！']],run(c){kotsu('mood',1);c.h+=2;yaruki(1);omoAdd('hinata','promise','「大人になっても、会えるかな」と話した');hl('ひなたと一生の親友に')}}],
@@ -4506,10 +4527,10 @@ const EVENTS=[
    ['hinata','n','……ねえ、{n}'],['hinata','embarrassed','あたしたち、ずっと親友だったよね。……でもさ、最近それだけじゃ足りないって思っちゃうんだ'],['me','surprised','ひなた……？'],
    ['hinata','determined','{n}のこと、好き。子分とか親友とかじゃなくて、ちゃんと']],
    choices:()=>s.partner?[
-    {label:s.partner.st===2?'離婚して、ひなたと生きる':'おれも、ひなたが好きだ',sub:s.partner.st===2?`${s.partner.name}と離婚することになる（財産の4割・親権を失う）`:`${s.partner.name}とは別れることになる`,run(c){const P=s.partner;leavePartner(c);s.partner={id:'hinata',name:'ひなた',st:1,since:s.age};c.h+=3;yaruki(2);hl('幼なじみのひなたと付き合い始めた');return[['me','determined',`……${P.name}とは、ちゃんと${P.st===2?'離婚する':'別れる'}。おれが好きなのは、ひなただ`],['hinata','excited','……ほんと！？ やったー！'],...coupleLines('hinata')]}},
+    {label:s.partner.st===2?'離婚して、ひなたと生きる':'おれも、ひなたが好きだ',sub:s.partner.st===2?`${s.partner.name}と離婚することになる（財産の4割・親権を失う）`:`${s.partner.name}とは別れることになる`,run(c){const P=s.partner;leavePartner(c);s.partner={id:'hinata',name:HN(),st:1,since:s.age};c.h+=3;yaruki(2);hl('幼なじみのひなたと付き合い始めた');return[['me','determined',`……${P.name}とは、ちゃんと${P.st===2?'離婚する':'別れる'}。おれが好きなのは、ひなただ`],['hinata','excited','……ほんと！？ やったー！'],...coupleLines('hinata')]}},
     {label:`こっそり付き合う（${s.partner.st===2?'不倫':heartCount()>=2?`${heartCount()+1}股`:'二股'}）`,sub:'バレたら、すべてを失うかもしれない',run(c){if(rnd()<.5+s.stats.social/250-(heartCount()-1)*.05){startAffair('hinata');c.h+=2;stress(4);return[['hinata','worried',`${s.partner.name}のこと……知ってるよ。それでも、いい`],['me','worried','（これで、本当によかったのかな……）'],['sys','','こっそり付き合うことになった（二股）。毎年、バレる危険がある']]}s.cs.hinata.ev=Math.max(0,s.cs.hinata.ev-40);c.h-=3;return[['hinata','angry','……は？ 二股ってこと？ 見損なったよ'],['sys','','ひなたとの関係がぎくしゃくしてしまった（好感度 -40）']]}},
     {label:s.partner.st===2?'家族を大切にしたい':'今の恋人を大切にしたい',sub:'ひなたとは親友のまま',run(c){c.h-=.5;declineLove('hinata');return[['hinata','sad','……そっか。うん、知ってた'],['hinata','determined','じゃあ一生の親友、継続ね！ ……幸せにしてあげなよ'],['me','h','ああ。ありがとな、ひなた']]}}]:[
-    {label:'おれも、ひなたが好きだ',sub:'幼なじみと恋人に',run(c){s.partner={id:'hinata',name:'ひなた',st:1,since:s.age};c.h+=4;yaruki(2);hl('幼なじみのひなたと付き合い始めた');return[['hinata','excited','……ほんと！？ やったー！'],['hinata','embarrassed','へへ……これからも、よろしくね'],...coupleLines('hinata')]}},
+    {label:'おれも、ひなたが好きだ',sub:'幼なじみと恋人に',run(c){s.partner={id:'hinata',name:HN(),st:1,since:s.age};c.h+=4;yaruki(2);hl('幼なじみのひなたと付き合い始めた');return[['hinata','excited','……ほんと！？ やったー！'],['hinata','embarrassed','へへ……これからも、よろしくね'],...coupleLines('hinata')]}},
      {label:'これからも親友でいたい',sub:'今の関係を大切にする',run(c){c.h-=.5;declineLove('hinata');return[['hinata','sad','……そっか'],['hinata','determined','よし！ じゃあ一生の親友、継続ね！ 約束だよ'],['me','h','ああ。ありがとな、ひなた']]}}]},
  /* 蓮：女性の主人公の恋の相手（2026-12-29 作者決定）。張り合いの続きとして、どちらの言葉でも始められる */
  {id:'ren_love',once:1,w:()=>renLoveOK()?1.4:0,cond:()=>renLoveOK(),lines:()=>[{bg:s.age<18?'schoolyard':'city_night'},['nar','',s.age<18?'部活の帰り。校庭の隅の水道で、蓮が顔を洗っていた。':'仕事の帰り。改札の前で、蓮が時計を見ながら立っていた。'],
@@ -7265,7 +7286,7 @@ function dexTick(){
   if(s.job&&s.edu!=='univ_in'){dexAdd('jobs',s.job.id);if(s.job.id!=='freeter')s.flags.hadJob=1;if(s.job.id==='politician')s.flags.wasPolitician=1}
   if(s.edu==='univ_in'||s.edu==='univ')s.flags.wentUniv=1;
   for(const k in s.skills)dexAdd('skills',k);
-  if(s.partner&&s.partner.id&&s.partner.st===2)dexAdd('partners',s.partner.id);
+  if(s.partner&&s.partner.id&&s.partner.st===2)dexAdd('partners',s.partner.id==='hinata'&&isF()?'haruki':s.partner.id);
   postRec();
 }
 /* ===== 生き方ラベル：人生の終わりに「どんな人生だったか」を表す（優劣ではなく、人生の種類）。1人に2〜4個 ===== */
@@ -7592,7 +7613,7 @@ function trackTitles(){if(!s||s.dead)return;s.tg=s.tg||{};for(const[id,,,cond]of
 /* 称号の判定ミス（2026-12-01まで：結婚相手と死別・離婚すると結婚の称号が付かなかった）を、アルバムの記録からさかのぼって直す */
 function retroTitles(){try{if(localStorage.getItem('jq-retro-titles2'))return;const A=loadAlbum();let ch=0;
   for(const r of A){const HL=(r.hl||[]).map(h=>h.t);r.titles=r.titles||[];
-    for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']]){const T=TITLES.find(x=>x[0]===id);if((HL.includes(`${nm}と結婚した`)||HL.includes(`${nm}を見送った`))&&!r.titles.includes(T[1])){r.titles.push(T[1]);dexAdd('titles',id);ch++}}}
+    for(const[id,nm]of[['osana',HN()],['hatsukoi','千尋'],['art','葵']]){const T=TITLES.find(x=>x[0]===id);if((HL.includes(`${nm}と結婚した`)||HL.includes(`${nm}を見送った`))&&!r.titles.includes(T[1])){r.titles.push(T[1]);dexAdd('titles',id);ch++}}}
   if(ch)localStorage.setItem('shiawase-album',JSON.stringify(A));localStorage.setItem('jq-retro-titles2','1')}catch(e){}}
 function earnTitles(){trackTitles();const got=[];for(const[id,name,,cond]of TITLES){let ok=!TITLE_END.has(id)&&!!(s.tg&&s.tg[id]!=null);if(!ok)try{ok=cond()}catch(e){}if(ok)got.push({id,name,isNew:dexAdd('titles',id)})}return got}
 const evLabel=L=>{const x=L.find(l=>Array.isArray(l)&&l[2]);return x?fill(x[2]).slice(0,34):''};
@@ -7820,7 +7841,7 @@ function lifeEcho(){const A=s.age,H=s.highlights||[],out=(t,...u)=>({t,u});let T
   const old=(a,b)=>a!=null&&b!=null&&a<30&&b-a>=EK_GAP;
   /* 1. 自分でまた始めたこと・約束の宝物（間の長いほう） */
   const C=[];for(const h of T)if(EK_AGAIN[h.k]&&h.turn&&old(h.a0,h.turn[0]))C.push([h.turn[0]-h.a0,out(`${h.a0}歳で${ekRen(h.s0)}、${h.turn[0]}歳で、${EK_AGAIN[h.k]}。`,h.a0,h.turn[0])]);
-  {const d=H.find(h=>h&&/宝物を、ひなたと掘り出した$/.test(h.t||'')),a=s.flags.treasure;if(d&&a>0&&old(a,d.age))C.push([d.age-a,out(`${a}歳で埋めた宝物を、${d.age}歳で、ひなたと掘り出した。`,a,d.age)])}
+  {const d=H.find(h=>h&&/宝物を、ひなたと掘り出した$/.test((h.t||'').replace('はるき','ひなた'))),a=s.flags.treasure;if(d&&a>0&&old(a,d.age))C.push([d.age-a,out(`${a}歳で埋めた宝物を、${d.age}歳で、ひなたと掘り出した。`,a,d.age)])}
   if(C.length)return C.sort((x,y)=>y[0]-x[0])[0][1];
   /* 2. 子ども時代の選択への返事。いくつもあるときは、人生ごとに変わるように選ぶ（同じ人生では、いつも同じ） */
   const Q=((s.kehai||{}).q||[]).filter(x=>x.st===3&&x.d!=null&&EK_MID[x.id]&&EK_MID[x.id][x.v]&&old(x.a,x.d));
@@ -7837,7 +7858,7 @@ function lifeEcho(){const A=s.age,H=s.highlights||[],out=(t,...u)=>({t,u});let T
   if(L.length)return L.sort((x,y)=>x[0]-y[0]||y[1]-x[1])[0][2];
   const f=closeFact();return out(/才能/.test(f)?`決めずに歩いた${A}年。そのときどきの一歩が、道になっていた。`:f)}
 /* 足跡3つ：前・中・後半から1つずつ。自分で選んだ出来事を先に。災難・手続き・お金・能力の出来事は、自動では選ばない（本人が選び直せる） */
-const AS_MONEY=/[0-9０-９万億]円|NISA|年収|資産|配当|株|FIRE/,AS_OWN=/結婚した|移り住|引っ越|独立|起業|継い|立候補|始めた|はじめた|はじめて|入社|就職|転職|入庁|働き|演じた|つとめた|学び直し|と暮らし|誕生|年ぶり|贈った|旅|登った|ひなたと|約束|行ってみた/,AS_WEAK=/報告した|便りが届いた|不採用|掛け持ち|乗り換え|誕生日|お祝いした|塾に|特殊能力|才能|覚醒|経験点|合格|昇進|昇格|売上|獲得|帰省|初詣|クリスマス|ハロウィン|ゴールデンウィーク|お盆|年末年始|卒業式/;
+const AS_MONEY=/[0-9０-９万億]円|NISA|年収|資産|配当|株|FIRE/,AS_OWN=/結婚した|移り住|引っ越|独立|起業|継い|立候補|始めた|はじめた|はじめて|入社|就職|転職|入庁|働き|演じた|つとめた|学び直し|と暮らし|誕生|年ぶり|贈った|旅|登った|ひなたと|はるきと|約束|行ってみた/,AS_WEAK=/報告した|便りが届いた|不採用|掛け持ち|乗り換え|誕生日|お祝いした|塾に|特殊能力|才能|覚醒|経験点|合格|昇進|昇格|売上|獲得|帰省|初詣|クリスマス|ハロウィン|ゴールデンウィーク|お盆|年末年始|卒業式/;
 const AS_KIND=[[/結婚|誕生|子ども|孫|家族/,'f'],[/入社|就職|転職|入庁|働き|独立|起業|継い|登用|店を/,'j'],[/引っ越|移り住|暮らし|家を/,'h'],[/絵|楽器|演奏|体を動かし|大会|趣味/,'l']],asKind=x=>(AS_KIND.find(k=>k[0].test(x))||[0,x])[1];
 function ashiPool(){const seen=new Set();return(s.highlights||[]).filter(h=>h&&h.t&&!isQuiet(h)&&!/永眠$|生まれる$/.test(h.t)&&!AS_MONEY.test(h.t)).map(h=>({a:h.age,t:memText(h.t),h})).filter(c=>{const k=c.a+'|'+c.t;if(seen.has(k))return false;seen.add(k);return true}).sort((x,y)=>x.a-y.a)}
 function ashiAuto(){const A=Math.max(1,s.age),used=new Set((lifeEcho().u||[])),st=new Set(),fk=new Set((s.forks||[]).map(f=>f.a));
@@ -9646,7 +9667,7 @@ const omoAP=a=>a<6?'小さいころ':a<=12?'小学生のころ':a<=15?'中学生
 /* まだ使っていない思い出を1つ取り出す（使ったしるしを付ける）。なければ null */
 function omoTake(p,f){const A=((s&&s.omo)||{})[p]||[],C=A.filter(x=>!x.u&&(!f||f(x)));if(!C.length)return null;const m=pick(C);m.u=s.age;return m}
 const omoHas=(p,k)=>!!(((s&&s.omo)||{})[p]||[]).some(x=>x.k===k);
-const OMO_NM={mom:'母さん',dad:'父さん',hinata:'ひなた',get sp(){return s&&s.partner&&s.partner.st===2?s.partner.name:s&&s.flags.lateSp?s.flags.lateSp.name:'配偶者'}};
+const OMO_NM={mom:'母さん',dad:'父さん',get hinata(){return HN()},get sp(){return s&&s.partner&&s.partner.st===2?s.partner.name:s&&s.flags.lateSp?s.flags.lateSp.name:'配偶者'}};
 /* 生きているあいだの差し込み：実家で目に入る物（o）があれば、それを。なければ「〜したときの話をした」 */
 function omoTalk(p,obj){const m=omoTake(p,x=>s.age-x.a>=5&&x.k!=='promise');if(!m)return null;   /* 昔話にするのは、5年以上前のことだけ。約束のことばは見送りの場面だけで */
   if(obj&&m.o)return['nar','',m.o];return['nar','',`${OMO_NM[p]}が、${omoAP(m.a)}に${m.f}ときの話をした。`]}
@@ -9792,7 +9813,7 @@ if(s&&s.kg===undefined){if(s.age<12&&!s.dead)kgDraw();else s.kg=null}   /* 家�
   /* 伝説の師匠：記録を始める前のセーブは、人生のハイライトから弟子入りした年齢と才能を復元する */
   if(!s.flags.master){const h=(s.highlights||[]).find(x=>/^伝説の師匠に弟子入り/.test(x.t||''));if(h){const nm=(h.t.match(/（(.+)）/)||[])[1],k=Object.keys(TAL).find(x=>TAL[x]===nm)||s.flags.masterTal;if(k)s.flags.master={tal:k,age:h.age}}}
 if(!s.ped)s.ped='normal';if(s.flags&&s.flags.invYrs==null&&s.flags.invStart){const h=(s.highlights||[]).find(x=>x&&x.t==='資産運用を始めた');s.flags.invYrs=h?Math.max(0,s.age-h.age):0}   /* 旧セーブ：運用を続けた年数を、始めた年から補う */
-if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana','ひなた'],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};nisaInit();s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false};if(!s.kn&&s.fam){if(s.age>=18)s.kn={k:'none',m:0,p:0,v:0,done:1,old:1};else{s.kn=knDraw(s.fam.id);const A=s.age;for(let a=0;a<A;a++){s.age=a;knYear()}s.age=A}}}
+if((s.loans||[]).some(l=>l.name==='カードローン'))s.flags.cardEver=1;if(s.inv&&s.inv.hdiv==null)s.inv.hdiv=0;if(!s.wd)s.wd={m:'none'};if(!s.hs&&s.age>=17&&s.edu!==undefined)s.hs=s.flags.topSchool?'top':'normal';if(s.cs&&s.age>22&&MAR_IDS.some(id=>s.cs[id]&&!s.cs[id].mar)){const A=s.age;for(const id of MAR_IDS)if(s.cs[id])marOf(id);if(s.partner&&s.partner.st===2&&MAR_IDS.includes(s.partner.id)){const m=marOf(s.partner.id);m.st='married';m.me=1;m.at=s.partner.marriedAt??A;m.hist.push([m.at,'married',1])}for(let a=22;a<A;a++){s.age=a;marTick(null,true)}s.age=A}if(!s.tg){s.tg={};const HL=(s.highlights||[]).map(h=>h.t);for(const[id,nm]of[['osana',HN()],['hatsukoi','千尋'],['art','葵']])if(HL.some(x=>x===`${nm}と結婚した`||x===`${nm}を見送った`))s.tg[id]=1;let cum=0;for(const y of s.yearly||[]){cum+=y.h;if(y.age<50&&cum>=4000){s.tg.futoku=y.age;break}}}if(!s.finHist)s.finHist=(s.invHist||[]).map(h=>({age:h.age,net:h.cash+h.inv,inc:null,cost:null}));if(s.partner&&s.partner.st===2||s.flags.custodyLost)s.flags.wasMarried=1;if(s.bond!=null)s.bond=clamp(s.bond,0,100);s.durables=(s.durables||[]).map(d=>{if(d.id)return d;const it=ITEMS.find(x=>x.name===d.name);return{id:it?it.id:'car',name:d.name,cost:it?priceOf(it):d.value,value:d.value,loan:null}});for(const id of['watch','painting','wine','antique'])if(s.flags['own_'+id]&&!s.durables.some(d=>d.id===id)){const it=ITEMS.find(x=>x.id===id);s.durables.push({id,name:it.name,cost:priceOf(it),value:priceOf(it),loan:null})}s.tsumi=0;setDeathAges();s.autoBuy=s.autoBuy||{};s.lovers=s.lovers||[];s.inv=s.inv||{stock:0,fund:0,bond:0,hdiv:0};nisaInit();s.subs=s.subs||{};s.pref=s.pref||{n:'不明',t:'地方都市'};s.loans=s.loans||[];s.props=s.props||[];s.autoKeep=s.autoKeep||0;s.buyN=s.buyN||{};s.tsumi=s.tsumi||0;s.invHist=s.invHist||[];s.invProfit=s.invProfit||0;if(!s.cs.nanase)s.cs.nanase={ev:0,step:0,gone:false,met:false};if(!s.kn&&s.fam){if(s.age>=18)s.kn={k:'none',m:0,p:0,v:0,done:1,old:1};else{s.kn=knDraw(s.fam.id);const A=s.age;for(let a=0;a<A;a++){s.age=a;knYear()}s.age=A}}}
 function toHome(){setTimeout(recPre,900);   /* 街の動きが落ち着いてから、節目の部屋の絵を先に読む */
   if(s)s.health=clamp(s.health,0,100);   /* 年の終わりにそろえたあとの病気やけがで、0を下回ったまま表示しない（2026-12-27） */
   if(s&&!s.dead){griefYk();soonSweep();postRec()}
@@ -10122,7 +10143,7 @@ const NAME_CORES=[['はる','春','晴'],['ゆう','優','悠','結'],['そら',
  ['そう','蒼','奏'],['こう','晃','航'],['ちか','千佳','知夏'],['ゆうり','悠里','優里'],['せい','星','聖'],['あすか','明日香','飛鳥'],['みらい','未来'],['ゆめ','夢'],['のあ','乃愛'],['りお','理央','莉緒'],
  ['こころ','心'],['あらた','新'],['はじめ','肇','創'],['まどか','円香'],['しゅう','秀','柊'],['とわ','永遠','十和'],['つむぎ','紬'],['かえで','楓'],['いずみ','泉'],['わか','和花']];
 /* 登場人物の名前と読み（核に入れないための確認用・念のための除外用） */
-const NAME_NG=['ひなた','日向','ちひろ','千尋','あおい','葵','ななせ','七瀬','みさき','美咲','ゆい','由衣','あやか','彩花','まお','真央','きりゅう','桐生','れん','蓮','おおもり','大森','げん','源','かもがわ','鴨川','りん','エミリー','ジェシカ','ソフィア'];
+const NAME_NG=['はるき','ひなた','日向','ちひろ','千尋','あおい','葵','ななせ','七瀬','みさき','美咲','ゆい','由衣','あやか','彩花','まお','真央','きりゅう','桐生','れん','蓮','おおもり','大森','げん','源','かもがわ','鴨川','りん','エミリー','ジェシカ','ソフィア'];
 const toKata=t=>t.replace(/[\u3041-\u3096]/g,c=>String.fromCharCode(c.charCodeAt(0)+0x60));
 /* 主人公は男の子として描いている（立ち絵・「{n}くん」・一人称「おれ／ぼく」）。おまかせの名前は、女の子に多い読み・表記を出さない（入力した名前は、そのまま使える。2026-12-20） */
 const NAME_FEM=['のあ','こはる','いろは','つむぎ','わか','まどか','すず','しずく','ちか','乃愛','美緒','美月','莉緒','美波','奈津','亜希','明日香','天音','詩音','夏希','千晶','咲久','優里','悠里','瑞希','瑞稀','知夏','千佳','鈴','小春','彩羽','円香','紬','和花','結','幸','雪','望'];
@@ -10213,7 +10234,7 @@ function albumRec(){return{rooms:recPick(recFix((s.kura||{}).rec)).map(({why,act
     talents:{...s.talents},chal:chalOf()?chalOf().name+(s.chalDone?'（達成）':'（失敗）'):'',birth:s.birth?BIRTHS[s.birth].name:'',titles:(s.titles||[]).map(x=>x.name),found:Object.keys(TAL).filter(k=>tlevel(k)==='known'),ch:lifeSrc(),hl:(()=>{const H=mergeQuiet(s.highlights),L=H.slice(-14),K=H.filter(h=>h&&KEY_HL.test(h.t||'')&&!L.includes(h)).slice(-4);return K.length?[...K,...L].sort((a,b)=>a.age-b.age):L})(),   /* 最後の14件より前の人生の転機も残す（共有画像の1枚目に載せる。第6回23） */cv:(()=>{try{return cvData()}catch(e){return null}})(),friends:NAKAMA.filter(id=>s.cs[id].step>=3).map(id=>PEOPLE[id].name),labels:(s.lives||[]).map(id=>LIFE_BY[id]?LIFE_BY[id][1]:'').filter(Boolean),km:kmTrail(s.goalHist)}}
 function loadImg(src){return new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src=src})}
 /* 共有画像1枚目に優先して載せる、人生の転機の年表 */
-const KEY_HL=/ゆとりある暮らしへ|登用された|FIRE|独立した|起業した|上場させた|で売却した|を継いだ|を経て|医師国家試験に合格|再就職|宝物を、ひなたと|ノーベル|頂点|最高の役職|大きな賞|第一志望|学び直し/;
+const KEY_HL=/ゆとりある暮らしへ|登用された|FIRE|独立した|起業した|上場させた|で売却した|を継いだ|を経て|医師国家試験に合格|再就職|宝物を、(?:ひなた|はるき)と|ノーベル|頂点|最高の役職|大きな賞|第一志望|学び直し/;
 /* 1枚目「人生の足跡」：立ち絵と名前 → 一文 → 足跡3つ → 締め。資産・年収・能力・称号・死因・生まれの家は載せない（2026-12-27） */
 async function recImage(r){
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d'),{rr}=shTools(g),DISP=SH_DISP,BODY=SH_BODY;
@@ -12053,15 +12074,15 @@ Object.assign(TWW,{nx_mei:{h:'long',lh:1,k:2,H:'#4e302b',t:'#fffaef',p:'#365fa4'
 /* 中学・高校のころ：学生服。体も少し大きくなる（k＝2） */
 const TWT={me:{k:2,t:'#343a56',p:'#2e334c',b:'#2b2034',bt:'#ffd23e',su:'#ffffff'},ren:{k:2,t:'#343a56',p:'#2e334c',b:'#2b2034',bt:'#ffd23e',su:'#ffffff'},hinata:{k:2,t:'#fffdf7',p:'#3a4676',b:'#5a3a30',sk:1,sl:'#3a4676',rb:'#e8483b'},chihiro:{k:2,t:'#fffdf7',p:'#3a4676',b:'#5a3a30',sk:1,sl:'#3a4676',rb:'#ff7f9f'}};
 const TWTF={k:2,t:'#fffdf7',p:'#3a4676',b:'#5a3a30',sk:1,sl:'#3a4676',rb:'#4d8cd0'};
-let twTeen=0;const twLook=w=>{const b=w==='me'&&isF()?TWWF:TWW[w]||TWW.any;{const q=twAL(w);if(q)return{...b,...q}}return twTeen&&TWT[w]?{...b,...(b===TWWF?TWTF:TWT[w])}:b},twKid=w=>twLook(w).k;
+let twTeen=0;const twLook=w=>{const hb=w==='hinata'&&isF(),b=w==='me'&&isF()?TWWF:hb?TWW.me:TWW[w]||TWW.any;{const q=twAL(w);if(q)return{...b,...q}}return twTeen&&TWT[w]?{...b,...(b===TWWF?TWTF:hb?TWT.me:TWT[w])}:b},twKid=w=>twLook(w).k;
 const TWP={stand:[0],walk:[1,0,2,0],hang:[0,1,0,2],wave:[0,1],cook:[0,1,0,1,0,1,2,2],wipe:[0,1],read:[0,0,0,0,0,1,0,0,0,2,2,2],floor:[0,0,0,1],sit:[0],draw:[0,1,0,1,2],sketch:[0,1,0,1,1,0],fsketch:[0,1,0,1,1,0],book:[0,0,0,1],fbook:[0,0,0,0,1],sbook:[0,0,0,0,1],water:[0,1],sweep:[0,1,2,1]};
 const twC={};
 /* w＝だれ、o＝しぐさ、f＝コマ、B＝後ろ向き、e＝表情 */
 /* v＝服（0春秋 1夏の半そで 2冬の長ズボン 3冬の外：マフラー） */
-const twCoat=w=>({me:'#2f5597',hinata:'#c8506e',ren:'#3a7a48',chihiro:'#8a5a92'}[w]||(twKid(w)===2?'#4a4f66':''));
+const twCoat=w=>w==='hinata'&&isF()?'#b5653a':({me:'#2f5597',hinata:'#c8506e',ren:'#3a7a48',chihiro:'#8a5a92'}[w]||(twKid(w)===2?'#4a4f66':''));
 /* 物を使っている姿（nu.js で描く）。b＝もとの体つき、d＝手もとの絵、h＝頭にのせる物、a＝前かけ */
 const TWHZ={};
-function twSpr(w,o,f,B,e='normal',v=0){const id=[w,o,f,B?1:0,e,v,twTeen,twAd,w==='me'&&isF()?'f':''].join();if(twC[id])return twC[id];const pr=/book$/.test(o)?1:/sketch$/.test(o)?2:0;if(pr)o=o[0]==='f'?'floor':o==='sbook'?'sit':'stand';   /* 本・画板を持つ */const hz=TWHZ[o];if(hz)o=hz.b;
+function twSpr(w,o,f,B,e='normal',v=0){const id=[w,o,f,B?1:0,e,v,twTeen,twAd,(w==='me'||w==='hinata')&&isF()?'f':''].join();if(twC[id])return twC[id];const pr=/book$/.test(o)?1:/sketch$/.test(o)?2:0;if(pr)o=o[0]==='f'?'floor':o==='sbook'?'sit':'stand';   /* 本・画板を持つ */const hz=TWHZ[o];if(hz)o=hz.b;
   const k={...twLook(w)};if(hz&&hz.a)k.ap=hz.a;if(v===1&&k.su){k.t=k.su;k.bt=0}const co=v===3&&(k.k===1||k.k===2);if(co){k.t=twCoat(w)||twSh(k.t,.7);if(k.k===2)k.sl=k.co=k.ti=k.n=k.bt=0}   /* 子どもは、冬の外ではコート */const kd=k.k===1,mid=k.k===2,c=document.createElement('canvas');c.width=28;c.height=36;const g=c.getContext('2d'),r=(x,y,W,H,q)=>{if(W>0&&H>0){g.fillStyle=q;g.fillRect(x,y,W,H)}},SK='#fbcfa4',SD='#e6ad84',lg=kd&&v<2||k.sk?SK:k.p,td=twSh(k.t,.76);
   const sit=/^(read|sit|swrite|shand|sread)$/.test(o),LG=kd?2:3,BD=(kd?5:mid?6:7)-(k.y?1:0),bw=kd||mid?7:8,x=14-(bw>>1),by=34-LG-BD+(o==='floor'?LG-1:o==='land'?1:0)-(o==='walk'&&!f?1:0);
   /* 足 */
@@ -14421,7 +14442,7 @@ function twPhoto(g,W,H,dt){const T=TW,k=UI.mode==='talk'&&TK?T.rm:null;if(!twXk(
   g.globalAlpha=a*.3;g.fillStyle='#1f2440';g.fillRect(0,0,W,H);g.globalAlpha=a*.35;g.fillRect(X-3,Y+1,w+10,h+8);g.globalAlpha=a;g.fillStyle='#fffdf4';g.fillRect(X-5,Y-5,w+10,h+10);g.fillStyle='#d8cdb8';g.fillRect(X-5,Y+h+4,w+10,1);g.fillRect(X-1,Y-1,w+2,h+2);g.drawImage(c,(TWXW-w)>>1,(TWXH-h)>>1,w,h,X,Y,w,h);g.globalAlpha=1}
 
 /* 会話の顔：街の画面では、話の中の学年にそろえる（中学に上がる前の話は子どもの顔、高校3年の話は学生服）。ひなたと蓮は、主人公と同じ学年 */
-{const f0=variantOf0;variantOf0=id=>{if(twOn()&&TW&&TW.s===s&&/^(me|hinata|ren|chihiro)$/.test(id)&&twYa()<18){const g=twG()[0]==='es'?'_child':'_teen';if(id==='me'&&isF())return'mf'+g;const v=id+g;if(CHARA_ASSETS[v])return v}return f0(id)}}
+{const f0=variantOf0;variantOf0=id=>{if(twOn()&&TW&&TW.s===s&&/^(me|hinata|ren|chihiro)$/.test(id)&&twYa()<18){const g=twG()[0]==='es'?'_child':'_teen';if(id==='me'&&isF())return'mf'+g;if(id==='hinata'&&isF())return hbV(g);const v=id+g;if(CHARA_ASSETS[v])return v}return f0(id)}}
 /* ===== 大人の住まい（移行第2段 2-A）=====
    色と描き方は docs/アートバイブル.md のとおり。広さや豪華さで差をつけないので、ほかの住まいも同じ5×5で作る */
 Object.assign(TWI,{
@@ -14521,7 +14542,9 @@ Object.assign(TWA,{hinata:{a:{k:0,t:'#fccb55',p:'#365fa4',b:'#73462d',n:'#fffaef
   kid:{c:{k:1,y:1,t:'#93c2da',p:'#365fa4',b:'#fffaef',n:'#fffaef'},s:{k:1},t:{k:2,t:'#474350',p:'#474350',b:'#2b2440',bt:'#fccb55',su:'#fffaef'},g:{k:0,t:'#2c3b70',p:'#2c3b70',b:'#2b2440',co:'#fffaef',ti:'#4d8cd0'}},kid2:{c:{k:1,y:1,t:'#93c2da',p:'#365fa4',b:'#fffaef',n:'#fffaef'},s:{k:1},t:{k:2,t:'#474350',p:'#474350',b:'#2b2440',bt:'#fccb55',su:'#fffaef'},g:{k:0,t:'#625660',p:'#625660',b:'#2b2440',co:'#fffaef',ti:'#ac4340'}},
   dad:{e:{H:'#dccdb5',hh:'#fffaef'},a:{h:'dad',H:'#865a3b',t:'#2c3b70',p:'#93806e',b:'#4e302b',n:'#f8edd4'},farm:{H:'#865a3b',t:'#2c3b70',p:'#93806e',b:'#38808a',n:'#f0e6d3'},shop:{H:'#865a3b',t:'#2c3b70',p:'#474350',b:'#4e302b',ap:'#f0e6d3'}},mom:{e:{H:'#bda98f',hh:'#f0e6d3',ap:0,n:'#fffaef'},a:{H:'#73462d',t:'#ec9a3e',p:'#865a3b',b:'#986039',ap:'#fffaef'}}});
 const twAdO=()=>{if(!twA())return'';const v=variantOf0('me'),j=typeof jobWear==='function'&&s.job&&!s.retired&&s.job.route!=='kg'?isF()&&s.job.id==='care'?'care':jobWear(s.job.id):null,k=s.job&&!s.retired&&s.job.route==='kg'&&s.kg?s.kg.t==='farm'?'farm':'shop':null;const V=w=>variantOf0(w)||'',M=x=>/middle|elder/.test(x),G=(s.kids||[]).map(b=>twKg(s.age-b));return[(k||(j&&TWA.me[j]?j:/univ|teen/.test(v)?'univ':!s.job||s.retired?/elder/.test(v)?'elder':'off':'adult'))+(/elder/.test(v)?'*':M(v)?'+':''),/univ|teen/.test(V('ren'))?'u':M(V('ren'))?'m':'a',G[0]||'s',G[1]||'s',(/elder/.test(V('dad'))?'e':'a')+(/elder/.test(V('mom'))?'e':'a'),G[2]||'s',twEl(),TW&&TW.rm==='x_sou'?'q':''].join('|')};
-const twAL0=w=>{const q=w==='me'&&isF()?TWAF:TWA[w];const[a,b,c,d,e,f,E]=twAd.split('|');if(twIsE(w,E))return{...(q?q.m||q.a:TWAM[w]||{}),...TWAE[w]};if(!q)return b==='m'&&TWAM[w]||null;return w==='me'?{...q[a.replace(/[+*]/,'')],...(a.endsWith('+')?TWGR:a.endsWith('*')?TWEG:{})}:w==='kid'?q[c]:w==='kid2'?q[d]:w==='kid3'?q[f]:w==='dad'||w==='mom'?{...(w==='dad'&&s&&s.kg?q[s.kg.t==='farm'?'farm':'shop']:q.a),...(e[w==='dad'?0:1]==='e'?q.e:{})}:q[b]||q.a};
+/* 幼なじみのはるき（女性の主人公のとき）：服は年代だけで替わる。45歳からは店の前かけ */
+const twHb=E=>{const q=TWA.me;return E==='x'?{...q.elder,...TWEG}:E==='m'?{...q.shop,...TWGR}:q.univ};
+const twAL0=w=>{if(w==='hinata'&&isF()){const[,b,,,,,E]=twAd.split('|');return twHb(twIsE(w,E)?'x':b==='m'?'m':'a')}const q=w==='me'&&isF()?TWAF:TWA[w];const[a,b,c,d,e,f,E]=twAd.split('|');if(twIsE(w,E))return{...(q?q.m||q.a:TWAM[w]||{}),...TWAE[w]};if(!q)return b==='m'&&TWAM[w]||null;return w==='me'?{...q[a.replace(/[+*]/,'')],...(a.endsWith('+')?TWGR:a.endsWith('*')?TWEG:{})}:w==='kid'?q[c]:w==='kid2'?q[d]:w==='kid3'?q[f]:w==='dad'||w==='mom'?{...(w==='dad'&&s&&s.kg?q[s.kg.t==='farm'?'farm':'shop']:q.a),...(e[w==='dad'?0:1]==='e'?q.e:{})}:q[b]||q.a};
 /* 45歳からは、髪に白いものがまじる（hh＝つや、gr＝こめかみ）。見送りの日は、だれもが黒い服 */
 const TWGR={H:'#474350',hh:'#93806e',gr:'#bda98f'},TWMO={t:'#2b2440',p:'#2b2440',b:'#2b2440',co:'#fffaef',ti:'#474350',su:0,bt:0,ap:0,n:0,sl:0,k:0},twAL=w=>{if(!twAd)return null;const q=twAL0(w);return twAd.endsWith('q')&&!/^(mk|n\d|r\d)/.test(w)?{...q,...TWMO,k:TWW[w]&&w[0]==='k'&&q&&q.k===1?1:0}:q};
 const twTn=()=>{twAd=twAdO();twTeen=twAd||twG()[0]==='es'?0:1};
@@ -15461,7 +15484,7 @@ const koeAgain=()=>{try{return(JSON.parse(localStorage.getItem('shiawase-album')
 const koeCan=k=>{const K=koeS();return!koeQuiet()&&!K.said[k]&&(K.c[s.age]||0)<(s.age===6?2:1)};
 function koeOff(now){const e=KO.el;KO.el=null;document.querySelectorAll('.koeg').forEach(x=>x.classList.remove('koeg'));if(!e)return;if(now||nhCalm())return e.remove();e.classList.add('out');setTimeout(()=>e.remove(),420)}
 /* 出す。gl＝光らせる所、ch＝そのまま動ける札 [[名前, 押したとき]…] */
-function koeSay(t,{gl,ch,ms=3600,top}={}){const T=TW;if(!T||!T.el)return false;koeOff(1);const d=document.createElement('div');d.className='koe'+(top?' top':'');d.setAttribute('aria-live','polite');const p=document.createElement('p');p.innerHTML=twPh(t);d.appendChild(p);if(ch){const w=document.createElement('div');for(const[n,f]of ch){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=e=>{e.stopPropagation();koeOff(1);se('click');f()};w.appendChild(b)}d.appendChild(w)}
+function koeSay(t,{gl,ch,ms=3600,top}={}){const T=TW;if(!T||!T.el)return false;koeOff(1);const d=document.createElement('div');d.className='koe'+(top?' top':'');d.setAttribute('aria-live','polite');const p=document.createElement('p');p.innerHTML=twPh(sxT(t,'me'));d.appendChild(p);if(ch){const w=document.createElement('div');for(const[n,f]of ch){const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=e=>{e.stopPropagation();koeOff(1);se('click');f()};w.appendChild(b)}d.appendChild(w)}
  T.el.children[1].appendChild(d);KO.el=d;KO.t=ms/1000;KO.md=UI.mode;KO.pl=!!T.play;if(gl){const e=document.querySelector(gl);if(e)e.classList.add('koeg')}return true}
 function koeTub(k,t,o){if(!koeCan(k)||!koeSay(t,o))return false;const K=koeS();K.said[k]=s.age;K.c[s.age]=(K.c[s.age]||0)+1;return true}
 /* 過ごし方を決めたとき・買ったとき */
@@ -16590,7 +16613,7 @@ function renderSheet0(){
     if(tab==='jobs')list=JOBS.map(j=>`<div class="dx ${has('jobs',j.id)?'got':''}"><b>${has('jobs',j.id)?esc(j.name):'？？？'}</b><small>${has('jobs',j.id)?`年収目安 ${j.base}万円・ストレス${'●'.repeat(j.stress)}`:j.hidden?`隠し職業：${j.hint}`:j.dream?'夢の職業':Object.entries(j.req).map(([k,v])=>`${STAT[k]}${v}`).join(' ')+(j.univ?' 大卒':'')||'条件なし'}</small></div>`).join('');
     if(tab==='hidden')list=`<p class="note" style="margin:0;grid-column:1/-1">結婚相手との絆が深まると、その人が人生の後悔を打ち明けてくれることがある。暮らすうちに、その人から身につくことがある。</p>`+SKH.map(k=>{const S=SKILLS[k],g=has('skills',k),by=S.by,nm=MOBS[by]?MOBS[by].name:PEOPLE[by].name,v=(PART.find(x=>x[0]===by)||[])[1];return`<div class="dx dxp gold ${g?'got':''}"><span class="hd ${g?'':'sil'}">${portrait(by,g?'happy':'normal',1,{variant:v})}</span><div><b>${g?esc(S.name):'？？？'}</b><small>${g?`${esc(skSay(k))}（${esc(nm)}と暮らすうちに）`:'ヒント：'+esc(S.hint)}</small></div></div>`}).join('');
     if(tab==='skills')list=`<p class="note" style="margin:0;grid-column:1/-1">これまでの人生で身についたこと。</p>`+SKO.filter(k=>has('skills',k)).map(k=>{const S=SKILLS[k];return`<div class="dx got ${S.gold?'gold':''}"><b>${esc(S.name)}</b><small>${esc(skSay(k))}</small></div>`}).join('');   /* まだのものは並べない（分母・収集数を見せない。2026-12-21 第1部） */
-    if(tab==='partners')list=PART.map(([id,v])=>{const g=has('partners',id),nm=MOBS[id]?MOBS[id].name:PEOPLE[id].name;return`<div class="dx dxp ${g?'got':''}"><span class="hd">${g?portrait(id,'happy',1,{variant:v}):'<i class="ph">？</i>'}</span><div><b>${g?esc(nm):'？？？'}</b><small>${g?'結婚した':MOBS[id]?'婚活で出会えるかも':'仲間との絆が深まると…'}</small></div></div>`}).join('');
+    if(tab==='partners')list=PART.map(([id,v])=>{const g=has('partners',id),nm=ptNm(id);return`<div class="dx dxp ${g?'got':''}"><span class="hd">${g?portrait(id==='haruki'?'hinata':id,'happy',1,{variant:v}):'<i class="ph">？</i>'}</span><div><b>${g?nm:'？？？'}</b><small>${g?'結婚した':MOBS[id]?'婚活で出会えるかも':'仲間との絆が深まると…'}</small></div></div>`}).join('');
     if(tab==='quests')list=`<p class="note" style="margin:0;grid-column:1/-1">人生アルバムの人で挑む「人生クエスト」の結末（エピソード）と、クエストの称号。タイトル画面の「人生クエスト」から挑める。</p><div class="sks" style="grid-column:1/-1">${QTITLES.map(([id,n,hint])=>`<span class="sk ${has('qtitles',id)?'gold':''}" title="${esc(hint)}">${has('qtitles',id)?esc(n):'？？？'}</span>`).join('')}</div>`+QUESTS.map(Q=>['p','w','f','x'].map(k=>{const r=(d.quests||{})[Q.id+'_'+k],E=Q.ends[k];return`<div class="dx ${r?'got':''} ${k==='x'?'':'gold'}"><b>${r?esc(E[0]):'？？？'}</b><small>${esc(Q.name)}・${QROUTE[k]}${r?`<br>${esc(E[1].replace(/\{n\}/g,r.l||'あの人'))}（${esc(r.l||'')}）`:''}</small></div>`}).join('')).join('');
     if(tab==='events')list=EVS.map(id=>{const r=(d.events||{})[id];return`<div class="dx ${r?'got':''}"><b>${r?esc(r.l||'出来事'):'？？？'}</b></div>`}).join('');
     const ONLY={births:1,partners:1,events:1};   /* 生まれ・結婚相手・出来事は、出会ったものだけを並べる（未知の一覧で埋める対象にしない） */
