@@ -2889,7 +2889,7 @@ Object.assign(PEOPLE,{
  tajima:{name:'田島さん',role:'パパ友',col:'#C07A2C',ages:[25,99],tags:['community','people','gym'],rom:0,friend:1},
  shiraishi:{name:'白石さん',role:'上司',col:'#5A5FA8',ages:[28,99],tags:['work','study'],rom:0,friend:1},
  saori:{name:'沙織さん',role:'配偶者の親友',col:'#C2577A',ages:[20,99],tags:['people','hobby'],rom:0,friend:1}});
-const babyAskOK=n=>!!(s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<n&&!s.flags.babyEnd&&(s.flags.babyNoN??(s.flags.babyNoAt!=null?1:0))<2);
+const babyAskOK=n=>!!(s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<n&&!s.flags.babyEnd&&(s.flags.babyNoN??(s.flags.babyNoAt!=null?1:0))<(s.kids.length&&!s.flags.babyLater?1:2));   /* 「いまの家族で、十分」を選んだら、もう聞かない。「今は考えない」（babyLater）のときだけ、あと1回（古いセーブで「十分」を選んだ人も、もう聞かない。2026-12-29） */
 /* 気が変わった人は、仲間の画面の相手のところから、自分で話せる（2026-12-29） */
 const babyTalkOK=()=>!!(s.partner&&s.partner.st===2&&s.age>=24&&s.age<=44&&s.kids.length<4&&s.flags.babyNoAt!=null&&!babyAskOK(4)&&!s.bedridden&&UI.mode==='home');
 const babyBtn=()=>babyTalkOK()?'<button class="mini" data-babytalk="1" style="margin-top:6px">子どものことを、話してみる</button>':'';
@@ -2915,7 +2915,7 @@ function lastMet(id){const c=s&&s.cs&&s.cs[id];if(!c)return null;const L=[c.seen
 function lcMigrate(){if(!s||!s.cs||s.dead)return;for(const id of[...NAKAMA,...FRIENDS]){const c=s.cs[id];if(!c||!c.met||c.lc!=null)continue;const nm=PEOPLE[id].name;let a=null;
   for(const h of s.highlights||[])if(h&&h.t&&h.t.includes(nm)&&!/らしい|お別れ|見送った/.test(h.t)&&(a==null||h.age>a))a=h.age;if(a!=null)c.lc=a}}
 function fTieTxt(id){const c=s.cs[id],P=s.acts&&s.acts.ppl;if(P&&P.who===id&&(P.step>=2||P.st==='end'))return'最後まで、つきあいが続いた';const y=c.tog||0;return y>=8?'長いあいだ、よく一緒に過ごした':y>=3?'ときどき一緒に過ごした':'近況を知らせあった'}
-function fRole(id){const f=s.cs[id]||{};if(id==='yano')return f.far!=null?'元同期':'同期';if(id==='shiraishi')return f.far!=null||f.left?'元上司':'上司';if(id==='saori')return f.far!=null?'元・配偶者の親友':`${pName()||'配偶者'}の親友`;return PEOPLE[id].role}
+function fRole(id){const f=s.cs[id]||{};if(id==='yano')return f.far!=null?'元同期':'同期';if(id==='shiraishi')return f.far!=null||f.left?'元上司':'上司';if(id==='saori')return f.far!=null?'元・配偶者の親友':`${pName()||'配偶者'}の親友`;if(id==='tajima'&&isF())return'保護者仲間';return PEOPLE[id].role}
 /* マスに顔を出せるか（出会っていて、いまの暮らしで接点がある） */
 function fActive(id){const f=s.cs[id];if(!f||!f.met||f.far!=null||f.dead||f.gone)return false;
   if((id==='yano'||id==='shiraishi')&&kaiOn())return false;if(id==='tajima'&&kaiFam())return false;   /* 海外赴任中は日本の職場・家族ぐるみの人と会わない */
@@ -4309,11 +4309,12 @@ const EVENTS=[
      return marGo(c,ce,s.partner.id?[['me','n','{p}。……結婚してください'],[s.partner.id,'o','……！'],[s.partner.id,'h',s.partner.id==='ren'?'……先に言われた。ああ。よろしく頼む':'……はい。よろしくお願いします']]:[])}},
    {label:s.flags.propBy?'まだ、早いと思う':'まだ早い',sub:'別れることもある',run(c){if(rnd()<.35){fork('marry',`${s.partner.name}との結婚を、そのときは選ばなかった`,`${s.partner.name}は、その後、別の街で新しい暮らしを始めたらしい`);const id=s.partner.id;if(id&&s.cs[id])s.cs[id].gone=true;else if(id)(s.exPartners=s.exPartners||[]).push(id);s.partner=null;c.h-=3;yaruki(-2);return[['nar','','すれ違いが重なり、二人は別れることになった。']]}return s.flags.propBy?[[s.partner.id,'n',s.partner.id==='ren'?'……分かった。急がない':'……うん。じゃあ、今日は、食べて帰ろう']]:[]}}]},
  {id:'baby',w:1.6,cond:()=>babyAskOK(4),lines:()=>{const k=s.kids.length,again=s.flags.babyNoAt!=null;   /* 2人目以降・前に「今は考えない」を選んだあとは、それと分かる言い方に */
-   const t=k>=2?'ねえ{n}。……もうひとり、家族が増えたらって、考えることある？':k===1?'ねえ{n}。……あの子に、きょうだいがいたらって思うことある？':again?'ねえ{n}。……前に話した、子どものこと。いまは、どう思う？':'ねえ{n}。……子どものこと、どう思う？';
+   const t=k>=2?'ねえ{n}。……もうひとり、家族が増えたらって、考えることある？':k===1?again?'ねえ{n}。……前に話した、きょうだいのこと。いまは、どう思う？':'ねえ{n}。……あの子に、きょうだいがいたらって思うことある？':again?'ねえ{n}。……前に話した、子どものこと。いまは、どう思う？':'ねえ{n}。……子どものこと、どう思う？';
    return s.partner.id?[[s.partner.id,'n',t]]:[['nar','',k?'パートナーと、もうひとり子どもを迎えるかどうか話し合った。':again?'前に話した子どものことを、パートナーともう一度話し合った。':'パートナーと子どもについて話し合った。']]},choices:()=>[
-   {label:s.kids.length?(s.kids.length>=2?'もうひとり、迎えたい':'ふたり目を、迎えたい'):'子どもを迎えたい',sub:'子育て費用 年90〜200万（年齢で増える）×22年',run(c0){if(!s.partner||s.partner.st!==2)return[];return birthPre(c=>{s.kids.push(s.age);s.flags.babyNoN=0;s.flags.babyNoAt=null;s.flags.babyEnd=0;rentSync(c);c.h+=4;cutin('赤ちゃん誕生！','新しい家族がやってきた','love');yaruki(1);hl(s.kids.length===1?'第一子が誕生':`第${s.kids.length}子が誕生`);return birthAft()},c0)}},
+   {label:s.kids.length?(s.kids.length>=2?'もうひとり、迎えたい':'ふたり目を、迎えたい'):'子どもを迎えたい',sub:'子育て費用 年90〜200万（年齢で増える）×22年',run(c0){if(!s.partner||s.partner.st!==2)return[];return birthPre(c=>{s.kids.push(s.age);s.flags.babyNoN=0;s.flags.babyNoAt=null;s.flags.babyEnd=0;s.flags.babyLater=0;rentSync(c);c.h+=4;cutin('赤ちゃん誕生！','新しい家族がやってきた','love');yaruki(1);hl(s.kids.length===1?'第一子が誕生':`第${s.kids.length}子が誕生`);return birthAft()},c0)}},
    ...(s.kids.length?[]:[{label:'ふたりで暮らしていく',sub:'この相談は、もう出ない。気が変わったら「仲間」の画面から話せる',run(c){s.flags.babyNoAt=s.age;s.flags.babyEnd=1;c.h+=1;choFb(c,'ふたりで暮らしていくことにした');hl('ふたりで暮らしていくことにした');return[...(s.partner&&s.partner.id?[[s.partner.id,'h','うん。じゃあ、ふたりの予定を立てよう']]:[]),['nar','','冷蔵庫の予定表に、来月の休みがひとつ書きこまれた。']]}}]),
-   {label:s.kids.length?'いまの家族で、十分':'今は考えない',sub:s.kids.length||s.flags.babyNoN||s.flags.babyNoAt!=null||s.age>39?'':'何年かしたら、もう一度だけ話す',run(){s.flags.babyNoN=(s.flags.babyNoN??(s.flags.babyNoAt!=null?1:0))+1;s.flags.babyNoAt=s.age;return[]}}]},
+   ...(s.kids.length?[{label:'いまの家族で、十分',sub:'この相談は、もう出ない。気が変わったら「仲間」の画面から話せる',run(){s.flags.babyNoAt=s.age;s.flags.babyEnd=1;return[]}}]:[]),
+   {label:'今は考えない',sub:s.flags.babyNoN||s.flags.babyNoAt!=null||s.age>39?'':'何年かしたら、もう一度だけ話す',run(){if(s.kids.length)s.flags.babyLater=1;s.flags.babyNoN=(s.flags.babyNoN??(s.flags.babyNoAt!=null?1:0))+1;s.flags.babyNoAt=s.age;return[]}}]},
  {id:'sick',w:()=>Math.max(.1,(100-s.health)/80)*(has('iron')?.5:1)*(has('g_immortal')?.5:1),cond:()=>s.age>=25&&!s.ill&&s.age-(s.flags.sickAt??-99)>=7,lines:()=>{s.flags.illName=pick(['胃の病気','心臓の病気','肺の病気','腎臓の病気','肝臓の病気']);return[['nar','',`検査で、${s.flags.illName}が見つかった。`],['me','worried','……まさか、自分が'],['doctor','worried','治療を続ければ、良くなる見込みは十分ありますよ。定期的に通院してくださいね'],...(kidsAt(3,12)?[['nar','','家に帰ると、子どもが玄関で待っていた。'],[youngKidSp(),'worried','……びょうき、なおる？ いい子にしてるから、早くよくなってね'],['me','h','うん、ちゃんと治すよ。ありがとう']]:[]),['sys','','【病気】検査・治療費 60万円。治るまで毎年健康が下がる。ホームの「通院」（病気のあいだは「休む」が「通院」に変わる）で通院すると治りやすくなる。放っておくと悪化することも。']]},run(c){s.flags.sickAt=s.age;s.ill={name:s.flags.illName,since:s.age,treated:0,visits:0};s.health-=22;s.money-=60;c.h-=has('positive')?1.5:3;yaruki(-2);hl(`${s.flags.illName}が見つかった`)}},
  {id:'lottery',once:1,w:.08,cond:()=>s.age>=20,text:'宝くじで1000万円が当たった！',run(c){s.money+=1000;c.h+=3;yaruki(2);hl('宝くじに当選');cutin('宝くじ当選！！','1000万円！')},re:()=>['o','う、うそだろ……！？']},
  {id:'kamo',once:1,w:.5,cond:()=>s.age>=25&&s.money>=300,lines:()=>[['kamo','smug','ちょっとちょっと、そこのあなた！ いい話があるんですよぉ'],['kamo','thinking','300万が、1年で4倍。……ここだけの話ですよ？']],choices:[
@@ -4610,7 +4611,7 @@ const EVENTS=[
  {id:'tajima_teen',once:1,w:1,cond:()=>fActive('tajima')&&kidIn(13,17),lines:()=>[{bg:'cafe'},['tajima','worried','うちの子、最近ぜんぜん口をきいてくれなくて。……{n}さんのところは？']],
    choices:[{label:'じっくり話を聞く',sub:'ストレス↓',run(c){stress(-3);c.h+=.5;return[['tajima','relieved','……どこも同じか。ちょっと安心しました']]}},
      {label:'自分の失敗談をする',sub:'肩の力を抜いて、笑い話をする',run(c){choFb(c,'田島さんと、笑いながら飲んだ',{ev:['tajima',3],st:-1});c.h+=1;return[['tajima','h','あはは！ それ、うちの子に聞かせてやりたい']]}}]},
- {id:'tajima_nest',once:1,w:1,cond:()=>{const f=s.cs.tajima;return!!(f&&f.met&&!f.dead&&s.age<=78&&s.kids.length&&s.kids.every(b=>s.age-b>=22))},lines:()=>[{bg:'city_night'},['nar','','子どもが家を出た春。田島さんから「一杯どうです」と連絡が来た。'],['tajima','h','運動会で筋肉痛になってたころが、なつかしいですね'],['tajima','s','……がらんとした家って、思ったより静かで'],['me','h','うちもです。……でも、よくやりましたよ、お互い']],run(c){c.h+=2;stress(-8);hl('パパ友の田島さんと、子育ての日々をふり返った')}},
+ {id:'tajima_nest',once:1,w:1,cond:()=>{const f=s.cs.tajima;return!!(f&&f.met&&!f.dead&&s.age<=78&&s.kids.length&&s.kids.every(b=>s.age-b>=22))},lines:()=>[{bg:'city_night'},['nar','','子どもが家を出た春。田島さんから「一杯どうです」と連絡が来た。'],['tajima','h','運動会で筋肉痛になってたころが、なつかしいですね'],['tajima','s','……がらんとした家って、思ったより静かで'],['me','h','うちもです。……でも、よくやりましたよ、お互い']],run(c){c.h+=2;stress(-8);hl(`${isF()?'保護者仲間':'パパ友'}の田島さんと、子育ての日々をふり返った`)}},
  {id:'shiraishi_offer',once:1,w:1,cond:()=>fActive('shiraishi')&&s.career<5,lines:()=>[{bg:'meeting'},['shiraishi','n','{n}さん。新しいプロジェクトのリーダーを探してるの。……あなたを推そうと思う'],['shiraishi','determined','断ってもいい。でも、断る理由が「自信がない」だけなら、引き受けてほしい']],
    choices:[{label:'挑戦する',sub:'昇進に近づく・ストレス↑',run(c){s.cprog+=2;stress(8);c.h+=1;return[['shiraishi','h','そう言うと思った。困ったら、まず相談して']]}},
      {label:'今の仕事を続ける',sub:'ストレスは増えない（昇進は近づかない）',run(c){choFb(c,'リーダーは辞退して、今の仕事を続けた');c.h+=.3;return[['shiraishi','n','わかった。……次の機会は、自分から取りにいってね']]}}]},
@@ -9205,7 +9206,7 @@ const balHTML=(v,dark)=>`<b style="color:${v>=0?(dark?'#7FE3B0':'#24997A'):(dark
 function estIncome(){
   if(s.age<18)return 0;let v=0;
   if(s.edu==='univ_in')v=stuInc();else if(s.edu==='ronin')v=0;else if(s.retired)v=s.fire&&s.age<65?0:s.pension;
-  else if(s.job){const j=s.job;v=jobBase(j);if(j.dream){v*=dreamNorm(dreamP(j))}v*=j.id==='freeter'?areaInc(j):incMul()}
+  else if(s.job){const j=s.job;v=jobBase(j);if(j.dream){v*=dreamNorm(dreamP(j))}v*=(j.id==='freeter'?areaInc(j):incMul())*(shortOn()?.75:1)}   /* 時短のあいだは、見込みの年収も −25%（実際の給料だけ減って、画面の年収が前のままだった。2026-12-29） */
   v+=spInc()+kakeInc();
   v+=rentNow()+(s.sideInc||0);
   return Math.round(v);
@@ -12849,7 +12850,7 @@ function twGup(){try{return localStorage.getItem('jq-gup')==='1'}catch(e){return
 /* 主人公を選ぶ。おまかせで入った名前は、選び直しに合わせて引き直す（自分で書いた名前は、そのまま） */
 function sxHTML(t='主人公'){const f=sxLs();return`<div class="tcs sxs"><h4 id="sxh">${t}</h4><div class="gup" role="group" aria-labelledby="sxh">${[['','男の子','me_child'],['f','女の子','mf_child']].map(([v,n,c])=>`<button type="button" class="tcr${v===f?' on':''}" data-sx="${v}" aria-pressed="${v===f}"><img class="dot" src="${sxPic(v?c:'m0_child','face','h')}" alt=""><b>${n}</b></button>`).join('')}</div><p class="note" style="margin:4px 0 0">女の子の人生の絵は、つくっている途中です。いまは、街のドット絵が代わりに出ます。</p></div>`}
 /* タイトル（名前のすぐ下）にも同じ選択を出す。前は「街で暮らす」の中にしかなく、「生まれる」やスロットの上書きからは見つからなかった（2026-12-29） */
-function sxRow(){const f=sxLs();return`<div class="trow sxt" role="group" aria-label="主人公"><span>主人公</span>${[['','男の子','m0_child'],['f','女の子','mf_child']].map(([v,n,c])=>`<button type="button" data-sx="${v}" class="${v===f?'on':''}" aria-pressed="${v===f}"><img class="dot" src="${sxPic(c,'face','h')}" alt="">${n}</button>`).join('')}</div><span class="note" id="sxn" style="color:#fffc;margin-top:-4px" ${f&&!TOWN.on?'':'hidden'}>女の子の人生は、街の画面で始まります。</span>`}
+function sxRow(){const f=sxLs();return`<div class="trow sxt" role="group" aria-label="主人公"><span>主人公</span>${[['','男の子','m0_child'],['f','女の子','mf_child']].map(([v,n,c])=>`<button type="button" data-sx="${v}" class="${v===f?'on':''}" aria-pressed="${v===f}"><img class="dot" src="${sxPic(c,'face','h')}" alt="">${n}</button>`).join('')}</div><span class="note" id="sxn" style="color:#fffc;margin-top:-4px" ${f&&!TOWN.on?'':'hidden'}>女の子の人生は、街の画面で始まります。絵は、つくっている途中です。</span>`}
 const sxLs=()=>{try{return localStorage.getItem('jq-sex')==='f'?'f':''}catch(e){return''}},sxNm=()=>{const e=$('nm');if(e&&e.value===UI.nmAuto)e.value=UI.nmAuto=randName(sxLs())};   /* 街の画面を開く前は TOWN.on がまだ切なので、端末の設定を直接見る */
 function sxBind(r){const e0=$('nm');if(sxLs()&&e0&&e0.value===UI.nmAuto&&NAME_SETS.flat().includes(e0.value)&&!NAME_SETF.flat().includes(e0.value))sxNm();r.querySelectorAll('[data-sx]').forEach(b=>b.onclick=()=>{try{localStorage.setItem('jq-sex',b.dataset.sx||'m')}catch(e){}se('click');r.querySelectorAll('[data-sx]').forEach(x=>{const o=x===b;x.classList.toggle('on',o);x.setAttribute('aria-pressed',o);x.removeAttribute('data-fr')});
   document.querySelectorAll('[data-sx]').forEach(x=>{const o=x.dataset.sx===b.dataset.sx;x.classList.toggle('on',o);x.setAttribute('aria-pressed',o)});sxNm();{const n=$('sxn'),N=UI.slotNew;if(n)n.hidden=!(sxLs()&&!TOWN.on);if(N&&N.auto)N.name=randName(sxLs())}})}   /* スロットを選ぶ窓で変えたときは、おまかせの名前だけ引き直す */
