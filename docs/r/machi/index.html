@@ -3613,7 +3613,8 @@ const needOK=(x,D)=>{const n=goldNeed(x);return!n||needVal(n[0],D)>=n[1]};
 const needTxt=(x,D)=>{const n=goldNeed(x);if(!n)return'';const v=needVal(n[0],D),ok=v>=n[1];return`${STAT[n[0]]}${letter(n[1])}以上${ok?'':'が必要'}（現在${letter(v)}${ok?'':`・あと${n[1]-v}`}）`};
 const hl=t=>{s.highlights.push({age:s.age,t});omoHL(t)};
 /* 2〜3年のターンの途中に来た記念の年（銀婚式など）は、その年の年齢で残す。年表の並びも年齢順のまま（27歳で結婚して、53歳で銀婚式になっていた。2026-12-29） */
-const hlAt=(t,a)=>{hl(t);const H=s.highlights,h=H[H.length-1];if(a==null||a>=h.age)return;h.age=a;h.on=s.age;H.pop();let i=H.length;while(i>0&&H[i-1].age>a)i--;H.splice(i,0,h)};
+const hlAt=(t,a)=>{const A=s.age,H=s.highlights;if(a==null||a>=A){hl(t);return}s.age=a;try{omoHL(t)}finally{s.age=A}   /* 思い出の記録（「○歳のとき、銀婚式を迎えた」）も、同じ年齢に */
+  let i=H.length;while(i>0&&H[i-1].age>a)i--;H.splice(i,0,{age:a,t,on:A})};
 const yrIs=a=>a!=null&&a<s.age?`${a}歳の年に、`:'';
 const unexplored=()=>Object.keys(TAL).filter(k=>tlevel(k)!=='known');
 const bestKnown=()=>{let b=null;for(const k in TAL)if(tlevel(k)!=='unknown'&&(!b||T(k)>T(b)))b=k;return b};
