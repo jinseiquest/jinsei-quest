@@ -10382,7 +10382,7 @@ function typeText(raw,who){
   const el=$('dtext');if(!el)return;
   const marks=[];let text='';raw.split(/(\{e:[a-z]+\})/).forEach(p=>{const m=p.match(/^\{e:([a-z]+)\}$/);if(m)marks.push({at:text.length,e:m[1]});else text+=p});
   clearInterval(tw.timer);tw.full=text;tw.done=false;tw.hold=0;tw.marks=marks;tw.who=who;
-  tw.html=TK&&TK.line&&TK.line.sumH||null;if(tw.html){el.innerHTML=tw.html;if(typeof twWr==='function'&&twOn())twWr(el,'li');finishType();return}   /* まとめは箇条書きのまま一度に出す */
+  tw.html=TK&&TK.line&&TK.line.sumH||null;if(tw.html){el.innerHTML=tw.html;if(typeof twWr==='function'&&twOn())twWr(el,'li,.sy1');finishType();return}   /* まとめは箇条書きのまま一度に出す */
   const mk=$('nextmk');if(mk)mk.hidden=true;if(TW)tw.full=text=twTkFit(el,text);
   if(UI.fast||reduced){el.textContent=text;if(marks.length)setSpeakerExpr(who,marks[marks.length-1].e);finishType();return}
   let i=0,mi=0,ma=Math.round(maMs(TK&&TK.line)/26);tw.timer=setInterval(()=>{if(ma>0){ma--;return}if(tw.hold)return;i+=1;if(i%3===0)se('blip');while(mi<marks.length&&marks[mi].at<=i){setSpeakerExpr(who,marks[mi].e);mi++}el.textContent=text.slice(0,i);if(TW)twFol(el);if(i>=text.length){clearInterval(tw.timer);finishType()}},26);
@@ -12089,7 +12089,7 @@ function twLsFit(){const g=$('game'),p=$('panel'),on=twOn()&&UI.mode==='train';g
 /* 名前札（2026-12-28 作者決定）：顔の右どなり、会話の欄の外に置く。名前が長いときだけ、字間を詰め、少しずつ小さくする。地の文では札を出さない */
 function twDsk(){const d=$('dlg');if(!d)return;d.querySelectorAll('.dsh').forEach(e=>e.remove());const n=d.querySelector('.dname');if(n){n.classList.remove('nl');n.style.fontSize=''}if(!d.closest('.twbov'))return;const e=document.createElement('i');e.className='dsh';e.setAttribute('aria-hidden','true');e.innerHTML='<b></b>';d.prepend(e);if(!n)return;
   const f=()=>{n.classList.remove('nl');n.style.fontSize='';const ov=()=>n.offsetLeft+n.offsetWidth>d.clientWidth;if(ov())n.classList.add('nl');for(let z=19;z>=13&&ov();z--)n.style.fontSize=z+'px'};f();if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(()=>{if(d.isConnected)f()})}
-function twTkSet(){const T=TW,g=$('game');if(!T||!g)return;const ln=UI.mode==='talk'&&TK&&TK.mode==='line'&&TK.line,ov=!!(ln&&!TK.line.sum);g.classList.toggle('twbtk',!!ln);g.classList.toggle('twbov',ov);T.oh=ov?TWTO:0;twTlk(ov);T.tg=ov&&(!/^(nar|sys)$/.test(TK.line.w)||lineFace(TK.line))?70:48}   /* tg＝顔と名前の札（地の文ではボタン）が、欄の上にはみ出す高さ（ふきだしをよける） */
+function twTkSet(){const T=TW,g=$('game');if(!T||!g)return;const ln=UI.mode==='talk'&&TK&&TK.mode==='line'&&TK.line,ov=!!(ln&&!TK.line.sum);if(g.classList.contains('twbtk')!==!!ln)T.rz=1;g.classList.toggle('twbtk',!!ln);g.classList.toggle('twbov',ov);T.oh=ov?TWTO:0;twTlk(ov);T.tg=ov&&(!/^(nar|sys)$/.test(TK.line.w)||lineFace(TK.line))?70:48}   /* tg＝顔と名前の札（地の文ではボタン）が、欄の上にはみ出す高さ（ふきだしをよける） */
 /* 3行に入りきらない文だけ、欄の中で送って読む形にする */
 const twOvf=d=>{if(d.closest('.twbov')&&!d.classList.contains('ovf')&&d.offsetHeight>TWTH+6)d.classList.add('ovf');return d.classList.contains('ovf')},twEnd=d=>d.scrollTop+d.clientHeight>=d.scrollHeight-6;
 /* 送り印は、文の終わりのすぐあとに置く。欄の中にまだ続きがあるあいだは、右下にも出す（まとめは、長いときだけ右下のまま） */
@@ -15243,7 +15243,7 @@ function renderScene(){
   kakeiFit(sc);goalFit(sc);sc.querySelectorAll('[data-seed]').forEach(b=>b.onclick=e=>{e.stopPropagation();se('click');seedOpen(b.dataset.seed)});
 
 }
-function renderPanel(){if(TW)twTkSet();renderPanel0();if(twOn()){twSkin($('panel'))}if(TW)twLsFit();if(UI.mode==='home'&&nhOn())nhBind()}   /* 下の段だけを描き直したときも「手帳」などの動作を付け直す（付け直しが抜けて、押しても開かないことがあった 2026-12-27） */
+function renderPanel(){if(TW)twTkSet();renderPanel0();if(twOn()){twSkin($('panel'))}if(TW)twLsFit();if(TW&&TW.rz){TW.rz=0;if(TW.items&&TW.bg)twDraw(0)}/* 街の窓の高さが変わったら、その場で描く（下が1コマだけ緑に光っていた） */if(UI.mode==='home'&&nhOn())nhBind()}   /* 下の段だけを描き直したときも「手帳」などの動作を付け直す（付け直しが抜けて、押しても開かないことがあった 2026-12-27） */
 /* 選択画面の上に、直前の文を短く添える：会話を飛ばした人にも、何を聞かれているかが分かるように（2026-12-27 作者決定）。
    いまの場面の地の文を、うしろから36字まで。地の文がなければ、相手のセリフ、自分の気持ちの順。物語の文は変えない */
 function chCtx(L){if(L._cx==null){const A=[];for(let i=TK.i-2;i>=0&&A.length<8;i--){const x=TK.lines[i];if(!x||x===L)continue;if(x.choice||x.banner||x.sum)break;if(x.bg&&A.length)break;const l=Array.isArray(x)?x:null;if(!l||typeof l[2]!=='string')continue;const q=fill(l[2]).replace(/\{e:[a-z]+\}/g,'').split('‖');A.unshift([l[0],q.join('')])}
