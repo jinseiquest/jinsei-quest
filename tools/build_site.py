@@ -22,13 +22,13 @@ m = re.search(r'const CHARA_ASSETS=(\{.*?\});\n', src)
 for vid, v in json.loads(m.group(1)).items():
     for kind in ('bust', 'full', 'icon'):
         # 全身(full)はホーム画面の主人公だけが使う。ほかのキャラの全身画像は書き出さない
-        if kind == 'full' and not vid.startswith('me_'):
+        if kind == 'full' and not vid.startswith(('me_', 'mf_')):
             continue
         for p in (v.get(kind) or {}).values():
             files.add('assets/chara/' + p)
 # 部屋着の全身絵（room_<表情>.webp）と、部屋に置く物・人影の本番素材（assets/home/）
 for v in os.listdir(os.path.join(ROOT, 'assets/chara')):
-    if v.startswith('me_'):
+    if v.startswith(('me_', 'mf_')):
         files.update(f'assets/chara/{v}/{f}' for f in os.listdir(os.path.join(ROOT, 'assets/chara', v)) if f.startswith('room_'))
 os.makedirs(os.path.join(ROOT, 'assets/home'), exist_ok=True)
 files.update('assets/font/' + f for f in os.listdir(os.path.join(ROOT, 'assets/font')))   # 街の画面の文字（M PLUS Rounded 1c・OFL）
