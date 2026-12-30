@@ -15,7 +15,7 @@
     あご位置＝顔の肌のいちばん下（キャンバス比）。主人公（成人・中年）の 78〜79% ±4ポイント（74〜83%）
     頭の縦＝あご位置－絵の上端。主人公の 67〜68% ±4ポイント（63〜72%）
     （どちらも測り方の誤差 0.5 ポイントを足して判定。2人並ぶ会話画面で顔の大きさがそろうように）
-    子ども（フォルダ名が *_child）は頭が大きめなのが自然なので測らない。
+    子ども（フォルダ名が *_child・*_kid）は頭が大きめなのが自然なので測らない。
     眼鏡・帽子・首元などで自動の測定が外れるキャラは、CHIN_MANUAL（目視で測った値）か CHIN_SKIP（目視で確認済み）に書く
 """
 import os, sys
@@ -224,7 +224,7 @@ def check(path):
                 ng.append(f'本体の高さ {bh:.0f}%（normal {nh:.0f}%）')
     if kind == 'bust' and '_normal' in f:
         name = os.path.basename(os.path.dirname(path))
-        if not name.endswith('_child') and name not in CHIN_SKIP:
+        if not name.endswith(('_child', '_kid')) and name not in CHIN_SKIP:
             r = chin_of(path)
             if name in CHIN_MANUAL:
                 r = (CHIN_MANUAL[name], r[1] if r else 12.0)
