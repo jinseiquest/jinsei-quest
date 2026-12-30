@@ -1,5 +1,5 @@
-/* じんせいクエスト service worker fbfaf725de */
-const CACHE='jq-fbfaf725de';
+/* じんせいクエスト service worker 52038865ef */
+const CACHE='jq-52038865ef';
 const CORE=["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "assets/title/title_portrait.webp", "assets/title/title_logo.webp"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
