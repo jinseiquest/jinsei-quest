@@ -3775,12 +3775,15 @@ function skWeight(k){const S=SKILLS[k],R=s.pkRec||{},tot=Object.values(R).reduce
 function skCands(n,must,pk){const okP=k=>!pk||(((SKILLS[k].cost||{})[pk]||0)>0&&(pk!=='c'||!((SKILLS[k].cost||{}).b>0))),P=Object.keys(SKILLS).filter(skOpenNow),out=[];if(must)for(const k of must)if(P.includes(k)&&!out.includes(k))out.push(k);
   const R=P.filter(k=>!out.includes(k)&&okP(k)&&!(((s.skNo||{})[k]||0)>=2&&!s.kotsu[k]));   /* 2回見送ったものは、きっかけの出来事がない限り候補に戻さない（第6回10） */while(out.length<n&&R.length){const W=R.map(skWeight),sum=W.reduce((a,b)=>a+b,0);let x=rnd()*sum,i=0;for(;i<R.length-1;i++){x-=W[i];if(x<=0)break}out.push(R.splice(i,1)[0])}
   return out}
-function skLearn(k,from){if(s.skills[k])return;s.skills[k]=1;delete s.kotsu[k];(s.skFrom=s.skFrom||{})[k]={a:s.age,f:from};dexAdd('skills',k)}
+function skLearn(k,from){if(s.skills[k])return;s.skills[k]=1;delete s.kotsu[k];if(s.skQ)s.skQ=s.skQ.filter(q=>q!==k);if(s.skQr)delete s.skQr[k];(s.skFrom=s.skFrom||{})[k]={a:s.age,f:from};dexAdd('skills',k)}
 /* 身につく場面（2026-12-30 作者：選ぶ手間をなくし、候補の中からくじで1つに決まる）。候補の範囲は、選ぶ形だったときと同じ skCands。
    lead：ふりかえりの一文、from0：「どこで身についたか」。lead2・from2：くじで、きっかけの出来事とは別のものに決まったときの言い方 */
 function skGetLines(k,from){return[{fn:()=>{skLearn(k,from);se(SKILLS[k].gold?'gold':'skill')}},['sys','',`「${SKILLS[k].name}」が身についた！\n${skSay(k)}`]]}
-function skOfferLines(lead,from0,must,pk,ttl,lead2,from2){const mf=s.skQf,C=skCands(must&&must.length?Math.max(2,must.length+1):(rnd()<.5?2:3),must,pk);if(!C.length)return[];s.flags.skAt=s.age;s.skQ=[];
-  const k=pick(C),ev=!!must&&must.includes(k),alt=lead2&&!ev,from=alt?from2:pk&&ev&&!((SKILLS[k].cost||{})[pk]>0)&&mf?mf:from0,w=lead2&&ev?'':skWhy(k);
+/* 「手ごたえがあった」と出たもの（s.skQ）は、くじより先に、出た順に1つずつ必ず身につく（2026-12-31 作者決定：手ごたえがあったのに身につかないと「なぜ？」が残るため）。
+   残りは消さずに次の機会へ。条件がまだ足りないもの（★）は、足りるまで待つ */
+const skQOpen=()=>(s.skQ||[]).filter(skOpenNow),skQWhy=k=>(s.skQr||{})[k]||s.skQf;
+function skOfferLines(lead,from0,must,pk,ttl,lead2,from2){const Q=must&&must===s.skQ?skQOpen():[],C=Q.length?[Q[0]]:skCands(rnd()<.5?2:3,null,pk);if(!C.length)return[];s.flags.skAt=s.age;
+  const k=pick(C),ev=!!Q.length,mf=ev&&skQWhy(k),alt=lead2&&!ev,far=pk&&ev&&!((SKILLS[k].cost||{})[pk]>0),from=alt?from2:(far||lead2)&&mf?mf:from0;if(far)lead='あの出来事から、身についたことがある。';const w=(lead2||far)&&ev?'':skWhy(k);
   return[...(ttl?[]:[{banner:'身についたこと'}]),['nar','',(alt?lead2:lead)+w],...skGetLines(k,from)]}
 /* 候補の理由の一行：実際にしてきたことから（きっかけの出来事＞その分野で打ち込んだ過ごし方）。分からないときは出さない */
 /* 過ごし方から身につくもの（理由に過ごし方の名前を出す）。それ以外は、暮らしの事実があるときだけ理由を出す */
@@ -3802,11 +3805,11 @@ function skWhy(k){if(s.kotsu[k])return'きっかけになった出来事があ�
 /* 時間で取る道：過ごし方「身につける時間にあてる」を選んだ年に、習慣に近いものをひとつ確実に身につける */
 const skTimeOK=()=>!!s&&s.age>=13&&SK_TIME.some(k=>!s.skills[k]);
 function skTimeLines(){const K=SK_TIME.filter(k=>!s.skills[k]);if(!K.length)return[];
-  return[['nar','','この1年は、ひとつのことを身につけるのに使うことにした。'],...skGetLines(pick(K),`${s.age}歳の1年をかけて`)]}
-/* 出来事で得た「きっかけ」。次の節目の候補に必ず入る（数字のレベルは出さない） */
+  return[['nar','','この1年は、ひとつのことを身につけるのに使うことにした。'],...skGetLines(skQOpen().find(k=>K.includes(k))||pick(K),`${s.age}歳の1年をかけて`)]}
+/* 出来事で得た「きっかけ」。次の機会に、くじより先に必ず身につく（数字のレベルは出さない） */
 /* 活動の節目（研究のまとめ・論文・出版・資格の合格など）：次にホームに戻ったとき「身についたこと」を選ぶ（2026-12-21 第5回：22〜45歳で候補が途切れていたため） */
 function skMs(t,pk){if(!s||s.age<16||s.skHito)return;s.skHito={k:'ms',t:String(t).replace(/。$/,''),...(pk?{pk}:{})}}   /* pk：その活動の分野。候補は、その分野で身につくものだけから出す（第9回h：人との長いつきあいから「体力自慢」が出ていた） */
-function kotsu(k,lv=1){if(!SKILLS[k]||s.skills[k]||!skBase(k))return;s.kotsu[k]=Math.min(3,(s.kotsu[k]||0)+lv);s.skQ=s.skQ||[];if(!s.skQ.includes(k))s.skQ.push(k);{const h=s.highlights[s.highlights.length-1];s.skQf=h&&h.age===s.age?h.t:`${s.age}歳のころの出来事`}cur().logs.push(`「${SKILLS[k].name}」が身につきそうな手ごたえがあった`)}
+function kotsu(k,lv=1){if(!SKILLS[k]||s.skills[k]||!skBase(k))return;s.kotsu[k]=Math.min(3,(s.kotsu[k]||0)+lv);s.skQ=s.skQ||[];if(!s.skQ.includes(k))s.skQ.push(k);{const h=s.highlights[s.highlights.length-1];s.skQf=h&&h.age===s.age?h.t:`${s.age}歳のころの出来事`;(s.skQr=s.skQr||{})[k]=s.skQr[k]||s.skQf}cur().logs.push(`「${SKILLS[k].name}」が身につきそうな手ごたえがあった`)}
 function stage(){
   if(s.age<12)return'child';if(s.edu==='univ_in')return'univ';if(s.edu==='ronin')return'ronin';
   if(s.age<18)return'teen';if(s.retired&&(s.age>=60||!(s.fire||s.bedridden)))return'elder';return'adult';
@@ -10217,7 +10220,7 @@ function msPrompt(){if(!s||s.dead||UI.coach!=null)return false;const k=perKey();
   if(!L&&working()&&!s.retired&&s.age>=22){const y=yrsIn(s.job.id),m=[10,20,30].filter(n=>y>=n&&!(s.flags.skJy||{})[s.job.id+n]).pop();
     if(m){const F=s.flags.skJy=s.flags.skJy||{};[10,20,30].filter(n=>n<=m).forEach(n=>F[s.job.id+n]=1);if(s.age-(s.flags.skAt??-9)>=SK_GAP){SK_CTX={job:s.job.name,y:m};let X;try{X=skOfferLines(`${s.job.name}として働いて、${m}年になった。ふりかえると、身についたことがある。`,`${s.job.name}として${m}年働くうちに`,s.skQ)}finally{SK_CTX=null}if(X.length)L=X}}}   /* 勤続の節目（2026-12-21 第5回） */
   if(!L&&s.skHito&&s.age>=13&&(s.age<18||s.age-(s.flags.skAt??-9)>=SK_GAP)){const H=s.skHito;s.skHito=null;const X=skOfferLines(`${H.t}。続けてきたことから、身についたことがある。`,H.t,s.skQ,H.pk);if(X.length)L=X}
-  if(!L&&(s.skQ||[]).length&&s.age-(s.flags.skAt??-9)>=(s.age<18?1:3)){const X=skOfferLines('あの出来事から、身についたことがある。',s.skQf||`${s.age}歳のころの出来事`,s.skQ,null,'','これまでの日々をふりかえると、身についたことがある。',`${s.age}歳までの日々`);if(X.length)L=X}
+  if(!L&&skQOpen().length&&s.age-(s.flags.skAt??-9)>=(s.age<18?1:3)){const X=skOfferLines('あの出来事から、身についたことがある。',s.skQf||`${s.age}歳のころの出来事`,s.skQ,null,'','これまでの日々をふりかえると、身についたことがある。',`${s.age}歳までの日々`);if(X.length)L=X}
   if(!L&&s.age>=22&&s.age-(s.flags.skAt??18)>=8){const X=skOfferLines('ここ数年の暮らしをふりかえると、身についたことがある。',`${s.age}歳までの日々`,s.skQ);if(X.length)L=X}   /* 8年あいたら、ふりかえりで（候補が途切れないように） */
   if(!L||!L.length)return false;
   s.flags.badgeAt=s.age;
