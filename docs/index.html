@@ -3753,13 +3753,13 @@ const LFX=/^(?:就職|再就職|転職|働きはじめる|独立・開業|家業
 function lfRg(t){t=String(t);const P=[];let u='';for(let i=0;i<t.length;i++)if(!'\u2060\u200b\n'.includes(t[i])){P.push(i);u+=t[i]}if(LFX.test(u))return[[P[0],P[P.length-1]+1]];
   if(!LFN)LFN=[...Object.values(PEOPLE),...Object.values(MOBS)].map(p=>p.name).filter(n=>/[がはも]/.test(n));
   const R=[];for(const m of u.matchAll(LFR)){const w=m[0],e=m.index+w.length,q=u.slice(0,m.index);let a=q.slice(Math.max(...[...'。！？「」『』♥　'].map(c=>q.lastIndexOf(c)))+1);for(const n of LFN)a=a.split(n).join('');
-    if(e<u.length&&!'。！、（」♥'.includes(u[e]))continue;if(/こっそり|同時に|不合格/.test(a+w))continue;
+    if(e<u.length&&!'。！、（」♥'.includes(u[e]))continue;if(/こっそり|同時に|不合格|^\d+歳のとき/.test(a+w))continue;   /* 「25歳のとき、…」と昔をふり返る文は、いまの節目ではない */
     if(/^合格/.test(w)&&!/(大学|学部|高校|高等部|中学|学校|中等部|学園|学院|国家試験)(に|　| )$/.test(a))continue;if(/入学|卒業/.test(w)&&!/(大学|学部|高校|通信教育部）?)(を|に)?$/.test(a))continue;if(w==='手に入れた'&&!/^マイホーム/.test(a))continue;if(/を引退/.test(w)&&!/議員|アスリート|仕事/.test(a))continue;if(w==='継いだ'&&!/を$/.test(a))continue;if(w==='設立した'&&!/を$/.test(a))continue;
     if(/[がはも]/.test(a.replace(/^(?:そして、)?(?:春の日。)?(?:二人|ふたり)は/,''))&&!/^(恋人になった|登用された|第)/.test(w))continue;R.push([P[m.index+/^(?:を|に|として|歳で|)/.exec(w)[0].length],P[e-1]+1])}
   return R}
 const lfMk=h=>{let k=0;return String(h).replace(/<[^>]+>|[^<]+/g,x=>{if(x[0]==='<'){if(/^<b class="skn/.test(x))k=1;else if(x==='</b>')k=0;return x}if(k)return x;let o='',i=0;for(const[a,b]of lfRg(x)){o+=x.slice(i,a)+`<b class="skn l">${x.slice(a,b)}</b>`;i=b}return o+x.slice(i)})};
 const skMk=h=>lfMk(String(h).replace(skRe(),(m,q,n)=>`<b class="skn${skG(skOf(n))}">${m}</b>`)),skE=t=>skMk(esc(t));
-const skRg=(t,w)=>{const A=[...String(t).matchAll(skRe())].map(m=>[m.index,m.index+m[0].length,skG(skOf(m[2]))]);if(!w||w==='nar'||w==='sys')for(const[a,b]of lfRg(t))if(!A.some(q=>a<q[1]&&b>q[0]))A.push([a,b,' l']);return A.sort((a,b)=>a[0]-b[0])};
+const skRg=(t,w)=>{const A=[...String(t).matchAll(skRe())].map(m=>[m.index,m.index+m[0].length,skG(skOf(m[2]))]);if((!w||w==='nar'||w==='sys')&&!(TK&&TK.banner==='訃報'))for(const[a,b]of lfRg(t))if(!A.some(q=>a<q[1]&&b>q[0]))A.push([a,b,' l']);return A.sort((a,b)=>a[0]-b[0])};
 function skDraw(el,t){const R=tw.sk||[];if(!R.some(r=>r[0]<t.length)){el.textContent=t;return}let o='',i=0;for(const[a,b,g]of R){if(a>=t.length)break;o+=esc(t.slice(i,a))+`<b class="skn${g}">${esc(t.slice(a,b))}</b>`;i=Math.min(b,t.length)}el.innerHTML=o+esc(t.slice(i))}
 /* 時間で取る道：その1年の過ごし方を充てれば、確実に身につけられるもの（暮らしの習慣に近いもの） */
 const SK_TIME=['early','healthy','thrift','insured','learner','strong','socialite','focus'];
