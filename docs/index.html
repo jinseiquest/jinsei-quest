@@ -10208,7 +10208,7 @@ function homeAsk0(){
   if(tutDue()){if(!twOn())return tutAsk(homeAsk);tutDone()}   /* 街の画面では、文字だけの説明の代わりに、6〜8歳の案内（kg.js） */   /* はじめての人生では、最初のホームで、習い事の質問などより先に説明を出す */
   homeAsk()}
 function homeAsk(){
-  if(s&&!s.dead&&s.age<=14&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length){s.flags.lesAsk=1;s.planAge=s.age;
+  if(s&&!s.dead&&s.age<=14&&s.fam.slots&&!s.flags.lesAsk&&!s.lessons.length&&!annaiWait('g8')){s.flags.lesAsk=1;s.planAge=s.age;
     /* 小学校の入学の節目は、入学の年（6歳）の習い事の相談の前に。別の年へ回すと、小2の春に「はじまった」と出ていた（2026-12-25） */
     const F=[];if(perKey()==='es'&&s.perKey!=='es'){s.perKey0=s.perKey;s.perKey='es';s.flags.focAt=s.flags.badgeAt=s.age;F.push({banner:'節目'},...focusLines('es'),{clear:1})}
     return talk({bg:homeBg(),lines:[...F,['mom','h',`{n}、習い事を${s.fam.slots}つまで選べるけど、どうしたい？`],['me','thinking','うーん、どうしようかな……']]},()=>{renderAll();openSheet('les')})}
@@ -10228,7 +10228,7 @@ function perKey(){if(!s||s.dead)return null;if(s.age<6)return'pre';if(s.age<12)r
 const PER_NM={es:'小学校',jh:'中学校',hs:'高校',stu:'学生'};
 const FOCUS_OPT={b:['体を動かすこと','体づくり'],m:['勉強','知識をふやすこと'],s:['絵や音楽・ものづくり','感性をみがくこと'],c:['友だちとの時間','人とのつながり']};
 function focusLines(k){const w=k.startsWith('w:'),L=[];
-  L.push(['nar','',w?(s.perKey0&&String(s.perKey0).startsWith('w:')?`${s.job.name}として、新しい職場での毎日がはじまった。`:`${s.job.name}として、働く毎日がはじまった。`):k==='stu'?(s.edu==='ronin'?'浪人の1年がはじまった。':'大学での毎日がはじまった。'):k==='es'&&s.age>6?'小学校の毎日にも、すっかり慣れてきた。':`${PER_NM[k]}での毎日がはじまった。${k==='es'?'何に力を入れよう？':''}`],
+  L.push(['nar','',w?(s.perKey0&&String(s.perKey0).startsWith('w:')?`${s.job.name}として、新しい職場での毎日がはじまった。`:`${s.job.name}として、働く毎日がはじまった。`):k==='stu'?(s.edu==='ronin'?'浪人の1年がはじまった。':'大学での毎日がはじまった。'):k==='es'&&s.age>6?'小学校の毎日にも、すっかり慣れてきた。何に力を入れよう？':`${PER_NM[k]}での毎日がはじまった。${k==='es'?'何に力を入れよう？':''}`],
     ['me','thinking','（この時期、とくに力を入れたいことは……）'],
     {choice:[...Object.keys(FOCUS_OPT).map(pk=>({label:FOCUS_OPT[pk][w?1:0],sub:`この時期のあいだ、${STAT[PK[pk]]}の伸びが+${Math.round((FOCUS_M-1)*100)}%`,run(){s.focus={pk,k};return[['me','determined',pick(['よし、これでいこう','やってみよう','……うん、決めた'])],...kpAfter(KP_FC[pk])]}})),
       {label:'とくに決めない',sub:'いろいろやってみる',run(){s.focus=null;return[['me','h','まずは、いろいろやってみよう']]}}]});
@@ -10244,7 +10244,7 @@ const skPreGrad=()=>s.age===11||s.age===14&&!s.hs||s.age===17;
 const SK_GAP=4;
 /* 節目バッジの場面（節目・身についたこと・暮らしの節目）は、続けて2ターン出さない（2026-12-21：大学入学のころに毎ターン続いていたため） */
 const badgeOK=()=>s.flags.badgeAt==null||s.age-s.flags.badgeAt>span();
-function msPrompt(){if(!s||s.dead||UI.coach!=null)return false;const k=perKey();let L=null;
+function msPrompt(){if(!s||s.dead||UI.coach!=null)return false;const k=perKey();let L=null;if(k==='es'&&s.perKey!=='es'&&annaiWait('g7'))return false;
   if(k!==s.perKey&&k&&k!=='pre'&&s.perKey!==undefined&&s.perKey!=='pre'&&!badgeOK()){s.flags.msWait=1}   /* 前のターンに節目があったときは、時期の切り替わりを1ターン待つ（注力は時期ごとに1回） */
   else if(k!==s.perKey){s.flags.msWait=0;const old=s.perKey;s.perKey0=old;s.perKey=k;
     /* 転職を短い間隔でくり返したときは、節目の場面を出さず、前の職場で決めた「力を入れたいこと」を引き継ぐ
@@ -16729,6 +16729,9 @@ const ANN={el:null,ar:null,k:'',w:0,L:null,i:0,t:0};
 const annaiKnown=()=>koeAgain()||tutOff()||!!koeMem().kg;
 const annaiAct=()=>!PROTO&&koeAge()&&twOn()&&(koeS().g===1||koeS().g==null&&!annaiKnown());
 const annaiOff=()=>{koeS().g=0;koeLearn('kg');annaiClr();save()};
+/* 進め方も伸び方も分からないうちに、大きな選択を迫らない（2027-01-01 作者の指摘）。案内が出る人生では、
+   「力を入れたいこと」は7歳（能力の説明のあと）、「習い事」は8歳（各画面の説明のあと）にたずねる。案内をとばしたら、その場でたずねる */
+const annaiWait=g=>annaiAct()&&!koeQuiet()&&!koeS()[g]&&s.age<=+g[1];
 const ANN_SH={les:'押して選ぶ。選んだものは、「過ごし方」に加わる',shop:'お小遣いで買う所。「選ぶ」を押して、下の「購入する」',nk:'出会った人が、ここに並ぶ。一緒に過ごすと、仲よくなる',techo:'やってみたいことも、これまでの記録も、ここにある'};
 function annaiClr(){if(ANN.el)ANN.el.remove();if(ANN.ar)ANN.ar.remove();ANN.el=ANN.ar=null;ANN.k='';document.querySelectorAll('.koeg').forEach(x=>x.classList.remove('koeg'))}
 /* 6歳：いまの画面で、次に押す所 */
@@ -16761,7 +16764,7 @@ function annaiDraw(){const x=ANN.L&&ANN.L[ANN.i],tg=x&&s&&!s.dead&&document.quer
  const r=tg.getBoundingClientRect(),G=$('game').getBoundingClientRect(),dn=r.top+r.height/2<innerHeight*.5,p=4,W=Math.min(340,G.width-20),l=G.left+(G.width-W)/2,n=ANN.L.length;
  el.innerHTML=`<div class="cspot" style="left:${r.left-p}px;top:${r.top-p}px;width:${r.width+p*2}px;height:${r.height+p*2}px"></div><div class="carr ${dn?'dn':'up'}" style="left:${r.left+r.width/2-14}px;top:${dn?r.bottom+2:r.top-28}px">${dn?'▲':'▼'}</div><div class="kgb" role="dialog" aria-live="polite" style="left:${l}px;width:${W}px;${dn?`top:${r.bottom+32}px`:`bottom:${innerHeight-r.top+34}px`}"><p>${x[1].split('<br>').map(twPh).join('<br>')}</p><div><button type="button" class="kgx">案内をとばす</button><small>${ANN.i+1}/${n}</small><button type="button" class="kgn">${ANN.i<n-1?'次へ':'わかった'}</button></div></div>`;
  ANN.t=performance.now();el.onclick=e=>{const b=e.target.closest('button');if(b&&b.className==='kgx'){se('click');annaiOff();return annaiEnd()}if(performance.now()-ANN.t<450)return;se('click');ANN.i++;ANN.i<n?annaiDraw():annaiEnd()}}   /* 続けて押しても、1枚ずつは目に入る */
-function annaiEnd(){const el=$('coach'),done=ANN.L&&ANN.i>=ANN.L.length;if(el)el.remove();ANN.L=null;UI.coach=null;if(!s||!koeAge())return;if(done){const K=koeS();if(s.age>=7)K.g7=1;if(s.age>=8){K.g8=1;markHint('nk');markHint('me');koeLearn('kg')}save()}setTimeout(hintCheck,200)}
+function annaiEnd(){const el=$('coach'),done=ANN.L&&ANN.i>=ANN.L.length;if(el)el.remove();ANN.L=null;UI.coach=null;if(!s||!koeAge())return;if(done){const K=koeS();K.g=1;if(s.age>=7)K.g7=1;if(s.age>=8){K.g8=1;markHint('nk');markHint('me');koeLearn('kg')}save()}if(UI.mode==='home'&&!UI.sheet&&!TK&&!UI.cf&&TW&&!TW.play)homeAsk0()}   /* 間をあけない：あけると、続けて押した人が、次の質問を飛び越して年を進めていた */
 /* はじめて開いた画面の上に、1行（閉じるまで残す） */
 function annaiSheet(){const k=UI.sheet;if(!k||!ANN_SH[k]||!annaiAct())return;const K=koeS(),H=K.sh=K.sh||{};if(k==='les'&&!s.fam.slots)return;if(H[k]&&ANN.sh!==k)return;if(!H[k]){H[k]=1;ANN.sh=k}const b=$('sheet').querySelector('.sbody');if(!b||b.querySelector('.kgl'))return;const p=document.createElement('p');p.className='kgl';p.innerHTML=twPh(ANN_SH[k]);b.prepend(p)}
 /* ▲▲ 近所の街 ▲▲ */
